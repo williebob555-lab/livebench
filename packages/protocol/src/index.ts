@@ -2,3 +2,4 @@ export * from './core.ts';
 export * from './frame.ts';
 export * from './netlist.ts';
 export * from './product.ts';
+export * from './scope.ts';

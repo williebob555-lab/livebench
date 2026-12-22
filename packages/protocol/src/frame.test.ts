@@ -25,6 +25,7 @@ test('decodes header and arrays', () => {
   expect([...frame.deviceMeans]).toEqual([0.5]);
   expect([...frame.deviceRms]).toEqual([0.75]);
   expect([...frame.tapColumns]).toEqual([-1, 1]);
+  expect(frame.scopes).toEqual([]);
 });
 
 test('rejects data of the wrong length or kind', () => {

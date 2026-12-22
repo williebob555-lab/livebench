@@ -1,4 +1,4 @@
-import type { Catalog } from '@livebench/catalog';
+import { type Catalog, defaultParams, type PartDefinition } from '@livebench/catalog';
 import type { Netlist, NetlistDevice } from '@livebench/protocol';
 import type { CircuitDocument, Endpoint, PartId, WireId } from './types.ts';
 
@@ -18,6 +18,9 @@ export interface CompiledCircuit {
 }
 
 export const terminalKey = (part: PartId, terminal: string): string => `${part}/${terminal}`;
+
+/** The engine's name for one device of a part that consists of several. */
+export const deviceId = (part: PartId, device: string): string => `${part}:${device}`;
 
 const endpointKey = (end: Endpoint): string =>
   'junction' in end ? `junction:${end.junction}` : terminalKey(end.part, end.terminal);
@@ -39,10 +42,11 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
   const parts = Object.values(document.parts);
   let grounded = false;
   for (const part of parts) {
-    if (catalog.get(part.type)?.simulation.kind !== 'ground') continue;
-    for (const terminal of catalog.get(part.type)?.terminals ?? []) {
-      nets.join(GROUND, terminalKey(part.id, terminal.id));
-      grounded = true;
+    for (const terminal of earthedTerminals(catalog.get(part.type))) {
+      const key = terminalKey(part.id, terminal);
+      nets.join(GROUND, key);
+      // An instrument's earth only helps once something is connected to it.
+      grounded ||= wired.has(key) || catalog.get(part.type)?.simulation.kind === 'ground';
     }
   }
 
@@ -68,7 +72,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     }
     const partNets = definition.terminals.map((terminal) => {
       const key = terminalKey(part.id, terminal.id);
-      if (!wired.has(key)) {
+      if (!wired.has(key) && !terminal.optional) {
         problems.push({
           kind: 'unconnected',
           part: part.id,
@@ -80,10 +84,23 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
       terminalNets.set(key, net);
       return net;
     });
-    if (definition.simulation.kind === 'model') {
+    const { simulation } = definition;
+    if (simulation.kind === 'devices') {
+      // Parts from older files may lack parameters that were added since.
+      for (const device of simulation.devices({ ...defaultParams(definition), ...part.params })) {
+        devices.push({
+          id: deviceId(part.id, device.id),
+          model: device.model,
+          preset: null,
+          nets: device.terminals.map((terminal) => numberOf(terminalKey(part.id, terminal))),
+          params: device.params,
+        });
+      }
+    }
+    if (simulation.kind === 'model') {
       devices.push({
         id: part.id,
-        model: definition.simulation.model,
+        model: simulation.model,
         preset: part.preset ?? null,
         nets: partNets,
         params: { ...part.params },
@@ -102,6 +119,12 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     Object.values(document.wires).map((wire) => [wire.id, numberOf(endpointKey(wire.from))]),
   );
   return { netlist: { devices }, netCount: numbers.size, terminalNets, wireNets, problems };
+}
+
+function earthedTerminals(definition: PartDefinition | undefined): string[] {
+  if (definition?.simulation.kind === 'devices') return definition.simulation.earthed;
+  if (definition?.simulation.kind !== 'ground') return [];
+  return definition.terminals.map((terminal) => terminal.id);
 }
 
 class DisjointSet {

@@ -602,3 +602,31 @@ fn view_shows_the_same_when_rewound_and_after_the_past_changes() {
         );
     }
 }
+
+/// `packages/protocol/src/scope.test.ts` decodes the same file, so the two sides
+/// cannot drift apart. After a deliberate change to the layout, write it again
+/// with `UPDATE_GOLDEN=1 cargo test -p bench-scope`.
+#[test]
+fn layout_matches_the_file_the_user_interface_is_tested_with() {
+    // A triangle wave of 1 kHz, which needs no maths library and so is the same
+    // on every system.
+    let mut triangle = Record::new();
+    for i in 0..=40 {
+        triangle.push(f64::from(i) * 0.5e-3, if i % 2 == 0 { -0.25 } else { 0.25 });
+    }
+    let mut r = request();
+    r.settings.columns = 20;
+    r.settings.sweeps = 2;
+    r.channels[0].gain = 4.0;
+    r.math = None;
+    let mut bytes = Vec::new();
+    ScopeView::new(r).render(&[Some(&triangle), None], 19.5e-3, &mut bytes);
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../packages/protocol/src/scope.golden.bin"
+    );
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        std::fs::write(path, &bytes).unwrap();
+    }
+    assert!(std::fs::read(path).unwrap() == bytes, "the layout changed");
+}
