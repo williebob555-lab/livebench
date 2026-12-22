@@ -65,7 +65,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
           />
           {advanced.length > 0 && (
             <Button variant="quiet" onClick={() => setShowAll(!showAll)}>
-              {showAll ? 'Show fewer settings' : `Show ${advanced.length} more settings`}
+              {showAll ? 'Show fewer settings' : `Show ${advanced.length} more`}
             </Button>
           )}
         </section>

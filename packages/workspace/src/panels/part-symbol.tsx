@@ -41,10 +41,18 @@ export function PartSymbol({
       ))}
       {face && (
         <>
-          <rect x={x} y={y} width={width} height={height} rx={0.5} strokeWidth={0.14} />
-          <text x={x + width / 2} y={y + height / 2} fontSize={1.6}>
-            {definition.prefix}
-          </text>
+          <rect width={width} height={height} rx={0.6} strokeWidth={0.3} />
+          <rect
+            x={0.9}
+            y={0.9}
+            width={face.aspect > 1.2 ? 5 : 8.2}
+            height={height * (face.aspect > 1.2 ? 0.55 : 0.35)}
+            rx={0.3}
+            strokeWidth={0.25}
+          />
+          {Object.entries(face.sockets).map(([id, { at }]) => (
+            <circle key={id} cx={at.x * width} cy={at.y * height} r={0.35} strokeWidth={0.2} />
+          ))}
         </>
       )}
     </svg>

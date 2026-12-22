@@ -1,7 +1,7 @@
 import type { Endpoint } from '@livebench/document';
 import { formatQuantity, useObservable } from '@livebench/ui';
 import type { Editor } from '../editor.ts';
-import { labelLines } from '../labels.ts';
+import { inSentence, labelLines } from '../labels.ts';
 import { describeReading } from '../live/readings.ts';
 import { useEditor, useLive } from './hooks.ts';
 
@@ -107,7 +107,7 @@ function describe(
             ? 'Hold to press'
             : 'Click to switch';
     return {
-      title: `${name} ${definition.name.toLowerCase()}${value ? `, ${value}` : ''}`,
+      title: `${name} ${inSentence(definition.name)}${value ? `, ${value}` : ''}`,
       rows,
       ...(hint ? { hint } : {}),
     };
