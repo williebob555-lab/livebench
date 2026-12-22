@@ -1,0 +1,240 @@
+import { catalog, type PartDefinition } from '@livebench/catalog';
+import { beforeEach, describe, expect, test } from 'vitest';
+import {
+  addPart,
+  addWire,
+  type CircuitDocument,
+  compileNetlist,
+  createDocument,
+  DocumentStore,
+  endpointPosition,
+  parseDocument,
+  partToBench,
+  removeItems,
+  serializeDocument,
+  setParam,
+  splitWire,
+  terminalKey,
+} from './index.ts';
+
+const definition = (type: string): PartDefinition => {
+  const found = catalog.get(type);
+  if (!found) throw new Error(`No part type ${type}`);
+  return found;
+};
+
+let store: DocumentStore;
+beforeEach(() => {
+  store = new DocumentStore(createDocument('Test'));
+});
+
+const place = (type: string, x = 0, y = 0): string => {
+  let id = '';
+  store.edit(`Add ${type}`, (draft) => {
+    id = addPart(draft, definition(type), { x, y }).id;
+  });
+  return id;
+};
+const connect = (a: string, ta: string, b: string, tb: string): string => {
+  let id = '';
+  store.edit('Add wire', (draft) => {
+    id = addWire(draft, { part: a, terminal: ta }, { part: b, terminal: tb })?.id ?? '';
+  });
+  return id;
+};
+const wires = (document: CircuitDocument) => Object.values(document.wires);
+
+describe('store', () => {
+  test('undoes and redoes with labels', () => {
+    const id = place('resistor');
+    expect(store.history()).toEqual({ undo: 'Add resistor', redo: null });
+    store.undo();
+    expect(store.get().parts).toEqual({});
+    expect(store.history()).toEqual({ undo: null, redo: 'Add resistor' });
+    store.redo();
+    expect(store.get().parts[id]?.name).toBe('R1');
+  });
+
+  test('turns a gesture into one step, measured from where it began', () => {
+    const id = place('resistor');
+    const drag = store.gesture('Move R1');
+    for (let x = 1; x <= 5; x += 1) {
+      drag.update((draft) => {
+        const part = draft.parts[id];
+        if (part) part.at.x += x;
+      });
+    }
+    drag.commit();
+    expect(store.get().parts[id]?.at.x).toBe(5);
+    store.undo();
+    expect(store.get().parts[id]?.at.x).toBe(0);
+    store.undo();
+    expect(store.get().parts).toEqual({});
+  });
+
+  test('cancelling a gesture restores the document exactly', () => {
+    const id = place('resistor');
+    const before = store.get();
+    const turn = store.gesture('Change resistance');
+    turn.update((draft) => setParam(draft, id, 'resistance', 5));
+    turn.cancel();
+    expect(store.get()).toBe(before);
+    turn.update((draft) => setParam(draft, id, 'resistance', 6));
+    expect(store.get()).toBe(before);
+  });
+
+  test('an edit that changes nothing leaves no history', () => {
+    store.edit('Nothing', () => {});
+    expect(store.history().undo).toBeNull();
+  });
+
+  test('tracks unsaved changes, including edits made while saving', () => {
+    expect(store.isModified()).toBe(false);
+    place('resistor');
+    const written = store.get();
+    place('capacitor');
+    store.markSaved(written);
+    expect(store.isModified()).toBe(true);
+    store.markSaved(store.get());
+    expect(store.isModified()).toBe(false);
+  });
+});
+
+describe('operations', () => {
+  test('names fill the first gap', () => {
+    const first = place('resistor');
+    place('resistor');
+    store.edit('Delete', (draft) => removeItems(draft, [first]));
+    const third = place('resistor');
+    expect(store.get().parts[third]?.name).toBe('R1');
+  });
+
+  test('refuses to wire a terminal to itself and never duplicates a wire', () => {
+    const a = place('resistor');
+    const b = place('resistor', 6);
+    expect(connect(a, 'a', a, 'a')).toBe('');
+    expect(connect(a, 'b', b, 'a')).toBe(connect(b, 'a', a, 'b'));
+    expect(wires(store.get())).toHaveLength(1);
+  });
+
+  test('removing a part removes its wires', () => {
+    const a = place('resistor');
+    const b = place('resistor', 6);
+    connect(a, 'b', b, 'a');
+    store.edit('Delete', (draft) => removeItems(draft, [b]));
+    expect(wires(store.get())).toEqual([]);
+  });
+
+  test('splitting a wire and removing the branch gives the original path back', () => {
+    const a = place('resistor');
+    const b = place('resistor', 10, 4);
+    const c = place('resistor', 5, 8);
+    const wire = connect(a, 'b', b, 'a');
+    store.edit('Bend', (draft) => {
+      const target = draft.wires[wire];
+      if (target)
+        target.via = [
+          { x: 5, y: 0 },
+          { x: 5, y: 4 },
+        ];
+    });
+    store.edit('Branch', (draft) => {
+      const end = splitWire(draft, wire, 1, { x: 5, y: 2 });
+      if (end) addWire(draft, end, { part: c, terminal: 'a' });
+    });
+    expect(wires(store.get())).toHaveLength(3);
+    const { terminalNets } = compileNetlist(store.get(), catalog);
+    const nets = [terminalKey(a, 'b'), terminalKey(b, 'a'), terminalKey(c, 'a')];
+    expect(new Set(nets.map((key) => terminalNets.get(key))).size).toBe(1);
+
+    store.edit('Delete', (draft) => removeItems(draft, [c]));
+    expect(store.get().junctions).toEqual({});
+    const [merged] = wires(store.get());
+    expect([merged?.from, merged?.to]).toEqual([
+      { part: a, terminal: 'b' },
+      { part: b, terminal: 'a' },
+    ]);
+    expect(merged?.via).toEqual([
+      { x: 5, y: 0 },
+      { x: 5, y: 2 },
+      { x: 5, y: 4 },
+    ]);
+  });
+});
+
+describe('geometry', () => {
+  test('mirrors, then rotates clockwise, then moves', () => {
+    const at = { x: 10, y: 10 };
+    const point = { x: 2, y: 0 };
+    expect(partToBench({ at, rotation: 90, mirrored: false }, point)).toEqual({ x: 10, y: 12 });
+    expect(partToBench({ at, rotation: 90, mirrored: true }, point)).toEqual({ x: 10, y: 8 });
+  });
+
+  test('finds terminals on the bench', () => {
+    const id = place('resistor', 4, 1);
+    const end = { part: id, terminal: 'b' };
+    expect(endpointPosition(store.get(), catalog, end)).toEqual({ x: 6, y: 1 });
+    expect(endpointPosition(store.get(), catalog, { junction: 'none' })).toBeUndefined();
+  });
+});
+
+describe('netlist', () => {
+  test('puts everything joined to any ground on net 0', () => {
+    const r = place('resistor');
+    const c = place('capacitor', 6);
+    const g1 = place('ground', 0, 4);
+    const g2 = place('ground', 8, 4);
+    connect(r, 'b', c, 'a');
+    const toGround = connect(r, 'a', g1, 'gnd');
+    connect(c, 'b', g2, 'gnd');
+    const { netlist, netCount, wireNets, problems } = compileNetlist(store.get(), catalog);
+    expect(netCount).toBe(2);
+    expect(netlist.devices.map((device) => device.nets)).toEqual([
+      [0, 1],
+      [1, 0],
+    ]);
+    expect(netlist.devices[0]).toEqual({
+      id: r,
+      model: 'resistor',
+      preset: null,
+      nets: [0, 1],
+      params: { resistance: 1000 },
+    });
+    expect(wireNets.get(toGround)).toBe(0);
+    expect(problems).toEqual([]);
+  });
+
+  test('reports a missing ground and loose terminals', () => {
+    place('resistor');
+    const { problems } = compileNetlist(store.get(), catalog);
+    expect(problems.map((problem) => problem.kind)).toEqual([
+      'no-ground',
+      'unconnected',
+      'unconnected',
+    ]);
+  });
+});
+
+describe('file', () => {
+  test('survives a round trip', () => {
+    const a = place('resistor');
+    const b = place('ground', 0, 4);
+    connect(a, 'a', b, 'gnd');
+    expect(parseDocument(serializeDocument(store.get()))).toEqual(store.get());
+  });
+
+  test.each([
+    ['not JSON', '{', 'damaged'],
+    ['another format', '{"format":"other","version":1}', 'not a LiveBench circuit'],
+    ['a newer version', '{"format":"livebench","version":99}', 'newer version'],
+    ['missing content', '{"format":"livebench","version":1,"id":"x","title":"y"}', 'damaged'],
+  ])('refuses %s with an explanation', (_, text, message) => {
+    expect(() => parseDocument(text)).toThrow(message);
+  });
+
+  test('refuses a wire that leads nowhere', () => {
+    const document = structuredClone(store.get()) as CircuitDocument;
+    document.wires.w = { id: 'w', from: { junction: 'x' }, to: { junction: 'y' }, via: [] };
+    expect(() => parseDocument(serializeDocument(document))).toThrow('missing part');
+  });
+});

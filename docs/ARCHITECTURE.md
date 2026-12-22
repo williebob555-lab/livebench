@@ -10,17 +10,17 @@ disagree, fix one of them in the same change.
 
 ## 1. Decisions
 
-| Decision | Choice | Why |
-| --- | --- | --- |
-| Shell | Electron | The same Chromium renders on Windows and Fedora, so WebGL animation behaves the same on both. The main alternative, Tauri, uses WebKitGTK on Linux, whose own documentation lists blank windows and silent slow WebGL fallbacks on NVIDIA. Cost: about 100 MB per installer. |
-| Simulation and audio | Rust, in a separate process | No garbage collector near real-time audio. A fault in the core cannot take the window or unsaved work with it. |
-| UI | React + TypeScript | Panels, forms, inspectors. |
-| Bench surface | PixiJS (WebGL2) | Hundreds of parts and wires with per-frame animated current. React never renders per-frame data. |
-| Instrument displays | WebGL2 or Canvas 2D in the instrument's own panel | Phosphor persistence needs shaders. |
-| Audio I/O | `cpal` in Rust (WASAPI on Windows, PipeWire/ALSA on Fedora) | Samples never pass through JavaScript. |
-| Windows package | NSIS, per user | No administrator prompt to install or update. |
-| Fedora package | `.rpm` | Desktop entry, hicolor icons, MIME type, AppStream metadata. |
-| Updates | `electron-updater` from GitHub Releases | One mechanism for both systems. The rpm is installed by dnf after a polkit prompt. |
+| Decision             | Choice                                                      | Why                                                                                                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell                | Electron                                                    | The same Chromium renders on Windows and Fedora, so WebGL animation behaves the same on both. The main alternative, Tauri, uses WebKitGTK on Linux, whose own documentation lists blank windows and silent slow WebGL fallbacks on NVIDIA. Cost: about 100 MB per installer. |
+| Simulation and audio | Rust, in a separate process                                 | No garbage collector near real-time audio. A fault in the core cannot take the window or unsaved work with it.                                                                                                                                                               |
+| UI                   | React + TypeScript                                          | Panels, forms, inspectors.                                                                                                                                                                                                                                                   |
+| Bench surface        | PixiJS (WebGL2)                                             | Hundreds of parts and wires with per-frame animated current. React never renders per-frame data.                                                                                                                                                                             |
+| Instrument displays  | WebGL2 or Canvas 2D in the instrument's own panel           | Phosphor persistence needs shaders.                                                                                                                                                                                                                                          |
+| Audio I/O            | `cpal` in Rust (WASAPI on Windows, PipeWire/ALSA on Fedora) | Samples never pass through JavaScript.                                                                                                                                                                                                                                       |
+| Windows package      | NSIS, per user                                              | No administrator prompt to install or update.                                                                                                                                                                                                                                |
+| Fedora package       | `.rpm`                                                      | Desktop entry, hicolor icons, MIME type, AppStream metadata.                                                                                                                                                                                                                 |
+| Updates              | `electron-updater` from GitHub Releases                     | One mechanism for both systems. The rpm is installed by dnf after a polkit prompt.                                                                                                                                                                                           |
 
 ## 2. Processes
 
@@ -38,11 +38,11 @@ disagree, fix one of them in the same change.
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-* The renderer has no Node access. All privileged work goes through the API in
+- The renderer has no Node access. All privileged work goes through the API in
   `apps/desktop/src/preload`.
-* Main introduces the renderer to the core, then steps out. Simulation traffic
+- Main introduces the renderer to the core, then steps out. Simulation traffic
   does not go through main.
-* If the core exits unexpectedly, main restarts it and the renderer reloads the
+- If the core exits unexpectedly, main restarts it and the renderer reloads the
   current circuit into it. The document is never lost because it lives in the
   renderer and is autosaved by main.
 
@@ -59,6 +59,7 @@ packages/
   document/         circuit document, edits, undo, file format, netlist extraction.
   catalog/          part definitions: terminals, parameters, symbols, explanations.
   ui/               design tokens and controls.
+  module/           the contribution API through which features join the shell.
   workspace/        bench surface: camera, placing, wiring, selection, animation.
   instruments/      oscilloscope, power supply, generator, meter panels.
   audio/            audio routing UI, device choice, level meters, audio parts' panels.
@@ -68,7 +69,7 @@ apps/desktop/       main, preload, renderer shell, packaging.
 Dependencies point one way only:
 
 ```
-apps/desktop ─► workspace, instruments, audio ─► ui, catalog, document ─► protocol
+apps/desktop ─► workspace, instruments, audio ─► module ─► ui, document ─► catalog ─► protocol
 bench-node ─► bench-session ─► bench-engine, bench-audio
 ```
 
@@ -82,19 +83,31 @@ change and expects to save is in it. Nothing measured or simulated is.
 
 ```ts
 interface CircuitDocument {
-  format: 'livebench'; version: 1; id: string; title: string;
+  format: 'livebench';
+  version: 1;
+  id: string;
+  title: string;
   parts: Record<PartId, Part>;
   junctions: Record<JunctionId, { id; at: Point }>;
   wires: Record<WireId, Wire>;
   notes: Record<NoteId, Note>;
 }
 interface Part {
-  id; type: string;            // catalog type, for example 'resistor'
-  name: string;                // 'R1', unique
-  at: Point; rotation: 0|90|180|270; mirrored: boolean;
-  params: Record<string, number | string | boolean>;   // SI base units
+  id;
+  type: string; // catalog type, for example 'resistor'
+  name: string; // 'R1', unique
+  at: Point;
+  rotation: 0 | 90 | 180 | 270;
+  mirrored: boolean;
+  params: Record<string, number | string | boolean>; // SI base units
 }
-interface Wire { id; from: Endpoint; to: Endpoint; via: Point[]; color?: string }
+interface Wire {
+  id;
+  from: Endpoint;
+  to: Endpoint;
+  via: Point[];
+  color?: string;
+}
 type Endpoint = { part: PartId; terminal: string } | { junction: JunctionId };
 ```
 
@@ -136,8 +149,9 @@ system relies on these properties:
 
 1. Pure library: no threads, clocks, files, audio or globals. It advances only
    when called. `Send`, so the session can own it on its thread.
-2. Built from a serde-deserialisable netlist: devices with an id, a model name,
-   net ids in the model's terminal order, and SI parameters. Net `0` is ground.
+2. Built from a serde-deserialisable `Circuit`: components with an id, a tagged
+   part such as `{"type":"resistor","ohms":1000}`, and net numbers in pin order.
+   Net `0` is ground. Catalog parameter ids are the engine's field names.
 3. Errors are data, naming the devices or nets involved, never panics or strings
    alone. The UI must be able to point at the cause.
 4. Advances by a requested duration and by a single accepted solver step.
@@ -157,29 +171,29 @@ system relies on these properties:
 
 `bench-session` owns one simulation thread and the clock policy:
 
-* **Transport**: `playing | paused`, direction, and speed as simulated seconds
+- **Transport**: `playing | paused`, direction, and speed as simulated seconds
   per real second, from 1e-9 to 1. Steps are one solver step, a duration, or the
   next event. Seeking works across retained history.
-* **Audio is the clock at 1x.** With a live audio output, the audio callback
+- **Audio is the clock at 1x.** With a live audio output, the audio callback
   consumes from a lock-free ring and the simulation keeps the ring filled.
   Without audio, the monotonic clock paces it.
-* If the circuit cannot be solved in real time, the session reports the speed it
+- If the circuit cannot be solved in real time, the session reports the speed it
   achieves. It never drops simulated time silently.
-* Audio follows the transport like tape: slower is lower in pitch, reverse plays
+- Audio follows the transport like tape: slower is lower in pitch, reverse plays
   backwards, and pausing fades out.
-* Audio callbacks never lock, allocate or wait.
-* The output stage has a limiter and starts at a safe level. A simulated fault
+- Audio callbacks never lock, allocate or wait.
+- The output stage has a limiter and starts at a safe level. A simulated fault
   must not hurt ears or speakers.
 
 `packages/protocol` defines the messages. Commands are JSON with a request id
 and receive a result or a structured error. Per-frame data is binary:
 
-* The renderer asks for the next frame, and the core answers with the newest
+- The renderer asks for the next frame, and the core answers with the newest
   state. A slow UI skips frames instead of queuing them.
-* A frame has a fixed header (sequence, simulated time, history range,
+- A frame has a fixed header (sequence, simulated time, history range,
   transport, achieved speed), then `Float32` arrays for net voltages and device
   readings in the order given when the circuit was loaded, then tap data.
-* A **tap** is a subscription to a waveform: a net pair or terminal current, a
+- A **tap** is a subscription to a waveform: a net pair or terminal current, a
   time window, and a column count. The core returns min and max per column from
   full-resolution data, so narrow glitches stay visible. Scopes, meters and
   probes all use taps.
@@ -191,10 +205,10 @@ Each feature package exports one `BenchModule`:
 ```ts
 interface BenchModule {
   id: string;
-  panels?: PanelContribution[];        // dockable panels
-  commands?: CommandContribution[];    // menus, shortcuts and the command palette
-  settings?: SettingsContribution[];   // a section on the settings page
-  status?: StatusContribution[];       // items in the status bar
+  panels?: PanelContribution[]; // dockable panels
+  commands?: CommandContribution[]; // menus, shortcuts and the command palette
+  settings?: SettingsContribution[]; // a section on the settings page
+  status?: StatusContribution[]; // items in the status bar
 }
 ```
 
@@ -205,16 +219,16 @@ agree and everything can be found by name.
 
 ## 9. Design language
 
-* **Colour belongs to the electricity.** Chrome is neutral. Saturated colour is
+- **Colour belongs to the electricity.** Chrome is neutral. Saturated colour is
   reserved for physical quantities, signal identity and warnings.
   Voltage runs from blue (negative) through grey (zero) to amber (positive).
   Current is shown by motion. Scope channels are yellow, cyan, magenta, green.
-* **Colour is never the only cue.** Polarity also has a sign, and state a shape.
-* **Motion explains.** Movement shows current, time or cause. Chrome transitions
+- **Colour is never the only cue.** Polarity also has a sign, and state a shape.
+- **Motion explains.** Movement shows current, time or cause. Chrome transitions
   are short, and `prefers-reduced-motion` is respected.
-* **Depth is layered, not hidden.** First the reading, then its explanation, then
+- **Depth is layered, not hidden.** First the reading, then its explanation, then
   the equations and full parameters. No separate "beginner mode".
-* Light and dark themes are equal. Tokens are in `packages/ui/src/tokens.css`,
+- Light and dark themes are equal. Tokens are in `packages/ui/src/tokens.css`,
   and components never use raw colour values.
 
 ## 10. Quality gates

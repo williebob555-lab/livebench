@@ -1,0 +1,135 @@
+import { applyPatches, enablePatches, freeze, type Patch, produceWithPatches } from 'immer';
+import type { CircuitDocument } from './types.ts';
+
+enablePatches();
+
+export type Recipe = (draft: CircuitDocument) => void;
+
+interface HistoryEntry {
+  label: string;
+  redo: Patch[];
+  undo: Patch[];
+}
+
+export interface HistoryState {
+  /** Label of the edit that undo would reverse, for example 'Move R1'. */
+  undo: string | null;
+  redo: string | null;
+}
+
+/** An edit in progress, such as a drag or a knob turn. It becomes one undo step. */
+export interface Gesture {
+  /** Replaces what the gesture has done so far with the result of this recipe. */
+  update(recipe: Recipe): void;
+  commit(): void;
+  cancel(): void;
+}
+
+const MAX_HISTORY = 500;
+
+/** Holds one open circuit. Every change to a circuit goes through here. */
+export class DocumentStore {
+  #current: CircuitDocument;
+  #saved: CircuitDocument;
+  #past: HistoryEntry[] = [];
+  #future: HistoryEntry[] = [];
+  #history: HistoryState = { undo: null, redo: null };
+  #gesture: Gesture | null = null;
+  readonly #listeners = new Set<() => void>();
+
+  constructor(document: CircuitDocument, options: { saved?: boolean } = {}) {
+    this.#current = freeze(document, true);
+    // A document that has never been saved differs from any saved state.
+    this.#saved = options.saved === false ? ({} as CircuitDocument) : this.#current;
+  }
+
+  /** Immutable. A new object after every change, so it can be compared by identity. */
+  readonly get = (): CircuitDocument => this.#current;
+
+  readonly history = (): HistoryState => this.#history;
+
+  readonly isModified = (): boolean => this.#current !== this.#saved;
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  };
+
+  edit(label: string, recipe: Recipe): void {
+    this.#gesture?.commit();
+    const [next, redo, undo] = produceWithPatches(this.#current, (draft) => void recipe(draft));
+    if (redo.length === 0) return;
+    this.#push({ label, redo, undo });
+    this.#set(next);
+  }
+
+  gesture(label: string): Gesture {
+    this.#gesture?.commit();
+    const base = this.#current;
+    let entry: HistoryEntry | null = null;
+    const finish = () => {
+      if (this.#gesture !== gesture) return false;
+      this.#gesture = null;
+      return true;
+    };
+    const gesture: Gesture = {
+      update: (recipe) => {
+        if (this.#gesture !== gesture) return;
+        const [next, redo, undo] = produceWithPatches(base, (draft) => void recipe(draft));
+        entry = redo.length > 0 ? { label, redo, undo } : null;
+        this.#set(entry ? next : base);
+      },
+      commit: () => {
+        if (!finish() || !entry) return;
+        this.#push(entry);
+        this.#emit();
+      },
+      cancel: () => {
+        if (finish()) this.#set(base);
+      },
+    };
+    this.#gesture = gesture;
+    return gesture;
+  }
+
+  undo(): void {
+    this.#gesture?.commit();
+    const entry = this.#past.pop();
+    if (!entry) return;
+    this.#future.push(entry);
+    this.#set(applyPatches(this.#current, entry.undo));
+  }
+
+  redo(): void {
+    this.#gesture?.commit();
+    const entry = this.#future.pop();
+    if (!entry) return;
+    this.#past.push(entry);
+    this.#set(applyPatches(this.#current, entry.redo));
+  }
+
+  /** Call with the document that was written, which may be older than the current one. */
+  markSaved(document: CircuitDocument): void {
+    this.#saved = document;
+    this.#emit();
+  }
+
+  #push(entry: HistoryEntry): void {
+    this.#past.push(entry);
+    if (this.#past.length > MAX_HISTORY) this.#past.shift();
+    this.#future = [];
+  }
+
+  #set(next: CircuitDocument): void {
+    this.#current = next;
+    this.#emit();
+  }
+
+  #emit(): void {
+    this.#history = {
+      undo: this.#past.at(-1)?.label ?? null,
+      redo: this.#future.at(-1)?.label ?? null,
+    };
+    for (const listener of [...this.#listeners]) listener();
+  }
+}

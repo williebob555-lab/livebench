@@ -1,0 +1,128 @@
+import type { Catalog } from '@livebench/catalog';
+import type { Netlist, NetlistDevice } from '@livebench/protocol';
+import type { CircuitDocument, Endpoint, PartId, WireId } from './types.ts';
+
+export type Problem =
+  | { kind: 'no-ground'; message: string }
+  | { kind: 'unknown-part'; message: string; part: PartId }
+  | { kind: 'unconnected'; message: string; part: PartId; terminal: string };
+
+export interface CompiledCircuit {
+  netlist: Netlist;
+  /** Number of nets, counting ground. Nets are numbered from 0 without gaps. */
+  netCount: number;
+  /** Net of every part terminal, by `terminalKey`. */
+  terminalNets: Map<string, number>;
+  wireNets: Map<WireId, number>;
+  problems: Problem[];
+}
+
+export const terminalKey = (part: PartId, terminal: string): string => `${part}/${terminal}`;
+
+const endpointKey = (end: Endpoint): string =>
+  'junction' in end ? `junction:${end.junction}` : terminalKey(end.part, end.terminal);
+
+/** Reduces the drawing to what the engine needs: devices joined by numbered nets. */
+export function compileNetlist(document: CircuitDocument, catalog: Catalog): CompiledCircuit {
+  const nets = new DisjointSet();
+  const problems: Problem[] = [];
+  const wired = new Set<string>();
+
+  for (const wire of Object.values(document.wires)) {
+    const from = endpointKey(wire.from);
+    const to = endpointKey(wire.to);
+    nets.join(from, to);
+    wired.add(from).add(to);
+  }
+
+  const GROUND = 'ground';
+  const parts = Object.values(document.parts);
+  let grounded = false;
+  for (const part of parts) {
+    if (catalog.get(part.type)?.simulation.kind !== 'ground') continue;
+    for (const terminal of catalog.get(part.type)?.terminals ?? []) {
+      nets.join(GROUND, terminalKey(part.id, terminal.id));
+      grounded = true;
+    }
+  }
+
+  const numbers = new Map<string, number>([[nets.find(GROUND), 0]]);
+  const numberOf = (key: string): number => {
+    const root = nets.find(key);
+    const number = numbers.get(root) ?? numbers.size;
+    numbers.set(root, number);
+    return number;
+  };
+
+  const terminalNets = new Map<string, number>();
+  const devices: NetlistDevice[] = [];
+  for (const part of parts) {
+    const definition = catalog.get(part.type);
+    if (!definition) {
+      problems.push({
+        kind: 'unknown-part',
+        part: part.id,
+        message: `${part.name} is a part this version does not know, so it is left out.`,
+      });
+      continue;
+    }
+    const partNets = definition.terminals.map((terminal) => {
+      const key = terminalKey(part.id, terminal.id);
+      if (!wired.has(key)) {
+        problems.push({
+          kind: 'unconnected',
+          part: part.id,
+          terminal: terminal.id,
+          message: `${part.name}: ${terminal.label} is not connected.`,
+        });
+      }
+      const net = numberOf(key);
+      terminalNets.set(key, net);
+      return net;
+    });
+    if (definition.simulation.kind === 'model') {
+      devices.push({
+        id: part.id,
+        model: definition.simulation.model,
+        preset: part.preset ?? null,
+        nets: partNets,
+        params: { ...part.params },
+      });
+    }
+  }
+
+  if (devices.length > 0 && !grounded) {
+    problems.unshift({
+      kind: 'no-ground',
+      message: 'Add a ground. Every voltage is measured from it.',
+    });
+  }
+
+  const wireNets = new Map(
+    Object.values(document.wires).map((wire) => [wire.id, numberOf(endpointKey(wire.from))]),
+  );
+  return { netlist: { devices }, netCount: numbers.size, terminalNets, wireNets, problems };
+}
+
+class DisjointSet {
+  readonly #parents = new Map<string, string>();
+
+  find(key: string): string {
+    let root = key;
+    for (let next = this.#parents.get(root); next !== undefined; next = this.#parents.get(root)) {
+      root = next;
+    }
+    for (let at = key; at !== root; ) {
+      const next = this.#parents.get(at) as string;
+      this.#parents.set(at, root);
+      at = next;
+    }
+    return root;
+  }
+
+  join(a: string, b: string): void {
+    const rootA = this.find(a);
+    const rootB = this.find(b);
+    if (rootA !== rootB) this.#parents.set(rootB, rootA);
+  }
+}

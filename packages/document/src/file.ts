@@ -1,0 +1,101 @@
+import { PRODUCT_NAME } from '@livebench/protocol';
+import type { CircuitDocument, Endpoint } from './types.ts';
+
+/** The message is written for the user. */
+export class FileError extends Error {
+  override name = 'FileError';
+}
+
+const CURRENT_VERSION = 1;
+
+/**
+ * Upgrades from each older version to the next one. When the format changes, raise
+ * CURRENT_VERSION and add the step from the previous version here.
+ */
+const migrations: Record<number, (file: Record<string, unknown>) => Record<string, unknown>> = {};
+
+export function serializeDocument(document: CircuitDocument): string {
+  return `${JSON.stringify(document, null, 2)}\n`;
+}
+
+export function parseDocument(text: string): CircuitDocument {
+  let file: unknown;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    throw new FileError('This file is damaged or is not a circuit file.');
+  }
+  if (!isRecord(file) || file.format !== 'livebench' || typeof file.version !== 'number') {
+    throw new FileError(`This is not a ${PRODUCT_NAME} circuit file.`);
+  }
+  if (file.version > CURRENT_VERSION) {
+    throw new FileError(
+      `This circuit was saved by a newer version of ${PRODUCT_NAME}. Update the app to open it.`,
+    );
+  }
+  let current = file;
+  for (let version = file.version; version < CURRENT_VERSION; version += 1) {
+    const migrate = migrations[version];
+    if (!migrate) throw new FileError(`Circuit file version ${version} is not supported.`);
+    current = migrate(current);
+  }
+  validate(current);
+  return current as unknown as CircuitDocument;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isPoint = (value: unknown): boolean =>
+  isRecord(value) && Number.isInteger(value.x) && Number.isInteger(value.y);
+
+const isParam = (value: unknown): boolean =>
+  typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
+
+function validate(file: Record<string, unknown>): void {
+  const damaged = (what: string): never => {
+    throw new FileError(`This circuit file is damaged: ${what}.`);
+  };
+  const collection = (name: string): Record<string, unknown>[] => {
+    const items = file[name];
+    if (!isRecord(items)) return damaged(`its ${name} are missing`);
+    return Object.entries(items).map(([id, item]) => {
+      if (!isRecord(item) || item.id !== id) return damaged(`one of its ${name} is unreadable`);
+      return item;
+    });
+  };
+
+  if (typeof file.id !== 'string' || typeof file.title !== 'string') damaged('it has no title');
+  const parts = new Set<unknown>();
+  for (const part of collection('parts')) {
+    const valid =
+      typeof part.type === 'string' &&
+      typeof part.name === 'string' &&
+      isPoint(part.at) &&
+      [0, 90, 180, 270].includes(part.rotation as number) &&
+      typeof part.mirrored === 'boolean' &&
+      (part.preset === undefined || typeof part.preset === 'string') &&
+      isRecord(part.params) &&
+      Object.values(part.params).every(isParam);
+    if (!valid) damaged(`the part ${String(part.name ?? part.id)} is unreadable`);
+    parts.add(part.id);
+  }
+  const junctions = new Set<unknown>();
+  for (const junction of collection('junctions')) {
+    if (!isPoint(junction.at)) damaged('a wire junction has no position');
+    junctions.add(junction.id);
+  }
+  const connects = (end: unknown): end is Endpoint =>
+    isRecord(end) &&
+    ('junction' in end
+      ? junctions.has(end.junction)
+      : parts.has(end.part) && typeof end.terminal === 'string');
+  for (const wire of collection('wires')) {
+    if (!connects(wire.from) || !connects(wire.to)) damaged('a wire leads to a missing part');
+    if (!Array.isArray(wire.via) || !wire.via.every(isPoint)) damaged('a wire has no path');
+    if (wire.color !== undefined && typeof wire.color !== 'string') damaged('a wire is unreadable');
+  }
+  for (const note of collection('notes')) {
+    if (!isPoint(note.at) || typeof note.text !== 'string') damaged('a note is unreadable');
+  }
+}

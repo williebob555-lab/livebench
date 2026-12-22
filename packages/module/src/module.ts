@@ -1,0 +1,54 @@
+import type { ComponentType } from 'react';
+import type { BenchContext } from './context.ts';
+
+/** What a feature package adds to the app. See docs/ARCHITECTURE.md, section 8. */
+export interface BenchModule {
+  id: string;
+  panels?: PanelContribution[];
+  commands?: CommandContribution[];
+  settings?: SettingsContribution[];
+  status?: StatusContribution[];
+  /** Runs once after the window has opened. The returned function runs before it closes. */
+  start?(context: BenchContext): (() => void) | undefined;
+}
+
+export interface PanelContribution {
+  id: string;
+  title: string;
+  component: ComponentType;
+  /** Where it appears in the default layout. The user can move it anywhere afterwards. */
+  placement: 'centre' | 'left' | 'right' | 'below' | 'closed';
+  /** Preferred width at the sides, or height below, in pixels. */
+  size?: number;
+}
+
+export type MenuName = 'File' | 'Edit' | 'View' | 'Simulation' | 'Help';
+
+export interface CommandContribution {
+  /** Namespaced, for example 'workspace.rotate'. */
+  id: string;
+  title: string;
+  /** One sentence for people who do not know the term yet. Shown in tooltips and search. */
+  description: string;
+  icon?: ComponentType;
+  /** Extra words that should find it in search. */
+  keywords?: string[];
+  /** For example 'Mod+Shift+Z' or 'R'. Mod is Ctrl. Without a modifier it is ignored while typing. */
+  shortcut?: string | string[];
+  menu?: { name: MenuName; group: number };
+  /** Evaluated whenever the command is shown or run. */
+  enabled?(context: BenchContext): boolean;
+  run(context: BenchContext): void | Promise<void>;
+}
+
+export interface SettingsContribution {
+  id: string;
+  title: string;
+  component: ComponentType;
+}
+
+export interface StatusContribution {
+  id: string;
+  side: 'left' | 'right';
+  component: ComponentType;
+}

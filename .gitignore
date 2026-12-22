@@ -1,0 +1,9 @@
+node_modules/
+target/
+dist/
+out/
+release/
+*.tsbuildinfo
+*.node
+test-results/
+.DS_Store

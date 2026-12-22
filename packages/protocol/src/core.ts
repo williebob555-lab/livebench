@@ -1,0 +1,60 @@
+import type { Netlist } from './netlist.ts';
+
+export type Direction = 'forward' | 'backward';
+
+export type StepUnit =
+  { kind: 'solver' } | { kind: 'duration'; seconds: number } | { kind: 'event' };
+
+/** What a tap measures: the voltage between two nets, or the current into a device terminal. */
+export type TapSource =
+  | { kind: 'voltage'; positive: number; negative: number }
+  | { kind: 'current'; device: string; terminal: number };
+
+export interface Tap {
+  id: string;
+  source: TapSource;
+  /** Length of the time window, in simulated seconds. */
+  window: number;
+  /** Number of min/max columns across the window. */
+  columns: number;
+}
+
+export interface CoreInfo {
+  version: string;
+  target: string;
+}
+
+/** Everything the UI can ask of the core: argument type and result type per command. */
+export interface CoreCommands {
+  'core.info': { args: Record<string, never>; result: CoreInfo };
+  'circuit.load': { args: { netlist: Netlist }; result: { deviceReadings: string[][] } };
+  'circuit.setParam': {
+    args: { device: string; param: string; value: number | string | boolean };
+    result: null;
+  };
+  'transport.play': { args: { direction: Direction; speed: number }; result: null };
+  'transport.pause': { args: Record<string, never>; result: null };
+  'transport.step': { args: { direction: Direction; unit: StepUnit }; result: null };
+  'transport.seek': { args: { time: number }; result: null };
+  'taps.set': { args: { taps: Tap[] }; result: null };
+}
+
+export type CoreCommandName = keyof CoreCommands;
+export type CoreArgs<C extends CoreCommandName> = CoreCommands[C]['args'];
+export type CoreResult<C extends CoreCommandName> = CoreCommands[C]['result'];
+
+/** A failure the UI can explain and, where possible, point at on the bench. */
+export interface CoreError {
+  code: string;
+  message: string;
+  devices: string[];
+  nets: number[];
+}
+
+export type ToCore =
+  { kind: 'request'; id: number; command: CoreCommandName; args: unknown } | { kind: 'frame' };
+
+export type FromCore =
+  | { kind: 'result'; id: number; value: unknown }
+  | { kind: 'error'; id: number; error: CoreError }
+  | { kind: 'frame'; data: ArrayBuffer };

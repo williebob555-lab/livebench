@@ -1,0 +1,72 @@
+import type { ParamValue, Point } from '@livebench/catalog';
+
+export type { ParamValue, Point };
+
+export type PartId = string;
+export type JunctionId = string;
+export type WireId = string;
+export type NoteId = string;
+export type Rotation = 0 | 90 | 180 | 270;
+
+export interface Part {
+  id: PartId;
+  /** Catalog type, for example 'resistor'. */
+  type: string;
+  /** Unique label on the bench, for example 'R1'. */
+  name: string;
+  at: Point;
+  rotation: Rotation;
+  mirrored: boolean;
+  /** A real part such as '2N3904'. Its values apply where `params` has none. */
+  preset?: string;
+  /** Values the user set, in SI base units. */
+  params: Record<string, ParamValue>;
+}
+
+/** A point where wires join without a part. */
+export interface Junction {
+  id: JunctionId;
+  at: Point;
+}
+
+export type Endpoint = { part: PartId; terminal: string } | { junction: JunctionId };
+
+export interface Wire {
+  id: WireId;
+  from: Endpoint;
+  to: Endpoint;
+  /** Corners between the ends, in order. */
+  via: Point[];
+  /** Insulation colour token chosen by the user. */
+  color?: string;
+}
+
+export interface Note {
+  id: NoteId;
+  at: Point;
+  text: string;
+}
+
+export interface CircuitDocument {
+  format: 'livebench';
+  version: 1;
+  id: string;
+  title: string;
+  parts: Record<PartId, Part>;
+  junctions: Record<JunctionId, Junction>;
+  wires: Record<WireId, Wire>;
+  notes: Record<NoteId, Note>;
+}
+
+export function createDocument(title: string): CircuitDocument {
+  return {
+    format: 'livebench',
+    version: 1,
+    id: crypto.randomUUID(),
+    title,
+    parts: {},
+    junctions: {},
+    wires: {},
+    notes: {},
+  };
+}

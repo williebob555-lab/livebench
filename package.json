@@ -1,0 +1,25 @@
+{
+  "name": "livebench-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "pnpm --filter livebench dev",
+    "build": "pnpm --filter livebench build",
+    "core": "node scripts/build-core.mjs",
+    "check": "biome check . && tsc -b && vitest run",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:app": "pnpm --filter livebench test:app"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "^24.0.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
