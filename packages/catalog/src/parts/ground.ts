@@ -10,7 +10,8 @@ export const ground: PartDefinition = {
   params: [],
   symbol: {
     bounds: { x: -1, y: 0, width: 2, height: 2 },
-    strokes: [{ d: 'M0 0V1M-1 1H1M-.6 1.4H.6M-.2 1.8H.2' }],
+    conductors: [{ d: 'M0 0V1', from: 'gnd' }],
+    strokes: [{ d: 'M-1 1H1M-.6 1.4H.6M-.2 1.8H.2' }],
   },
   explanation: {
     summary: 'The point every other voltage is measured from. It is 0 V by definition.',

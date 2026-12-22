@@ -1,7 +1,7 @@
 import { useBench } from '@livebench/module';
 import type { AudioDevice, DeviceKind } from '@livebench/protocol';
 import { useObservable } from '@livebench/ui';
-import { Cable, Headphones, Headset, Mic, Monitor, Speaker } from 'lucide-react';
+import { Cable, ChevronDown, Headphones, Headset, Mic, Monitor, Speaker } from 'lucide-react';
 
 const ICONS: Record<DeviceKind, typeof Speaker> = {
   speakers: Speaker,
@@ -48,6 +48,7 @@ export function DeviceSelect({ direction }: { direction: 'output' | 'input' }) {
           <option value={choice.id}>{choice.name ?? 'Chosen device'} (not connected)</option>
         )}
       </select>
+      <ChevronDown aria-hidden className="audio-chevron" />
     </span>
   );
 }

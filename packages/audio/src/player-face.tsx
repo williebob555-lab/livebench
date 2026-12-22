@@ -27,8 +27,9 @@ export function PlayerFace({ partId }: { partId: string }) {
   };
   return (
     <Face
-      name={part.name}
-      subtitle={path ? fileName(path) : 'Audio file'}
+      controls={controls}
+      title="Audio file"
+      subtitle={path && fileName(path)}
       actions={
         <>
           <IconButton

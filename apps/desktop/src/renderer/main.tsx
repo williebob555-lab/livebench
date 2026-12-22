@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import '@livebench/ui/styles.css';
+import '@livebench/workspace/styles.css';
 import 'dockview-react/dist/styles/dockview.css';
 import './shell/shell.css';
 import { App } from './app.ts';

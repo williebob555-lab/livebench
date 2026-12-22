@@ -1,4 +1,4 @@
-import { catalog, defaultParams, type ParamValue } from '@livebench/catalog';
+import { catalog, effectiveParams, type ParamValue } from '@livebench/catalog';
 import { type Part, setParam } from '@livebench/document';
 import { useBench } from '@livebench/module';
 import { useObservable } from '@livebench/ui';
@@ -24,7 +24,7 @@ export function usePart(partId: string): PartControls | null {
   const definition = catalog.get(part.type);
   return {
     part,
-    values: { ...(definition && defaultParams(definition)), ...part.params },
+    values: definition ? effectiveParams(definition, part) : part.params,
     set: (what, id, value) =>
       store.edit(`Change ${what} of ${part.name}`, (draft) => setParam(draft, partId, id, value)),
   };

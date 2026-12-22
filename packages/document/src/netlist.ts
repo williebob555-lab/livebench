@@ -40,6 +40,16 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
 
   const GROUND = 'ground';
   const parts = Object.values(document.parts);
+  for (const part of parts) {
+    for (const [terminal, { on }] of Object.entries(part.leads ?? {})) {
+      const target = on && ('wire' in on ? document.wires[on.wire]?.from : on);
+      if (!target) continue;
+      const key = terminalKey(part.id, terminal);
+      const touched = endpointKey(target);
+      nets.join(key, touched);
+      wired.add(key).add(touched);
+    }
+  }
   let grounded = false;
   for (const part of parts) {
     for (const terminal of earthedTerminals(catalog.get(part.type))) {
@@ -72,7 +82,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     }
     const partNets = definition.terminals.map((terminal) => {
       const key = terminalKey(part.id, terminal.id);
-      if (!wired.has(key) && !terminal.optional) {
+      if (!wired.has(key) && !terminal.optional && !definition.face) {
         problems.push({
           kind: 'unconnected',
           part: part.id,

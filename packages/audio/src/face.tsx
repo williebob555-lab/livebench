@@ -1,31 +1,51 @@
-import type { NumberParam } from '@livebench/catalog';
-import { catalog } from '@livebench/catalog';
+import { catalog, type NumberParam } from '@livebench/catalog';
 import { NumberField, Tooltip } from '@livebench/ui';
 import type { ReactNode } from 'react';
 import type { PartControls } from './use-part.ts';
 
 interface FaceProps {
-  name: string;
-  subtitle: string;
+  controls: PartControls;
+  title: string;
+  subtitle?: string;
   /** Buttons at the end of the title. */
   actions?: ReactNode;
   children: ReactNode;
 }
 
 /** The case that every audio device on the bench shares. */
-export function Face({ name, subtitle, actions, children }: FaceProps) {
+export function Face({ controls: { part }, title, subtitle, actions, children }: FaceProps) {
   return (
     <div className="audio-device-frame">
-      <article className="audio-face" aria-label={name}>
+      <article className="audio-face" aria-label={part.name}>
         <header>
-          <strong>{name}</strong>
+          <strong>{title}</strong>
           <span title={subtitle}>{subtitle}</span>
           {actions}
         </header>
         {children}
+        <Sockets type={part.type} />
       </article>
     </div>
   );
+}
+
+/** Drawn where the catalog says that the bench attaches the cables. */
+function Sockets({ type }: { type: string }) {
+  const definition = catalog.get(type);
+  return definition?.terminals.map(({ id, label }) => {
+    const socket = definition.face?.sockets[id];
+    if (!socket) return null;
+    const { at, color } = socket;
+    return (
+      <span
+        key={id}
+        className="audio-socket"
+        style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%`, borderColor: color }}
+      >
+        <span>{label}</span>
+      </span>
+    );
+  });
 }
 
 /** The voltage that stands for the loudest possible sound: what ties sound to the circuit. */

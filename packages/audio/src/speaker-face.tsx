@@ -24,8 +24,8 @@ export function SpeakerFace({ partId }: { partId: string }) {
   const isTrouble = status?.output.problem || status?.output.substitute;
   return (
     <Face
-      name={part.name}
-      subtitle="Speakers"
+      controls={controls}
+      title="Speakers"
       actions={
         <>
           <InputLevel partId={partId} fullScale={Number(values.full_scale)} />

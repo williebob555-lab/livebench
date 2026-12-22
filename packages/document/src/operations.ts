@@ -1,5 +1,14 @@
 import { defaultParams, type PartDefinition } from '@livebench/catalog';
-import type { CircuitDocument, Endpoint, Part, PartId, Point, Rotation, Wire } from './types.ts';
+import type {
+  CircuitDocument,
+  Endpoint,
+  LeadTarget,
+  Part,
+  PartId,
+  Point,
+  Rotation,
+  Wire,
+} from './types.ts';
 
 /**
  * Edits used inside `store.edit` and `store.gesture` recipes. They change the draft in place and
@@ -27,6 +36,7 @@ export function addPart(
     preset?: string;
   } = {},
 ): Part {
+  const preset = options.preset ?? definition.defaultPreset;
   const part: Part = {
     id: newId(),
     type: definition.type,
@@ -34,9 +44,9 @@ export function addPart(
     at,
     rotation: options.rotation ?? 0,
     mirrored: options.mirrored ?? false,
-    ...(options.preset === undefined ? {} : { preset: options.preset }),
+    ...(preset === undefined ? {} : { preset }),
     // With a preset, only explicit values may override the real part's own.
-    params: { ...(options.preset === undefined && defaultParams(definition)), ...options.params },
+    params: { ...(preset === undefined && defaultParams(definition)), ...options.params },
   };
   draft.parts[part.id] = part;
   return part;
@@ -80,13 +90,14 @@ export function splitWire(
   if (!wire) return undefined;
   const junction = { id: newId(), at };
   const end: Endpoint = { junction: junction.id };
-  const color = wire.color === undefined ? {} : { color: wire.color };
+  const { color, shaped } = wire;
   const second: Wire = {
     id: newId(),
     from: end,
     to: wire.to,
     via: wire.via.slice(segment),
-    ...color,
+    ...(color === undefined ? {} : { color }),
+    ...(shaped === undefined ? {} : { shaped }),
   };
   draft.junctions[junction.id] = junction;
   draft.wires[second.id] = second;
@@ -109,16 +120,37 @@ export function removeItems(draft: CircuitDocument, ids: Iterable<string>): void
     if (gone(wire.from) || gone(wire.to)) delete draft.wires[wire.id];
   }
   tidyJunctions(draft);
+  for (const { lead } of placedLeads(draft)) {
+    // The tip stays where it is and touches nothing.
+    if (lead.on && !leadTargetExists(draft, lead.on)) delete lead.on;
+  }
+}
+
+/** Every instrument lead that has been taken from its socket. */
+export function placedLeads(document: CircuitDocument) {
+  return Object.values(document.parts).flatMap((part) =>
+    Object.entries(part.leads ?? {}).map(([terminal, lead]) => ({ part, terminal, lead })),
+  );
+}
+
+export function leadTargetExists(document: CircuitDocument, on: LeadTarget): boolean {
+  if ('wire' in on) return on.wire in document.wires;
+  return 'junction' in on ? on.junction in document.junctions : on.part in document.parts;
 }
 
 /** Merges the two wires at a junction that no longer branches, and drops unused junctions. */
 export function tidyJunctions(draft: CircuitDocument): void {
+  // A lead clipped onto a junction carries current there, so the junction still branches.
+  const clipped = new Set(
+    placedLeads(draft).flatMap(({ lead: { on } }) => (on && 'junction' in on ? [on.junction] : [])),
+  );
   for (const junction of Object.values(draft.junctions)) {
     const end: Endpoint = { junction: junction.id };
     const wires = Object.values(draft.wires).filter(
       (wire) => sameEndpoint(wire.from, end) || sameEndpoint(wire.to, end),
     );
     if (wires.length === 0) delete draft.junctions[junction.id];
+    if (clipped.has(junction.id)) continue;
     const [first, second] = wires;
     if (wires.length !== 2 || !first || !second) continue;
 
@@ -134,9 +166,13 @@ export function tidyJunctions(draft: CircuitDocument): void {
       delete draft.wires[first.id];
       continue;
     }
+    for (const { lead } of placedLeads(draft)) {
+      if (lead.on && 'wire' in lead.on && lead.on.wire === second.id) lead.on = { wire: first.id };
+    }
     first.from = a.far;
     first.to = b.far;
     first.via = [...a.via.reverse(), { ...junction.at }, ...b.via];
+    if (second.shaped) first.shaped = true;
   }
 }
 
