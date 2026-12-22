@@ -5,7 +5,7 @@ who are learning. This document fixes the structure and the boundaries between
 its parts, so that each part can be built independently. If code and document
 disagree, fix one of them in the same change.
 
-"LiveBench" is the working name. It is used in user-visible text through
+The product's name reaches user-visible text through
 `packages/protocol/src/product.ts` and `apps/desktop/electron-builder.yml` only.
 
 ## 1. Decisions
@@ -16,7 +16,7 @@ disagree, fix one of them in the same change.
 | Simulation and audio | Rust, in a separate process                                 | No garbage collector near real-time audio. A fault in the core cannot take the window or unsaved work with it.                                                                                                                                                               |
 | UI                   | React + TypeScript                                          | Panels, forms, inspectors.                                                                                                                                                                                                                                                   |
 | Bench surface        | PixiJS (WebGL2)                                             | Hundreds of parts and wires with per-frame animated current. React never renders per-frame data.                                                                                                                                                                             |
-| Instrument displays  | WebGL2 or Canvas 2D in the instrument's own panel           | Phosphor persistence needs shaders.                                                                                                                                                                                                                                          |
+| Instrument displays  | WebGL2 or Canvas 2D in the instrument on the bench          | Phosphor persistence needs shaders.                                                                                                                                                                                                                                          |
 | Audio I/O            | `cpal` in Rust (WASAPI on Windows, PipeWire/ALSA on Fedora) | Samples never pass through JavaScript.                                                                                                                                                                                                                                       |
 | Windows package      | NSIS, per user                                              | No administrator prompt to install or update.                                                                                                                                                                                                                                |
 | Fedora package       | `.rpm`                                                      | Desktop entry, hicolor icons, MIME type, AppStream metadata.                                                                                                                                                                                                                 |
@@ -63,9 +63,9 @@ packages/
   ui/               design tokens and controls.
   module/           the contribution API through which features join the shell.
   workspace/        bench surface: camera, placing, wiring, selection, animation.
-  instruments/      oscilloscope, power supply, generator, meter panels.
-  campaign/         skill tree, challenges, shop, progress.
-  audio/            audio routing UI, device choice, level meters, audio parts' panels.
+  instruments/      fronts of the oscilloscope, power supply and meter.
+  campaign/         skill tree, challenges, shop, and what is unlocked.
+  audio/            the audio parts' devices on the bench, sound settings, level meters.
 apps/desktop/       main, preload, renderer shell, packaging.
 ```
 
@@ -77,7 +77,7 @@ bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
 ```
 
-`workspace`, `instruments` and `audio` never import each other. They meet
+`workspace`, `instruments`, `audio` and `campaign` never import each other. They meet
 through the document, the protocol and the contribution API (section 8).
 
 ## 4. Circuit document (`packages/document`)
@@ -126,6 +126,9 @@ Rules:
 3. **Instruments are parts.** The oscilloscope and power supply have terminals
    and are wired like everything else. Their knob positions are `params`, so
    they are saved, undone and replayed like any other value.
+   They stand on the bench beside the other parts, as models of the real thing that can
+   be moved, resized and operated in place while their probes rest on the circuit.
+   Instruments have no windows or panels of their own.
 4. **All edits go through `store.edit(label, recipe)`.** This gives undo and
    redo with readable labels. A drag or knob turn uses `store.gesture(label)`,
    which becomes one undo step.
@@ -175,21 +178,31 @@ system relies on these properties:
 
 ## 7. Session, audio and protocol
 
-`bench-session` owns one simulation thread and the clock policy:
+`bench-session` owns one simulation thread and the clock policy. `Bench` holds the
+running circuit and has no thread, so tests drive its clock. `Session` is the
+thread around it, and runs every request between two slices of about 4 ms.
 
 - **Transport**: `playing | paused`, direction, and speed as simulated seconds
   per real second, from 1e-9 to 1. Steps are one solver step, a duration, or the
-  next event. Seeking works across retained history.
-- **Audio is the clock at 1x.** With a live audio output, the audio callback
-  consumes from a lock-free ring and the simulation keeps the ring filled.
-  Without audio, the monotonic clock paces it.
+  next event. Seeking works across retained history. In slow time the solver
+  steps shrink, so that motion stays smooth.
+- **Audio is the clock.** With a sound output in the circuit and an audible speed,
+  the audio callback consumes from a lock-free ring and the simulation keeps the
+  ring filled. Otherwise the monotonic clock paces it.
 - If the circuit cannot be solved in real time, the session reports the speed it
   achieves. It never drops simulated time silently.
 - Audio follows the transport like tape: slower is lower in pitch, reverse plays
-  backwards, and pausing fades out.
+  backwards, and pausing fades out. File players are part of simulated time. A
+  microphone cannot be, so outside normal speed its last two seconds repeat.
 - Audio callbacks never lock, allocate or wait.
 - The output stage has a limiter and starts at a safe level. A simulated fault
   must not hurt ears or speakers.
+- **Edits while time runs.** `circuit.load` with `keepState` goes on from the same
+  moment. The past keeps the circuit it had, but frames always hold the nets and
+  devices of the newest circuit, with NaN for what did not exist yet. A change made in
+  the past discards the future, and the circuit on the bench applies from there.
+- **What a sound part is joined to** (side, file, mute) is the `sound` field of a
+  netlist device. The engine never sees it.
 
 `packages/protocol` defines the messages. Commands are JSON with a request id
 and receive a result or a structured error. Per-frame data is binary:
@@ -199,10 +212,15 @@ and receive a result or a structured error. Per-frame data is binary:
 - A frame has a fixed header (sequence, simulated time, history range,
   transport, achieved speed), then `Float32` arrays for net voltages and device
   readings in the order given when the circuit was loaded, then tap data.
-- A **tap** is a subscription to a waveform: a net pair or terminal current, a
-  time window, and a column count. The core returns min and max per column from
-  full-resolution data, so narrow glitches stay visible. Scopes, meters and
-  probes all use taps.
+- A **tap** is a subscription to a waveform: a net pair, a terminal current or a
+  device state, a time window, and a column count. The core returns min and max
+  per column from full-resolution data, so narrow glitches stay visible.
+- A **scope request** adds a trigger, measurements and a spectrum, computed by
+  `bench-scope`. Scopes and meters use these, and their screens follow the taps.
+- A new probe on a paused circuit shows what led up to this moment, because the
+  session recomputes that stretch of history for it.
+- The header's status revision changes when parts fail or time stops by itself.
+  `circuit.status` then says what happened, why, and what to do about it.
 
 ## 8. How features plug into the shell
 

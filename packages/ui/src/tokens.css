@@ -75,6 +75,11 @@
   --good: #6fd48a;
   --caution: #ffc44d;
   --danger: #ff5d5d;
+
+  /* Signal levels, as in LivePatch. */
+  --level-good: #4ade80;
+  --level-hot: #facc15;
+  --level-clip: #ef4444;
 }
 
 [data-theme='light'] {
@@ -114,4 +119,8 @@
   --good: #1b8545;
   --caution: #96690a;
   --danger: #c93434;
+
+  --level-good: #1f9d50;
+  --level-hot: #c99700;
+  --level-clip: #dc2f2f;
 }

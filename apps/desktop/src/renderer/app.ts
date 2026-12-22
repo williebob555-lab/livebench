@@ -1,11 +1,13 @@
 import type { CircuitDocument, DocumentStore } from '@livebench/document';
 import {
+  AudioLink,
   type BenchAccess,
   type BenchContext,
   type BenchModule,
   type CommandContribution,
   CoreClient,
   type DeviceLogs,
+  type FileRequest,
   fullAccess,
   type Notice,
   type PanelContribution,
@@ -15,6 +17,7 @@ import {
 import { Observable } from '@livebench/ui';
 import { CORE_PORT_MESSAGE, type DesktopApi, type UpdateState } from '../shared/api.ts';
 import { CircuitSession } from './circuit-session.ts';
+import { StatusWatch } from './circuit-status.ts';
 import { CircuitSync } from './circuit-sync.ts';
 import { appCommands } from './commands/app-commands.ts';
 import { CommandRegistry } from './commands/registry.ts';
@@ -38,6 +41,7 @@ export interface PanelHost {
 export class App implements BenchContext {
   readonly core = new CoreClient();
   readonly settings: SettingsStore;
+  readonly audio: AudioLink;
   readonly theme: ThemeController['effective'];
   readonly circuit = new Observable<DocumentStore | null>(null);
   readonly selection = new Observable<ReadonlySet<string>>(new Set());
@@ -58,6 +62,7 @@ export class App implements BenchContext {
   panelHost: PanelHost | null = null;
 
   readonly #sync: CircuitSync;
+  readonly #status: StatusWatch;
   readonly #theme: ThemeController;
   #nextNotice = 1;
 
@@ -68,10 +73,16 @@ export class App implements BenchContext {
     this.logs = desktop.logs;
     this.faces = Object.assign({}, ...modules.map((module) => module.faces));
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
+    this.audio = new AudioLink(this.core, this.settings);
     this.#theme = new ThemeController(this.settings, desktop);
     this.theme = this.#theme.effective;
     this.session = new CircuitSession(desktop, this.circuit, (notice) => this.notify(notice));
     this.#sync = new CircuitSync(this.core, this.circuit);
+    this.#status = new StatusWatch(
+      this.core,
+      (device) => this.#partName(device),
+      (notice) => this.notify(notice),
+    );
     this.transport = new Transport(this.core, this.live, (notice) => this.notify(notice));
     this.commands = new CommandRegistry(this, [
       ...appCommands(this),
@@ -85,6 +96,10 @@ export class App implements BenchContext {
     return this.#sync.live;
   }
 
+  get status() {
+    return this.#status.status;
+  }
+
   get circuitError() {
     return this.#sync.error;
   }
@@ -93,7 +108,9 @@ export class App implements BenchContext {
     this.#theme.start();
     this.commands.listen(window);
     this.#connectCore();
+    this.audio.start();
     this.#sync.start();
+    this.#status.start();
     this.transport.start();
     this.session.start();
     // Opening or closing a circuit always leads to it, or to the start screen.
@@ -117,6 +134,8 @@ export class App implements BenchContext {
 
   readonly openCircuit = (path: string, create: () => CircuitDocument): Promise<boolean> =>
     this.session.openOrCreate(path, create);
+  readonly chooseFile = (request: FileRequest): Promise<string | null> =>
+    this.desktop.files.choose(request);
 
   readonly notify = (notice: Notice): void => {
     const id = this.#nextNotice++;
@@ -132,6 +151,12 @@ export class App implements BenchContext {
   /** Restarts into the downloaded version, after offering to save. */
   async installUpdate(): Promise<void> {
     if (await this.session.leave()) this.desktop.updates.install();
+  }
+
+  /** Devices of an instrument are called by its part's id, a colon and their own name. */
+  #partName(device: string): string {
+    const [part = device] = device.split(':');
+    return this.circuit.get()?.get().parts[part]?.name ?? device;
   }
 
   #connectCore(): void {

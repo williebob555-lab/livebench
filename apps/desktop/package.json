@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@livebench/campaign": "workspace:*",
+    "@livebench/audio": "workspace:*",
     "@livebench/catalog": "workspace:*",
     "@livebench/document": "workspace:*",
     "@livebench/instruments": "workspace:*",

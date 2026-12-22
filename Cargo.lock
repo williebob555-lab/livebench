@@ -78,6 +78,8 @@ name = "bench-node"
 version = "0.1.0"
 dependencies = [
  "bench-audio",
+ "bench-engine",
+ "bench-session",
  "bench-trial",
  "napi",
  "napi-build",
@@ -90,6 +92,17 @@ dependencies = [
 name = "bench-scope"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "bench-session"
+version = "0.1.0"
+dependencies = [
+ "bench-audio",
+ "bench-engine",
+ "bench-scope",
  "serde",
  "serde_json",
 ]

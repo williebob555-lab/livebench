@@ -1,0 +1,264 @@
+.audio-settings,
+.audio-settings section,
+.audio-details[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.audio-settings {
+  gap: var(--space-6);
+}
+.audio-settings .lb-section-title {
+  margin: 0;
+}
+.audio-settings section > .lb-button {
+  align-self: flex-start;
+}
+
+/*
+ * A device on the bench. It is 320 units wide at any zoom: the tokens are restated in that unit, so
+ * everything inside, the UI kit included, scales with it and stays sharp.
+ */
+.audio-device-frame {
+  container-type: inline-size;
+  width: 100%;
+  height: 100%;
+}
+.audio-face {
+  --unit: calc(100cqw / 320);
+  --text-xs: calc(11 * var(--unit));
+  --text-sm: calc(12 * var(--unit));
+  --text-md: calc(13 * var(--unit));
+  --space-1: calc(4 * var(--unit));
+  --space-2: calc(8 * var(--unit));
+  --space-3: calc(12 * var(--unit));
+  --space-4: calc(16 * var(--unit));
+  --radius-sm: calc(3 * var(--unit));
+  --radius-md: calc(4 * var(--unit));
+  --radius-lg: calc(8 * var(--unit));
+  --control-height: calc(26 * var(--unit));
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: 100%;
+  padding-bottom: var(--space-3);
+  overflow: hidden;
+  border: calc(1.5 * var(--unit)) solid var(--block-line);
+  border-radius: var(--radius-lg);
+  background: var(--block);
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+.audio-face > * {
+  flex: none;
+  margin-inline: var(--space-3);
+}
+.audio-face header {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  height: calc(34 * var(--unit));
+  padding: 0 var(--space-3);
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-raised);
+}
+.audio-face header strong {
+  font-weight: 650;
+}
+.audio-face header > span {
+  flex: 1;
+  overflow: hidden;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.audio-face svg:not(.lb-switch svg) {
+  width: calc(15 * var(--unit));
+  height: calc(15 * var(--unit));
+}
+.audio-face .audio-message {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.audio-row,
+.audio-field {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.audio-field {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.audio-field > span:first-child,
+.audio-fader label {
+  color: var(--ink-2);
+}
+
+.audio-device {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+}
+.audio-device svg {
+  flex: none;
+  width: calc(16 * var(--unit, 1px));
+  height: calc(16 * var(--unit, 1px));
+  color: var(--ink-3);
+}
+.audio-device select {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--control);
+  text-overflow: ellipsis;
+}
+
+.audio-note {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.audio-note[data-tone] {
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--caution);
+  color: var(--ink-2);
+}
+.audio-note[data-tone='danger'] {
+  border-color: var(--danger);
+}
+
+.audio-meter {
+  position: relative;
+}
+.audio-meter canvas {
+  display: block;
+  height: calc(21 * var(--unit, 1px));
+  width: 100%;
+}
+/* The meter as a screen reader finds it; the canvas shows it to everyone else. */
+.audio-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.audio-scale {
+  position: relative;
+  height: calc(14 * var(--unit, 1px));
+  margin-top: calc(3 * var(--unit, 1px));
+  color: var(--ink-3);
+  font-size: calc(10 * var(--unit, 1px));
+  font-variant-numeric: tabular-nums;
+}
+.audio-scale span {
+  position: absolute;
+  translate: -50% 0;
+}
+.audio-scale span:first-child {
+  translate: 0 0;
+}
+.audio-scale span:last-child {
+  translate: -100% 0;
+}
+
+.audio-fader {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  row-gap: var(--space-1);
+}
+.audio-fader input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: calc(18 * var(--unit, 1px));
+  margin: 0;
+  background: transparent;
+  appearance: none;
+}
+.audio-fader input::-webkit-slider-runnable-track {
+  height: calc(4 * var(--unit, 1px));
+  border-radius: calc(2 * var(--unit, 1px));
+  background: linear-gradient(to right, var(--accent) var(--fill), var(--panel-sunken) var(--fill));
+}
+.audio-fader input::-webkit-slider-thumb {
+  width: calc(8 * var(--unit, 1px));
+  height: calc(18 * var(--unit, 1px));
+  margin-top: calc(-7 * var(--unit, 1px));
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  appearance: none;
+}
+
+.audio-face .lb-number input {
+  width: calc(88 * var(--unit));
+}
+.audio-waveform canvas {
+  display: block;
+  height: calc(64 * var(--unit, 1px));
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--panel-sunken);
+}
+.audio-waveform span {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.audio-details summary {
+  cursor: pointer;
+}
+.audio-counters {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.audio-counters div {
+  display: flex;
+  justify-content: space-between;
+}
+.audio-counters dt {
+  color: var(--ink-2);
+}
+.audio-counters dd {
+  margin: 0;
+}
+
+.audio-hold strong {
+  color: var(--caution);
+}
+.audio-hold p {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.audio-status {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.audio-status:hover {
+  color: var(--ink);
+}
+.audio-live {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-right: var(--space-2);
+  color: var(--level-good);
+}

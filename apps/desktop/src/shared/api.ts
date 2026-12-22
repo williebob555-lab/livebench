@@ -13,6 +13,8 @@ export interface DesktopApi {
 
   files: {
     open(): Promise<OpenedFile | null>;
+    /** Asks for a file that a circuit uses, such as a recording, and returns only its path. */
+    choose(request: ChooseRequest): Promise<string | null>;
     openPath(path: string): Promise<OpenedFile>;
     /** `path` is relative to the LiveBench folder. `text` is written if there is no such file. */
     openOrCreate(path: string, text: string): Promise<OpenedFile>;
@@ -65,6 +67,12 @@ export interface OpenedFile {
   path: string;
   name: string;
   text: string;
+}
+
+export interface ChooseRequest {
+  title: string;
+  fileType: string;
+  extensions: string[];
 }
 
 export interface SaveRequest {

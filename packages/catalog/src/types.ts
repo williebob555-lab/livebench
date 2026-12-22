@@ -1,3 +1,5 @@
+import type { Sound } from '@livebench/protocol';
+
 /** Grid units; one unit is 2.54 mm. Integer for everything that connects. */
 export interface Point {
   x: number;
@@ -36,6 +38,8 @@ interface ParamBase {
   help: string;
   /** Shown only when the user opens the full parameter list. */
   advanced?: boolean;
+  /** Read by the session instead of the engine, for example which speaker to use. */
+  session?: boolean;
 }
 
 export interface NumberParam extends ParamBase {
@@ -65,7 +69,16 @@ export interface SwitchParam extends ParamBase {
   default: boolean;
 }
 
-export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam;
+/** The path of a file on this computer, or '' for none. */
+export interface FileParam extends ParamBase {
+  kind: 'file';
+  default: '';
+  /** What the files are, for example 'Audio files'. */
+  fileType: string;
+  extensions: string[];
+}
+
+export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam | FileParam;
 
 /** A path inside a part along which current visibly flows. One continuous SVG path. */
 export interface Conductor {
@@ -186,7 +199,12 @@ export interface PartDefinition {
    * which is net 0, inside the part. 'none' is for parts that only annotate or measure.
    */
   simulation:
-    | { kind: 'model'; model: string }
+    | {
+        kind: 'model';
+        model: string;
+        /** What a sound part is joined to. Pure. */
+        sound?(params: Record<string, ParamValue>): Sound;
+      }
     | {
         kind: 'devices';
         earthed: string[];

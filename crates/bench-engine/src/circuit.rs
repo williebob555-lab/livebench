@@ -232,6 +232,7 @@ pub struct Circuit {
     pub(crate) naux: usize,
     pub(crate) npar: usize,
     pub(crate) ncur: usize,
+    pub(crate) tangents: usize,
     pub(crate) state_count: usize,
     pub(crate) terminal_count: usize,
     pub(crate) warnings: Vec<Warning>,
@@ -331,6 +332,7 @@ impl Circuit {
                 naux: 0,
                 npar: 0,
                 ncur: 0,
+                tangents: 0,
                 state_count: 0,
                 terminal_count: 0,
                 warnings: Vec::new(),
@@ -689,11 +691,13 @@ impl Builder<'_> {
             cur: self.c.ncur,
             ctl: info.ctl,
             aux: info.aux.0,
+            tangent: self.c.tangents,
             device: self.dev.index,
         };
         self.c.nlim += K;
         self.c.npar += E::DERIVED;
         self.c.ncur += M;
+        self.c.tangents += M * (2 + 2 * K);
         for (m, (a, b)) in branches.iter().enumerate() {
             self.element(*a, *b, Flow::Device(bases.cur + m));
         }

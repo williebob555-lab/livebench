@@ -1,8 +1,9 @@
 import type { CircuitDocument, CompiledCircuit, DocumentStore } from '@livebench/document';
-import type { CoreError } from '@livebench/protocol';
+import type { CircuitStatus, CoreError } from '@livebench/protocol';
 import type { Observable, Readable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
 import type { BenchAccess } from './access.ts';
+import type { AudioLink } from './audio-link.ts';
 import type { CoreClient } from './core-client.ts';
 import type { DeviceLogs } from './device-logs.ts';
 import type { FaceComponent } from './module.ts';
@@ -13,6 +14,14 @@ export interface Notice {
   title: string;
   detail?: string;
   action?: { label: string; run(): void };
+}
+
+export interface FileRequest {
+  title: string;
+  /** What the files are, for example 'Audio files'. */
+  fileType: string;
+  /** Without the dot. */
+  extensions: string[];
 }
 
 /**
@@ -31,10 +40,14 @@ export interface BenchContext {
   /** The open circuit, or null on the start screen. Watch it: opening a file replaces it. */
   circuit: Readable<DocumentStore | null>;
   core: CoreClient;
+  /** Sound devices, their settings and live levels. */
+  audio: AudioLink;
   /** What the core has accepted and is simulating. Null while nothing is loaded. */
   live: Readable<LiveCircuit | null>;
   /** Why the newest version of the circuit cannot be simulated, or null if it can. */
   circuitError: Readable<CoreError | null>;
+  /** Parts that have failed by the moment shown, and why time stopped, if it did. */
+  status: Readable<CircuitStatus | null>;
   /** Ids of the selected parts, wires, junctions and notes. Set by the workspace. */
   selection: Observable<ReadonlySet<string>>;
   /** What the open circuit may use. Set by the campaign, read by everything that offers parts. */
@@ -57,6 +70,8 @@ export interface BenchContext {
    */
   openCircuit(path: string, create: () => CircuitDocument): Promise<boolean>;
   notify(notice: Notice): void;
+  /** Lets the user pick a file on this computer. Returns its path, or null if they cancelled. */
+  chooseFile(request: FileRequest): Promise<string | null>;
 }
 
 const Context = createContext<BenchContext | null>(null);

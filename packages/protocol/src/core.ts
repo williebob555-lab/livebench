@@ -26,6 +26,36 @@ export interface Tap {
   columns: number;
 }
 
+/** Why a part failed, ready to show. */
+export interface Failure {
+  device: string;
+  cause:
+    | 'overheated'
+    | 'over_voltage'
+    | 'reverse_voltage'
+    | 'over_current'
+    | 'over_travel'
+    | 'blown';
+  /** Simulated time at which it failed. */
+  time: number;
+  /** The measured quantity and its limit, in the unit of the rating. */
+  value: number;
+  limit: number;
+  /** Heat it was producing, in watts. */
+  power: number;
+  explanation: { what: string; why: string; remedy: string };
+}
+
+export interface CircuitStatus {
+  /** Why time stopped by itself, until something changes. */
+  problem: { time: number; error: CoreError } | null;
+  /** Parts that have failed by the moment shown, oldest first. */
+  failures: Failure[];
+  warnings: { code: 'no_ground'; nets: number[]; reference: number }[];
+  /** Sound outputs beyond the eight that can play at once. */
+  silentOutputs: string[];
+}
+
 export interface CoreInfo {
   version: string;
   target: string;
@@ -40,6 +70,11 @@ export interface CoreCommands extends AudioCommands {
    */
   'circuit.load': {
     args: { netlist: Netlist; keepState: boolean };
+    /**
+     * The names of the readings of every device, in the netlist's order: `current.0` and so on for
+     * each terminal, `power`, `temperature`, `heat`, `stress`, `damage`, `failed`, then the states
+     * of the model.
+     */
     result: { deviceReadings: string[][] };
   };
   'circuit.unload': { args: Record<string, never>; result: null };
@@ -47,6 +82,10 @@ export interface CoreCommands extends AudioCommands {
     args: { device: string; param: string; value: number | string | boolean };
     result: null;
   };
+  /** Puts in a fresh part for a broken one. */
+  'circuit.repair': { args: { device: string }; result: null };
+  /** Ask again whenever a frame's `statusRevision` changes. */
+  'circuit.status': { args: Record<string, never>; result: CircuitStatus };
   'transport.play': { args: { direction: Direction; speed: number }; result: null };
   'transport.pause': { args: Record<string, never>; result: null };
   'transport.step': { args: { direction: Direction; unit: StepUnit }; result: null };
