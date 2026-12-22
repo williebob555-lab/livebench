@@ -20,6 +20,8 @@ pub struct Failure {
     /// The measured quantity and its limit, in the unit of the rating.
     pub value: f64,
     pub limit: f64,
+    /// Heat it was producing, in watts.
+    pub power: f64,
 }
 
 #[derive(Clone)]

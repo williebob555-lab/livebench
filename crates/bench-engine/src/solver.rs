@@ -72,6 +72,7 @@ pub struct Workspace {
     /// Heat per device produced by the step being tried.
     energy: Vec<f64>,
     cur: Vec<f64>,
+    tangent: Vec<f64>,
     g: Vec<f64>,
     aux: Vec<f64>,
     cache: Vec<Cached>,
@@ -119,6 +120,7 @@ impl Workspace {
             mid: vec![],
             energy: vec![],
             cur: vec![],
+            tangent: vec![],
             g: vec![],
             aux: vec![],
             cache: vec![],
@@ -140,6 +142,7 @@ impl Workspace {
         self.lim.resize(c.nlim, 0.0);
         self.cur.resize(c.ncur, 0.0);
         self.aux.resize(c.naux, 0.0);
+        self.tangent.resize(c.tangents, 0.0);
         self.energy.resize(c.devices.len(), 0.0);
     }
 }
@@ -242,6 +245,7 @@ pub(crate) fn make_plan(
         b: &mut vec![0.0; c.n + 1],
         row_pos: &(0..=c.n as u32).collect::<Vec<_>>(),
         limited: false,
+        tangent: &mut vec![0.0; c.tangents],
     };
     for d in &c.nonlinear {
         d.eval(&mut ctx);
@@ -389,6 +393,7 @@ fn solve_stage(
             b: &mut ws.b,
             row_pos: &plan.row_pos,
             limited: false,
+            tangent: &mut ws.tangent,
         };
         for d in &c.nonlinear {
             d.eval(&mut ctx);
@@ -462,14 +467,12 @@ fn commit(ws: &mut Workspace, s: &State, a: f64, h: Option<f64>) {
     let mut ctx = CommitCtx {
         x,
         lim: &mut ws.lim,
-        par: &s.par,
-        ctl: &s.ctl,
-        aux: &s.aux,
         a,
         hist: &ws.hist,
         q: &mut ws.q1,
         iq: &mut ws.i1,
         cur: &mut ws.cur,
+        tangent: &ws.tangent,
     };
     let e = &mut ws.energy;
     e.fill(0.0);
@@ -675,7 +678,11 @@ pub(crate) fn step(
     }
 }
 
-/// Slow matters, handled once per grid interval: phases, knobs, heat, damage.
+/// Heat and damage are followed at least this finely, in seconds.
+const SLOW_INTERVAL: f64 = 20e-6;
+
+/// What happens on the time grid: phases and knobs move at every point, heat
+/// and damage every few points if the grid is fine.
 fn finish_grid(s: &mut State, c: &Circuit) {
     let dt = s.dt;
     for w in c.vsources.iter().map(|v| &v.wave).chain(c.isources.iter().map(|i| &i.wave)) {
@@ -695,6 +702,11 @@ fn finish_grid(s: &mut State, c: &Circuit) {
             s.ctl[i] = if close { to } else { next };
         }
     }
+    let every = (SLOW_INTERVAL / dt).round().max(1.0);
+    if !s.grid_index.is_multiple_of(every as u64) {
+        return;
+    }
+    let dt = dt * every;
     warm(s, c, dt);
     for d in 0..c.devices.len() {
         if c.failed[d] {
