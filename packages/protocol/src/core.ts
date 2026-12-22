@@ -1,3 +1,4 @@
+import type { AudioCommands } from './audio.ts';
 import type { Netlist } from './netlist.ts';
 
 export type Direction = 'forward' | 'backward';
@@ -25,7 +26,7 @@ export interface CoreInfo {
 }
 
 /** Everything the UI can ask of the core: argument type and result type per command. */
-export interface CoreCommands {
+export interface CoreCommands extends AudioCommands {
   'core.info': { args: Record<string, never>; result: CoreInfo };
   /**
    * Replaces the circuit. With `keepState`, devices that exist before and after keep their charge,

@@ -22,3 +22,10 @@ all = { level = "warn", priority = -1 }
 lto = "thin"
 codegen-units = 1
 
+# Audio runs in real time in debug builds too. The PulseAudio client alone is too
+# slow for that when it is not optimised.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.bench-audio]
+opt-level = 2
