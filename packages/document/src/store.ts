@@ -1,9 +1,20 @@
-import { applyPatches, enablePatches, freeze, type Patch, produceWithPatches } from 'immer';
+import {
+  applyPatches,
+  enablePatches,
+  freeze,
+  type Patch,
+  produce,
+  produceWithPatches,
+} from 'immer';
 import type { CircuitDocument } from './types.ts';
 
 enablePatches();
 
 export type Recipe = (draft: CircuitDocument) => void;
+
+/** What the document would look like after an edit, for showing it before it is made. */
+export const previewEdit = (document: CircuitDocument, recipe: Recipe): CircuitDocument =>
+  produce(document, (draft) => void recipe(draft));
 
 interface HistoryEntry {
   label: string;

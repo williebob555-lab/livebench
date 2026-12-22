@@ -1,3 +1,5 @@
+import type { Sound } from '@livebench/protocol';
+
 /** Grid units; one unit is 2.54 mm. Integer for everything that connects. */
 export interface Point {
   x: number;
@@ -36,6 +38,8 @@ interface ParamBase {
   help: string;
   /** Shown only when the user opens the full parameter list. */
   advanced?: boolean;
+  /** Read by the session instead of the engine, for example which speaker to use. */
+  session?: boolean;
 }
 
 export interface NumberParam extends ParamBase {
@@ -43,8 +47,11 @@ export interface NumberParam extends ParamBase {
   /** SI unit symbol, or '' for a plain number. */
   unit: string;
   default: number;
+  /** What the engine accepts. */
   min: number;
   max: number;
+  /** The span worth exploring, offered as a slider. Without it only a number can be entered. */
+  range?: [number, number];
   scale: 'linear' | 'log';
   /** Offer standard component values while editing. */
   series?: 'E12' | 'E24' | 'E96';
@@ -52,8 +59,9 @@ export interface NumberParam extends ParamBase {
 
 export interface ChoiceParam extends ParamBase {
   kind: 'choice';
-  default: string;
-  options: { value: string; label: string }[];
+  /** Numbers where the engine takes a number, which it does for all its own parameters. */
+  default: string | number;
+  options: { value: string | number; label: string }[];
 }
 
 export interface SwitchParam extends ParamBase {
@@ -61,13 +69,88 @@ export interface SwitchParam extends ParamBase {
   default: boolean;
 }
 
-export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam;
+/** The path of a file on this computer, or '' for none. */
+export interface FileParam extends ParamBase {
+  kind: 'file';
+  default: '';
+  /** What the files are, for example 'Audio files'. */
+  fileType: string;
+  extensions: string[];
+}
+
+export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam | FileParam;
+
+/** A path inside a part along which current visibly flows. One continuous SVG path. */
+export interface Conductor {
+  d: string;
+  /** The terminal at the start of the path. Its current is the one shown. */
+  from: string;
+  /** The terminal at the end. The colour then shows the voltage falling along the path. */
+  to?: string;
+}
+
+export interface Stroke {
+  d: string;
+  fill?: 'solid' | 'body';
+  weight?: 'normal' | 'heavy' | 'fine';
+}
 
 /** Vector symbol in grid units, drawn by the workspace. */
 export interface SymbolDefinition {
   /** Selection and collision box. */
   bounds: { x: number; y: number; width: number; height: number };
-  strokes: { d: string; fill?: 'solid' | 'body'; weight?: 'normal' | 'heavy' }[];
+  conductors?: Conductor[];
+  strokes?: Stroke[];
+  /** Short text inside the symbol. It stays upright when the part turns. */
+  marks?: { text: string; at: Point }[];
+  /** Conductors that depend on an engine reading, such as a relay's contact. */
+  states?: { reading: string; off: Conductor[]; on: Conductor[] };
+  /** Light given off, driven by an engine reading from 0 to 1. */
+  light?: { at: Point; radius: number; reading: string; color: string };
+}
+
+/** How a part is operated directly on the bench. */
+export type PartControl =
+  | { kind: 'toggle'; param: string }
+  /** On only while it is held down. */
+  | { kind: 'push'; param: string }
+  /** A handle that moves between two points as a number parameter goes from min to max. */
+  | { kind: 'slide'; param: string; from: Point; to: Point };
+
+/** A real part whose values the engine knows by this name. */
+export interface PartPreset {
+  id: string;
+  /** What sets it apart from the others, in one line. */
+  description: string;
+  /** Its values. The engine uses its own copy; this one is for showing them. */
+  params: Record<string, number>;
+}
+
+/** A connector on the front of an instrument. */
+export interface FaceSocket {
+  /** Centre of the connector, as fractions of the face's width and height. */
+  at: Point;
+  /**
+   * What is at the loose end of its cable. Without it there is no cable, only a place where a
+   * probe can be put. A clip at the same place as a probe is that probe's ground clip.
+   */
+  lead?: 'probe' | 'clip' | 'plug';
+  /** Any CSS colour. */
+  color?: string;
+}
+
+/**
+ * For parts that show a live front panel on the bench instead of a symbol. The panel itself is a
+ * component that a BenchModule registers in `faces`. Such a part is connected with its leads, not
+ * with wires, and never turns.
+ */
+export interface FaceDefinition {
+  /** Width divided by height. */
+  aspect: number;
+  /** In grid units. The user can resize the part between these. */
+  width: { default: number; min: number; max: number };
+  /** By terminal id. */
+  sockets: Record<string, FaceSocket>;
 }
 
 /** Explanations in layers, from a glance to the physics. Markdown. */
@@ -98,6 +181,17 @@ export interface PartDefinition {
   terminals: TerminalDefinition[];
   params: ParamDefinition[];
   symbol: SymbolDefinition;
+  /** For parts that look different depending on their settings, such as a switch. */
+  symbolFor?(params: Record<string, ParamValue>, preset?: string): SymbolDefinition;
+  /** Parameters written next to the part on the bench. */
+  label?: string[];
+  presets?: PartPreset[];
+  /** The real part a new one starts as. */
+  defaultPreset?: string;
+  control?: PartControl;
+  face?: FaceDefinition;
+  /** Panel that opens when the part is double-clicked. */
+  panel?: string;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.
@@ -105,7 +199,12 @@ export interface PartDefinition {
    * which is net 0, inside the part. 'none' is for parts that only annotate or measure.
    */
   simulation:
-    | { kind: 'model'; model: string }
+    | {
+        kind: 'model';
+        model: string;
+        /** What a sound part is joined to. Pure. */
+        sound?(params: Record<string, ParamValue>): Sound;
+      }
     | {
         kind: 'devices';
         earthed: string[];

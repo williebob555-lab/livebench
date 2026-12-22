@@ -2,7 +2,13 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { FILE_EXTENSION, PRODUCT_NAME, REPOSITORY_URL } from '@livebench/protocol';
 import { type BrowserWindow, dialog, ipcMain, shell } from 'electron';
-import type { ExternalLink, RecoveryCopy, SaveRequest, TitleBarColors } from '../shared/api.ts';
+import type {
+  ChooseRequest,
+  ExternalLink,
+  RecoveryCopy,
+  SaveRequest,
+  TitleBarColors,
+} from '../shared/api.ts';
 import { type CircuitFiles, withCircuitExtension } from './circuit-files.ts';
 import type { CoreHost } from './core-host.ts';
 import type { Settings } from './settings.ts';
@@ -49,6 +55,14 @@ export function registerApi(services: Services): void {
       properties: ['openFile'],
     });
     return filePaths[0] ? files.open(filePaths[0]) : null;
+  });
+  ipcMain.handle('files:choose', async (_event, request: ChooseRequest) => {
+    const { filePaths } = await dialog.showOpenDialog(window, {
+      title: request.title,
+      filters: [{ name: request.fileType, extensions: request.extensions }],
+      properties: ['openFile'],
+    });
+    return filePaths[0] ?? null;
   });
   ipcMain.handle('files:open-path', (_event, path: string) => files.open(path));
   ipcMain.handle('files:save', async (_event, request: SaveRequest) => {

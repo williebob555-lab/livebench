@@ -1,9 +1,8 @@
 //! The `audio.*` commands. Their types are in `packages/protocol/src/audio.ts`.
 
-use crate::failure;
+use crate::{failure, parse};
 use bench_audio::{AudioSystem, ClipState};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 
@@ -49,8 +48,4 @@ pub fn run(audio: &AudioSystem, command: &str, args: Value) -> Result<Value, Val
         }
     }
     Ok(Value::Null)
-}
-
-fn parse<T: DeserializeOwned>(args: Value) -> Result<T, Value> {
-    serde_json::from_value(args).map_err(|error| failure("bad-request", &error.to_string()))
 }

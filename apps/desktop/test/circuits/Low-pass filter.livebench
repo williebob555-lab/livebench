@@ -1,0 +1,196 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "low-pass",
+  "title": "Low-pass filter",
+  "parts": {
+    "scope": {
+      "id": "scope",
+      "type": "hantek-dso2d15",
+      "name": "Scope1",
+      "at": {
+        "x": 0,
+        "y": -12
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {
+        "ch2On": true,
+        "secondsPerDiv": 0.0005,
+        "ch1VoltsPerDiv": 2,
+        "ch2VoltsPerDiv": 2,
+        "triggerLevel": 0.5,
+        "generatorOn": true,
+        "generatorShape": "square",
+        "generatorFrequency": 500,
+        "generatorAmplitude": 6
+      },
+      "leads": {
+        "generator": {
+          "at": {
+            "x": 5,
+            "y": 9
+          },
+          "on": {
+            "junction": "source"
+          }
+        },
+        "generatorGround": {
+          "at": {
+            "x": 5,
+            "y": 18
+          },
+          "on": {
+            "junction": "return"
+          }
+        },
+        "ch1": {
+          "at": {
+            "x": 10,
+            "y": 9
+          },
+          "on": {
+            "wire": "in"
+          }
+        },
+        "ch1Ground": {
+          "at": {
+            "x": 12,
+            "y": 18
+          },
+          "on": {
+            "wire": "rail"
+          }
+        },
+        "ch2": {
+          "at": {
+            "x": 21,
+            "y": 9
+          },
+          "on": {
+            "wire": "out"
+          }
+        },
+        "ch2Ground": {
+          "at": {
+            "x": 19,
+            "y": 18
+          },
+          "on": {
+            "wire": "rail"
+          }
+        }
+      }
+    },
+    "r1": {
+      "id": "r1",
+      "type": "resistor",
+      "name": "R1",
+      "at": {
+        "x": 16,
+        "y": 9
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {
+        "resistance": 1000
+      }
+    },
+    "c1": {
+      "id": "c1",
+      "type": "capacitor",
+      "name": "C1",
+      "at": {
+        "x": 25,
+        "y": 13
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "capacitance": 1e-07
+      }
+    },
+    "gnd": {
+      "id": "gnd",
+      "type": "ground",
+      "name": "GND1",
+      "at": {
+        "x": 25,
+        "y": 18
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    }
+  },
+  "junctions": {
+    "source": {
+      "id": "source",
+      "at": {
+        "x": 5,
+        "y": 9
+      }
+    },
+    "return": {
+      "id": "return",
+      "at": {
+        "x": 5,
+        "y": 18
+      }
+    }
+  },
+  "wires": {
+    "in": {
+      "id": "in",
+      "from": {
+        "junction": "source"
+      },
+      "to": {
+        "part": "r1",
+        "terminal": "a"
+      },
+      "via": []
+    },
+    "out": {
+      "id": "out",
+      "from": {
+        "part": "r1",
+        "terminal": "b"
+      },
+      "to": {
+        "part": "c1",
+        "terminal": "a"
+      },
+      "via": [
+        {
+          "x": 25,
+          "y": 9
+        }
+      ]
+    },
+    "low": {
+      "id": "low",
+      "from": {
+        "part": "c1",
+        "terminal": "b"
+      },
+      "to": {
+        "part": "gnd",
+        "terminal": "gnd"
+      },
+      "via": []
+    },
+    "rail": {
+      "id": "rail",
+      "from": {
+        "junction": "return"
+      },
+      "to": {
+        "part": "gnd",
+        "terminal": "gnd"
+      },
+      "via": []
+    }
+  },
+  "notes": {}
+}

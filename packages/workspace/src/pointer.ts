@@ -1,0 +1,494 @@
+import type { Point } from '@livebench/catalog';
+import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
+import type { Editor } from './editor.ts';
+import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
+import type { BenchView } from './scene/bench-view.ts';
+import { moveSegment, targetAt, targetOnWire, type WireTarget } from './wiring/edits.ts';
+import {
+  type Box,
+  boxesOverlap,
+  nearestOnPath,
+  partBox,
+  samePoint,
+  snap,
+  wirePath,
+} from './wiring/geometry.ts';
+
+/** Pixels the pointer may move before a press becomes a drag. */
+const SLOP = 4;
+/** Pixels around a terminal or wire that still count as on it. */
+const REACH = 11;
+
+/** Something that began with a press and goes on until the release. */
+interface Drag {
+  move(at: Point, event: PointerEvent): void;
+  end(at: Point, event: PointerEvent): void;
+  cancel(): void;
+}
+
+/**
+ * Turns mouse, pen and touchpad input on the bench into editor actions.
+ *
+ * There are no tools to switch between: pressing a terminal starts a wire, pressing a part moves
+ * it, pressing the mat selects. The modes that exist (placing, wiring) end by themselves.
+ */
+export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElement): () => void {
+  const { canvas, camera } = view;
+  const controller = new AbortController();
+  const { signal } = controller;
+  let drag: Drag | null = null;
+  let pressed: { screen: Point; hit: Hit | undefined; event: PointerEvent } | null = null;
+
+  const screenOf = (event: MouseEvent): Point => {
+    const box = canvas.getBoundingClientRect();
+    return { x: event.clientX - box.left, y: event.clientY - box.top };
+  };
+  const reach = () => Math.min(0.8, Math.max(0.28, REACH / camera.scale));
+  const hitAt = (at: Point): Hit | undefined => {
+    const document = editor.document;
+    return document ? hitTest(document, editor.catalog, at, reach()) : undefined;
+  };
+
+  /** Front panels and leads lie above the canvas and know what they are. */
+  const hitOf = (event: MouseEvent, at: Point): Hit | undefined => {
+    const target = event.target instanceof Element ? event.target : null;
+    const { part, lead } = target?.closest<HTMLElement>('[data-part]')?.dataset ?? {};
+    if (part === undefined) return hitAt(at);
+    return lead === undefined
+      ? { kind: 'part', id: part }
+      : { kind: 'lead', id: part, terminal: lead };
+  };
+
+  /** What a wire would connect to here. */
+  const wireTarget = (at: Point): WireTarget | undefined => {
+    const document = editor.document;
+    const hit = hitAt(at);
+    if (!document || !hit) return undefined;
+    if (hit.kind === 'terminal') return { kind: 'end', end: hit.end, at: hit.at };
+    if (hit.kind === 'junction') return { kind: 'end', end: { junction: hit.id }, at: hit.at };
+    if (hit.kind === 'wire') return targetOnWire(document, editor.catalog, hit.id, at);
+    return targetAt(document, editor.catalog, snap(at));
+  };
+
+  const setHover = (hit: Hit | undefined, screen: Point) => {
+    const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
+    const end =
+      hit?.kind === 'terminal' ? hit.end : hit?.kind === 'junction' ? { junction: hit.id } : null;
+    view.setHover(id ?? null, end);
+    editor.hover.set(hit ? { hit, screen } : null);
+  };
+
+  const cursorFor = (hit: Hit | undefined): string => {
+    const mode = editor.mode.get().kind;
+    if (mode === 'wire' || mode === 'wire-start') return 'crosshair';
+    if (mode === 'place') return 'grabbing';
+    if (hit?.kind === 'terminal') return 'crosshair';
+    if (hit?.kind === 'control') return 'pointer';
+    if (hit?.kind === 'wire' && !editor.selection.has(hit.id)) return 'crosshair';
+    return hit ? 'move' : 'default';
+  };
+
+  const startWire = (from: WireTarget): Drag => {
+    editor.beginWire(from);
+    return {
+      move: (at) => editor.previewWire(wireTarget(at) ?? snap(at)),
+      end: (at, event) => {
+        const target = wireTarget(at);
+        // Released where it began: the user clicks from point to point instead of dragging.
+        if (target && samePoint(target.at, from.at)) return;
+        if (target) {
+          editor.finishWire(target);
+          return;
+        }
+        // Released in the open: the end stays there, and the next part can go right onto it.
+        const end = snap(at);
+        const loose = editor.finishWireLoose(end);
+        if (loose) editor.popup.set({ kind: 'add', screen: screenOf(event), at: end, loose });
+      },
+      cancel: () => editor.cancel(),
+    };
+  };
+
+  const moveSelection = (start: Point): Drag => {
+    const document = editor.document;
+    // Wires follow the parts and junctions they are attached to.
+    const ids = new Set([...editor.selection].filter((id) => !(id in (document?.wires ?? {}))));
+    let by: Point = { x: 0, y: 0 };
+    const offset = (at: Point) => snap({ x: at.x - start.x, y: at.y - start.y });
+    return {
+      move: (at, event) => {
+        const next = offset(at);
+        if (samePoint(next, by) && !event.altKey) return;
+        by = next;
+        editor.previewMove(ids, by, !event.altKey);
+      },
+      end: (at, event) => editor.commitMove(ids, offset(at), !event.altKey),
+      cancel: () => editor.clearPreview(),
+    };
+  };
+
+  const moveLead = (id: string, terminal: string, grabbed: Point): Drag => {
+    const hold = editor.holdLead(id, terminal);
+    const tip = (at: Point) => ({ x: at.x - grabbed.x, y: at.y - grabbed.y });
+    const tell = (event: PointerEvent) =>
+      editor.hover.set({ hit: { kind: 'lead', id, terminal }, screen: screenOf(event) });
+    return {
+      move: (at, event) => {
+        hold.move(tip(at), reach());
+        tell(event);
+      },
+      end: (at) => hold.end(tip(at), reach()),
+      cancel: hold.cancel,
+    };
+  };
+
+  const resizeFace = (id: string, start: Point): Drag | null => {
+    const part = editor.document?.parts[id];
+    const face = part && editor.catalog.get(part.type)?.face;
+    if (!part || !face) return null;
+    const { width } = faceSize(part, face);
+    const widthAt = (at: Point) => width + Math.max(at.x - start.x, (at.y - start.y) * face.aspect);
+    return {
+      move: (at) => editor.previewResize(id, widthAt(at)),
+      end: (at) => editor.commitResize(id, widthAt(at)),
+      cancel: () => editor.clearPreview(),
+    };
+  };
+
+  const slideWire = (id: string, start: Point): Drag => {
+    const document = editor.document;
+    const wire = document?.wires[id];
+    const path = document && wire && wirePath(document, editor.catalog, wire);
+    const segment = (path && nearestOnPath(path, start)?.segment) ?? 0;
+    const recipe =
+      (at: Point): Recipe =>
+      (draft) =>
+        moveSegment(draft, editor.catalog, id, segment, snap(at));
+    return {
+      move: (at) => void editor.preview(recipe(at)),
+      end: (at) => {
+        editor.clearPreview();
+        editor.store?.edit('Move wire', recipe(at));
+      },
+      cancel: () => editor.clearPreview(),
+    };
+  };
+
+  const slideControl = (id: string): Drag | null => {
+    const part = editor.document?.parts[id];
+    const definition = part && editor.catalog.get(part.type);
+    const control = definition?.control;
+    if (!part || !definition || control?.kind !== 'slide') return null;
+    // The simulation follows while the handle moves, and undo takes it back in one step.
+    const gesture = editor.store?.gesture(`Turn ${part.name}`);
+    const turn = (at: Point) => {
+      const value = slideValue(part, definition, at);
+      if (value !== undefined) {
+        gesture?.update((draft) => setParam(draft, id, control.param, value));
+      }
+    };
+    return { move: turn, end: () => gesture?.commit(), cancel: () => gesture?.cancel() };
+  };
+
+  const pushButton = (id: string): Drag | null => {
+    const part = editor.document?.parts[id];
+    const control = part && editor.catalog.get(part.type)?.control;
+    if (!part || control?.kind !== 'push') return null;
+    const gesture: Gesture | undefined = editor.store?.gesture(`Press ${part.name}`);
+    gesture?.update((draft) => setParam(draft, id, control.param, true));
+    const release = () => gesture?.cancel();
+    return { move: () => {}, end: release, cancel: release };
+  };
+
+  const selectBox = (start: Point, add: boolean): Drag => {
+    const before = add ? editor.selection : new Set<string>();
+    const boxTo = (at: Point): Box => ({
+      x: Math.min(start.x, at.x),
+      y: Math.min(start.y, at.y),
+      width: Math.abs(at.x - start.x),
+      height: Math.abs(at.y - start.y),
+    });
+    return {
+      move: (at) => {
+        const box = boxTo(at);
+        editor.select([...before, ...itemsIn(box)]);
+        view.setOverlay({ box });
+      },
+      end: () => view.setOverlay({}),
+      cancel: () => {
+        editor.select(before);
+        view.setOverlay({});
+      },
+    };
+  };
+
+  const itemsIn = (box: Box): string[] => {
+    const document = editor.document;
+    if (!document) return [];
+    const inside = (point: Point) => boxesOverlap(box, { ...point, width: 0, height: 0 });
+    return [
+      ...Object.values(document.parts).flatMap((part) => {
+        const definition = editor.catalog.get(part.type);
+        return definition && boxesOverlap(partBox(part, definition), box) ? [part.id] : [];
+      }),
+      ...Object.values(document.wires).flatMap((wire) =>
+        wirePath(document, editor.catalog, wire)?.every(inside) ? [wire.id] : [],
+      ),
+      ...Object.values(document.junctions).flatMap(({ id, at }) => (inside(at) ? [id] : [])),
+      ...Object.values(document.notes).flatMap((note) =>
+        boxesOverlap(noteBox(note), box) ? [note.id] : [],
+      ),
+    ];
+  };
+
+  const pan = (): Drag => {
+    let last = pressed?.screen ?? { x: 0, y: 0 };
+    surface.style.cursor = 'grabbing';
+    view.stopFlight();
+    return {
+      move: (_, event) => {
+        const screen = screenOf(event);
+        camera.panBy(screen.x - last.x, screen.y - last.y);
+        last = screen;
+        view.cameraChanged();
+      },
+      end: () => {},
+      cancel: () => {},
+    };
+  };
+
+  /** Decides what a press turns into once the pointer moves. */
+  const beginDrag = (event: PointerEvent): Drag | null => {
+    if (!pressed) return null;
+    const { hit } = pressed;
+    const start = camera.toBench(pressed.screen);
+    if (event.buttons !== 1) return pan();
+    if (editor.mode.get().kind !== 'select') return null;
+    if (!hit) return selectBox(start, pressed.event.shiftKey);
+    if (hit.kind === 'terminal') return null;
+    if (pressed.event.target instanceof Element && pressed.event.target.closest('[data-resize]')) {
+      return resizeFace(hit.id, start);
+    }
+    if (hit.kind === 'lead') {
+      const tip = editor.leadTip(hit.id, hit.terminal);
+      if (!tip) return null;
+      return moveLead(hit.id, hit.terminal, { x: start.x - tip.x, y: start.y - tip.y });
+    }
+    if (hit.kind === 'control') {
+      const sliding = slideControl(hit.id);
+      if (sliding) return sliding;
+    }
+    if (hit.kind === 'wire' && !editor.selection.has(hit.id)) {
+      // As in a patch bay: pulling on a wire takes a branch out of it. A selected wire slides.
+      const document = editor.document;
+      const from = document && targetOnWire(document, editor.catalog, hit.id, start);
+      return from ? startWire(from) : null;
+    }
+    if (!editor.selection.has(hit.id)) editor.select([hit.id]);
+    return hit.kind === 'wire' && editor.selection.size === 1
+      ? slideWire(hit.id, start)
+      : moveSelection(start);
+  };
+
+  const click = (hit: Hit | undefined, at: Point, event: PointerEvent) => {
+    const mode = editor.mode.get();
+    if (mode.kind === 'wire') {
+      const target = wireTarget(at);
+      if (target && samePoint(target.at, mode.from.at)) editor.cancel();
+      else if (target) editor.finishWire(target);
+      else {
+        editor.addCorner(snap(at));
+        editor.previewWire(snap(at));
+      }
+      return;
+    }
+    if (mode.kind === 'wire-start') {
+      const from = wireTarget(at);
+      if (from) editor.beginWire(from);
+      else editor.context.notify(startHint);
+      return;
+    }
+    const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
+    if (id === undefined) {
+      if (!event.shiftKey) editor.select([]);
+      return;
+    }
+    if (event.shiftKey) {
+      editor.toggleSelected(id);
+      return;
+    }
+    editor.select([id]);
+    const part = editor.document?.parts[id];
+    const control = part && editor.catalog.get(part.type)?.control;
+    if (hit?.kind === 'control' && part && control?.kind === 'toggle') {
+      editor.setPartParam(id, control.param, !part.params[control.param]);
+    }
+  };
+
+  const openMenu = (hit: Hit | undefined, screen: Point, at: Point) => {
+    if (editor.mode.get().kind !== 'select') {
+      editor.cancel();
+      return;
+    }
+    const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
+    if (id === undefined) editor.select([]);
+    else if (!editor.selection.has(id)) editor.select([id]);
+    editor.popup.set({ kind: 'menu', screen, at });
+  };
+
+  /** Controls on a front panel do their own thing. */
+  const isForControl = (event: Event) =>
+    event.defaultPrevented ||
+    (event.target instanceof Element &&
+      event.target.closest('button, input, select, textarea, a, [role="slider"]') !== null);
+
+  const down = (event: PointerEvent) => {
+    if (isForControl(event)) return;
+    canvas.focus({ preventScroll: true });
+    if (editor.popup.get()) editor.popup.set(null);
+    if (drag) return;
+    surface.setPointerCapture(event.pointerId);
+    const screen = screenOf(event);
+    const at = camera.toBench(screen);
+    const hit = hitOf(event, at);
+    pressed = { screen, hit, event };
+    if (event.button !== 0 || editor.mode.get().kind !== 'select') return;
+    if (hit?.kind === 'terminal') {
+      drag = startWire({ kind: 'end', end: hit.end, at: hit.at });
+    } else if (hit?.kind === 'control') {
+      drag = pushButton(hit.id);
+    }
+  };
+
+  const move = (event: PointerEvent) => {
+    const screen = screenOf(event);
+    const at = camera.toBench(screen);
+    editor.pointer = at;
+    if (pressed && !drag) {
+      const far = Math.hypot(screen.x - pressed.screen.x, screen.y - pressed.screen.y) > SLOP;
+      if (far) drag = beginDrag(event);
+    }
+    if (drag) {
+      drag.move(at, event);
+      editor.hover.set(null);
+      return;
+    }
+    const mode = editor.mode.get();
+    if (mode.kind === 'place') editor.previewPlacing(at);
+    if (mode.kind === 'wire') editor.previewWire(wireTarget(at) ?? snap(at));
+    const hit = mode.kind === 'place' ? undefined : hitOf(event, at);
+    setHover(hit, screen);
+    surface.style.cursor = cursorFor(hit);
+  };
+
+  const up = (event: PointerEvent) => {
+    const at = camera.toBench(screenOf(event));
+    const press = pressed;
+    pressed = null;
+    if (drag) {
+      const finished = drag;
+      drag = null;
+      finished.end(at, event);
+      surface.style.cursor = cursorFor(hitAt(at));
+      return;
+    }
+    if (event.button === 2) {
+      openMenu(press?.hit, screenOf(event), at);
+      return;
+    }
+    if (event.button !== 0) return;
+    // A part dragged here from the parts panel is released without having been pressed here.
+    if (editor.mode.get().kind === 'place') editor.place(at, event.shiftKey);
+    else if (press) click(press.hit, at, event);
+  };
+
+  const abandon = () => {
+    drag?.cancel();
+    drag = null;
+    pressed = null;
+  };
+
+  const doubleClick = (event: MouseEvent) => {
+    const screen = screenOf(event);
+    const at = camera.toBench(screen);
+    const mode = editor.mode.get();
+    if (mode.kind === 'wire') {
+      editor.finishWireLoose(snap(at));
+      return;
+    }
+    if (mode.kind !== 'select') return;
+    if (isForControl(event)) return;
+    const hit = hitOf(event, at);
+    if (hit?.kind === 'lead') {
+      editor.parkLead(hit.id, hit.terminal);
+    } else if (!hit) {
+      editor.popup.set({ kind: 'add', screen, at });
+    } else if (hit.kind === 'note') {
+      const note = editor.document?.notes[hit.id];
+      if (note) editor.popup.set({ kind: 'note', screen, at: note.at, note: note.id });
+    } else if (hit.kind === 'part') {
+      const part = editor.document?.parts[hit.id];
+      const definition = part && editor.catalog.get(part.type);
+      editor.select([hit.id]);
+      if (definition?.panel) editor.context.showPanel(definition.panel);
+      else if (definition?.params.length && !definition.face) {
+        editor.popup.set({ kind: 'value', screen, part: hit.id });
+      }
+    }
+  };
+
+  const wheel = (event: WheelEvent) => {
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    view.stopFlight();
+    // Touchpads report small steps in both directions; pinching arrives as Ctrl and wheel.
+    const isTouchpad = event.deltaMode === 0 && (event.deltaX !== 0 || Math.abs(event.deltaY) < 40);
+    if (isTouchpad && !event.ctrlKey) {
+      camera.panBy(-event.deltaX, -event.deltaY);
+    } else {
+      const speed = event.ctrlKey && isTouchpad ? 0.012 : 0.0016;
+      const lines = event.deltaMode === 1 ? 33 : 1;
+      camera.zoomBy(Math.exp(-event.deltaY * lines * speed), screenOf(event));
+    }
+    view.cameraChanged();
+    editor.hover.set(null);
+  };
+
+  surface.addEventListener('pointerdown', down, { signal });
+  surface.addEventListener('pointermove', move, { signal });
+  surface.addEventListener('pointerup', up, { signal });
+  surface.addEventListener('pointercancel', abandon, { signal });
+  surface.addEventListener('dblclick', doubleClick, { signal });
+  surface.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
+  surface.addEventListener('wheel', wheel, { signal, passive: false });
+  surface.addEventListener(
+    'pointerleave',
+    () => {
+      if (drag) return;
+      setHover(undefined, { x: 0, y: 0 });
+      editor.pointer = null;
+      if (editor.mode.get().kind === 'place') editor.clearPreview();
+    },
+    { signal },
+  );
+  // Escape has to stop a drag too, before the command system sees it.
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key !== 'Escape' || !drag) return;
+      abandon();
+      event.stopPropagation();
+    },
+    { signal, capture: true },
+  );
+  return () => {
+    abandon();
+    controller.abort();
+  };
+}
+
+const startHint = {
+  tone: 'info',
+  title: 'Start on a terminal or a wire',
+  detail: 'Click one of the small rings at the end of a part, or a point on a wire.',
+} as const;

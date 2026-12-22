@@ -49,6 +49,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isPoint = (value: unknown): boolean =>
   isRecord(value) && Number.isInteger(value.x) && Number.isInteger(value.y);
 
+/** Lead tips and instrument sizes are not bound to the grid. */
+const isFreePoint = (value: unknown): boolean =>
+  isRecord(value) && Number.isFinite(value.x) && Number.isFinite(value.y);
+
 const isParam = (value: unknown): boolean =>
   typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
 
@@ -75,6 +79,7 @@ function validate(file: Record<string, unknown>): void {
       [0, 90, 180, 270].includes(part.rotation as number) &&
       typeof part.mirrored === 'boolean' &&
       (part.preset === undefined || typeof part.preset === 'string') &&
+      (part.width === undefined || Number.isFinite(part.width)) &&
       isRecord(part.params) &&
       Object.values(part.params).every(isParam);
     if (!valid) damaged(`the part ${String(part.name ?? part.id)} is unreadable`);
@@ -90,10 +95,31 @@ function validate(file: Record<string, unknown>): void {
     ('junction' in end
       ? junctions.has(end.junction)
       : parts.has(end.part) && typeof end.terminal === 'string');
+  const wires = new Set<unknown>();
   for (const wire of collection('wires')) {
+    wires.add(wire.id);
     if (!connects(wire.from) || !connects(wire.to)) damaged('a wire leads to a missing part');
     if (!Array.isArray(wire.via) || !wire.via.every(isPoint)) damaged('a wire has no path');
-    if (wire.color !== undefined && typeof wire.color !== 'string') damaged('a wire is unreadable');
+    if (
+      (wire.color !== undefined && typeof wire.color !== 'string') ||
+      (wire.shaped !== undefined && typeof wire.shaped !== 'boolean')
+    ) {
+      damaged('a wire is unreadable');
+    }
+  }
+  for (const part of collection('parts')) {
+    const { leads = {} } = part;
+    const valid =
+      isRecord(leads) &&
+      Object.values(leads).every(
+        (lead) =>
+          isRecord(lead) &&
+          isFreePoint(lead.at) &&
+          (lead.on === undefined ||
+            connects(lead.on) ||
+            (isRecord(lead.on) && wires.has(lead.on.wire))),
+      );
+    if (!valid) damaged(`the leads of ${String(part.name)} are unreadable`);
   }
   for (const note of collection('notes')) {
     if (!isPoint(note.at) || typeof note.text !== 'string') damaged('a note is unreadable');

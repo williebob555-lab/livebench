@@ -1,63 +1,46 @@
 import { Tooltip } from '@livebench/ui';
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { centredAt } from './face.tsx';
 
 interface KnobProps {
+  /** Centre and diameter, in the units of the face. */
+  at: readonly [x: number, y: number, diameter: number];
   label: string;
   description: string;
   /** The present value in words, for the tooltip and screen readers. */
   value: string;
-  /** Where the value is in its range, 0 to 1. The arc shows it. */
-  position: number;
-  /** Draws the arc from the middle, for values that can be negative. */
-  centred?: boolean;
   /** Clockwise is positive. `fine` is set while Shift is held. */
   onTurn(steps: number, fine: boolean): void;
   /** What pressing the knob does, as on the real one. */
   push?: { label: string; run(): void };
-  size?: 'small' | 'medium' | 'large';
-  /** Shows the colour of the signal that the knob belongs to. */
-  tint?: 'channel-1' | 'channel-2' | 'channel-3' | undefined;
 }
 
 const PIXELS_PER_STEP = 7;
 
-/** The arc runs from lower left over the top to lower right, as on LivePatch's knobs. */
-const START = 0.75 * Math.PI;
-const SWEEP = 1.5 * Math.PI;
-const RADIUS = 17;
+/** Like the clicks of a real encoder. */
+const DEGREES_PER_STEP = 15;
+const FLUTES = 24;
 
-const pointAt = (position: number, radius: number) => {
-  const angle = START + SWEEP * position;
-  return `${(20 + radius * Math.cos(angle)).toFixed(2)} ${(20 + radius * Math.sin(angle)).toFixed(2)}`;
-};
-
-function arc(from: number, to: number): string {
-  const [low, high] = from < to ? [from, to] : [to, from];
-  const large = (high - low) * SWEEP > Math.PI ? 1 : 0;
-  return `M${pointAt(low, RADIUS)}A${RADIUS} ${RADIUS} 0 ${large} 1 ${pointAt(high, RADIUS)}`;
-}
+/** The outline of a cap with shallow grooves for the fingers. */
+const CAP = Array.from({ length: FLUTES * 4 }, (_, i) => {
+  const angle = (i / (FLUTES * 4)) * 2 * Math.PI;
+  const radius = i % 4 < 2 ? 46 : 43.5;
+  return `${(radius * Math.cos(angle)).toFixed(1)} ${(radius * Math.sin(angle)).toFixed(1)}`;
+}).join('L');
 
 /**
  * A knob with detents. Drag up or right to turn it clockwise, or use the mouse wheel or
  * the arrow keys.
  */
-export function Knob({
-  label,
-  description,
-  value,
-  position,
-  centred = false,
-  onTurn,
-  push,
-  size = 'medium',
-  tint,
-}: KnobProps) {
-  const reached = Math.min(1, Math.max(0, position));
+export function Knob({ at: [x, y, diameter], label, description, value, onTurn, push }: KnobProps) {
+  const [angle, setAngle] = useState(0);
   const element = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; travelled: number; rest: number } | null>(null);
 
   const turn = (steps: number, fine: boolean) => {
-    if (steps !== 0) onTurn(steps, fine);
+    if (steps === 0) return;
+    setAngle((previous) => previous + steps * DEGREES_PER_STEP);
+    onTurn(steps, fine);
   };
   const latestTurn = useRef(turn);
   latestTurn.current = turn;
@@ -67,6 +50,7 @@ export function Knob({
     let rest = 0;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      event.stopPropagation();
       // Shift turns a vertical wheel into a horizontal one on some systems.
       const delta = event.deltaY || event.deltaX;
       rest += event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? delta / 60 : delta / 2;
@@ -75,8 +59,14 @@ export function Knob({
       latestTurn.current(-steps, event.shiftKey);
     };
     const target = element.current;
+    // The bench listens closer to the knob than React does, and would drag the instrument along.
+    const claim = (event: Event) => event.preventDefault();
     target?.addEventListener('wheel', onWheel, { passive: false });
-    return () => target?.removeEventListener('wheel', onWheel);
+    target?.addEventListener('pointerdown', claim);
+    return () => {
+      target?.removeEventListener('wheel', onWheel);
+      target?.removeEventListener('pointerdown', claim);
+    };
   }, []);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -123,9 +113,8 @@ export function Knob({
     >
       <div
         ref={element}
-        className="lb-knob"
-        data-size={size}
-        data-tint={tint}
+        className="lb-face-knob"
+        style={centredAt(x, y, diameter)}
         role="spinbutton"
         tabIndex={0}
         aria-label={label}
@@ -138,10 +127,14 @@ export function Knob({
         }}
         onKeyDown={onKeyDown}
       >
-        <svg viewBox="0 0 40 40" aria-hidden="true">
-          <path className="track" d={arc(0, 1)} />
-          <path className="value" d={arc(centred ? 0.5 : 0, reached)} />
-          <path className="pointer" d={`M${pointAt(reached, 6)}L${pointAt(reached, RADIUS - 2)}`} />
+        <svg viewBox="-50 -50 100 100" aria-hidden="true">
+          <g transform={`rotate(${angle})`}>
+            <path className="skirt" d={`M${CAP}Z`} />
+          </g>
+          {/* Light falls from above, however the cap is turned. */}
+          <circle className="rim" r="36" />
+          <circle className="top" r="33" />
+          <path className="notch" d="M0 -31V-19" transform={`rotate(${angle})`} />
         </svg>
       </div>
     </Tooltip>
