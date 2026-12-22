@@ -1,5 +1,6 @@
 use bench_trial::Trial;
 use serde_json::{Value, json};
+use std::f64::consts::FRAC_1_SQRT_2;
 
 fn run(trial: Value) -> Value {
     let trial: Trial = serde_json::from_value(trial).expect("a valid trial");
@@ -39,7 +40,7 @@ fn a_filter_is_measured_at_two_frequencies() {
         ]},
         "runs": [at(1000.0), at(10_000.0)],
     }));
-    for (run, expected) in [(0, 0.7071), (1, 0.0995)] {
+    for (run, expected) in [(0, FRAC_1_SQRT_2), (1, 0.0995)] {
         assert!((number(&report, run, "gain") - expected).abs() < 0.005, "{report}");
         assert!((number(&report, run, "small") - expected).abs() < 0.005, "{report}");
     }
