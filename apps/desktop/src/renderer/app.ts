@@ -1,11 +1,15 @@
-import type { DocumentStore } from '@livebench/document';
+import type { CircuitDocument, DocumentStore } from '@livebench/document';
 import {
+  type BenchAccess,
   type BenchContext,
   type BenchModule,
   type CommandContribution,
   CoreClient,
+  type DeviceLogs,
+  fullAccess,
   type Notice,
   type PanelContribution,
+  type ScreenContribution,
   SettingsStore,
 } from '@livebench/module';
 import { Observable } from '@livebench/ui';
@@ -37,6 +41,10 @@ export class App implements BenchContext {
   readonly theme: ThemeController['effective'];
   readonly circuit = new Observable<DocumentStore | null>(null);
   readonly selection = new Observable<ReadonlySet<string>>(new Set());
+  readonly access = new Observable<BenchAccess>(fullAccess);
+  readonly logs: DeviceLogs;
+  /** The screen that covers the bench, if any. */
+  readonly screen = new Observable<ScreenContribution | null>(null);
   readonly commands: CommandRegistry;
   readonly session: CircuitSession;
   readonly transport: Transport;
@@ -56,6 +64,7 @@ export class App implements BenchContext {
     this.desktop = desktop;
     this.modules = modules;
     this.panels = modules.flatMap((module) => module.panels ?? []);
+    this.logs = desktop.logs;
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
     this.#theme = new ThemeController(this.settings, desktop);
     this.theme = this.#theme.effective;
@@ -85,6 +94,8 @@ export class App implements BenchContext {
     this.#sync.start();
     this.transport.start();
     this.session.start();
+    // Opening or closing a circuit always leads to it, or to the start screen.
+    this.circuit.subscribe(() => this.showScreen(null));
     this.desktop.updates.state().then((state) => this.update.set(state));
     this.desktop.updates.onState((state) => this.update.set(state));
     for (const module of this.modules) {
@@ -96,6 +107,14 @@ export class App implements BenchContext {
   readonly runCommand = (id: string): void => this.commands.run(id);
 
   readonly showPanel = (id: string): void => this.panelHost?.show(id);
+
+  readonly showScreen = (id: string | null): void => {
+    const screens = this.modules.flatMap((module) => module.screens ?? []);
+    this.screen.set(screens.find((screen) => screen.id === id) ?? null);
+  };
+
+  readonly openCircuit = (path: string, create: () => CircuitDocument): Promise<boolean> =>
+    this.session.openOrCreate(path, create);
 
   readonly notify = (notice: Notice): void => {
     const id = this.#nextNotice++;

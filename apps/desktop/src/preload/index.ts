@@ -19,6 +19,7 @@ const api: DesktopApi = {
   files: {
     open: () => ipcRenderer.invoke('files:open'),
     openPath: (path) => ipcRenderer.invoke('files:open-path', path),
+    openOrCreate: (path, text) => ipcRenderer.invoke('files:open-or-create', path, text),
     save: (request) => ipcRenderer.invoke('files:save', request),
     recent: () => ipcRenderer.invoke('files:recent'),
     forgetRecent: (path) => ipcRenderer.invoke('files:forget-recent', path),
@@ -38,6 +39,12 @@ const api: DesktopApi = {
     check: () => ipcRenderer.send('updates:check'),
     download: () => ipcRenderer.send('updates:download'),
     install: () => ipcRenderer.send('updates:install'),
+  },
+
+  logs: {
+    read: (kind) => ipcRenderer.invoke('logs:read', kind),
+    write: (kind, text) => ipcRenderer.invoke('logs:write', kind, text),
+    onChange: (listener) => listen('logs:change', listener),
   },
 
   core: {

@@ -12,9 +12,15 @@ interface NativeCore {
   frame(): ArrayBuffer | null;
 }
 
+interface NativeLibrary {
+  Core: new () => NativeCore;
+  /** Tests a circuit on a worker thread. Takes and returns JSON like `request`. */
+  runTrial(args: string): Promise<{ ok: boolean; json: string }>;
+}
+
 const libraryPath = process.argv[2];
 if (!libraryPath) throw new Error('The core process needs the path of the native library');
-const library: { Core: new () => NativeCore } = createRequire(import.meta.url)(libraryPath);
+const library: NativeLibrary = createRequire(import.meta.url)(libraryPath);
 const core = new library.Core();
 
 let current: Electron.MessagePortMain | null = null;
@@ -25,18 +31,25 @@ process.parentPort.on('message', (event) => {
   // The window has reloaded, so its old port leads nowhere.
   current?.close();
   current = port;
-  port.on('message', ({ data }) => {
-    port.postMessage(answer(data as ToCore));
+  port.on('message', async ({ data }) => {
+    port.postMessage(await answer(data as ToCore));
   });
   port.start();
 });
 
-function answer(message: ToCore): FromCore {
+function answer(message: ToCore): FromCore | Promise<FromCore> {
   if (message.kind === 'frame') {
     return { kind: 'frame', data: core.frame() };
   }
-  const { ok, json } = core.request(message.command, JSON.stringify(message.args));
+  const args = JSON.stringify(message.args);
+  if (message.command === 'trial.run') {
+    return library.runTrial(args).then((reply) => toMessage(message.id, reply));
+  }
+  return toMessage(message.id, core.request(message.command, args));
+}
+
+function toMessage(id: number, { ok, json }: { ok: boolean; json: string }): FromCore {
   return ok
-    ? { kind: 'result', id: message.id, value: JSON.parse(json) }
-    : { kind: 'error', id: message.id, error: JSON.parse(json) as CoreError };
+    ? { kind: 'result', id, value: JSON.parse(json) }
+    : { kind: 'error', id, error: JSON.parse(json) as CoreError };
 }

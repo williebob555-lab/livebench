@@ -2,7 +2,9 @@ import type { CircuitDocument, CompiledCircuit, DocumentStore } from '@livebench
 import type { CoreError } from '@livebench/protocol';
 import type { Observable, Readable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
+import type { BenchAccess } from './access.ts';
 import type { CoreClient } from './core-client.ts';
+import type { DeviceLogs } from './device-logs.ts';
 import type { SettingsStore } from './settings.ts';
 
 export interface Notice {
@@ -34,12 +36,23 @@ export interface BenchContext {
   circuitError: Readable<CoreError | null>;
   /** Ids of the selected parts, wires, junctions and notes. Set by the workspace. */
   selection: Observable<ReadonlySet<string>>;
+  /** What the open circuit may use. Set by the campaign, read by everything that offers parts. */
+  access: Observable<BenchAccess>;
   settings: SettingsStore;
+  /** Small files that modules share between devices through the LiveBench folder. */
+  logs: DeviceLogs;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;
   runCommand(id: string): void;
   /** Opens a panel, or brings it to the front. */
   showPanel(id: string): void;
+  /** Covers the bench with a module's screen, or goes back to the bench with null. */
+  showScreen(id: string | null): void;
+  /**
+   * Opens a circuit file below the LiveBench folder, with forward slashes in its path, and creates
+   * it first if there is none. Resolves to false if the user cancelled or it was not possible.
+   */
+  openCircuit(path: string, create: () => CircuitDocument): Promise<boolean>;
   notify(notice: Notice): void;
 }
 

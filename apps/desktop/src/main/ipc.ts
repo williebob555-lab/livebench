@@ -1,10 +1,11 @@
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { FILE_EXTENSION, PRODUCT_NAME, REPOSITORY_URL } from '@livebench/protocol';
 import { type BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type { ExternalLink, RecoveryCopy, SaveRequest, TitleBarColors } from '../shared/api.ts';
-import { type CircuitFiles, withCircuitExtension } from './circuit-files.ts';
+import { type CircuitFiles, isCircuitPath, withCircuitExtension } from './circuit-files.ts';
 import type { CoreHost } from './core-host.ts';
+import type { DeviceLogFiles } from './device-logs.ts';
 import type { Settings } from './settings.ts';
 import type { Updates } from './updates.ts';
 import { applyTheme, isThemeChoice } from './window.ts';
@@ -15,6 +16,9 @@ interface Services {
   files: CircuitFiles;
   updates: Updates;
   core: CoreHost;
+  logs: DeviceLogFiles;
+  /** The LiveBench folder, which the user can sync between devices. */
+  benchFolder(): string;
   /** The file that the app was started with, once. */
   takeOpenRequest(): string | null;
 }
@@ -28,7 +32,7 @@ const FILTERS = [{ name: `${PRODUCT_NAME} circuit`, extensions: [FILE_EXTENSION]
 
 /** The main process side of src/shared/api.ts. */
 export function registerApi(services: Services): void {
-  const { window, settings, files, updates, core } = services;
+  const { window, settings, files, updates, core, logs } = services;
   const contents = window.webContents;
 
   ipcMain.on('app:initial-settings', (event) => {
@@ -51,6 +55,20 @@ export function registerApi(services: Services): void {
     return filePaths[0] ? files.open(filePaths[0]) : null;
   });
   ipcMain.handle('files:open-path', (_event, path: string) => files.open(path));
+  ipcMain.handle('files:open-or-create', async (_event, relative: string, text: string) => {
+    const root = services.benchFolder();
+    const path = resolve(root, relative);
+    if (!path.startsWith(root + sep) || !isCircuitPath(path)) {
+      throw new Error('This is not a circuit in the LiveBench folder.');
+    }
+    try {
+      return await files.open(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      await files.save(path, text);
+      return files.open(path);
+    }
+  });
   ipcMain.handle('files:save', async (_event, request: SaveRequest) => {
     let path = request.path;
     if (!path) {
@@ -85,6 +103,9 @@ export function registerApi(services: Services): void {
     mayClose = true;
     updates.install();
   });
+
+  ipcMain.handle('logs:read', (_event, kind: string) => logs.read(kind));
+  ipcMain.handle('logs:write', (_event, kind: string, text: string) => logs.write(kind, text));
 
   ipcMain.on('core:connect', () => core.connect(contents));
 

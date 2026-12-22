@@ -2,6 +2,7 @@
 //! holds no logic of its own. The messages are described in `packages/protocol`.
 
 mod audio;
+mod trial;
 
 use bench_audio::{AudioSettings, AudioSystem, Hardware};
 use napi::bindgen_prelude::ArrayBuffer;
