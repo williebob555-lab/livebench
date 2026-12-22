@@ -7,7 +7,7 @@ import { bonusKey } from '../model/progress.ts';
 import type { Challenge, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { formatMoney } from './money.tsx';
-import { formatMeasured, Prose, partName } from './text.tsx';
+import { formatMeasured, keepUnits, Prose, partName } from './text.tsx';
 
 /** Beside the bench: what to build, whether it works, and help on the way. */
 export function ChallengePanel() {
@@ -116,7 +116,7 @@ function GoalRow({ text, bonus, results, met }: GoalRowProps) {
     <li data-met={met ?? undefined} data-bonus={bonus ? true : undefined}>
       <Icon aria-label={met === null ? 'Not tested' : met ? 'Met' : 'Not met'} />
       <div>
-        <span>{text}</span>
+        <span>{keepUnits(text)}</span>
         {bonus && <em> {bonus}</em>}
         {results.map(([result, unit]) =>
           result ? (
@@ -215,7 +215,7 @@ function Hints({ hints }: { hints: string[] }) {
   return (
     <section className="hints">
       {hints.slice(0, shown).map((hint) => (
-        <p key={hint}>{hint}</p>
+        <p key={hint}>{keepUnits(hint)}</p>
       ))}
       {shown < hints.length && (
         <Button variant="quiet" onClick={() => setShown(shown + 1)}>

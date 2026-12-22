@@ -29,6 +29,7 @@ export const tone: Skill[] = [
           type: 'signal-source',
           role: 'Recording',
           at: { x: 0, y: 0 },
+          rotation: 90,
           params: { frequency: 1000, amplitude: 1, output_resistance: 50 },
         },
         {
@@ -39,7 +40,7 @@ export const tone: Skill[] = [
           rotation: 90,
           params: { resistance: 1e6 },
         },
-        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 6 } },
+        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 4 } },
       ],
       wired: [
         ['player.ref', 'ground.gnd'],

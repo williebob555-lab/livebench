@@ -24,8 +24,9 @@ export const power: Skill[] = [
         {
           id: 'mains',
           type: 'signal-source',
-          role: 'Transformer, 10 V at 50 Hz',
+          role: 'Transformer',
           at: { x: 0, y: 0 },
+          rotation: 90,
           params: { frequency: 50, amplitude: 10, output_resistance: 1 },
         },
         {
@@ -36,7 +37,7 @@ export const power: Skill[] = [
           rotation: 90,
           params: { resistance: 1000, power_rating: 1 },
         },
-        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 20, y: 8 } },
+        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 20, y: 4 } },
       ],
       wired: [
         ['load.b', 'ground.gnd'],

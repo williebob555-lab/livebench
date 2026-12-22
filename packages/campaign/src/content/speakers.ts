@@ -27,8 +27,9 @@ export const speakers: Skill[] = [
         {
           id: 'amplifier',
           type: 'signal-source',
-          role: 'Amplifier output',
+          role: 'Amplifier',
           at: { x: 0, y: 0 },
+          rotation: 90,
           params: { frequency: 1000, amplitude: 4, output_resistance: 0.1 },
         },
         {
@@ -48,7 +49,7 @@ export const speakers: Skill[] = [
             power_rating: 20,
           },
         },
-        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 6 } },
+        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 4 } },
       ],
       wired: [
         ['amplifier.ref', 'ground.gnd'],

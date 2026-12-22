@@ -26,8 +26,9 @@ export const distortion: Skill[] = [
         {
           id: 'guitar',
           type: 'signal-source',
-          role: 'Guitar with a booster',
+          role: 'Boosted guitar',
           at: { x: 0, y: 0 },
+          rotation: 90,
           params: { frequency: 440, amplitude: 3, output_resistance: 1000 },
         },
         {
@@ -38,7 +39,7 @@ export const distortion: Skill[] = [
           rotation: 90,
           params: { resistance: 1e6 },
         },
-        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 6 } },
+        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 4 } },
       ],
       wired: [
         ['guitar.ref', 'ground.gnd'],

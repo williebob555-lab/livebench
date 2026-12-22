@@ -5,7 +5,7 @@ import { bonusKey, skillState } from '../model/progress.ts';
 import type { Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { formatMoney } from './money.tsx';
-import { Prose, partName } from './text.tsx';
+import { keepUnits, Prose, partName } from './text.tsx';
 
 /** Everything about the selected skill, and the way into its challenge. */
 export function SkillDetails() {
@@ -32,7 +32,7 @@ export function SkillDetails() {
               {challenge.goals.map((goal) => (
                 <li key={goal.id}>
                   {state === 'passed' ? <Check aria-hidden data-done /> : <Circle aria-hidden />}
-                  <span>{goal.text}</span>
+                  <span>{keepUnits(goal.text)}</span>
                 </li>
               ))}
               {challenge.bonuses.map((bonus) => (
@@ -42,7 +42,7 @@ export function SkillDetails() {
                     data-done={progress.bonuses.has(bonusKey(skill.id, bonus.id)) || undefined}
                   />
                   <span>
-                    {bonus.text} <em>bonus, {formatMoney(bonus.reward)}</em>
+                    {keepUnits(bonus.text)} <em>bonus, {formatMoney(bonus.reward)}</em>
                   </span>
                 </li>
               ))}

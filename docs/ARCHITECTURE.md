@@ -54,6 +54,7 @@ crates/
   bench-audio/      audio devices, streams, resampling, clock drift.
   bench-scope/      triggering, measurements, FFT on full-resolution samples.
   bench-session/    runs the engine against the clock; time control; taps; joins engine and audio.
+  bench-trial/      tests a circuit apart from the live bench and measures it.
   bench-node/       N-API binding. Translation only, no logic.
 packages/
   protocol/         message and frame types shared by UI and core. No behaviour.
@@ -63,6 +64,7 @@ packages/
   module/           the contribution API through which features join the shell.
   workspace/        bench surface: camera, placing, wiring, selection, animation.
   instruments/      oscilloscope, power supply, generator, meter panels.
+  campaign/         skill tree, challenges, shop, progress.
   audio/            audio routing UI, device choice, level meters, audio parts' panels.
 apps/desktop/       main, preload, renderer shell, packaging.
 ```
@@ -70,8 +72,9 @@ apps/desktop/       main, preload, renderer shell, packaging.
 Dependencies point one way only:
 
 ```
-apps/desktop ─► workspace, instruments, audio ─► module ─► ui, document ─► catalog ─► protocol
+apps/desktop ─► workspace, instruments, audio, campaign ─► module ─► ui, document ─► catalog ─► protocol
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
+bench-node ─► bench-trial ─► bench-engine
 ```
 
 `workspace`, `instruments` and `audio` never import each other. They meet
@@ -209,6 +212,8 @@ Each feature package exports one `BenchModule`:
 interface BenchModule {
   id: string;
   panels?: PanelContribution[]; // dockable panels
+  screens?: ScreenContribution[]; // full-window pages, opened with context.showScreen
+  home?: HomeContribution[]; // sections of the start screen
   commands?: CommandContribution[]; // menus, shortcuts and the command palette
   settings?: SettingsContribution[]; // a section on the settings page
   status?: StatusContribution[]; // items in the status bar
@@ -219,6 +224,25 @@ The shell composes the modules in `apps/desktop/src/renderer/modules.ts`. That
 file is the only place that knows all of them. Every action is a command with a
 title and a plain-language description, so menus, shortcuts and search always
 agree and everything can be found by name.
+
+### Campaign
+
+`packages/campaign` holds the skill tree, its challenges and the shop. A circuit belongs to the
+campaign if its document has `campaign`. All others are free of rules.
+
+- **Locking** goes through `BenchContext.access`, which the campaign sets for the open circuit.
+  Whatever offers parts asks `access.part(type)`, and instruments ask `access.limits(type)`. Parts
+  already in a circuit keep working. Without a campaign circuit, everything is available.
+- **Checking** never looks at how a circuit is built, only at what it does. `trial.run` simulates it
+  in `bench-trial`, on another thread and with simulations of its own, and measures at the parts
+  that the challenge put on the bench. Given parts are tested with the challenge's values, so their
+  knobs are free to explore.
+- **Every challenge carries a solution** that `pnpm test:engine` runs through the real engine, so a
+  change to a model or a goal cannot make one impossible.
+- **Progress is a log per device** (`BenchContext.logs`), read together and never written by another
+  device. Syncing the folder therefore cannot produce conflicting versions. Money is calculated
+  from the logs, and buying or passing the same thing on two devices counts once.
+- Choices about the game, such as what a destroyed part costs, are in `content/rules.ts`.
 
 ## 9. Design language
 
@@ -241,6 +265,7 @@ agree and everything can be found by name.
 ## 10. Quality gates
 
 `pnpm check` runs formatting, lint, types and unit tests. `cargo test` and
-`cargo clippy -D warnings` cover Rust. `pnpm test:app` starts the real app.
+`cargo clippy -D warnings` cover Rust. `pnpm test:app` starts the real app, and
+`pnpm test:engine` solves every challenge in the real engine.
 CI runs all of them on Windows and Linux, and checks the rpm in a Fedora
 container. Releases are built only from tags.

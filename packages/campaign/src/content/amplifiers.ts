@@ -25,8 +25,9 @@ export const amplifiers: Skill[] = [
         {
           id: 'supply',
           type: 'voltage-source',
-          role: '12 V supply',
+          role: 'Supply',
           at: { x: 24, y: 0 },
+          rotation: 90,
           params: { voltage: 12 },
         },
         {
@@ -34,21 +35,23 @@ export const amplifiers: Skill[] = [
           type: 'voltage-source',
           role: 'Control signal',
           at: { x: 0, y: 4 },
+          rotation: 90,
           params: { voltage: 3.3 },
         },
         {
           id: 'lamp',
           type: 'lamp',
           role: 'Lamp',
-          at: { x: 14, y: -6 },
+          at: { x: 14, y: -4 },
+          rotation: 90,
           params: { voltage: 12, power: 1.2 },
         },
-        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 14, y: 10 } },
+        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 14, y: 8 } },
       ],
       wired: [
         ['supply.minus', 'ground.gnd'],
         ['control.minus', 'ground.gnd'],
-        ['supply.plus', 'lamp.b'],
+        ['supply.plus', 'lamp.a'],
       ],
       tests: [
         {
@@ -125,7 +128,7 @@ export const amplifiers: Skill[] = [
             ['control.plus', 'r.a'],
             ['r.b', 'q.base'],
             ['q.emitter', 'ground.gnd'],
-            ['q.collector', 'lamp.a'],
+            ['q.collector', 'lamp.b'],
           ],
         },
         bonuses: {
@@ -138,9 +141,9 @@ export const amplifiers: Skill[] = [
             ['control.plus', 'r.a'],
             ['r.b', 'q1.base'],
             ['q1.emitter', 'q2.base'],
-            ['q1.collector', 'lamp.a'],
+            ['q1.collector', 'lamp.b'],
             ['q2.emitter', 'ground.gnd'],
-            ['q2.collector', 'lamp.a'],
+            ['q2.collector', 'lamp.b'],
           ],
         },
       },

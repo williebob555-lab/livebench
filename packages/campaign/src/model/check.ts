@@ -7,6 +7,7 @@ import {
   compileNetlist,
   createDocument,
   type Endpoint,
+  endpointPosition,
   removeItems,
   sameEndpoint,
   terminalKey,
@@ -47,7 +48,7 @@ function placeGiven(draft: CircuitDocument, given: GivenPart, catalog: Catalog):
     ...(given.params === undefined ? {} : { params: given.params }),
   });
   delete draft.parts[part.id];
-  draft.parts[given.id] = { ...part, id: given.id };
+  draft.parts[given.id] = { ...part, id: given.id, ...(given.role && { name: given.role }) };
 }
 
 /** The bench as it looks when a challenge is opened for the first time. */
@@ -55,7 +56,13 @@ export function startingCircuit(skill: Skill, challenge: Challenge, catalog: Cat
   const document = createDocument(skill.title);
   document.campaign = { skill: skill.id };
   restoreGiven(document, challenge, catalog);
-  for (const [from, to] of challenge.wired) addWire(document, endpoint(from), endpoint(to));
+  for (const [from, to] of challenge.wired) {
+    const a = endpointPosition(document, catalog, endpoint(from));
+    const b = endpointPosition(document, catalog, endpoint(to));
+    // One corner is enough, because given parts stand on a common rail.
+    const corner = a && b && a.x !== b.x && a.y !== b.y ? [{ x: a.x, y: b.y }] : [];
+    addWire(document, endpoint(from), endpoint(to), corner);
+  }
   return document;
 }
 

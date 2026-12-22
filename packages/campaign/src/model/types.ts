@@ -60,7 +60,7 @@ export interface GivenPart {
   /** Also the part's id in the circuit, so the checks find it again. */
   id: string;
   type: string;
-  /** What it stands for in this challenge, for example 'Music player'. */
+  /** What it stands for in this challenge, for example 'Music player'. Also its name. */
   role: string;
   at: Point;
   rotation?: 0 | 90 | 180 | 270;
