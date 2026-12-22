@@ -5,6 +5,7 @@ import { formatQuantity } from '@livebench/ui';
 import { averagesRequest } from '../shared/averages.ts';
 
 export interface SupplySettings {
+  power: boolean;
   voltage: number;
   currentLimit: number;
   ocp: boolean;
@@ -41,15 +42,10 @@ export function supplyRequest(partId: string, live: LiveCircuit | null): ScopeRe
 export function readSupply(settings: SupplySettings, screen: ScopeScreen | null): SupplyReading {
   const [volts, amps, limiting, tripped] = screen?.measurements ?? [];
   // `max`, so that a trip shows at once rather than after half the averaging time.
-  const hasTripped = settings.on && (tripped?.max ?? 0) > 0.5;
+  const on = settings.power && settings.on;
+  const hasTripped = on && (tripped?.max ?? 0) > 0.5;
   return {
-    state: !settings.on
-      ? 'off'
-      : hasTripped
-        ? 'tripped'
-        : (limiting?.mean ?? 0) > 0.5
-          ? 'cc'
-          : 'cv',
+    state: !on ? 'off' : hasTripped ? 'tripped' : (limiting?.mean ?? 0) > 0.5 ? 'cc' : 'cv',
     volts: volts?.mean ?? 0,
     amps: amps?.mean ?? 0,
   };
@@ -73,6 +69,8 @@ export function displayText(settings: SupplySettings, reading: SupplyReading): s
 }
 
 export function explain(settings: SupplySettings, { state, volts, amps }: SupplyReading): string {
+  if (!settings.power)
+    return 'The supply is switched off. The rocker switch at the bottom turns it on.';
   const limit = formatQuantity(settings.currentLimit, 'A');
   switch (state) {
     case 'off':

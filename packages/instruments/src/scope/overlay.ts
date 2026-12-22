@@ -28,37 +28,61 @@ interface Surface {
   palette: CanvasPalette;
 }
 
+/** Size of a pixel of the real display, which text and lines are measured in. */
+const pixel = ({ width }: Pick<Surface, 'width'>) => width / 770;
+
+/** Lines through whole divisions from the centre, with a scale of fifths on the axes and edges. */
 export function drawGraticule({ context, width, height, palette }: Surface): void {
   context.clearRect(0, 0, width, height);
   const column = width / COLUMNS_ACROSS;
   const row = height / ROWS;
-  const snap = (value: number) => Math.round(value) + 0.5;
-  context.lineWidth = 1;
-  context.strokeStyle = css(palette['line-strong'], 0.32);
+  const [middleX, middleY] = [width / 2, height / 2];
+  const thin = Math.max(1, pixel({ width }));
+  const across = (step: number) => {
+    const count = Math.floor(middleX / step);
+    return Array.from({ length: 2 * count + 1 }, (_, i) => middleX + (i - count) * step);
+  };
+  const down = (step: number) =>
+    Array.from({ length: Math.round(height / step) + 1 }, (_, i) => i * step);
+
+  context.lineWidth = thin;
+  context.strokeStyle = css(palette['bench-grid'], 0.75);
   context.beginPath();
-  for (let i = 1; i < COLUMNS_ACROSS; i += 1) {
-    context.moveTo(snap(i * column), 0);
-    context.lineTo(snap(i * column), height);
+  for (const x of across(column)) {
+    context.moveTo(x, 0);
+    context.lineTo(x, height);
   }
-  for (let i = 1; i < ROWS; i += 1) {
-    context.moveTo(0, snap(i * row));
-    context.lineTo(width, snap(i * row));
+  for (const y of down(row)) {
+    context.moveTo(0, y);
+    context.lineTo(width, y);
   }
+  context.rect(0, 0, width, height);
   context.stroke();
-  // The middle lines are divided into fifths, for reading by eye.
-  context.strokeStyle = css(palette['line-strong'], 0.75);
+
+  const tick = 4 * pixel({ width });
+  context.strokeStyle = css(palette['bench-grid']);
   context.beginPath();
-  context.moveTo(snap(width / 2), 0);
-  context.lineTo(snap(width / 2), height);
-  context.moveTo(0, snap(height / 2));
-  context.lineTo(width, snap(height / 2));
-  for (let i = 1; i < COLUMNS_ACROSS * 5; i += 1) {
-    context.moveTo(snap((i * column) / 5), height / 2 - 2);
-    context.lineTo(snap((i * column) / 5), height / 2 + 3);
+  for (const x of across(column / 5)) {
+    context.moveTo(x, middleY - tick);
+    context.lineTo(x, middleY + tick);
+    for (const [y, end] of [
+      [0, tick],
+      [height, height - tick],
+    ] as const) {
+      context.moveTo(x, y);
+      context.lineTo(x, end);
+    }
   }
-  for (let i = 1; i < ROWS * 5; i += 1) {
-    context.moveTo(width / 2 - 2, snap((i * row) / 5));
-    context.lineTo(width / 2 + 3, snap((i * row) / 5));
+  for (const y of down(row / 5)) {
+    context.moveTo(middleX - tick, y);
+    context.lineTo(middleX + tick, y);
+    for (const [x, end] of [
+      [0, tick],
+      [width, width - tick],
+    ] as const) {
+      context.moveTo(x, y);
+      context.lineTo(end, y);
+    }
   }
   context.stroke();
 }
@@ -96,12 +120,13 @@ function drawBeam(
     const value = ((columns[last] as number) + (columns[last - 1] as number)) / 2;
     const x = ((last + 1) / columns.length) * width;
     const y = height / 2 - (value / voltsPerDiv + position) * (height / ROWS);
-    const glow = context.createRadialGradient(x, y, 0, x, y, 11);
+    const reach = 11 * pixel({ width });
+    const glow = context.createRadialGradient(x, y, 0, x, y, reach);
     glow.addColorStop(0, css(palette.ink));
     glow.addColorStop(0.25, css(palette[token], 0.9));
     glow.addColorStop(1, css(palette[token], 0));
     context.fillStyle = glow;
-    context.fillRect(x - 11, y - 11, 22, 22);
+    context.fillRect(x - reach, y - reach, 2 * reach, 2 * reach);
   });
 }
 
@@ -134,7 +159,7 @@ function drawMeasurement(
       context.lineTo(x, height);
     }
     // A dimension line, as on a drawing.
-    const y = height - 26;
+    const y = height - 30 * pixel({ width });
     context.moveTo(from, y);
     context.lineTo(to, y);
     context.stroke();
@@ -160,24 +185,25 @@ function drawSpectrum(
   { magnitude, resolution, distortion }: ScopeSpectrum,
 ) {
   const color = palette['channel-3'];
+  const px = pixel({ width });
   const toX = (hertz: number) => (hertz / p.fftSpan) * width;
   const toY = (volts: number) => ((TOP_DBV - toDbv(volts)) / DB_PER_DIV) * (height / ROWS);
 
   // Several bins can share a pixel; the strongest is the one that matters.
   context.beginPath();
-  let pixel = -1;
+  let last = -1;
   let strongest = 0;
   magnitude.forEach((value, bin) => {
     const x = Math.round(toX(bin * resolution));
-    if (x !== pixel) {
-      if (pixel >= 0) context.lineTo(pixel, toY(strongest));
-      pixel = x;
+    if (x !== last) {
+      if (last >= 0) context.lineTo(last, toY(strongest));
+      last = x;
       strongest = 0;
     }
     strongest = Math.max(strongest, value);
   });
   context.strokeStyle = css(color);
-  context.lineWidth = 1.5;
+  context.lineWidth = Math.max(1, 1.5 * px);
   context.lineJoin = 'round';
   context.stroke();
   context.lineTo(width, height);
@@ -185,12 +211,12 @@ function drawSpectrum(
   context.fillStyle = css(color, 0.12);
   context.fill();
 
-  context.font = `11px ${getComputedStyle(context.canvas).fontFamily}`;
+  context.font = `${12 * px}px ${getComputedStyle(context.canvas).fontFamily}`;
   context.fillStyle = css(palette['ink-2']);
   context.textAlign = 'right';
   for (let row = 1; row < ROWS; row += 1) {
     const level = `${TOP_DBV - row * DB_PER_DIV} dBV`.replace('-', '\u2212');
-    context.fillText(level, width - 6, (row * height) / ROWS - 4);
+    context.fillText(level, width - 6 * px, (row * height) / ROWS - 4 * px);
   }
   context.textAlign = 'center';
   // Round numbers are easier to read than whole divisions, which mean time here.
@@ -199,8 +225,8 @@ function drawSpectrum(
   context.strokeStyle = css(palette['ink-2']);
   for (let hertz = step; hertz < p.fftSpan * 0.93; hertz += step) {
     context.moveTo(toX(hertz), height);
-    context.lineTo(toX(hertz), height - 5);
-    context.fillText(formatQuantity(hertz, 'Hz'), toX(hertz), height - 9);
+    context.lineTo(toX(hertz), height - 5 * px);
+    context.fillText(formatQuantity(hertz, 'Hz'), toX(hertz), height - 28 * px);
   }
   context.stroke();
   if (!distortion) return;
@@ -209,7 +235,11 @@ function drawSpectrum(
   [distortion.level, ...distortion.harmonics.slice(0, 8)].forEach((level, index) => {
     const x = toX(distortion.fundamental * (index + 1));
     // Harmonics lost in the noise are not worth pointing out.
-    if (x > width - 12 || toDbv(level) < toDbv(distortion.level) - 100) return;
-    context.fillText(index === 0 ? 'f' : `${index + 1}f`, x, Math.max(12, toY(level) - 7));
+    if (x > width - 12 * px || toDbv(level) < toDbv(distortion.level) - 100) return;
+    context.fillText(
+      index === 0 ? 'f' : `${index + 1}f`,
+      x,
+      Math.max(12 * px, toY(level) - 7 * px),
+    );
   });
 }

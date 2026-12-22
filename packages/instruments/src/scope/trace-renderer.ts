@@ -113,7 +113,7 @@ export class TraceRenderer {
     gl.clearColor(0, 0, 0, 0);
   }
 
-  /** Fills the canvas. Traces are drawn in order. `ratio` is device pixels per CSS pixel. */
+  /** Fills the canvas. Traces are drawn in order. `ratio` is device pixels per pixel of the real display. */
   draw(traces: Trace[], ratio: number): void {
     const gl = this.#gl;
     const { width, height } = gl.canvas;
@@ -121,7 +121,7 @@ export class TraceRenderer {
     gl.clear(gl.COLOR_BUFFER_BIT);
     const uniform = this.#uniforms;
     gl.uniform2f(uniform.size, width, height);
-    gl.uniform1f(uniform.radius, 0.8 * ratio);
+    gl.uniform1f(uniform.radius, Math.max(0.8, 0.9 * ratio));
     gl.uniform1f(uniform.reach, 5 * ratio);
     for (const { columns, scale, zero, color, brightness } of traces) {
       const count = columns.length / 2;
