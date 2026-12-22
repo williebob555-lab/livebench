@@ -52,6 +52,7 @@ disagree, fix one of them in the same change.
 crates/
   bench-engine/     circuit solver, device models, history. No I/O, audio or UI.
   bench-audio/      audio devices, streams, resampling, clock drift.
+  bench-scope/      triggering, measurements, FFT on full-resolution samples.
   bench-session/    runs the engine against the clock; time control; taps; joins engine and audio.
   bench-node/       N-API binding. Translation only, no logic.
 packages/
@@ -70,7 +71,7 @@ Dependencies point one way only:
 
 ```
 apps/desktop ─► workspace, instruments, audio ─► module ─► ui, document ─► catalog ─► protocol
-bench-node ─► bench-session ─► bench-engine, bench-audio
+bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 ```
 
 `workspace`, `instruments` and `audio` never import each other. They meet
@@ -99,6 +100,7 @@ interface Part {
   at: Point;
   rotation: 0 | 90 | 180 | 270;
   mirrored: boolean;
+  preset?: string;             // a real part, for example '2N3904'
   params: Record<string, number | string | boolean>; // SI base units
 }
 interface Wire {
@@ -149,9 +151,10 @@ system relies on these properties:
 
 1. Pure library: no threads, clocks, files, audio or globals. It advances only
    when called. `Send`, so the session can own it on its thread.
-2. Built from a serde-deserialisable `Circuit`: components with an id, a tagged
-   part such as `{"type":"resistor","ohms":1000}`, and net numbers in pin order.
-   Net `0` is ground. Catalog parameter ids are the engine's field names.
+2. Built from a serde-deserialisable netlist: devices with an id, a model name,
+   net numbers in the model's terminal order, SI parameters, and an optional
+   preset such as `2N3904`. Parameters override the preset. Net `0` is ground.
+   Catalog parameter ids are the engine's parameter ids.
 3. Errors are data, naming the devices or nets involved, never panics or strings
    alone. The UI must be able to point at the cause.
 4. Advances by a requested duration and by a single accepted solver step.
