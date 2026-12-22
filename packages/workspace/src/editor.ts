@@ -252,7 +252,11 @@ export class Editor {
   }
 
   addAt(definition: PartDefinition, at: Point, preset?: string): void {
-    this.#addAt(definition, originFor(definition, at), preset);
+    const document = this.document;
+    if (!document) return;
+    // Next to the wished place if another part is in the way there.
+    const place = freeSpot(document, this.catalog, definition, originFor(definition, at));
+    this.#addAt(definition, place, preset);
   }
 
   #addAt(definition: PartDefinition, at: Point, preset?: string): void {

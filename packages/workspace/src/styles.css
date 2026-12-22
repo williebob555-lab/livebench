@@ -106,6 +106,10 @@
 .ws-cable[data-kind='probe'] .ws-cable-edge {
   stroke-width: 0.42;
 }
+.ws-cable .ws-cable-shine {
+  stroke: rgb(255 255 255 / 0.22);
+  stroke-width: 0.05;
+}
 .ws-tip {
   cursor: grab;
   pointer-events: auto;
@@ -137,7 +141,7 @@
   stroke-width: 0.16;
 }
 .ws-boot {
-  stroke: #14171b;
+  stroke: #6a727c;
   stroke-width: 0.06;
 }
 

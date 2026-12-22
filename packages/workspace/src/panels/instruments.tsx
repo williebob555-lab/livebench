@@ -100,13 +100,16 @@ const Face = memo(
   ),
 );
 
-/** Leaves the socket downwards, hangs through, and enters the handle in its own direction. */
+/** Leaves the socket downwards, swings out to the side, and enters the handle from behind. */
 function cablePath({ from, tip, tail, kind }: PlacedLead): string {
   const end = along(tip, tail, HANDLE[kind]);
   const reach = Math.hypot(end.x - from.x, end.y - from.y);
-  const slack = Math.min(9, 0.6 + reach * 0.45);
+  const slack = Math.min(7, 0.5 + reach * 0.4);
+  // A cable that has to go up needs room to turn around.
+  const aside = end.y < from.y + slack ? Math.sign(end.x - from.x || 1) * slack * 0.7 : 0;
+  const out = { x: from.x + aside, y: from.y + slack };
   const into = along(end, tail, slack * 0.8);
-  return `M${from.x} ${from.y}C${from.x} ${from.y + slack} ${into.x} ${into.y + slack * 0.35} ${end.x} ${end.y}`;
+  return `M${from.x} ${from.y}C${out.x} ${out.y} ${into.x} ${into.y} ${end.x} ${end.y}`;
 }
 
 function Cable({ lead }: { lead: PlacedLead }) {
@@ -118,6 +121,7 @@ function Cable({ lead }: { lead: PlacedLead }) {
     <g className="ws-cable" data-kind={lead.kind}>
       <path d={d} className="ws-cable-edge" />
       <path d={d} stroke={color} />
+      <path d={d} className="ws-cable-shine" />
     </g>
   );
 }
