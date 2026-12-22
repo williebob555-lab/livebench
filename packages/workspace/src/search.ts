@@ -21,7 +21,9 @@ export function searchParts(catalog: Catalog, query: string): Found[] {
     for (const { id, description } of presets ?? []) {
       const presetScore = match(words, id, [name], description);
       if (presetScore > 0 && match(words, name, keywords, '') === 0) {
-        results.push({ found: { definition, preset: id, description }, score: presetScore });
+        // Below a part that matches as well, since that one offers all its real parts.
+        const found = { definition, preset: id, description };
+        results.push({ found, score: presetScore / 2 });
       }
     }
   }

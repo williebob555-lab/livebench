@@ -1,5 +1,5 @@
 import type { BenchContext, CommandContribution, MenuName } from '@livebench/module';
-import { formatShortcut, isTyping, matchesShortcut } from './shortcuts.ts';
+import { editsText, formatShortcut, isTyping, matchesShortcut } from './shortcuts.ts';
 
 /** Every action in the app. Menus, shortcuts, buttons and search all come from here. */
 export class CommandRegistry {
@@ -63,7 +63,8 @@ export class CommandRegistry {
       const command = this.all().find((candidate) =>
         shortcutsOf(candidate).some(
           (shortcut) =>
-            matchesShortcut(shortcut, event) && (hasModifier(shortcut) || !isTyping(event.target)),
+            matchesShortcut(shortcut, event) &&
+            (!isTyping(event.target) || (hasModifier(shortcut) && !editsText(shortcut))),
         ),
       );
       if (!command) return;
