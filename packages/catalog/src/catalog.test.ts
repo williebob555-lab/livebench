@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { catalog, commonStates, engineModel } from './index.ts';
+import { catalog, commonStates, defaultParams, engineModel } from './index.ts';
 
 describe.each(catalog.all())('$type', (definition) => {
   test('has unique terminals on whole grid points', () => {
@@ -59,6 +59,19 @@ describe.each(catalog.all())('$type', (definition) => {
       const at = definition.terminals.find((terminal) => terminal.id === from)?.at;
       const [x, y] = (/^M(\S+) (-?[\d.]+)/.exec(d) ?? []).slice(1).map(Number);
       expect({ x, y }).toEqual(at);
+    }
+  });
+
+  test('connects its devices to its own terminals', () => {
+    const { simulation, terminals } = definition;
+    if (simulation.kind !== 'devices') return;
+    const known = terminals.map((terminal) => terminal.id);
+    const devices = simulation.devices(defaultParams(definition));
+    expect(new Set(devices.map((device) => device.id)).size).toBe(devices.length);
+    const used = devices.flatMap((device) => device.terminals);
+    expect(known).toEqual(expect.arrayContaining([...used, ...simulation.earthed]));
+    for (const value of devices.flatMap((device) => Object.values(device.params))) {
+      expect(value).not.toBeNaN();
     }
   });
 });

@@ -7,6 +7,7 @@ import {
   compileNetlist,
   createDocument,
   DocumentStore,
+  deviceId,
   endpointPosition,
   parseDocument,
   partToBench,
@@ -159,6 +160,35 @@ describe('operations', () => {
       { x: 5, y: 2 },
       { x: 5, y: 4 },
     ]);
+  });
+});
+
+describe('instruments', () => {
+  test('become several devices with ids of their own', () => {
+    const scope = place('hantek-dso2d15');
+    const r = place('resistor');
+    connect(scope, 'ch2', r, 'a');
+    const { netlist, terminalNets, problems } = compileNetlist(store.get(), catalog);
+    const devices = netlist.devices.filter((device) => device.id !== r);
+    expect(devices.map((device) => device.id)).toEqual(
+      ['ch1', 'ch2', 'generator'].map((id) => deviceId(scope, id)),
+    );
+    expect(devices[1]?.nets).toEqual([terminalNets.get(terminalKey(r, 'a')), 0]);
+    // The resistor's other end is open; unused sockets are not worth a warning.
+    expect(problems.filter((problem) => problem.kind === 'unconnected')).toHaveLength(1);
+  });
+
+  test('ground clips are earth, so they ground the circuit once connected', () => {
+    const scope = place('hantek-dso2d15');
+    const supply = place('korad-u202');
+    connect(supply, 'plus', scope, 'ch1');
+    const kinds = () => compileNetlist(store.get(), catalog).problems.map(({ kind }) => kind);
+    expect(kinds()).toContain('no-ground');
+    connect(supply, 'minus', scope, 'ch1Ground');
+    expect(kinds()).toEqual([]);
+    expect(
+      compileNetlist(store.get(), catalog).terminalNets.get(terminalKey(supply, 'minus')),
+    ).toBe(0);
   });
 });
 

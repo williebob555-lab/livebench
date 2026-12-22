@@ -68,7 +68,7 @@ function restore(app: App, api: DockviewApi): boolean {
 function arrange(app: App, api: DockviewApi): void {
   for (const placement of ['centre', 'left', 'right', 'below'] as const) {
     for (const panel of app.panels.filter((panel) => panel.placement === placement)) {
-      addPanel(app, api, panel);
+      addPanel(app, api, panel, { inactive: true });
     }
   }
   const centre = app.panels.find((panel) => panel.placement === 'centre');
@@ -85,7 +85,12 @@ function showPanel(app: App, api: DockviewApi, id: string): void {
   if (panel) addPanel(app, api, panel);
 }
 
-function addPanel(app: App, api: DockviewApi, panel: PanelContribution): void {
+function addPanel(
+  app: App,
+  api: DockviewApi,
+  panel: PanelContribution,
+  options: { inactive?: boolean } = {},
+): void {
   const base = { id: panel.id, component: panel.id, title: panel.title };
   const placement = panel.placement === 'closed' ? 'below' : panel.placement;
 
@@ -96,7 +101,7 @@ function addPanel(app: App, api: DockviewApi, panel: PanelContribution): void {
   if (neighbour) {
     api.addPanel({
       ...base,
-      inactive: true,
+      inactive: options.inactive ?? false,
       position: { referencePanel: neighbour.id, direction: 'within' },
     });
     return;

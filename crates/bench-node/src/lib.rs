@@ -1,6 +1,9 @@
 //! N-API binding for the core process. It translates between JSON messages and the simulation, and
 //! holds no logic of its own. The messages are described in `packages/protocol`.
 
+mod audio;
+
+use bench_audio::{AudioSettings, AudioSystem, Hardware};
 use napi::bindgen_prelude::ArrayBuffer;
 use napi_derive::napi;
 use serde_json::{Value, json};
@@ -12,15 +15,20 @@ pub struct Reply {
     pub json: String,
 }
 
+/// The rate at which the simulation exchanges samples with audio devices and files.
+const SAMPLE_RATE: u32 = 48_000;
+
 #[napi]
-#[derive(Default)]
-pub struct Core {}
+pub struct Core {
+    audio: AudioSystem,
+}
 
 #[napi]
 impl Core {
     #[napi(constructor)]
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new() -> napi::Result<Self> {
+        let audio = AudioSystem::start(SAMPLE_RATE, AudioSettings::default(), Hardware::new)?;
+        Ok(Self { audio })
     }
 
     #[napi]
@@ -40,13 +48,14 @@ impl Core {
         None
     }
 
-    fn run(&mut self, command: &str, _args: Value) -> Result<Value, Value> {
+    fn run(&mut self, command: &str, args: Value) -> Result<Value, Value> {
         match command {
             "core.info" => Ok(json!({
                 "version": env!("CARGO_PKG_VERSION"),
                 "target": format!("{}, {}", std::env::consts::OS, std::env::consts::ARCH),
             })),
             "circuit.unload" => Ok(Value::Null),
+            _ if command.starts_with("audio.") => audio::run(&self.audio, command, args),
             _ => Err(failure("unknown-command", &format!("The core has no command '{command}'"))),
         }
     }

@@ -2,7 +2,7 @@ node_modules/
 target/
 dist/
 out/
-release/
+release*/
 *.tsbuildinfo
 *.node
 test-results/

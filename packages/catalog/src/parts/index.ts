@@ -4,6 +4,7 @@ import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from '.
 import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
 import { diode, led, schottky, zener } from './diodes.ts';
 import { ground } from './ground.ts';
+import { multimeter, oscilloscope, powerSupply } from './instruments.ts';
 import { lm386, negativeRegulator, regulator, timer555 } from './integrated.ts';
 import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
 import { dynamicMicrophone, electretMicrophone, guitarPickup } from './pickups.ts';
@@ -51,4 +52,7 @@ export const catalog = new Catalog([
   lm386,
   triode,
   pentode,
+  powerSupply,
+  oscilloscope,
+  multimeter,
 ]);

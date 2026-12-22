@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>LiveBench circuit file</title>
+  <path d="M60 12 H156 L212 68 V228 A16 16 0 0 1 196 244 H60 A16 16 0 0 1 44 228 V28 A16 16 0 0 1 60 12 Z" fill="#23272f" stroke="#454d5b" stroke-width="6"/>
+  <path d="M156 12 V52 A16 16 0 0 0 172 68 H212 Z" fill="#454d5b"/>
+  <g transform="translate(46 82) scale(.64)" fill="none" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M126 188 V70 H160 C182 70 192 82 192 98 S182 126 160 126 H126 M160 126 C186 126 200 138 200 157 S186 188 160 188 H118" stroke="#5fb2ff"/>
+    <path d="M58 70 V188 H126" stroke="#ff6f61"/>
+  </g>
+</svg>

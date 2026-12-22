@@ -28,6 +28,7 @@ fileAssociations:
 
 linux:
   target: rpm
+  syncDesktopName: true
   icon: build/icons
   category: Education;Science;Electronics;Engineering
   synopsis: Learn electronics on a virtual test bench
@@ -44,9 +45,24 @@ linux:
       StartupNotify: "true"
 rpm:
   packageName: livebench
+  # Fedora's names. What Electron needs, plus alsa-lib for the simulation core.
+  depends:
+    - gtk3
+    - libnotify
+    - nss
+    - libXScrnSaver
+    - libXtst
+    - xdg-utils
+    - at-spi2-core
+    - libuuid
+    - alsa-lib
   fpm:
+    # Without this the package claims files that every other Electron app claims too, and dnf
+    # refuses to install both.
+    - --rpm-rpmbuild-define=_build_id_links none
     - --rpm-summary=Learn electronics on a virtual test bench
     - build/icon.svg=/usr/share/icons/hicolor/scalable/apps/livebench.svg
+    - build/linux/circuit-file.svg=/usr/share/icons/hicolor/scalable/mimetypes/application-x-livebench+json.svg
     - build/linux/io.github.williebob555_lab.livebench.metainfo.xml=/usr/share/metainfo/io.github.williebob555_lab.livebench.metainfo.xml
 
 win:

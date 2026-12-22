@@ -1,3 +1,5 @@
+import { decodeScopeScreens, type ScopeScreen } from './scope.ts';
+
 /**
  * Binary layout of a frame, little-endian:
  *
@@ -15,6 +17,7 @@
  *  64  f32  N net voltages, their N means, their N RMS values,
  *           R device readings, their R means, their R RMS values,
  *           then C (min, max) pairs
+ *      ...  scope screens until the end, see scope.ts
  *
  * Means and RMS values cover the simulated time since the previous frame, or the instant itself if
  * no time has passed. Audio is much faster than the display, so animations need them.
@@ -39,6 +42,8 @@ export interface Frame {
   deviceRms: Float32Array;
   /** Interleaved (min, max) columns of every tap, in the order the taps were set. */
   tapColumns: Float32Array;
+  /** One per scope request, in the order they were set. */
+  scopes: ScopeScreen[];
 }
 
 export function decodeFrame(data: ArrayBuffer): Frame {
@@ -48,9 +53,9 @@ export function decodeFrame(data: ArrayBuffer): Frame {
   const nets = view.getUint32(52, true);
   const readings = view.getUint32(56, true);
   const columns = view.getUint32(60, true);
-  const expected = FRAME_HEADER_BYTES + 4 * (3 * nets + 3 * readings + 2 * columns);
-  if (data.byteLength !== expected) {
-    throw new Error(`Frame has ${data.byteLength} bytes, expected ${expected}`);
+  const scopesAt = FRAME_HEADER_BYTES + 4 * (3 * nets + 3 * readings + 2 * columns);
+  if (data.byteLength < scopesAt) {
+    throw new Error(`Frame has ${data.byteLength} bytes, expected at least ${scopesAt}`);
   }
   const flags = view.getUint8(48);
   let offset = FRAME_HEADER_BYTES;
@@ -75,5 +80,6 @@ export function decodeFrame(data: ArrayBuffer): Frame {
     deviceMeans: floats(readings),
     deviceRms: floats(readings),
     tapColumns: floats(2 * columns),
+    scopes: decodeScopeScreens(data, scopesAt),
   };
 }

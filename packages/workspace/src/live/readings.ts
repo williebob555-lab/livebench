@@ -1,5 +1,10 @@
-import type { Catalog, ParamValue, PartDefinition } from '@livebench/catalog';
-import { terminalKey } from '@livebench/document';
+import {
+  type Catalog,
+  defaultParams,
+  type ParamValue,
+  type PartDefinition,
+} from '@livebench/catalog';
+import { deviceId, terminalKey } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { formatQuantity } from '@livebench/ui';
@@ -115,12 +120,17 @@ export class LiveReadings {
 
 function devicesOf(
   part: string,
-  { simulation, terminals }: PartDefinition,
-  _params: Record<string, ParamValue>,
+  definition: PartDefinition,
+  params: Record<string, ParamValue>,
 ): { device: string; terminals: string[] }[] {
-  return simulation.kind === 'model'
-    ? [{ device: part, terminals: terminals.map((terminal) => terminal.id) }]
-    : [];
+  const { simulation, terminals } = definition;
+  if (simulation.kind === 'model') {
+    return [{ device: part, terminals: terminals.map((terminal) => terminal.id) }];
+  }
+  if (simulation.kind !== 'devices') return [];
+  return simulation
+    .devices({ ...defaultParams(definition), ...params })
+    .map((device) => ({ device: deviceId(part, device.id), terminals: device.terminals }));
 }
 
 /**

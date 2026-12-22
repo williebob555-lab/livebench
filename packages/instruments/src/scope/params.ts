@@ -1,0 +1,170 @@
+import { defaultParams, oscilloscope } from '@livebench/catalog';
+import { deviceId, type Part } from '@livebench/document';
+import type {
+  Polarity,
+  ScopeRequest,
+  ScopeTrigger,
+  Slope,
+  SpectrumWindow,
+  TimeCondition,
+} from '@livebench/protocol';
+
+export const COLUMNS_ACROSS = 14;
+export const ROWS = 8;
+/** Index of the maths trace in a screen's channels. */
+export const MATH = 2;
+
+export type ChannelKey = 'ch1' | 'ch2';
+export const CHANNELS: ChannelKey[] = ['ch1', 'ch2'];
+export const channelIndex = (key: ChannelKey): number => CHANNELS.indexOf(key);
+
+export interface ChannelParams {
+  on: boolean;
+  voltsPerDiv: number;
+  /** Divisions above the middle of the screen. */
+  position: number;
+  coupling: 'dc' | 'ac' | 'gnd';
+  invert: boolean;
+  /** The factor the scope is told. */
+  probe: number;
+  /** The factor the probe is switched to. */
+  probeSwitch: number;
+}
+
+export interface ScopeParams {
+  secondsPerDiv: number;
+  timeOffset: number;
+  triggerType: 'edge' | 'pulse' | 'transition' | 'timeout' | 'window' | 'interval' | 'runt';
+  triggerSource: ChannelKey;
+  triggerSlope: Slope;
+  triggerPolarity: Polarity;
+  triggerLevel: number;
+  triggerLowerLevel: number;
+  triggerWhen: 'longer' | 'shorter' | 'equal';
+  triggerTime: number;
+  triggerMode: 'auto' | 'normal';
+  holdoff: number;
+  math: 'off' | 'add' | 'subtract' | 'multiply' | 'fft';
+  mathVoltsPerDiv: number;
+  fftSource: ChannelKey;
+  fftWindow: SpectrumWindow;
+  fftSpan: number;
+  cursors: 'off' | 'time' | 'voltage';
+  cursorA: number;
+  cursorB: number;
+  persistence: string;
+  generatorOn: boolean;
+  generatorShape: string;
+  generatorFrequency: number;
+  generatorAmplitude: number;
+  generatorOffset: number;
+  generatorDuty: number;
+  channels: Record<ChannelKey, ChannelParams>;
+  measurements: { slot: number; type: string; source: ChannelKey }[];
+}
+
+/** Run, Stop and Single are not part of the circuit: they refer to one moment of one run. */
+export interface RunState {
+  stoppedAt: number | null;
+  /** Simulated time at which Single was pressed. */
+  armedAt: number | null;
+}
+
+const defaults = defaultParams(oscilloscope);
+
+export function readScope(part: Part): ScopeParams {
+  const raw = { ...defaults, ...part.params };
+  const channel = (key: ChannelKey): ChannelParams => ({
+    on: raw[`${key}On`] === true,
+    voltsPerDiv: Number(raw[`${key}VoltsPerDiv`]),
+    position: Number(raw[`${key}Position`]),
+    coupling: raw[`${key}Coupling`] as ChannelParams['coupling'],
+    invert: raw[`${key}Invert`] === true,
+    probe: Number(raw[`${key}Probe`]),
+    probeSwitch: Number(raw[`${key}ProbeSwitch`]),
+  });
+  return {
+    ...(raw as unknown as Omit<ScopeParams, 'channels' | 'measurements'>),
+    channels: { ch1: channel('ch1'), ch2: channel('ch2') },
+    measurements: [1, 2, 3, 4]
+      .map((slot) => ({
+        slot,
+        type: String(raw[`measure${slot}`]),
+        source: raw[`measure${slot}Source`] as ChannelKey,
+      }))
+      .filter(({ type }) => type !== 'off'),
+  };
+}
+
+export const usesTwoLevels = (type: ScopeParams['triggerType']): boolean =>
+  type === 'transition' || type === 'window' || type === 'runt';
+
+export const screenWidth = (p: ScopeParams): number => p.secondsPerDiv * COLUMNS_ACROSS;
+
+function trigger(p: ScopeParams): ScopeTrigger {
+  const time: TimeCondition =
+    p.triggerWhen === 'equal'
+      ? { is: 'between', min: p.triggerTime * 0.95, max: p.triggerTime * 1.05 }
+      : { is: p.triggerWhen === 'longer' ? 'longerThan' : 'shorterThan', time: p.triggerTime };
+  const [slope, polarity, level] = [p.triggerSlope, p.triggerPolarity, p.triggerLevel];
+  const [low, high] = [p.triggerLowerLevel, level].sort((a, b) => a - b) as [number, number];
+  switch (p.triggerType) {
+    case 'edge':
+      return { type: 'edge', slope, level };
+    case 'pulse':
+      return { type: 'pulse', polarity, level, width: time };
+    case 'transition':
+      return { type: 'transition', slope, low, high, time };
+    case 'timeout':
+      return { type: 'timeout', level, time: p.triggerTime };
+    case 'window':
+      return { type: 'window', low, high };
+    case 'interval':
+      return { type: 'interval', slope, level, time };
+    case 'runt':
+      return { type: 'runt', polarity, low, high };
+  }
+}
+
+export function scopeRequest(
+  partId: string,
+  p: ScopeParams,
+  run: RunState,
+  columns: number,
+): ScopeRequest {
+  const source = p.channels[p.triggerSource];
+  return {
+    inputs: CHANNELS.map((key) => ({
+      kind: 'state',
+      device: deviceId(partId, key),
+      state: 'measured',
+    })),
+    channels: CHANNELS.map((key) => {
+      const { on, probe, invert } = p.channels[key];
+      return { on, gain: invert ? -probe : probe };
+    }),
+    math: p.math === 'off' || p.math === 'fft' ? null : { op: p.math, a: 0, b: 1 },
+    spectrum:
+      p.math === 'fft'
+        ? {
+            channel: channelIndex(p.fftSource),
+            settings: { window: p.fftWindow, maxFrequency: p.fftSpan, sizeLog2: 13 },
+          }
+        : null,
+    settings: {
+      timePerDiv: p.secondsPerDiv,
+      divisions: COLUMNS_ACROSS,
+      triggerPosition: 0.5 - p.timeOffset / screenWidth(p),
+      triggerChannel: channelIndex(p.triggerSource),
+      trigger: trigger(p),
+      // As on real scopes, movement below a fraction of a division is noise.
+      hysteresis: 0.2 * source.voltsPerDiv,
+      holdoff: p.holdoff,
+      mode:
+        run.armedAt === null ? { mode: p.triggerMode } : { mode: 'single', armedAt: run.armedAt },
+      stoppedAt: run.stoppedAt,
+      sweeps: Number(p.persistence),
+      columns,
+    },
+  };
+}

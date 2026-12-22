@@ -1,0 +1,608 @@
+import type {
+  ChoiceParam,
+  ModelDevice,
+  NumberParam,
+  ParamDefinition,
+  ParamValue,
+  PartDefinition,
+  SwitchParam,
+  TerminalDefinition,
+} from '../types.ts';
+
+/*
+ * Knob positions are parameters, so they are saved, undone and rewound with the circuit. They are
+ * marked `advanced` because an instrument is operated from its own panel.
+ */
+
+type Settings<P> = Omit<P, 'kind' | 'advanced'>;
+
+const number = (param: Settings<NumberParam>): NumberParam => ({
+  kind: 'number',
+  advanced: true,
+  ...param,
+});
+const choice = (param: Settings<ChoiceParam>): ChoiceParam => ({
+  kind: 'choice',
+  advanced: true,
+  ...param,
+});
+const toggle = (param: Settings<SwitchParam>): SwitchParam => ({
+  kind: 'switch',
+  advanced: true,
+  ...param,
+});
+const options = (entries: Record<string, string>) =>
+  Object.entries(entries).map(([value, label]) => ({ value, label }));
+
+const COUPLING = { dc: 'DC', ac: 'AC', gnd: 'GND' };
+const SOURCES = { ch1: 'CH1', ch2: 'CH2' };
+export const MEASUREMENTS = {
+  off: 'Off',
+  frequency: 'Frequency',
+  period: 'Period',
+  mean: 'Average',
+  peakToPeak: 'Pk-Pk',
+  rms: 'RMS',
+  acRms: 'AC RMS',
+  min: 'Min',
+  max: 'Max',
+  riseTime: 'Rise time',
+  fallTime: 'Fall time',
+  positiveWidth: '+Width',
+  negativeWidth: '−Width',
+  duty: '+Duty',
+  base: 'Vbase',
+  top: 'Vtop',
+  amplitude: 'Vamp',
+  overshoot: 'Overshoot',
+  phase: 'Phase 1→2',
+} as const;
+
+function scopeChannel(key: 'ch1' | 'ch2', name: string, position: number): ParamDefinition[] {
+  return [
+    toggle({
+      id: `${key}On`,
+      label: `${name} shown`,
+      help: `Shows the trace of ${name}.`,
+      default: key === 'ch1',
+    }),
+    number({
+      id: `${key}VoltsPerDiv`,
+      label: `${name} volts per division`,
+      help: 'How many volts one square of the screen is tall.',
+      unit: 'V',
+      default: 1,
+      min: 2e-3,
+      max: 1e4,
+      scale: 'log',
+    }),
+    number({
+      id: `${key}Position`,
+      label: `${name} position`,
+      help: 'Where 0 V of this channel sits, in divisions above the middle of the screen.',
+      unit: '',
+      default: position,
+      min: -8,
+      max: 8,
+      scale: 'linear',
+    }),
+    choice({
+      id: `${key}Coupling`,
+      label: `${name} coupling`,
+      help: 'DC shows everything. AC removes the steady part, to see a small signal on a large voltage. GND shows where 0 V is.',
+      default: 'dc',
+      options: options(COUPLING),
+    }),
+    toggle({
+      id: `${key}Invert`,
+      label: `${name} inverted`,
+      help: 'Turns the trace upside down.',
+      default: false,
+    }),
+    choice({
+      id: `${key}Probe`,
+      label: `${name} probe factor`,
+      help: 'What the scope multiplies its reading by. It must match the switch on the probe, or every voltage reads wrong.',
+      default: '10',
+      options: options({ '1': '1X', '10': '10X', '100': '100X', '1000': '1000X' }),
+    }),
+    choice({
+      id: `${key}ProbeSwitch`,
+      label: `${name} probe switch`,
+      help: 'The slide switch on the probe itself. 10X disturbs the circuit ten times less, and gives the scope a tenth of the voltage.',
+      default: '10',
+      options: options({ '1': '1X', '10': '10X' }),
+    }),
+    number({
+      id: `${key}Compensation`,
+      label: `${name} probe trimmer`,
+      help: 'The small screw on a 10X probe. In the middle a square wave has square corners.',
+      unit: '',
+      default: 0.5,
+      min: 0,
+      max: 1,
+      scale: 'linear',
+    }),
+  ];
+}
+
+const scopeParams: ParamDefinition[] = [
+  ...scopeChannel('ch1', 'CH1', 0),
+  ...scopeChannel('ch2', 'CH2', -2),
+  number({
+    id: 'secondsPerDiv',
+    label: 'Time per division',
+    help: 'How much time one square of the screen is wide.',
+    unit: 's',
+    default: 500e-6,
+    min: 2e-9,
+    max: 100,
+    scale: 'log',
+  }),
+  number({
+    id: 'timeOffset',
+    label: 'Horizontal position',
+    help: 'Time from the trigger to the middle of the screen. Positive looks further after the trigger.',
+    unit: 's',
+    default: 0,
+    min: -1000,
+    max: 1000,
+    scale: 'linear',
+  }),
+  choice({
+    id: 'triggerType',
+    label: 'Trigger type',
+    help: 'What the scope waits for before it draws.',
+    default: 'edge',
+    options: options({
+      edge: 'Edge',
+      pulse: 'Pulse',
+      transition: 'Slope',
+      timeout: 'Overtime',
+      window: 'Window',
+      interval: 'Interval',
+      runt: 'Under Amp',
+    }),
+  }),
+  choice({
+    id: 'triggerSource',
+    label: 'Trigger source',
+    help: 'The channel that decides when to draw.',
+    default: 'ch1',
+    options: options(SOURCES),
+  }),
+  choice({
+    id: 'triggerSlope',
+    label: 'Trigger slope',
+    help: 'Whether to trigger while the signal rises, falls, or both.',
+    default: 'rising',
+    options: options({ rising: 'Rising', falling: 'Falling', either: 'Both' }),
+  }),
+  choice({
+    id: 'triggerPolarity',
+    label: 'Trigger polarity',
+    help: 'Whether to look for pulses that go up or down.',
+    default: 'positive',
+    options: options({ positive: 'Positive', negative: 'Negative' }),
+  }),
+  number({
+    id: 'triggerLevel',
+    label: 'Trigger level',
+    help: 'The voltage the signal has to cross.',
+    unit: 'V',
+    default: 0,
+    min: -1e5,
+    max: 1e5,
+    scale: 'linear',
+  }),
+  number({
+    id: 'triggerLowerLevel',
+    label: 'Trigger lower level',
+    help: 'The second level, for trigger types that need two.',
+    unit: 'V',
+    default: -1,
+    min: -1e5,
+    max: 1e5,
+    scale: 'linear',
+  }),
+  choice({
+    id: 'triggerWhen',
+    label: 'Trigger when',
+    help: 'Whether the time has to be shorter than, longer than or about equal to the set time.',
+    default: 'longer',
+    options: options({ longer: '>', shorter: '<', equal: '=' }),
+  }),
+  number({
+    id: 'triggerTime',
+    label: 'Trigger time',
+    help: 'The time that a pulse, slope, gap or interval is compared with.',
+    unit: 's',
+    default: 1e-3,
+    min: 8e-9,
+    max: 10,
+    scale: 'log',
+  }),
+  choice({
+    id: 'triggerMode',
+    label: 'Trigger mode',
+    help: 'Auto always draws something. Normal waits for the trigger and keeps the last trace.',
+    default: 'auto',
+    options: options({ auto: 'Auto', normal: 'Normal' }),
+  }),
+  number({
+    id: 'holdoff',
+    label: 'Holdoff',
+    help: 'Ignores triggers for this long after each one. It steadies signals with several edges per cycle.',
+    unit: 's',
+    default: 8e-9,
+    min: 8e-9,
+    max: 10,
+    scale: 'log',
+  }),
+  choice({
+    id: 'math',
+    label: 'Math',
+    help: 'Adds a trace calculated from both channels, or shows the spectrum of one.',
+    default: 'off',
+    options: options({
+      off: 'Off',
+      add: '1 + 2',
+      subtract: '1 − 2',
+      multiply: '1 × 2',
+      fft: 'FFT',
+    }),
+  }),
+  number({
+    id: 'mathVoltsPerDiv',
+    label: 'Math scale',
+    help: 'How much one square is worth for the math trace.',
+    unit: 'V',
+    default: 1,
+    min: 1e-3,
+    max: 1e5,
+    scale: 'log',
+  }),
+  choice({
+    id: 'fftSource',
+    label: 'FFT source',
+    help: 'The channel whose spectrum is shown.',
+    default: 'ch1',
+    options: options(SOURCES),
+  }),
+  choice({
+    id: 'fftWindow',
+    label: 'FFT window',
+    help: 'Blackman separates weak tones from strong ones. Flattop reads levels most accurately. Hanning is in between.',
+    default: 'blackmanHarris',
+    options: options({
+      blackmanHarris: 'Blackman',
+      hann: 'Hanning',
+      flatTop: 'Flattop',
+      rectangular: 'Rectangular',
+    }),
+  }),
+  number({
+    id: 'fftSpan',
+    label: 'FFT span',
+    help: 'The highest frequency shown. 20 kHz covers everything we can hear.',
+    unit: 'Hz',
+    default: 20_000,
+    min: 100,
+    max: 100e6,
+    scale: 'log',
+  }),
+  ...([1, 2, 3, 4] as const).flatMap((slot): ParamDefinition[] => [
+    choice({
+      id: `measure${slot}`,
+      label: `Measurement ${slot}`,
+      help: 'A value the scope reads from the trace for you.',
+      default: slot === 1 ? 'frequency' : slot === 2 ? 'peakToPeak' : 'off',
+      options: options(MEASUREMENTS),
+    }),
+    choice({
+      id: `measure${slot}Source`,
+      label: `Measurement ${slot} source`,
+      help: 'The channel that is measured.',
+      default: 'ch1',
+      options: options(SOURCES),
+    }),
+  ]),
+  choice({
+    id: 'cursors',
+    label: 'Cursors',
+    help: 'Two lines you can drag to measure anything on the screen.',
+    default: 'off',
+    options: options({ off: 'Off', time: 'Time', voltage: 'Voltage' }),
+  }),
+  number({
+    id: 'cursorA',
+    label: 'Cursor A',
+    help: 'Position in divisions from the middle of the screen.',
+    unit: '',
+    default: -2,
+    min: -8,
+    max: 8,
+    scale: 'linear',
+  }),
+  number({
+    id: 'cursorB',
+    label: 'Cursor B',
+    help: 'Position in divisions from the middle of the screen.',
+    unit: '',
+    default: 2,
+    min: -8,
+    max: 8,
+    scale: 'linear',
+  }),
+  choice({
+    id: 'persistence',
+    label: 'Persistence',
+    help: 'Keeps earlier traces glowing behind the newest, so that rare events and jitter show.',
+    default: '4',
+    options: options({ '1': 'Off', '4': 'Short', '16': 'Medium', '64': 'Long' }),
+  }),
+  toggle({
+    id: 'generatorOn',
+    label: 'Generator on',
+    help: 'Sends the test signal to the GEN OUT socket.',
+    default: false,
+  }),
+  choice({
+    id: 'generatorShape',
+    label: 'Generator waveform',
+    help: 'A sine is a single pure tone. The other shapes contain many.',
+    default: 'sine',
+    options: options({
+      sine: 'Sine',
+      square: 'Square',
+      triangle: 'Triangle',
+      ramp: 'Ramp',
+      noise: 'Noise',
+      dc: 'DC',
+    }),
+  }),
+  number({
+    id: 'generatorFrequency',
+    label: 'Generator frequency',
+    help: 'Repetitions per second. We hear about 20 Hz to 20 kHz.',
+    unit: 'Hz',
+    default: 1000,
+    min: 0.1,
+    max: 25e6,
+    scale: 'log',
+  }),
+  number({
+    id: 'generatorAmplitude',
+    label: 'Generator amplitude',
+    help: 'From the lowest to the highest point, with nothing connected. A 50 Ω load halves it.',
+    unit: 'V',
+    default: 1,
+    min: 0.01,
+    max: 7,
+    scale: 'linear',
+  }),
+  number({
+    id: 'generatorOffset',
+    label: 'Generator offset',
+    help: 'Moves the whole waveform up or down.',
+    unit: 'V',
+    default: 0,
+    min: -3.5,
+    max: 3.5,
+    scale: 'linear',
+  }),
+  number({
+    id: 'generatorDuty',
+    label: 'Generator duty',
+    help: 'The part of each cycle that a square wave is high.',
+    unit: '%',
+    default: 50,
+    min: 1,
+    max: 99,
+    scale: 'linear',
+  }),
+];
+
+const text = (value: ParamValue | undefined) => String(value);
+const amount = (value: ParamValue | undefined) => Number(value);
+
+function scopeDevices(params: Record<string, ParamValue>): ModelDevice[] {
+  const input = (key: 'ch1' | 'ch2'): ModelDevice => ({
+    id: key,
+    model: 'scope_input',
+    terminals: [key, `${key}Ground`],
+    params: {
+      attenuation: Number(text(params[`${key}ProbeSwitch`])),
+      compensation: amount(params[`${key}Compensation`]),
+      coupling: Object.keys(COUPLING).indexOf(text(params[`${key}Coupling`])),
+    },
+  });
+  const shape = text(params.generatorShape);
+  const flat = shape === 'dc';
+  return [
+    input('ch1'),
+    input('ch2'),
+    {
+      id: 'generator',
+      model: 'function_generator',
+      terminals: ['generator', 'generatorGround'],
+      params: {
+        shape: { sine: 0, square: 1, triangle: 2, ramp: 3, noise: 5 }[shape] ?? 0,
+        frequency: amount(params.generatorFrequency),
+        // The panel shows peak to peak, as the Hantek does.
+        amplitude: flat ? 0 : amount(params.generatorAmplitude) / 2,
+        offset: amount(params.generatorOffset),
+        duty: amount(params.generatorDuty) / 100,
+        on: params.generatorOn === true,
+        output_resistance: 50,
+      },
+    },
+  ];
+}
+
+const socket = (
+  id: string,
+  label: string,
+  x: number,
+  optional = true,
+  y = 5,
+): TerminalDefinition => ({ id, label, at: { x, y }, leaves: 'down', optional });
+
+export const oscilloscope: PartDefinition = {
+  type: 'hantek-dso2d15',
+  name: 'Oscilloscope (Hantek DSO2D15)',
+  prefix: 'Scope',
+  category: 'instrument',
+  keywords: [
+    'scope',
+    'waveform',
+    'dso',
+    'signal',
+    'generator',
+    'function generator',
+    'fft',
+    'probe',
+  ],
+  terminals: [
+    socket('ch1', 'CH1 probe tip', -7),
+    socket('ch1Ground', 'CH1 ground clip', -5),
+    socket('ch2', 'CH2 probe tip', -2),
+    socket('ch2Ground', 'CH2 ground clip', 0),
+    socket('generator', 'GEN OUT', 4),
+    socket('generatorGround', 'GEN OUT ground', 6),
+  ],
+  params: scopeParams,
+  symbol: { bounds: { x: -9, y: -5, width: 18, height: 10 }, strokes: [] },
+  explanation: {
+    summary: 'Draws voltage over time, so you can see what a signal looks like.',
+    howItWorks:
+      'The scope measures the voltage between the probe tip and the ground clip, and draws it from left to right. The trigger starts each drawing at the same point of the signal, so a repeating wave stands still. It also has a signal generator, which gives a circuit something to work on.',
+    inDepth:
+      'Each input is 1 MΩ in parallel with 13 pF, and the probe adds its own load, so measuring changes the circuit a little. A 10X probe loads it ten times less. All ground clips are connected to each other and to mains earth. Clipping one to a point that is not at earth potential shorts that point to earth, which has destroyed many circuits and scopes. Here you can try it safely.',
+  },
+  simulation: {
+    kind: 'devices',
+    earthed: ['ch1Ground', 'ch2Ground', 'generatorGround'],
+    devices: scopeDevices,
+  },
+};
+
+export const powerSupply: PartDefinition = {
+  type: 'korad-u202',
+  name: 'Power supply (Korad U202)',
+  prefix: 'PSU',
+  category: 'instrument',
+  keywords: ['psu', 'supply', 'dc', 'voltage source', 'battery', 'current limit', 'korad'],
+  terminals: [
+    socket('plus', 'Output +', -2, false),
+    socket('minus', 'Output −', 0, false),
+    socket('earth', 'GND (mains earth)', 3),
+  ],
+  params: [
+    number({
+      id: 'voltage',
+      label: 'Voltage',
+      help: 'The voltage the supply tries to hold.',
+      unit: 'V',
+      default: 5,
+      min: 0,
+      max: 30,
+      scale: 'linear',
+    }),
+    number({
+      id: 'currentLimit',
+      label: 'Current limit',
+      help: 'The most current the supply lets through. Set it a little above what the circuit needs, and a mistake cannot burn much.',
+      unit: 'A',
+      default: 0.1,
+      min: 0,
+      max: 5.1,
+      scale: 'linear',
+    }),
+    toggle({
+      id: 'ocp',
+      label: 'OCP',
+      help: 'Over-current protection. Switches the output off when the current limit is reached, instead of holding the current there.',
+      default: false,
+    }),
+    toggle({
+      id: 'on',
+      label: 'Output on',
+      help: 'Connects the set voltage to the output terminals.',
+      default: false,
+    }),
+  ],
+  symbol: { bounds: { x: -4, y: -7, width: 8, height: 12 }, strokes: [] },
+  explanation: {
+    summary: 'Gives a circuit a steady voltage and limits the current it can take.',
+    howItWorks:
+      'You set two limits, and the circuit decides which one matters. Normally the supply holds the voltage and the circuit takes the current it needs (CV, constant voltage). If the circuit wants more than the current limit, the supply lowers the voltage until the current just fits (CC, constant current).',
+    inDepth:
+      'The output floats: neither + nor − is connected to earth until you link one to GND. That lets you use it as a positive or a negative supply, or stack two. The green GND post is mains earth, the same point as the ground clips of a scope. A capacitor across the output holds charge, so a short circuit first draws a brief pulse well above the limit.',
+  },
+  simulation: {
+    kind: 'devices',
+    earthed: ['earth'],
+    devices: (params) => [
+      {
+        id: 'output',
+        model: 'bench_supply',
+        terminals: ['plus', 'minus'],
+        params: {
+          voltage: amount(params.voltage),
+          current_limit: amount(params.currentLimit),
+          ocp: params.ocp === true,
+          on: params.on === true,
+        },
+      },
+    ],
+  },
+};
+
+export const multimeter: PartDefinition = {
+  type: 'multimeter',
+  name: 'Multimeter',
+  prefix: 'DMM',
+  category: 'instrument',
+  keywords: ['dmm', 'voltmeter', 'ammeter', 'meter', 'measure', 'volts', 'amps', 'current'],
+  terminals: [
+    socket('amps', 'A socket', -2, true, 6),
+    socket('common', 'COM socket', 0, true, 6),
+    socket('volts', 'V socket', 2, true, 6),
+  ],
+  params: [
+    choice({
+      id: 'mode',
+      label: 'Mode',
+      help: 'What the display shows. DC is the steady part, AC the changing part.',
+      default: 'dcVolts',
+      options: options({ dcVolts: 'V DC', acVolts: 'V AC', dcAmps: 'A DC', acAmps: 'A AC' }),
+    }),
+  ],
+  symbol: { bounds: { x: -3, y: -6, width: 6, height: 12 }, strokes: [] },
+  explanation: {
+    summary: 'Reads one voltage or current as a number.',
+    howItWorks:
+      'For voltage, connect V and COM across a component: the meter hardly loads the circuit. For current, break the circuit and let it flow through the meter, into A and out of COM.',
+    inDepth:
+      'The V socket is 10 MΩ to COM. The A socket is a very low resistance to COM, whatever the dial says. Leaving the lead in A and touching a supply with it is a short circuit, and is what the fuse is for. AC readings are true RMS of the part that changes, so a sine of 1 V peak reads 0.707 V.',
+  },
+  simulation: {
+    kind: 'devices',
+    earthed: [],
+    devices: (): ModelDevice[] => [
+      {
+        id: 'volts',
+        model: 'voltmeter',
+        terminals: ['volts', 'common'],
+        params: { input_resistance: 10e6 },
+      },
+      {
+        id: 'amps',
+        model: 'ammeter',
+        terminals: ['amps', 'common'],
+        params: { burden: 0.05, fuse_rating: 10 },
+      },
+    ],
+  },
+};

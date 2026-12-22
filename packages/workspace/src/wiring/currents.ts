@@ -51,8 +51,8 @@ export function wireShares(document: CircuitDocument, catalog: Catalog): WireSha
     const earthed =
       simulation.kind === 'ground'
         ? definition.terminals.map((terminal) => terminal.id)
-        : 'earthed' in simulation
-          ? (simulation.earthed as string[])
+        : simulation.kind === 'devices'
+          ? simulation.earthed
           : [];
     for (const terminal of definition.terminals) {
       const id = `${part.id}/${terminal.id}`;
