@@ -470,6 +470,8 @@ export function freeSpot(
   catalog: Catalog,
   definition: PartDefinition,
   near: Point,
+  /** Room to keep around it. Touching at the edge is always fine. */
+  margin = 1,
 ): Point {
   const boxes = Object.values(document.parts).flatMap((part) => {
     const known = catalog.get(part.type);
@@ -480,10 +482,10 @@ export function freeSpot(
     : definition.symbol.bounds;
   const isFree = (at: Point) => {
     const box = {
-      x: at.x + bounds.x - 1,
-      y: at.y + bounds.y - 1,
-      width: bounds.width + 2,
-      height: bounds.height + 2,
+      x: at.x + bounds.x - margin,
+      y: at.y + bounds.y - margin,
+      width: bounds.width + 2 * margin,
+      height: bounds.height + 2 * margin,
     };
     return !boxes.some((other) => boxesOverlap(box, other));
   };

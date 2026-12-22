@@ -256,7 +256,7 @@ export class Editor {
     const document = this.document;
     if (!document) return;
     // Next to the wished place if another part is in the way there.
-    const place = freeSpot(document, this.catalog, definition, originFor(definition, at));
+    const place = freeSpot(document, this.catalog, definition, originFor(definition, at), -0.5);
     this.#addAt(definition, place, preset);
   }
 
