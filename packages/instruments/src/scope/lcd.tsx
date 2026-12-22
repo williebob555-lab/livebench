@@ -162,7 +162,11 @@ function Cards({ params }: { params: ScopeParams }) {
           </svg>
           <span>{formatQuantity(params.generatorFrequency, 'Hz')}</span>
           <span>{formatQuantity(params.generatorAmplitude, 'V')}pp</span>
-          <span>{formatQuantity(params.generatorOffset, 'V')}</span>
+          <span>
+            {params.generatorMode === 'continuous'
+              ? formatQuantity(params.generatorOffset, 'V')
+              : MODE_WORDS[params.generatorMode]}
+          </span>
         </div>
       </Tooltip>
       {params.math !== 'off' && params.math !== 'fft' && (
@@ -174,11 +178,14 @@ function Cards({ params }: { params: ScopeParams }) {
   );
 }
 
+const MODE_WORDS = { am: 'AM', fm: 'FM', burst: 'Burst' };
+
 const GENERATOR_SHAPES: Record<string, string> = {
   sine: 'M2 7C7 -3 15 -3 20 7S33 17 38 7',
   square: 'M2 12V2H20V12H38V2',
   triangle: 'M2 7L11 2L29 12L38 7',
   ramp: 'M2 12L20 2V12L38 2',
+  exponential: 'M2 12C5 4 9 2 20 2C23 10 27 12 38 12',
   noise: 'M2 7L5 3L8 11L11 5L14 9L17 1L20 12L23 6L26 9L29 2L32 11L35 5L38 8',
   dc: 'M2 7H38',
 };

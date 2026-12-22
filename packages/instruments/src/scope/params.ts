@@ -64,6 +64,9 @@ export interface ScopeParams {
   generatorAmplitude: number;
   generatorOffset: number;
   generatorDuty: number;
+  generatorMode: 'continuous' | 'am' | 'fm' | 'burst';
+  burstSource: 'internal' | 'manual';
+  burstCount: number;
   channels: Record<ChannelKey, ChannelParams>;
   measurements: { slot: number; type: string; source: ChannelKey }[];
 }

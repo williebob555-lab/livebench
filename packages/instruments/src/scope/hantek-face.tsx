@@ -54,7 +54,6 @@ const UNUSED_KEYS: Pick<FaceKeyProps, 'at' | 'name' | 'look' | 'children'>[] = [
     look: 'dark',
     children: twoLines('FORCE', 'TRIG'),
   },
-  { at: [1513, 519, 44, 44], name: 'Burst', look: 'round' },
 ];
 
 /** A working model of the Hantek DSO2D15's front panel. */
@@ -403,6 +402,27 @@ function Hantek({ instrument }: { instrument: Instrument }) {
           <br />
           GEN
         </FaceKey>
+      )}
+      {limits.generator && (
+        <FaceKey
+          at={[1513, 519, 44, 44]}
+          look="round"
+          name="Burst"
+          help="Sends one burst when the generator is in burst mode and its source is manual. Otherwise it sets that up."
+          onPress={live(() => {
+            const { generatorMode, burstSource, generatorOn } = params;
+            if (generatorOn && generatorMode === 'burst' && burstSource === 'manual') {
+              turn('Send a burst', (current) => ({ burstCount: current.burstCount + 1 }));
+            } else {
+              change('Set up bursts', {
+                generatorOn: true,
+                generatorMode: 'burst',
+                burstSource: 'manual',
+              });
+              open('generator');
+            }
+          })}
+        />
       )}
     </Face>
   );

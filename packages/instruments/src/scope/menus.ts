@@ -44,6 +44,13 @@ export function menuItems(menu: MenuId, p: ScopeParams) {
   return menuParams(menu, p).map(find);
 }
 
+const MODE_ITEMS: Record<ScopeParams['generatorMode'], string[]> = {
+  continuous: [],
+  am: ['modulationShape', 'modulationFrequency', 'modulationDepth'],
+  fm: ['modulationShape', 'modulationFrequency', 'modulationDeviation'],
+  burst: ['burstCycles', 'burstSource', 'burstPeriod'],
+};
+
 function menuParams(menu: MenuId, p: ScopeParams): string[] {
   switch (menu) {
     case 'ch1':
@@ -94,7 +101,8 @@ function menuParams(menu: MenuId, p: ScopeParams): string[] {
           : ['generatorFrequency']),
         ...(p.generatorShape === 'dc' ? [] : ['generatorAmplitude']),
         'generatorOffset',
-        ...(p.generatorShape === 'square' ? ['generatorDuty'] : []),
+        ...(['square', 'exponential'].includes(p.generatorShape) ? ['generatorDuty'] : []),
+        ...(p.generatorShape === 'dc' ? [] : ['generatorMode', ...MODE_ITEMS[p.generatorMode]]),
       ];
   }
 }
