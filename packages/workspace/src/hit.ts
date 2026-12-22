@@ -1,0 +1,122 @@
+import type { Catalog, Point } from '@livebench/catalog';
+import { type CircuitDocument, type Endpoint, partToBench } from '@livebench/document';
+import {
+  boxContains,
+  nearestOnPath,
+  partBox,
+  placedTerminals,
+  simplifyPath,
+  symbolOf,
+  wirePath,
+} from './wiring/geometry.ts';
+
+/** What the pointer is on. */
+export type Hit =
+  | { kind: 'terminal'; end: Extract<Endpoint, { part: string }>; at: Point }
+  | { kind: 'junction'; id: string; at: Point }
+  | { kind: 'control'; id: string }
+  | { kind: 'part'; id: string }
+  | { kind: 'wire'; id: string; at: Point }
+  | { kind: 'note'; id: string };
+
+/** Finds the topmost thing at a bench position. `reach` is a comfortable distance in grid units. */
+export function hitTest(
+  document: CircuitDocument,
+  catalog: Catalog,
+  at: Point,
+  reach: number,
+): Hit | undefined {
+  const nearest: { hit?: Hit; distance: number } = { distance: Number.POSITIVE_INFINITY };
+  const offer = (hit: Hit, distance: number, limit: number) => {
+    if (distance > limit || distance >= nearest.distance) return;
+    nearest.hit = hit;
+    nearest.distance = distance;
+  };
+  const parts = Object.values(document.parts).reverse();
+  for (const part of parts) {
+    const definition = catalog.get(part.type);
+    if (!definition) continue;
+    for (const terminal of placedTerminals(part, definition)) {
+      const distance = Math.hypot(terminal.at.x - at.x, terminal.at.y - at.y);
+      offer({ kind: 'terminal', end: terminal.end, at: terminal.at }, distance, reach);
+    }
+  }
+  if (nearest.hit) return nearest.hit;
+  for (const junction of Object.values(document.junctions)) {
+    const distance = Math.hypot(junction.at.x - at.x, junction.at.y - at.y);
+    offer({ kind: 'junction', id: junction.id, at: junction.at }, distance, reach);
+  }
+  if (nearest.hit) return nearest.hit;
+
+  for (const part of parts) {
+    const definition = catalog.get(part.type);
+    if (!definition || !boxContains(partBox(part, definition), at, 0.2)) continue;
+    const { control } = definition;
+    if (control?.kind === 'slide') {
+      const handle = slideHandle(part, definition);
+      if (handle && Math.hypot(handle.x - at.x, handle.y - at.y) <= Math.max(0.55, reach)) {
+        return { kind: 'control', id: part.id };
+      }
+    } else if (control) {
+      const { bounds } = symbolOf(definition, part.params);
+      const middle = partToBench(part, {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2,
+      });
+      if (Math.hypot(middle.x - at.x, middle.y - at.y) <= 1.1) {
+        return { kind: 'control', id: part.id };
+      }
+    }
+    return { kind: 'part', id: part.id };
+  }
+  for (const wire of Object.values(document.wires)) {
+    const path = wirePath(document, catalog, wire);
+    const found = path && nearestOnPath(simplifyPath(path), at);
+    if (found) offer({ kind: 'wire', id: wire.id, at: found.at }, found.distance, reach);
+  }
+  if (nearest.hit) return nearest.hit;
+  for (const note of Object.values(document.notes)) {
+    if (boxContains(noteBox(note), at)) return { kind: 'note', id: note.id };
+  }
+  return undefined;
+}
+
+type PlacedPart = CircuitDocument['parts'][string];
+type Definition = NonNullable<ReturnType<Catalog['get']>>;
+
+/** Where the movable part of a control is now, on the bench. */
+export function slideHandle(part: PlacedPart, definition: Definition): Point | undefined {
+  const { control } = definition;
+  if (control?.kind !== 'slide') return undefined;
+  const param = definition.params.find((candidate) => candidate.id === control.param);
+  if (param?.kind !== 'number') return undefined;
+  const value = Number(part.params[control.param] ?? param.default);
+  const t = (value - param.min) / (param.max - param.min);
+  return partToBench(part, {
+    x: control.from.x + (control.to.x - control.from.x) * t,
+    y: control.from.y + (control.to.y - control.from.y) * t,
+  });
+}
+
+/** The parameter value for a handle dragged to a bench position. */
+export function slideValue(part: PlacedPart, definition: Definition, to: Point): number | undefined {
+  const { control } = definition;
+  if (control?.kind !== 'slide') return undefined;
+  const param = definition.params.find((candidate) => candidate.id === control.param);
+  if (param?.kind !== 'number') return undefined;
+  const a = partToBench(part, control.from);
+  const b = partToBench(part, control.to);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = ((to.x - a.x) * dx + (to.y - a.y) * dy) / (dx * dx + dy * dy);
+  const value = param.min + (param.max - param.min) * Math.min(1, Math.max(0, t));
+  return Number(value.toPrecision(3));
+}
+
+const NOTE_LINE = 0.85;
+
+export function noteBox(note: CircuitDocument['notes'][string]) {
+  const lines = note.text.split('\n');
+  const longest = Math.max(4, ...lines.map((line) => line.length));
+  return { x: note.at.x, y: note.at.y, width: longest * 0.36, height: lines.length * NOTE_LINE };
+}

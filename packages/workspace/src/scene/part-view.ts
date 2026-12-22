@@ -1,0 +1,269 @@
+import type { PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
+import { type Part, partToBench } from '@livebench/document';
+import type { CanvasPalette } from '@livebench/ui';
+import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Text } from 'pixi.js';
+import { labelLines } from '../labels.ts';
+import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
+import { DETAIL, flattenPath } from './polyline.ts';
+import type { Ribbon } from './ribbons.ts';
+
+const WEIGHT = { fine: 0.06, normal: 0.1, heavy: 0.17 };
+const FONT = '"Instrument Sans Variable", system-ui, sans-serif';
+const READING_FONT = '"IBM Plex Mono", monospace';
+/** Font size the text is laid out at, and its height in grid units. */
+const TEXT_PIXELS = 16;
+const TEXT_UNITS = 0.62;
+
+const HOT_FROM = 45;
+const HOT_FULL = 150;
+
+export interface Conducting {
+  ribbon: Ribbon;
+  from: string;
+  to: string | undefined;
+}
+
+/** What the readings say about a part, as far as it can be seen on the bench. */
+export interface PartCondition {
+  temperature: number;
+  damage: number;
+  light: number;
+  readouts: string[];
+}
+
+/** One part on the bench. Made again whenever the part changes in the document. */
+export class PartView {
+  readonly part: Part;
+  readonly definition: PartDefinition;
+  readonly box: Box;
+  readonly conductors: Conducting[];
+  /** Drawn under the wires. */
+  readonly body = new Container();
+  readonly heat = new Graphics();
+  /** Drawn over the wires, and added to what is behind it. */
+  readonly light = new Graphics();
+  /** Upright text and marks, drawn on top. */
+  readonly text = new Container();
+  readonly #texts: Text[] = [];
+  readonly #readouts: Text[] = [];
+  readonly #warning = new Graphics();
+  readonly #temperature: Text;
+  readonly #palette: CanvasPalette;
+
+  constructor(part: Part, definition: PartDefinition, palette: CanvasPalette) {
+    this.part = part;
+    this.definition = definition;
+    this.#palette = palette;
+    this.box = partBox(part, definition);
+    const symbol = symbolOf(definition, part.params);
+
+    this.conductors = (symbol.conductors ?? []).map((conductor) => ({
+      ribbon: { points: flattenPath(conductor.d).map((point) => partToBench(part, point)) },
+      from: conductor.from,
+      to: conductor.to,
+    }));
+    this.#drawBody(symbol);
+    this.#drawHeat();
+    this.#drawLight(symbol);
+
+    for (const mark of symbol.marks ?? []) {
+      this.#addText(mark.text, partToBench(part, mark.at), { color: palette['mat-ink'] });
+    }
+    if (definition.face) this.#addFace();
+    else this.#addLabel();
+    this.#temperature = this.#addText('', { x: this.box.x + this.box.width / 2, y: this.box.y }, {
+      color: palette.caution,
+      font: READING_FONT,
+      anchor: { x: 0.5, y: 2.2 },
+    });
+    this.#drawWarning();
+  }
+
+  #drawBody(symbol: SymbolDefinition): void {
+    const { at, rotation, mirrored } = this.part;
+    const graphics = new Graphics();
+    const palette = this.#palette;
+    for (const stroke of symbol.strokes ?? []) {
+      const path = new GraphicsPath(stroke.d).transform(new Matrix().scale(DETAIL, DETAIL));
+      graphics.path(path);
+      if (stroke.fill) {
+        graphics.fill(stroke.fill === 'solid' ? palette['mat-ink'] : palette['panel-raised']);
+        graphics.path(path);
+      }
+      graphics.stroke({
+        width: WEIGHT[stroke.weight ?? 'normal'] * DETAIL,
+        color: palette['mat-ink'],
+        cap: 'round',
+        join: 'round',
+      });
+    }
+    graphics.position.set(at.x, at.y);
+    graphics.angle = rotation;
+    graphics.scale.set((mirrored ? -1 : 1) / DETAIL, 1 / DETAIL);
+    this.body.addChild(graphics);
+  }
+
+  #drawHeat(): void {
+    const { x, y, width, height } = this.box;
+    const radius = 1.3 + Math.max(width, height) / 2;
+    const gradient = new FillGradient({
+      type: 'radial',
+      center: { x: 0.5, y: 0.5 },
+      innerRadius: 0,
+      outerCenter: { x: 0.5, y: 0.5 },
+      outerRadius: 0.5,
+      colorStops: [
+        { offset: 0, color: 'rgba(255,255,255,0.9)' },
+        { offset: 0.45, color: 'rgba(255,255,255,0.45)' },
+        { offset: 1, color: 'rgba(255,255,255,0)' },
+      ],
+    });
+    this.heat.circle(0, 0, radius * DETAIL).fill(gradient);
+    this.heat.position.set(x + width / 2, y + height / 2);
+    this.heat.scale.set(1 / DETAIL, (0.5 + (0.5 * Math.min(1, (height + 2) / (width + 2)))) / DETAIL);
+    this.heat.visible = false;
+  }
+
+  #drawLight(symbol: SymbolDefinition): void {
+    this.light.visible = false;
+    if (!symbol.light) return;
+    const { at, radius, color } = symbol.light;
+    const centre = partToBench(this.part, at);
+    const gradient = new FillGradient({
+      type: 'radial',
+      center: { x: 0.5, y: 0.5 },
+      innerRadius: 0,
+      outerCenter: { x: 0.5, y: 0.5 },
+      outerRadius: 0.5,
+      colorStops: [
+        { offset: 0, color: '#ffffff' },
+        { offset: 0.16, color },
+        { offset: 0.4, color: `${color}55` },
+        { offset: 1, color: `${color}00` },
+      ],
+    });
+    this.light.circle(0, 0, radius * DETAIL).fill(gradient);
+    this.light.position.set(centre.x, centre.y);
+    this.light.scale.set(1 / DETAIL);
+  }
+
+  #addLabel(): void {
+    const { box, part, definition } = this;
+    const lines = labelLines(part, definition);
+    const palette = this.#palette;
+    const colors = [palette['mat-ink'], palette['ink-2']];
+    const beside = box.height > box.width;
+    lines.forEach((line, index) => {
+      const at = beside
+        ? {
+            x: box.x + box.width + 0.35,
+            y: box.y + box.height / 2 + (index - (lines.length - 1) / 2) * 0.78,
+          }
+        : { x: box.x + box.width / 2, y: box.y - 0.45 - (lines.length - 1 - index) * 0.78 };
+      this.#addText(line, at, {
+        color: colors[index] ?? palette['ink-2'],
+        font: index === 0 ? FONT : READING_FONT,
+        weight: index === 0 ? '650' : '400',
+        anchor: { x: beside ? 0 : 0.5, y: 0.5 },
+      });
+    });
+  }
+
+  #addFace(): void {
+    const { box, part, definition } = this;
+    const palette = this.#palette;
+    this.#addText(part.name, { x: box.x + 0.7, y: box.y + 0.8 }, {
+      color: palette['ink-2'],
+      weight: '650',
+      anchor: { x: 0, y: 0.5 },
+    });
+    definition.face?.forEach((_, index) => {
+      this.#readouts.push(
+        this.#addText('–', { x: box.x + 0.7, y: box.y + 1.9 + index * 1 }, {
+          color: palette.ink,
+          font: READING_FONT,
+          anchor: { x: 0, y: 0.5 },
+        }),
+      );
+    });
+  }
+
+  #addText(
+    text: string,
+    at: Point,
+    options: { color: number; font?: string; weight?: string; anchor?: Point },
+  ): Text {
+    const view = new Text({
+      text,
+      style: {
+        fontFamily: options.font ?? FONT,
+        fontSize: TEXT_PIXELS,
+        fontWeight: (options.weight ?? '550') as '400',
+        fill: options.color,
+      },
+      anchor: options.anchor ?? { x: 0.5, y: 0.5 },
+    });
+    view.position.set(at.x, at.y);
+    view.scale.set(TEXT_UNITS / TEXT_PIXELS);
+    this.#texts.push(view);
+    this.text.addChild(view);
+    return view;
+  }
+
+  #drawWarning(): void {
+    const { box } = this;
+    const palette = this.#palette;
+    this.#warning
+      .circle(0, 0, 0.5 * DETAIL)
+      .fill(palette.danger)
+      .moveTo(-0.18 * DETAIL, -0.18 * DETAIL)
+      .lineTo(0.18 * DETAIL, 0.18 * DETAIL)
+      .moveTo(0.18 * DETAIL, -0.18 * DETAIL)
+      .lineTo(-0.18 * DETAIL, 0.18 * DETAIL)
+      .stroke({ width: 0.12 * DETAIL, color: palette.mat, cap: 'round' });
+    this.#warning.position.set(box.x + box.width, box.y);
+    this.#warning.scale.set(1 / DETAIL);
+    this.#warning.visible = false;
+    this.text.addChild(this.#warning);
+  }
+
+  /** Text is drawn as an image, so it needs more pixels when it is shown larger. */
+  setResolution(resolution: number): void {
+    for (const text of this.#texts) text.resolution = resolution;
+  }
+
+  setLabelsVisible(visible: boolean): void {
+    for (const text of this.#texts) text.visible = visible;
+  }
+
+  setCondition(condition: PartCondition | null, showHeat: boolean): void {
+    const temperature = condition?.temperature ?? 0;
+    const heat = Math.min(1, Math.max(0, (temperature - HOT_FROM) / (HOT_FULL - HOT_FROM)));
+    this.heat.visible = showHeat && heat > 0;
+    this.heat.alpha = 0.25 + 0.65 * heat;
+    this.heat.tint = heat < 0.5 ? this.#palette.danger : this.#palette.caution;
+    const shown = this.heat.visible ? `${Math.round(temperature)}\u202f°C` : '';
+    if (this.#temperature.text !== shown) this.#temperature.text = shown;
+
+    const damage = condition?.damage ?? 0;
+    this.#warning.visible = damage >= 1;
+    this.body.alpha = damage >= 1 ? 0.45 : 1;
+
+    const light = Math.min(1, condition?.light ?? 0);
+    this.light.visible = light > 0.003;
+    // Eyes respond roughly to the cube root of light, so a dim LED is clearly visible.
+    this.light.alpha = Math.cbrt(light);
+
+    this.#readouts.forEach((view, index) => {
+      const text = condition?.readouts[index] ?? '–';
+      if (view.text !== text) view.text = text;
+    });
+  }
+
+  destroy(): void {
+    this.body.destroy({ children: true });
+    this.heat.destroy();
+    this.light.destroy();
+    this.text.destroy({ children: true });
+  }
+}

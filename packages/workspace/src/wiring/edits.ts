@@ -14,6 +14,7 @@ import {
   type Wire,
 } from '@livebench/document';
 import {
+  type Box,
   boxAround,
   boxesOverlap,
   endpointId,
@@ -243,7 +244,7 @@ function pivotOf(document: CircuitDocument, ids: ReadonlySet<string>): Point | u
     return item ? [item.at] : [];
   });
   const box = boxAround(items);
-  return box && snap({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  return box && snap(boxCentre(box));
 }
 
 /**
@@ -390,6 +391,11 @@ export function fragmentBox(fragment: Fragment, catalog: Catalog) {
     ...fragment.notes.map((note) => note.at),
   ]);
 }
+
+export const boxCentre = (box: Box): Point => ({
+  x: box.x + box.width / 2,
+  y: box.y + box.height / 2,
+});
 
 /** Adds a copy with new ids and names. Returns the ids of the new items. */
 export function pasteFragment(

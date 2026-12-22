@@ -1,0 +1,478 @@
+import { type Catalog, catalog, type PartDefinition, type Point } from '@livebench/catalog';
+import {
+  addPart,
+  type CircuitDocument,
+  type DocumentStore,
+  type Endpoint,
+  newId,
+  previewEdit,
+  type Recipe,
+  removeItems,
+  type Rotation,
+} from '@livebench/document';
+import type { BenchContext } from '@livebench/module';
+import { Observable } from '@livebench/ui';
+import type { Hit } from './hit.ts';
+import type { Scales } from './live/flow.ts';
+import type { BenchView, Overlay } from './scene/bench-view.ts';
+import {
+  addJunction,
+  boxCentre,
+  connect,
+  connectLandings,
+  copyItems,
+  type Fragment,
+  findLandings,
+  fragmentBox,
+  freeSpot,
+  mirrorItems,
+  moveItems,
+  pasteFragment,
+  rerouteWires,
+  rotateItems,
+  type WireTarget,
+} from './wiring/edits.ts';
+import { documentBox, partBox, samePoint, simplifyPath, snap } from './wiring/geometry.ts';
+import { Router } from './wiring/routing.ts';
+
+/** What is about to be put on the bench: a new part, or a copied piece of a circuit. */
+export type Cargo =
+  | {
+      kind: 'part';
+      definition: PartDefinition;
+      rotation: Rotation;
+      mirrored: boolean;
+      preset?: string;
+    }
+  | { kind: 'fragment'; fragment: Fragment };
+
+export type Mode =
+  | { kind: 'select' }
+  /** Waiting for the click where a wire begins. */
+  | { kind: 'wire-start' }
+  | { kind: 'wire'; from: WireTarget; corners: Point[] }
+  | { kind: 'place'; cargo: Cargo };
+
+export type HoverInfo = { hit: Hit; screen: Point } | null;
+
+/** A small editor that opens on the bench itself. */
+export type Popup =
+  | { kind: 'add'; screen: Point; at: Point }
+  | { kind: 'value'; screen: Point; part: string }
+  | { kind: 'note'; screen: Point; at: Point; note: string | null }
+  | null;
+
+/**
+ * The state of the workspace and every action a user can take in it. Pointer handling, commands and
+ * panels all go through here, so they always agree.
+ */
+export class Editor {
+  readonly context: BenchContext;
+  readonly catalog: Catalog = catalog;
+  readonly mode = new Observable<Mode>({ kind: 'select' });
+  readonly hover = new Observable<HoverInfo>(null);
+  readonly popup = new Observable<Popup>(null);
+  readonly scales = new Observable<Scales>({ voltage: 1, current: 1e-3 });
+  readonly zoom = new Observable(1);
+  readonly canPaste = new Observable(false);
+
+  view: BenchView | null = null;
+  /** Last pointer position on the bench, for actions that need a place. */
+  pointer: Point | null = null;
+  #clipboard: Fragment | null = null;
+  #preview: CircuitDocument | null = null;
+
+  constructor(context: BenchContext) {
+    this.context = context;
+  }
+
+  get store(): DocumentStore | null {
+    return this.context.circuit.get();
+  }
+
+  get document(): CircuitDocument | null {
+    return this.store?.get() ?? null;
+  }
+
+  get selection(): ReadonlySet<string> {
+    return this.context.selection.get();
+  }
+
+  select(ids: Iterable<string>): void {
+    this.context.selection.set(new Set(ids));
+  }
+
+  toggleSelected(id: string): void {
+    const next = new Set(this.selection);
+    if (!next.delete(id)) next.add(id);
+    this.select(next);
+  }
+
+  /** Forgets selected items that no longer exist, for example after undo. */
+  pruneSelection(): void {
+    const document = this.document;
+    const exists = (id: string) =>
+      document &&
+      (id in document.parts ||
+        id in document.wires ||
+        id in document.junctions ||
+        id in document.notes);
+    const kept = [...this.selection].filter(exists);
+    if (kept.length !== this.selection.size) this.select(kept);
+  }
+
+  selectAll(): void {
+    const document = this.document;
+    if (!document) return;
+    this.select([
+      ...Object.keys(document.parts),
+      ...Object.keys(document.junctions),
+      ...Object.keys(document.wires),
+      ...Object.keys(document.notes),
+    ]);
+  }
+
+  // Showing an edit before it is made
+
+  /** Shows what an edit would do. The document and the simulation do not change yet. */
+  preview(recipe: Recipe, overlay: Overlay = {}): CircuitDocument | null {
+    const document = this.document;
+    if (!document) return null;
+    this.#preview = previewEdit(document, recipe);
+    this.view?.setDocument(this.#preview);
+    this.view?.setOverlay(overlay);
+    return this.#preview;
+  }
+
+  clearPreview(): void {
+    this.#preview = null;
+    if (this.document) this.view?.setDocument(this.document);
+    this.view?.setOverlay({});
+  }
+
+  // Moving
+
+  previewMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
+    const moved = this.preview((draft) => moveItems(draft, this.catalog, ids, by));
+    if (!moved) return;
+    const landings = joins && (by.x !== 0 || by.y !== 0) ? this.#landings(moved, ids) : [];
+    this.view?.setOverlay({ landings });
+  }
+
+  commitMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
+    this.clearPreview();
+    if (by.x === 0 && by.y === 0) return;
+    this.store?.edit(`Move ${this.describe(ids)}`, (draft) => {
+      moveItems(draft, this.catalog, ids, by);
+      if (joins) connectLandings(draft, this.catalog, this.#landings(draft, ids));
+    });
+  }
+
+  #landings(document: CircuitDocument, ids: ReadonlySet<string>) {
+    const parts = new Set([...ids].filter((id) => id in document.parts));
+    return findLandings(document, this.catalog, parts);
+  }
+
+  // Placing
+
+  beginPlacing(cargo: Cargo): void {
+    this.popup.set(null);
+    this.mode.set({ kind: 'place', cargo });
+    if (this.pointer) this.previewPlacing(this.pointer);
+  }
+
+  previewPlacing(pointer: Point): void {
+    const mode = this.mode.get();
+    if (mode.kind !== 'place') return;
+    let ids: ReadonlySet<string> = new Set();
+    const placed = this.preview((draft) => {
+      ids = this.#put(draft, mode.cargo, pointer);
+    });
+    if (placed) this.view?.setOverlay({ landings: this.#landings(placed, ids) });
+  }
+
+  /** Puts the cargo down. With `again`, another one follows. */
+  place(pointer: Point, again: boolean): void {
+    const mode = this.mode.get();
+    if (mode.kind !== 'place') return;
+    this.clearPreview();
+    let ids: ReadonlySet<string> = new Set();
+    const { cargo } = mode;
+    const label = cargo.kind === 'part' ? `Add ${cargo.definition.name.toLowerCase()}` : 'Paste';
+    this.store?.edit(label, (draft) => {
+      ids = this.#put(draft, cargo, pointer);
+      connectLandings(draft, this.catalog, this.#landings(draft, ids));
+    });
+    this.select(ids);
+    if (again) this.previewPlacing(pointer);
+    else this.mode.set({ kind: 'select' });
+  }
+
+  #put(draft: CircuitDocument, cargo: Cargo, pointer: Point): Set<string> {
+    if (cargo.kind === 'part') {
+      const { definition, rotation, mirrored, preset } = cargo;
+      const at = snap(pointer);
+      const options = { rotation, mirrored, ...(preset === undefined ? {} : { preset }) };
+      return new Set([addPart(draft, definition, at, options).id]);
+    }
+    const box = fragmentBox(cargo.fragment, this.catalog);
+    const middle = box ? boxCentre(box) : { x: 0, y: 0 };
+    const by = snap({ x: pointer.x - middle.x, y: pointer.y - middle.y });
+    return pasteFragment(draft, this.catalog, cargo.fragment, by);
+  }
+
+  /** Adds a part without the pointer: in the middle of the view, next to what is there. */
+  addAtFreeSpot(definition: PartDefinition, preset?: string): void {
+    const document = this.document;
+    if (!document) return;
+    const near = snap(this.view?.camera.centre ?? { x: 0, y: 0 });
+    const at = freeSpot(document, this.catalog, definition, near);
+    let id = '';
+    this.store?.edit(`Add ${definition.name.toLowerCase()}`, (draft) => {
+      id = addPart(draft, definition, at, preset === undefined ? {} : { preset }).id;
+    });
+    this.select([id]);
+  }
+
+  // Wiring
+
+  beginWire(from: WireTarget): void {
+    this.mode.set({ kind: 'wire', from, corners: [] });
+  }
+
+  /** The path from the last corner to the pointer, found around everything in the way. */
+  #wireCorners(mode: Extract<Mode, { kind: 'wire' }>, to: WireTarget | Point): Point[] {
+    const document = this.document;
+    if (!document) return [];
+    const router = new Router(document, this.catalog);
+    const endOf = (target: WireTarget) =>
+      (target.kind === 'end' && router.end(target.end)) || { at: target.at };
+    const lastCorner = mode.corners.at(-1);
+    const start = lastCorner ? { at: lastCorner } : endOf(mode.from);
+    const goal = 'kind' in to ? endOf(to) : { at: to };
+    return simplifyPath([mode.from.at, ...mode.corners, ...router.route(start, goal), goal.at]);
+  }
+
+  previewWire(to: WireTarget | Point): void {
+    const mode = this.mode.get();
+    if (mode.kind !== 'wire') return;
+    this.view?.setOverlay({
+      wire: { points: this.#wireCorners(mode, to), joins: 'kind' in to },
+    });
+  }
+
+  /** Fixes the path drawn so far, so that the wire goes on from here. */
+  addCorner(at: Point): void {
+    const mode = this.mode.get();
+    if (mode.kind !== 'wire') return;
+    if (samePoint(at, mode.corners.at(-1) ?? mode.from.at)) return;
+    const corners = this.#wireCorners(mode, at).slice(1);
+    this.mode.set({ ...mode, corners });
+  }
+
+  finishWire(to: WireTarget): void {
+    const mode = this.mode.get();
+    if (mode.kind !== 'wire') return;
+    const corners = this.#wireCorners(mode, to).slice(1, -1);
+    this.cancel();
+    this.store?.edit('Add wire', (draft) => {
+      connect(draft, this.catalog, mode.from, to, corners, mode.corners.length > 0);
+    });
+  }
+
+  /** Ends the wire in the open. It can be continued later. */
+  finishWireLoose(at: Point): void {
+    const mode = this.mode.get();
+    if (mode.kind !== 'wire' || samePoint(at, mode.from.at)) {
+      this.cancel();
+      return;
+    }
+    const corners = this.#wireCorners(mode, at).slice(1, -1);
+    this.cancel();
+    this.store?.edit('Add wire', (draft) => {
+      const end = addJunction(draft, at);
+      connect(draft, this.catalog, mode.from, { kind: 'end', end, at }, corners, true);
+    });
+  }
+
+  /** Leaves whatever is in progress without changing the circuit. */
+  cancel(): void {
+    this.popup.set(null);
+    this.mode.set({ kind: 'select' });
+    this.clearPreview();
+  }
+
+  /** Escape: first stops what is in progress, then clears the selection. */
+  escape(): void {
+    if (this.mode.get().kind !== 'select' || this.popup.get()) this.cancel();
+    else this.select([]);
+  }
+
+  // Editing the selection
+
+  rotate(quarterTurns: 1 | -1): void {
+    const mode = this.mode.get();
+    if (mode.kind === 'place') {
+      const { cargo } = mode;
+      if (cargo.kind === 'part') {
+        const rotation = ((cargo.rotation + quarterTurns * 90 + 360) % 360) as Rotation;
+        this.mode.set({ kind: 'place', cargo: { ...cargo, rotation } });
+        if (this.pointer) this.previewPlacing(this.pointer);
+      }
+      return;
+    }
+    const ids = this.selection;
+    this.store?.edit(`Rotate ${this.describe(ids)}`, (draft) =>
+      rotateItems(draft, this.catalog, ids, quarterTurns),
+    );
+  }
+
+  mirror(): void {
+    const mode = this.mode.get();
+    if (mode.kind === 'place') {
+      const { cargo } = mode;
+      if (cargo.kind === 'part') {
+        this.mode.set({ kind: 'place', cargo: { ...cargo, mirrored: !cargo.mirrored } });
+        if (this.pointer) this.previewPlacing(this.pointer);
+      }
+      return;
+    }
+    const ids = this.selection;
+    this.store?.edit(`Mirror ${this.describe(ids)}`, (draft) =>
+      mirrorItems(draft, this.catalog, ids),
+    );
+  }
+
+  nudge(by: Point): void {
+    const ids = this.selection;
+    this.store?.edit(`Move ${this.describe(ids)}`, (draft) =>
+      moveItems(draft, this.catalog, ids, by),
+    );
+  }
+
+  remove(): void {
+    const ids = this.selection;
+    if (ids.size === 0) return;
+    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => removeItems(draft, ids));
+    this.select([]);
+  }
+
+  /** Lets the selected wires, or all wires of the selected parts, find a new path. */
+  tidyWires(): void {
+    const ids = this.selection;
+    this.store?.edit('Tidy wires', (draft) => {
+      const touches = (end: Endpoint) => ids.has('junction' in end ? end.junction : end.part);
+      const wires = Object.values(draft.wires).filter(
+        (wire) => ids.has(wire.id) || touches(wire.from) || touches(wire.to),
+      );
+      for (const wire of wires) delete wire.shaped;
+      rerouteWires(draft, this.catalog, new Set(wires.map((wire) => wire.id)));
+    });
+  }
+
+  copy(): void {
+    const document = this.document;
+    if (!document || this.selection.size === 0) return;
+    const fragment = copyItems(document, this.selection);
+    if (fragment.parts.length + fragment.notes.length + fragment.wires.length === 0) return;
+    this.#clipboard = fragment;
+    this.canPaste.set(true);
+  }
+
+  cut(): void {
+    this.copy();
+    this.remove();
+  }
+
+  paste(): void {
+    if (this.#clipboard) {
+      this.beginPlacing({ kind: 'fragment', fragment: this.#clipboard });
+    }
+  }
+
+  duplicate(): void {
+    const document = this.document;
+    if (!document || this.selection.size === 0) return;
+    this.beginPlacing({ kind: 'fragment', fragment: copyItems(document, this.selection) });
+  }
+
+  // Parts
+
+  setPartParam(part: string, param: string, value: number | string | boolean): void {
+    const target = this.document?.parts[part];
+    if (!target || target.params[param] === value) return;
+    const label = this.catalog
+      .get(target.type)
+      ?.params.find((candidate) => candidate.id === param)?.label;
+    this.store?.edit(`Change ${target.name} ${(label ?? param).toLowerCase()}`, (draft) => {
+      const changed = draft.parts[part];
+      if (changed) changed.params[param] = value;
+    });
+  }
+
+  // Notes
+
+  writeNote(id: string | null, at: Point, text: string): void {
+    const trimmed = text.trim();
+    this.store?.edit(id ? 'Change note' : 'Add note', (draft) => {
+      const note = id === null ? undefined : draft.notes[id];
+      if (note && trimmed === '') delete draft.notes[note.id];
+      else if (note) note.text = trimmed;
+      else if (trimmed) {
+        const fresh = { id: newId(), at: snap(at), text: trimmed };
+        draft.notes[fresh.id] = fresh;
+      }
+    });
+  }
+
+  // View
+
+  zoomBy(factor: number): void {
+    const { view } = this;
+    if (!view) return;
+    view.flyTo({ centre: view.camera.centre, scale: view.camera.scale * factor });
+  }
+
+  /** Shows the selection, or the whole circuit if nothing is selected. */
+  fit(selectionOnly = false): void {
+    const { view, document } = this;
+    if (!view || !document) return;
+    const boxes = [...this.selection].flatMap((id) => {
+      const part = document.parts[id];
+      const definition = part && this.catalog.get(part.type);
+      return part && definition ? [partBox(part, definition)] : [];
+    });
+    const [first] = boxes;
+    if (selectionOnly && first) {
+      const left = Math.min(...boxes.map((box) => box.x));
+      const top = Math.min(...boxes.map((box) => box.y));
+      const right = Math.max(...boxes.map((box) => box.x + box.width));
+      const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+      view.flyTo(view.camera.fitting({ x: left, y: top, width: right - left, height: bottom - top }));
+      return;
+    }
+    const box = documentBox(document, this.catalog) ?? { x: -12, y: -8, width: 24, height: 16 };
+    view.flyTo(view.camera.fitting(box));
+  }
+
+  /** 'R1', '3 items' and so on, for the undo menu. */
+  describe(ids: ReadonlySet<string>): string {
+    const document = this.document;
+    const [only] = ids;
+    if (ids.size !== 1 || only === undefined || !document) return `${ids.size} items`;
+    if (document.parts[only]) return document.parts[only].name;
+    if (document.wires[only]) return 'wire';
+    return document.notes[only] ? 'note' : 'junction';
+  }
+}
+
+const editors = new WeakMap<BenchContext, Editor>();
+
+export function editorFor(context: BenchContext): Editor {
+  let editor = editors.get(context);
+  if (!editor) {
+    editor = new Editor(context);
+    editors.set(context, editor);
+  }
+  return editor;
+}
