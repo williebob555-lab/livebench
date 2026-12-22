@@ -1,0 +1,158 @@
+//! Measures how fast typical audio circuits run, as a multiple of real time.
+
+use bench_engine::*;
+use std::time::Instant;
+
+fn guitar(n: usize) -> Vec<f32> {
+    (0..n)
+        .map(|i| {
+            let t = i as f32 / 48e3;
+            let envelope = (-(t % 0.5) * 6.0).exp();
+            envelope
+                * ((t * 1234.0).sin() + 0.5 * (t * 2468.0).sin() + 0.3 * (t * 3702.0).sin())
+                * 0.5
+        })
+        .collect()
+}
+
+fn circuits() -> Vec<(&'static str, Netlist)> {
+    let filter = Netlist::new()
+        .with("IN", "audio_input", &[1, 0], &[])
+        .with("R1", "resistor", &[1, 2], &[("resistance", 10e3)])
+        .with("C1", "capacitor", &[2, 0], &[("capacitance", 10e-9)])
+        .with("OUT", "audio_output", &[2, 0], &[("input_resistance", 1e6)]);
+    let clipper = Netlist::new()
+        .with("IN", "audio_input", &[1, 0], &[("level", 5.0)])
+        .with("R1", "resistor", &[1, 2], &[("resistance", 2.2e3)])
+        .with("C1", "capacitor", &[2, 0], &[("capacitance", 10e-9)])
+        .with_part("D1", "diode", "1N4148", &[2, 0], &[])
+        .with_part("D2", "diode", "1N4148", &[0, 2], &[])
+        .with("OUT", "audio_output", &[2, 0], &[("input_resistance", 1e6)]);
+    let stage = |n: Netlist, k: u32, from: Net, to: Net| {
+        let b = 100 * k;
+        n.with(&format!("CI{k}"), "capacitor", &[from, b + 1], &[("capacitance", 1e-6)])
+            .with(&format!("RA{k}"), "resistor", &[10, b + 1], &[("resistance", 100e3)])
+            .with(&format!("RB{k}"), "resistor", &[b + 1, 0], &[("resistance", 22e3)])
+            .with(&format!("RC{k}"), "resistor", &[10, to], &[("resistance", 4.7e3)])
+            .with(&format!("RE{k}"), "resistor", &[b + 2, 0], &[("resistance", 1e3)])
+            .with(
+                &format!("CE{k}"),
+                "electrolytic_capacitor",
+                &[b + 2, 0],
+                &[("capacitance", 47e-6)],
+            )
+            .with_part(&format!("Q{k}"), "npn", "2N3904", &[to, b + 1, b + 2], &[])
+    };
+    let base = Netlist::new().with("IN", "audio_input", &[1, 0], &[("level", 0.02)]).with_part(
+        "B",
+        "battery",
+        "9 V block",
+        &[10, 0],
+        &[],
+    );
+    let one = stage(base.clone(), 1, 1, 2).with(
+        "OUT",
+        "audio_output",
+        &[2, 0],
+        &[("input_resistance", 1e6)],
+    );
+    let two = stage(stage(base, 1, 1, 2), 2, 2, 3).with(
+        "OUT",
+        "audio_output",
+        &[3, 0],
+        &[("input_resistance", 1e6)],
+    );
+    // Tube Screamer style: op-amp with diodes in the feedback, tone and volume.
+    let screamer = Netlist::new()
+        .with("IN", "audio_input", &[1, 0], &[("level", 0.3)])
+        .with_part("B", "battery", "9 V block", &[10, 0], &[])
+        .with("RV1", "resistor", &[10, 11], &[("resistance", 10e3)])
+        .with("RV2", "resistor", &[11, 0], &[("resistance", 10e3)])
+        .with("CV", "electrolytic_capacitor", &[11, 0], &[("capacitance", 47e-6)])
+        .with("C1", "capacitor", &[1, 2], &[("capacitance", 1e-6)])
+        .with("R1", "resistor", &[2, 11], &[("resistance", 10e3)])
+        .with_part("U1", "opamp", "RC4558", &[2, 3, 4, 10, 0], &[])
+        .with("R2", "resistor", &[3, 5], &[("resistance", 4.7e3)])
+        .with("C2", "capacitor", &[5, 0], &[("capacitance", 47e-9)])
+        .with("R3", "resistor", &[3, 6], &[("resistance", 51e3)])
+        .with("DRIVE", "potentiometer", &[6, 4, 7], &[("resistance", 500e3), ("position", 0.7)])
+        .with("C3", "capacitor", &[3, 4], &[("capacitance", 51e-12)])
+        .with_part("D1", "diode", "1N4148", &[3, 4], &[])
+        .with_part("D2", "diode", "1N4148", &[4, 3], &[])
+        .with("R4", "resistor", &[4, 8], &[("resistance", 1e3)])
+        .with("C4", "capacitor", &[8, 0], &[("capacitance", 220e-9)])
+        .with("C5", "capacitor", &[8, 9], &[("capacitance", 1e-6)])
+        .with("VOL", "potentiometer", &[0, 12, 9], &[("resistance", 100e3)])
+        .with("OUT", "audio_output", &[12, 0], &[("input_resistance", 1e6)]);
+    let tube = Netlist::new()
+        .with("IN", "audio_input", &[1, 0], &[])
+        .with("B", "voltage_source", &[10, 0], &[("voltage", 300.0)])
+        .with("RG", "resistor", &[1, 2], &[("resistance", 68e3)])
+        .with("RL", "resistor", &[1, 0], &[("resistance", 1e6)])
+        .with("RP", "resistor", &[10, 3], &[("resistance", 100e3), ("power_rating", 1.0)])
+        .with("RK", "resistor", &[4, 0], &[("resistance", 1.5e3)])
+        .with("CK", "electrolytic_capacitor", &[4, 0], &[("capacitance", 22e-6)])
+        .with_part("T1", "triode", "12AX7", &[3, 2, 4], &[])
+        .with("CC", "capacitor", &[3, 5], &[("capacitance", 22e-9), ("max_voltage", 630.0)])
+        .with("VOL", "potentiometer", &[0, 6, 5], &[("resistance", 1e6)])
+        .with("OUT", "audio_output", &[6, 0], &[("input_resistance", 1e6), ("full_scale", 50.0)]);
+    let lm386 = Netlist::new()
+        .with("IN", "audio_input", &[1, 0], &[("level", 0.2)])
+        .with_part("B", "battery", "9 V block", &[10, 0], &[])
+        .with("VOL", "potentiometer", &[0, 2, 1], &[])
+        .with("U1", "lm386", &[3, 0, 2, 0, 4, 10, 5, 6], &[])
+        .with("CB", "electrolytic_capacitor", &[5, 0], &[("capacitance", 10e-6)])
+        .with("CZ", "capacitor", &[4, 7], &[("capacitance", 47e-9)])
+        .with("RZ", "resistor", &[7, 0], &[("resistance", 10.0)])
+        .with("CO", "electrolytic_capacitor", &[4, 8], &[("capacitance", 220e-6)])
+        .with_part("LS", "speaker", "3 inch full range", &[8, 0], &[]);
+    vec![
+        ("RC filter", filter),
+        ("diode clipper", clipper),
+        ("one transistor stage", one),
+        ("two transistor stages", two),
+        ("overdrive pedal", screamer),
+        ("12AX7 stage", tube),
+        ("LM386 and speaker", lm386),
+    ]
+}
+
+fn main() {
+    let seconds = 2.0;
+    let input = guitar(48_000 * 3);
+    println!(
+        "{:24} {:>8} {:>8} {:>8} {:>10} {:>8}",
+        "circuit", "x2", "x4", "study", "iter/step", "us/step"
+    );
+    for (name, n) in circuits() {
+        let mut cells = Vec::new();
+        let mut detail = (0.0, 0.0);
+        for config in [Config::live(48e3, 2), Config::live(48e3, 4), Config::default()] {
+            let mut sim = Simulation::new(&n, Config { start: Start::Settled, ..config }).unwrap();
+            sim.push_input("IN", &input).unwrap();
+            let device = if n.device("OUT").is_some() { "OUT" } else { "LS" };
+            sim.record_signal(Signal::Output { device: device.into() }).unwrap();
+            let (i0, t0) = (sim.iterations(), Instant::now());
+            match sim.advance(seconds) {
+                Ok(p) => {
+                    let wall = t0.elapsed().as_secs_f64();
+                    cells.push(format!("{:.1}x", seconds / wall));
+                    if cells.len() == 2 {
+                        detail = (
+                            (sim.iterations() - i0) as f64 / p.steps as f64,
+                            wall * 1e6 / p.steps as f64,
+                        );
+                    }
+                }
+                Err(e) => cells.push(format!("{e}")),
+            }
+            if !sim.failures().is_empty() {
+                println!("  {:?}", sim.failures());
+            }
+        }
+        println!(
+            "{name:24} {:>8} {:>8} {:>8} {:>10.2} {:>8.2}",
+            cells[0], cells[1], cells[2], detail.0, detail.1
+        );
+    }
+}

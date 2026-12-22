@@ -133,6 +133,7 @@ impl Simulation {
                 b: &mut vec![0.0; c.n + 1],
                 row_pos: &(0..=c.n as u32).collect::<Vec<_>>(),
                 limited: false,
+                tangent: &mut vec![0.0; c.tangents],
             };
             for d in &c.nonlinear {
                 d.eval(&mut ctx);

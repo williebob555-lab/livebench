@@ -11,6 +11,7 @@ import { decodeScopeScreens, type ScopeScreen } from './scope.ts';
  *  32  f64  requested speed (simulated seconds per real second)
  *  40  f64  achieved speed
  *  48  u8   flags: bit 0 playing, bit 1 backward
+ *  50  u16  status revision, changes when `circuit.status` does
  *  52  u32  net count N
  *  56  u32  device reading count R
  *  60  u32  tap column count C, all taps together
@@ -21,6 +22,9 @@ import { decodeScopeScreens, type ScopeScreen } from './scope.ts';
  *
  * Means and RMS values cover the simulated time since the previous frame, or the instant itself if
  * no time has passed. Audio is much faster than the display, so animations need them.
+ *
+ * Nets and devices are always those of the newest circuit. After rewinding past an edit, readings
+ * of what did not exist yet are NaN.
  */
 export const FRAME_MAGIC = 0x3146424c;
 export const FRAME_HEADER_BYTES = 64;
@@ -34,6 +38,7 @@ export interface Frame {
   achievedSpeed: number;
   playing: boolean;
   backward: boolean;
+  statusRevision: number;
   netVoltages: Float32Array;
   netMeans: Float32Array;
   netRms: Float32Array;
@@ -73,6 +78,7 @@ export function decodeFrame(data: ArrayBuffer): Frame {
     achievedSpeed: view.getFloat64(40, true),
     playing: (flags & 1) !== 0,
     backward: (flags & 2) !== 0,
+    statusRevision: view.getUint16(50, true),
     netVoltages: floats(nets),
     netMeans: floats(nets),
     netRms: floats(nets),

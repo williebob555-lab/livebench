@@ -2,11 +2,16 @@
 //! holds no logic of its own. The messages are described in `packages/protocol`.
 
 mod audio;
+mod circuit;
 
 use bench_audio::{AudioSettings, AudioSystem, Hardware};
+use bench_session::Session;
+use napi::Env;
 use napi::bindgen_prelude::ArrayBuffer;
 use napi_derive::napi;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 /// The answer to a command. `json` is the result, or a `CoreError` if `ok` is false.
 #[napi(object)]
@@ -20,7 +25,9 @@ const SAMPLE_RATE: u32 = 48_000;
 
 #[napi]
 pub struct Core {
-    audio: AudioSystem,
+    // Dropped first, because its thread plays through the audio system.
+    session: Session,
+    audio: Arc<AudioSystem>,
 }
 
 #[napi]
@@ -28,11 +35,12 @@ impl Core {
     #[napi(constructor)]
     pub fn new() -> napi::Result<Self> {
         let audio = AudioSystem::start(SAMPLE_RATE, AudioSettings::default(), Hardware::new)?;
-        Ok(Self { audio })
+        let audio = Arc::new(audio);
+        Ok(Self { session: Session::start(audio.clone())?, audio })
     }
 
     #[napi]
-    pub fn request(&mut self, command: String, args: String) -> Reply {
+    pub fn request(&self, command: String, args: String) -> Reply {
         let result = serde_json::from_str(&args)
             .map_err(|error| failure("bad-request", &error.to_string()))
             .and_then(|args| self.run(&command, args));
@@ -44,23 +52,27 @@ impl Core {
 
     /// The newest frame, or null while no circuit is loaded.
     #[napi]
-    pub fn frame(&mut self) -> Option<ArrayBuffer<'static>> {
-        None
+    pub fn frame<'env>(&self, env: &'env Env) -> napi::Result<Option<ArrayBuffer<'env>>> {
+        let bytes = self.session.run(|bench| bench.frame()).flatten();
+        bytes.map(|bytes| ArrayBuffer::from_data(env, bytes)).transpose()
     }
 
-    fn run(&mut self, command: &str, args: Value) -> Result<Value, Value> {
+    fn run(&self, command: &str, args: Value) -> Result<Value, Value> {
         match command {
             "core.info" => Ok(json!({
                 "version": env!("CARGO_PKG_VERSION"),
                 "target": format!("{}, {}", std::env::consts::OS, std::env::consts::ARCH),
             })),
-            "circuit.unload" => Ok(Value::Null),
             _ if command.starts_with("audio.") => audio::run(&self.audio, command, args),
-            _ => Err(failure("unknown-command", &format!("The core has no command '{command}'"))),
+            _ => circuit::run(&self.session, command, args),
         }
     }
 }
 
 fn failure(code: &str, message: &str) -> Value {
     json!({ "code": code, "message": message, "devices": [], "nets": [] })
+}
+
+fn parse<T: DeserializeOwned>(args: Value) -> Result<T, Value> {
+    serde_json::from_value(args).map_err(|error| failure("bad-request", &error.to_string()))
 }

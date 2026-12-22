@@ -13,6 +13,7 @@ import {
 import { Observable } from '@livebench/ui';
 import { CORE_PORT_MESSAGE, type DesktopApi, type UpdateState } from '../shared/api.ts';
 import { CircuitSession } from './circuit-session.ts';
+import { StatusWatch } from './circuit-status.ts';
 import { CircuitSync } from './circuit-sync.ts';
 import { appCommands } from './commands/app-commands.ts';
 import { CommandRegistry } from './commands/registry.ts';
@@ -53,6 +54,7 @@ export class App implements BenchContext {
   panelHost: PanelHost | null = null;
 
   readonly #sync: CircuitSync;
+  readonly #status: StatusWatch;
   readonly #theme: ThemeController;
   #nextNotice = 1;
 
@@ -67,6 +69,11 @@ export class App implements BenchContext {
     this.theme = this.#theme.effective;
     this.session = new CircuitSession(desktop, this.circuit, (notice) => this.notify(notice));
     this.#sync = new CircuitSync(this.core, this.circuit);
+    this.#status = new StatusWatch(
+      this.core,
+      (device) => this.#partName(device),
+      (notice) => this.notify(notice),
+    );
     this.transport = new Transport(this.core, this.live, (notice) => this.notify(notice));
     this.commands = new CommandRegistry(this, [
       ...appCommands(this),
@@ -80,6 +87,10 @@ export class App implements BenchContext {
     return this.#sync.live;
   }
 
+  get status() {
+    return this.#status.status;
+  }
+
   get circuitError() {
     return this.#sync.error;
   }
@@ -90,6 +101,7 @@ export class App implements BenchContext {
     this.#connectCore();
     this.audio.start();
     this.#sync.start();
+    this.#status.start();
     this.transport.start();
     this.session.start();
     this.desktop.updates.state().then((state) => this.update.set(state));
@@ -121,6 +133,12 @@ export class App implements BenchContext {
   /** Restarts into the downloaded version, after offering to save. */
   async installUpdate(): Promise<void> {
     if (await this.session.leave()) this.desktop.updates.install();
+  }
+
+  /** Devices of an instrument are called by its part's id, a colon and their own name. */
+  #partName(device: string): string {
+    const [part = device] = device.split(':');
+    return this.circuit.get()?.get().parts[part]?.name ?? device;
   }
 
   #connectCore(): void {

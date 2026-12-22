@@ -126,6 +126,7 @@ function sameStructure(a: NetlistDevice, b: NetlistDevice): boolean {
     a.id === b.id &&
     a.model === b.model &&
     a.preset === b.preset &&
+    JSON.stringify(a.sound) === JSON.stringify(b.sound) &&
     a.nets.length === b.nets.length &&
     a.nets.every((net, index) => net === b.nets[index]) &&
     // A value that was removed falls back to the preset or default, which needs a reload.
