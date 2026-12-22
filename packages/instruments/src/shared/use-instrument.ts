@@ -1,11 +1,5 @@
-import { catalog, type ParamValue, type PartDefinition } from '@livebench/catalog';
-import {
-  addPart,
-  type CircuitDocument,
-  type DocumentStore,
-  type Gesture,
-  type Part,
-} from '@livebench/document';
+import type { ParamValue } from '@livebench/catalog';
+import type { CircuitDocument, DocumentStore, Gesture, Part } from '@livebench/document';
 import { type LiveCircuit, useBench } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { useObservable } from '@livebench/ui';
@@ -15,9 +9,6 @@ type Changes = Record<string, ParamValue>;
 
 export interface Instrument {
   part: Part;
-  /** All instruments of this type on the bench. */
-  all: Part[];
-  choose(partId: string): void;
   /** One undo step. */
   set(label: string, changes: Changes): void;
   /**
@@ -27,58 +18,13 @@ export interface Instrument {
   turn(label: string, next: (part: Part) => Changes): void;
 }
 
-/** The instrument that a panel operates: the last one of its type that was selected. */
-export function useInstrument(definition: PartDefinition): Instrument | null {
-  const { circuit, selection } = useBench();
-  const store = useObservable(circuit);
-  const document = useDocument(store);
-  const selected = useObservable(selection);
-  const [chosen, setChosen] = useState<string | null>(null);
-
-  const all = useMemo(
-    () =>
-      Object.values(document?.parts ?? {})
-        .filter((part) => part.type === definition.type)
-        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
-    [document, definition],
-  );
-  const latest = all.findLast((part) => selected.has(part.id))?.id;
-  useEffect(() => {
-    if (latest) setChosen(latest);
-  }, [latest]);
-
-  const part = all.find(({ id }) => id === chosen) ?? all[0];
-  const id = part?.id;
-  const edits = useMemo(() => (store && id ? new PartEdits(store, id) : null), [store, id]);
+/** An instrument on the bench and the means to operate it. Null once it has been removed. */
+export function useInstrument(partId: string): Instrument | null {
+  const store = useObservable(useBench().circuit);
+  const part = useDocument(store)?.parts[partId];
+  const edits = useMemo(() => (store ? new PartEdits(store, partId) : null), [store, partId]);
   useEffect(() => () => edits?.finish(), [edits]);
-
-  if (!part || !edits) return null;
-  return { part, all, choose: setChosen, set: edits.set, turn: edits.turn };
-}
-
-/** Puts an instrument on a free spot of the bench. */
-export function useAddInstrument(definition: PartDefinition): (() => void) | null {
-  const { circuit } = useBench();
-  const store = useObservable(circuit);
-  if (!store) return null;
-  return () =>
-    store.edit(`Add ${definition.name}`, (draft) => {
-      addPart(draft, definition, freeSpot(draft, definition));
-    });
-}
-
-function freeSpot(document: CircuitDocument, { symbol: { bounds } }: PartDefinition) {
-  const parts = Object.values(document.parts);
-  if (parts.length === 0) return { x: 0, y: 0 };
-  // Rotated parts can reach as far as their longest side in any direction.
-  const left = Math.min(
-    ...parts.map(({ at, type }) => {
-      const box = catalog.get(type)?.symbol.bounds;
-      return at.x - (box ? Math.max(-box.x, -box.y, box.x + box.width, box.y + box.height) : 0);
-    }),
-  );
-  const top = Math.min(...parts.map(({ at }) => at.y));
-  return { x: Math.floor(left - 3 - (bounds.x + bounds.width)), y: top };
+  return part && edits ? { part, set: edits.set, turn: edits.turn } : null;
 }
 
 /** Longer than between two clicks of a mouse wheel in one movement. */

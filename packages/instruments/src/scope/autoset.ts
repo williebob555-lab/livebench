@@ -1,6 +1,6 @@
 import type { ParamValue } from '@livebench/catalog';
 import type { ScopeMeasurements } from '@livebench/protocol';
-import { CHANNELS, type ChannelKey, ROWS, type ScopeParams } from './params.ts';
+import { CHANNELS, type ChannelKey, COLUMNS_ACROSS, ROWS, type ScopeParams } from './params.ts';
 import { ceil125, middle } from './scales.ts';
 
 /**
@@ -49,7 +49,7 @@ export function autoset(
   const slowest = rhythmic.sort((a, b) => b.m.period - a.m.period)[0];
   if (slowest) {
     const { key, m } = slowest;
-    changes.secondsPerDiv = ceil125((2.5 * m.period) / 14, 2e-9, 100);
+    changes.secondsPerDiv = ceil125((2.5 * m.period) / COLUMNS_ACROSS, 2e-9, 100);
     changes.triggerSource = key satisfies ChannelKey;
     changes.triggerLevel = middle(m.base, m.top);
   }
