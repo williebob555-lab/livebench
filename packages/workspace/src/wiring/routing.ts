@@ -1,6 +1,13 @@
 import type { Catalog, Point } from '@livebench/catalog';
 import type { CircuitDocument, Endpoint, WireId } from '@livebench/document';
-import { type Box, partBox, placedTerminals, pointKey, simplifyPath, wirePath } from './geometry.ts';
+import {
+  type Box,
+  partBox,
+  placedTerminals,
+  pointKey,
+  simplifyPath,
+  wirePath,
+} from './geometry.ts';
 
 const BEND = 3;
 /** Sharing a line with another wire would look like a connection. */
@@ -36,7 +43,11 @@ export class Router {
   readonly #passed = new Set<string>();
   readonly #ends = new Map<string, RouteEnd>();
 
-  constructor(document: CircuitDocument, catalog: Catalog, ignore: ReadonlySet<WireId> = new Set()) {
+  constructor(
+    document: CircuitDocument,
+    catalog: Catalog,
+    ignore: ReadonlySet<WireId> = new Set(),
+  ) {
     for (const part of Object.values(document.parts)) {
       const definition = catalog.get(part.type);
       if (!definition) continue;
@@ -193,9 +204,7 @@ function turnCost(leaves: Point | undefined, step: Point): number {
 
 function elbow(from: RouteEnd, to: RouteEnd): Point[] {
   const horizontalFirst = from.leaves ? from.leaves.x !== 0 : true;
-  const corner = horizontalFirst
-    ? { x: to.at.x, y: from.at.y }
-    : { x: from.at.x, y: to.at.y };
+  const corner = horizontalFirst ? { x: to.at.x, y: from.at.y } : { x: from.at.x, y: to.at.y };
   const path = simplifyPath([from.at, corner, to.at]);
   return path.length < 2 ? [from.at, to.at] : path;
 }

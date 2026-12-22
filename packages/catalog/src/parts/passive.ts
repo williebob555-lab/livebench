@@ -28,7 +28,9 @@ export const resistor: PartDefinition = {
   ],
   symbol: {
     bounds: { x: -2, y: -0.6, width: 4, height: 1.2 },
-    strokes: [{ d: 'M-2 0H-1.2L-1 -.5L-.6 .5L-.2 -.5L.2 .5L.6 -.5L1 .5L1.2 0H2' }],
+    conductors: [
+      { d: 'M-2 0H-1.2L-1 -.5L-.6 .5L-.2 -.5L.2 .5L.6 -.5L1 .5L1.2 0H2', from: 'a', to: 'b' },
+    ],
   },
   explanation: {
     summary: 'Limits current. The voltage across it is proportional to the current through it.',
@@ -37,6 +39,7 @@ export const resistor: PartDefinition = {
     inDepth:
       'Real resistors have a power rating, a tolerance and a temperature coefficient. They also produce thermal noise with an RMS voltage of √(4kTRB), which is why low-noise audio inputs keep resistances low.',
   },
+  label: ['resistance'],
   simulation: { kind: 'model', model: 'resistor' },
 };
 
@@ -63,7 +66,11 @@ export const capacitor: PartDefinition = {
   ],
   symbol: {
     bounds: { x: -2, y: -1, width: 4, height: 2 },
-    strokes: [{ d: 'M-2 0H-.25M.25 0H2' }, { d: 'M-.25 -1V1M.25 -1V1', weight: 'heavy' }],
+    conductors: [
+      { d: 'M-2 0H-.25', from: 'a' },
+      { d: 'M2 0H.25', from: 'b' },
+    ],
+    strokes: [{ d: 'M-.25 -1V1M.25 -1V1', weight: 'heavy' }],
   },
   explanation: {
     summary: 'Stores charge. It blocks steady voltage and passes changes.',
@@ -72,6 +79,7 @@ export const capacitor: PartDefinition = {
     inDepth:
       'For a sine wave the impedance is 1/(2πfC) and the current leads the voltage by 90°. With a resistor R it forms a filter whose corner frequency is 1/(2πRC). Real capacitors add series resistance and leakage.',
   },
+  label: ['capacitance'],
   simulation: { kind: 'model', model: 'capacitor' },
 };
 
@@ -98,9 +106,11 @@ export const inductor: PartDefinition = {
   ],
   symbol: {
     bounds: { x: -2, y: -0.6, width: 4, height: 1 },
-    strokes: [
+    conductors: [
       {
-        d: 'M-2 0H-1.2A.3 .3 0 0 1 -.6 0A.3 .3 0 0 1 0 0A.3 .3 0 0 1 .6 0A.3 .3 0 0 1 1.2 0H2',
+        from: 'a',
+        to: 'b',
+        d: 'M-2 0H-1.2A.33 .36 0 0 1 -.6 0A.33 .36 0 0 1 0 0A.33 .36 0 0 1 .6 0A.33 .36 0 0 1 1.2 0H2',
       },
     ],
   },
@@ -111,5 +121,6 @@ export const inductor: PartDefinition = {
     inDepth:
       'For a sine wave the impedance is 2πfL and the current lags the voltage by 90°. Interrupting the current suddenly produces a large voltage spike, so relays and motors need a diode across them. Real coils have wire resistance and saturating cores.',
   },
+  label: ['inductance'],
   simulation: { kind: 'model', model: 'inductor' },
 };

@@ -41,6 +41,9 @@ importers:
       '@livebench/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@livebench/workspace':
+        specifier: workspace:*
+        version: link:../../packages/workspace
       '@playwright/test':
         specifier: ^1.66.1
         version: 1.66.1

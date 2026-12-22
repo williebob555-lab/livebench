@@ -271,7 +271,12 @@ describe('connecting', () => {
     const near = targetAt(circuit, catalog, { x: 9, y: 0 });
     const far = targetAt(circuit, catalog, { x: 11, y: 0 });
     if (!near || !far) throw new Error('No target');
-    expect(connect(circuit, catalog, near, far, [{ x: 9, y: -2 }, { x: 11, y: -2 }])).toBe(true);
+    expect(
+      connect(circuit, catalog, near, far, [
+        { x: 9, y: -2 },
+        { x: 11, y: -2 },
+      ]),
+    ).toBe(true);
   });
 
   test('continuing a loose end makes one wire of the two', () => {
@@ -318,7 +323,10 @@ describe('current in each wire', () => {
     new Map(
       wireShares(circuit, catalog).map((share) => [
         share.wire,
-        share.terminals.reduce((sum, { key, share: part }) => sum + part * (terminals[key] ?? 0), 0),
+        share.terminals.reduce(
+          (sum, { key, share: part }) => sum + part * (terminals[key] ?? 0),
+          0,
+        ),
       ]),
     );
 

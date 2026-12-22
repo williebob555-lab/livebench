@@ -4,7 +4,7 @@ import type { CanvasPalette } from '@livebench/ui';
 import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Text } from 'pixi.js';
 import { labelLines } from '../labels.ts';
 import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
-import { DETAIL, flattenPath } from './polyline.ts';
+import { DETAIL, flattenPath, roundCorners } from './polyline.ts';
 import type { Ribbon } from './ribbons.ts';
 
 const WEIGHT = { fine: 0.06, normal: 0.1, heavy: 0.17 };
@@ -58,7 +58,11 @@ export class PartView {
     const symbol = symbolOf(definition, part.params);
 
     this.conductors = (symbol.conductors ?? []).map((conductor) => ({
-      ribbon: { points: flattenPath(conductor.d).map((point) => partToBench(part, point)) },
+      ribbon: {
+        points: roundCorners(flattenPath(conductor.d), 0.09).map((point) =>
+          partToBench(part, point),
+        ),
+      },
       from: conductor.from,
       to: conductor.to,
     }));
@@ -70,12 +74,16 @@ export class PartView {
       this.#addText(mark.text, partToBench(part, mark.at), { color: palette['mat-ink'] });
     }
     if (definition.face) this.#addFace();
-    else this.#addLabel();
-    this.#temperature = this.#addText('', { x: this.box.x + this.box.width / 2, y: this.box.y }, {
-      color: palette.caution,
-      font: READING_FONT,
-      anchor: { x: 0.5, y: 2.2 },
-    });
+    else if (definition.simulation.kind !== 'ground') this.#addLabel();
+    this.#temperature = this.#addText(
+      '',
+      { x: this.box.x + this.box.width / 2, y: this.box.y },
+      {
+        color: palette.caution,
+        font: READING_FONT,
+        anchor: { x: 0.5, y: 2.2 },
+      },
+    );
     this.#drawWarning();
   }
 
@@ -83,6 +91,13 @@ export class PartView {
     const { at, rotation, mirrored } = this.part;
     const graphics = new Graphics();
     const palette = this.#palette;
+    if (this.definition.face) {
+      const { x, y, width, height } = symbol.bounds;
+      graphics
+        .roundRect(x * DETAIL, y * DETAIL, width * DETAIL, height * DETAIL, 0.5 * DETAIL)
+        .fill(palette['panel-raised'])
+        .stroke({ width: WEIGHT.normal * DETAIL, color: palette['line-strong'] });
+    }
     for (const stroke of symbol.strokes ?? []) {
       const path = new GraphicsPath(stroke.d).transform(new Matrix().scale(DETAIL, DETAIL));
       graphics.path(path);
@@ -120,7 +135,7 @@ export class PartView {
     });
     this.heat.circle(0, 0, radius * DETAIL).fill(gradient);
     this.heat.position.set(x + width / 2, y + height / 2);
-    this.heat.scale.set(1 / DETAIL, (0.5 + (0.5 * Math.min(1, (height + 2) / (width + 2)))) / DETAIL);
+    this.heat.scale.set(1 / DETAIL, (0.5 + 0.5 * Math.min(1, (height + 2) / (width + 2))) / DETAIL);
     this.heat.visible = false;
   }
 
@@ -156,10 +171,10 @@ export class PartView {
     lines.forEach((line, index) => {
       const at = beside
         ? {
-            x: box.x + box.width + 0.35,
+            x: box.x + box.width + 0.55,
             y: box.y + box.height / 2 + (index - (lines.length - 1) / 2) * 0.78,
           }
-        : { x: box.x + box.width / 2, y: box.y - 0.45 - (lines.length - 1 - index) * 0.78 };
+        : { x: box.x + box.width / 2, y: box.y - 0.78 - (lines.length - 1 - index) * 0.78 };
       this.#addText(line, at, {
         color: colors[index] ?? palette['ink-2'],
         font: index === 0 ? FONT : READING_FONT,
@@ -172,18 +187,26 @@ export class PartView {
   #addFace(): void {
     const { box, part, definition } = this;
     const palette = this.#palette;
-    this.#addText(part.name, { x: box.x + 0.7, y: box.y + 0.8 }, {
-      color: palette['ink-2'],
-      weight: '650',
-      anchor: { x: 0, y: 0.5 },
-    });
+    this.#addText(
+      part.name,
+      { x: box.x + 0.7, y: box.y + 0.8 },
+      {
+        color: palette['ink-2'],
+        weight: '650',
+        anchor: { x: 0, y: 0.5 },
+      },
+    );
     definition.face?.forEach((_, index) => {
       this.#readouts.push(
-        this.#addText('–', { x: box.x + 0.7, y: box.y + 1.9 + index * 1 }, {
-          color: palette.ink,
-          font: READING_FONT,
-          anchor: { x: 0, y: 0.5 },
-        }),
+        this.#addText(
+          '–',
+          { x: box.x + 0.7, y: box.y + 1.9 + index * 1 },
+          {
+            color: palette.ink,
+            font: READING_FONT,
+            anchor: { x: 0, y: 0.5 },
+          },
+        ),
       );
     });
   }

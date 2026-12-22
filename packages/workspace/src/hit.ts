@@ -99,7 +99,11 @@ export function slideHandle(part: PlacedPart, definition: Definition): Point | u
 }
 
 /** The parameter value for a handle dragged to a bench position. */
-export function slideValue(part: PlacedPart, definition: Definition, to: Point): number | undefined {
+export function slideValue(
+  part: PlacedPart,
+  definition: Definition,
+  to: Point,
+): number | undefined {
   const { control } = definition;
   if (control?.kind !== 'slide') return undefined;
   const param = definition.params.find((candidate) => candidate.id === control.param);

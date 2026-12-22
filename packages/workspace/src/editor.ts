@@ -1,14 +1,17 @@
 import { type Catalog, catalog, type PartDefinition, type Point } from '@livebench/catalog';
 import {
   addPart,
+  addWire,
   type CircuitDocument,
   type DocumentStore,
   type Endpoint,
   newId,
   previewEdit,
   type Recipe,
-  removeItems,
   type Rotation,
+  removeItems,
+  rotatePoint,
+  tidyJunctions,
 } from '@livebench/document';
 import type { BenchContext } from '@livebench/module';
 import { Observable } from '@livebench/ui';
@@ -32,7 +35,7 @@ import {
   rotateItems,
   type WireTarget,
 } from './wiring/edits.ts';
-import { documentBox, partBox, samePoint, simplifyPath, snap } from './wiring/geometry.ts';
+import { documentBox, LEAVES, partBox, samePoint, simplifyPath, snap } from './wiring/geometry.ts';
 import { Router } from './wiring/routing.ts';
 
 /** What is about to be put on the bench: a new part, or a copied piece of a circuit. */
@@ -57,7 +60,9 @@ export type HoverInfo = { hit: Hit; screen: Point } | null;
 
 /** A small editor that opens on the bench itself. */
 export type Popup =
-  | { kind: 'add'; screen: Point; at: Point }
+  /** With `loose`, the new part is connected to that open wire end. */
+  | { kind: 'add'; screen: Point; at: Point; loose?: { junction: string; heading: Point } }
+  | { kind: 'menu'; screen: Point; at: Point }
   | { kind: 'value'; screen: Point; part: string }
   | { kind: 'note'; screen: Point; at: Point; note: string | null }
   | null;
@@ -74,6 +79,8 @@ export class Editor {
   readonly popup = new Observable<Popup>(null);
   readonly scales = new Observable<Scales>({ voltage: 1, current: 1e-3 });
   readonly zoom = new Observable(1);
+  /** Counts up a few times a second while readings change, for text that shows them. */
+  readonly pulse = new Observable(0);
   readonly canPaste = new Observable(false);
 
   view: BenchView | null = null;
@@ -226,10 +233,18 @@ export class Editor {
     const document = this.document;
     if (!document) return;
     const near = snap(this.view?.camera.centre ?? { x: 0, y: 0 });
-    const at = freeSpot(document, this.catalog, definition, near);
+    this.#addAt(definition, freeSpot(document, this.catalog, definition, near), preset);
+  }
+
+  addAt(definition: PartDefinition, at: Point, preset?: string): void {
+    this.#addAt(definition, snap(at), preset);
+  }
+
+  #addAt(definition: PartDefinition, at: Point, preset?: string): void {
     let id = '';
     this.store?.edit(`Add ${definition.name.toLowerCase()}`, (draft) => {
       id = addPart(draft, definition, at, preset === undefined ? {} : { preset }).id;
+      connectLandings(draft, this.catalog, this.#landings(draft, new Set([id])));
     });
     this.select([id]);
   }
@@ -280,19 +295,56 @@ export class Editor {
     });
   }
 
-  /** Ends the wire in the open. It can be continued later. */
-  finishWireLoose(at: Point): void {
+  /** Ends the wire in the open. It can be continued later. Returns the loose end. */
+  finishWireLoose(at: Point): { junction: string; heading: Point } | undefined {
     const mode = this.mode.get();
     if (mode.kind !== 'wire' || samePoint(at, mode.from.at)) {
       this.cancel();
-      return;
+      return undefined;
     }
-    const corners = this.#wireCorners(mode, at).slice(1, -1);
+    const path = this.#wireCorners(mode, at);
     this.cancel();
+    const before = path.at(-2) ?? mode.from.at;
+    let junction = '';
     this.store?.edit('Add wire', (draft) => {
       const end = addJunction(draft, at);
-      connect(draft, this.catalog, mode.from, { kind: 'end', end, at }, corners, true);
+      if ('junction' in end) junction = end.junction;
+      const corners = path.slice(1, -1);
+      const shaped = mode.corners.length > 0;
+      connect(draft, this.catalog, mode.from, { kind: 'end', end, at }, corners, shaped);
     });
+    return {
+      junction,
+      heading: { x: Math.sign(at.x - before.x), y: Math.sign(at.y - before.y) },
+    };
+  }
+
+  /**
+   * Adds a part whose first terminal sits on a loose wire end, turned so that the wire runs
+   * straight into it.
+   */
+  addAtLooseEnd(
+    definition: PartDefinition,
+    loose: { junction: string; heading: Point },
+    preset?: string,
+  ): void {
+    const end = this.document?.junctions[loose.junction];
+    const [terminal] = definition.terminals;
+    if (!end || !terminal) return;
+    const rotation = ([0, 90, 180, 270] as const).find((turn) => {
+      const leaves = rotatePoint(LEAVES[terminal.leaves], turn);
+      return leaves.x === -loose.heading.x && leaves.y === -loose.heading.y;
+    });
+    const offset = rotatePoint(terminal.at, rotation ?? 0);
+    const at = { x: end.at.x - offset.x, y: end.at.y - offset.y };
+    let id = '';
+    this.store?.edit(`Add ${definition.name.toLowerCase()}`, (draft) => {
+      const options = { rotation: rotation ?? 0, ...(preset === undefined ? {} : { preset }) };
+      id = addPart(draft, definition, at, options).id;
+      addWire(draft, { part: id, terminal: terminal.id }, { junction: loose.junction });
+      tidyJunctions(draft);
+    });
+    this.select([id]);
   }
 
   /** Leaves whatever is in progress without changing the circuit. */
@@ -410,6 +462,26 @@ export class Editor {
     });
   }
 
+  /** Where a popup opens when it was not asked for with the pointer. */
+  #popupPlace(): { screen: Point; at: Point } | null {
+    const camera = this.view?.camera;
+    if (!camera) return null;
+    const at = this.pointer ?? camera.centre;
+    return { at, screen: camera.toScreen(at) };
+  }
+
+  openAdd(): void {
+    this.cancel();
+    const place = this.#popupPlace();
+    if (place) this.popup.set({ kind: 'add', ...place });
+  }
+
+  openNote(): void {
+    this.cancel();
+    const place = this.#popupPlace();
+    if (place) this.popup.set({ kind: 'note', ...place, note: null });
+  }
+
   // Notes
 
   writeNote(id: string | null, at: Point, text: string): void {
@@ -448,7 +520,9 @@ export class Editor {
       const top = Math.min(...boxes.map((box) => box.y));
       const right = Math.max(...boxes.map((box) => box.x + box.width));
       const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-      view.flyTo(view.camera.fitting({ x: left, y: top, width: right - left, height: bottom - top }));
+      view.flyTo(
+        view.camera.fitting({ x: left, y: top, width: right - left, height: bottom - top }),
+      );
       return;
     }
     const box = documentBox(document, this.catalog) ?? { x: -12, y: -8, width: 24, height: 16 };

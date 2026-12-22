@@ -1,0 +1,114 @@
+import type { Endpoint } from '@livebench/document';
+import { formatQuantity, useObservable } from '@livebench/ui';
+import type { Editor } from '../editor.ts';
+import { labelLines } from '../labels.ts';
+import { describeReading } from '../live/readings.ts';
+import { useEditor, useLive } from './hooks.ts';
+
+/** Reads out whatever is under the pointer, like a probe that is always in the hand. */
+export function HoverCard() {
+  const editor = useEditor();
+  const hover = useObservable(editor.hover);
+  const popup = useObservable(editor.popup);
+  const live = useLive();
+  if (!hover || popup) return null;
+  const content = describe(editor, hover.hit, live);
+  if (!content) return null;
+  return (
+    <div className="ws-hover" style={{ left: hover.screen.x + 16, top: hover.screen.y + 18 }}>
+      <strong>{content.title}</strong>
+      {content.rows.map(([label, value]) => (
+        <span key={label} className="ws-hover-row">
+          {label}
+          <span className="lb-reading">{value}</span>
+        </span>
+      ))}
+      {content.hint && <small>{content.hint}</small>}
+    </div>
+  );
+}
+
+type HitOf = NonNullable<ReturnType<Editor['hover']['get']>>['hit'];
+
+function describe(
+  editor: Editor,
+  hit: HitOf,
+  live: ReturnType<typeof useLive>,
+): { title: string; rows: [string, string][]; hint?: string } | null {
+  const document = editor.document;
+  if (!document) return null;
+  if (hit.kind === 'terminal') {
+    const part = document.parts[hit.end.part];
+    const terminal = part && editor.catalog.terminal(part.type, hit.end.terminal);
+    if (!part || !terminal) return null;
+    const rows: [string, string][] = [];
+    const voltage = live?.readings.voltage(
+      live.frame,
+      live.readings.terminalNet(part.id, terminal.id),
+    );
+    const current = live?.readings.terminalCurrent(live.frame, part.id, terminal.id);
+    if (voltage) rows.push(['Voltage', describeReading(voltage, 'V')]);
+    if (current) rows.push(['Current into part', describeReading(current, 'A')]);
+    return { title: `${part.name}: ${terminal.label}`, rows, hint: 'Drag to draw a wire' };
+  }
+  if (hit.kind === 'wire') {
+    const rows: [string, string][] = [];
+    const voltage = live?.readings.voltage(live.frame, live.readings.wireNet(hit.id));
+    const current = live?.readings.wireCurrent(live.frame, hit.id);
+    if (voltage) rows.push(['Voltage', describeReading(voltage, 'V')]);
+    if (current) {
+      rows.push(['Current', describeReading({ ...current, mean: Math.abs(current.mean) }, 'A')]);
+    }
+    const selected = editor.selection.has(hit.id);
+    return {
+      title: 'Wire',
+      rows,
+      hint: selected ? 'Drag to move this piece' : 'Drag to branch off. Click to select',
+    };
+  }
+  if (hit.kind === 'part' || hit.kind === 'control') {
+    const part = document.parts[hit.id];
+    const definition = part && editor.catalog.get(part.type);
+    if (!part || !definition) return null;
+    const [name, value] = labelLines(part, definition);
+    const rows: [string, string][] = [];
+    const drop = voltageAcross(editor, hit.id, live);
+    if (drop) rows.push(['Voltage across', drop]);
+    const power = live?.readings.part(live.frame, part.id, 'power');
+    if (power) rows.push(['Power', formatQuantity(power.mean, 'W')]);
+    const temperature = live?.readings.part(live.frame, part.id, 'temperature');
+    if (temperature && temperature.now > 30) {
+      rows.push(['Temperature', `${Math.round(temperature.now)}\u202f°C`]);
+    }
+    const hint =
+      hit.kind !== 'control'
+        ? undefined
+        : definition.control?.kind === 'slide'
+          ? 'Drag the handle to turn it'
+          : definition.control?.kind === 'push'
+            ? 'Hold to press'
+            : 'Click to switch';
+    return {
+      title: `${name} ${definition.name.toLowerCase()}${value ? `, ${value}` : ''}`,
+      rows,
+      ...(hint ? { hint } : {}),
+    };
+  }
+  return null;
+}
+
+/** For parts with two terminals, the mean voltage from the first to the second. */
+function voltageAcross(
+  editor: Editor,
+  id: string,
+  live: ReturnType<typeof useLive>,
+): string | null {
+  const part = editor.document?.parts[id];
+  const terminals = part && editor.catalog.get(part.type)?.terminals;
+  if (!live || terminals?.length !== 2) return null;
+  const [a, b] = terminals.map((terminal) => {
+    const end: Endpoint = { part: id, terminal: terminal.id };
+    return live.readings.voltage(live.frame, live.readings.terminalNet(end.part, end.terminal));
+  });
+  return a && b ? formatQuantity(Math.abs(a.mean - b.mean), 'V') : null;
+}

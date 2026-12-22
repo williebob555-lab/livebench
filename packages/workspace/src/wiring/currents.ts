@@ -133,8 +133,7 @@ function solveComponent(nodes: Node[], edges: Edge[], sources: ReadonlySet<strin
   return edges.map((edge) => ({
     wire: edge.wire,
     terminals: inputs.flatMap((node, column) => {
-      const share =
-        (potential(edge.from, column) - potential(edge.to, column)) * edge.conductance;
+      const share = (potential(edge.from, column) - potential(edge.to, column)) * edge.conductance;
       const rounded = Math.round(share * 1e9) / 1e9;
       return rounded === 0 ? [] : [{ key: node.id, share: rounded }];
     }),

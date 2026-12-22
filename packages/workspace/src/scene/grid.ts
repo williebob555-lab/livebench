@@ -15,7 +15,7 @@ const fragment = /* glsl */ `#version 300 es
 precision highp float;
 in vec2 vBench;
 uniform float uScale;
-uniform vec3 uColor;
+uniform vec3 uDotColor;
 out vec4 finalColor;
 
 float dots(float spacing, float radius) {
@@ -27,7 +27,7 @@ void main() {
   float small = dots(1.0, 1.0) * smoothstep(9.0, 16.0, uScale);
   float large = dots(5.0, clamp(uScale * 0.075, 1.0, 2.2));
   float alpha = max(small * 0.8, large);
-  finalColor = vec4(uColor * alpha, alpha);
+  finalColor = vec4(uDotColor * alpha, alpha);
 }`;
 
 /** The dotted grid of the bench mat. Every fifth dot is larger, and small ones fade when far out. */
@@ -37,7 +37,7 @@ export class GridLayer {
     uSize: { value: new Float32Array(2), type: 'vec2<f32>' },
     uOrigin: { value: new Float32Array(2), type: 'vec2<f32>' },
     uScale: { value: 24, type: 'f32' },
-    uColor: { value: new Float32Array(3), type: 'vec3<f32>' },
+    uDotColor: { value: new Float32Array(3), type: 'vec3<f32>' },
   });
 
   constructor() {
@@ -55,7 +55,7 @@ export class GridLayer {
   }
 
   setColor(color: number): void {
-    const target = this.#uniforms.uniforms.uColor;
+    const target = this.#uniforms.uniforms.uDotColor;
     target.set(new Color(color).toRgbArray().slice(0, 3));
     this.#uniforms.update();
   }

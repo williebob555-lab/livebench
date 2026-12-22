@@ -1,4 +1,5 @@
 import type { BenchModule } from '@livebench/module';
+import { workspaceModule } from '@livebench/workspace';
 
 /** Every feature in the app, in the order their panels, settings and status items appear. */
-export const modules: BenchModule[] = [];
+export const modules: BenchModule[] = [workspaceModule];

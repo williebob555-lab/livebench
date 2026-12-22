@@ -22,6 +22,7 @@
     "@livebench/module": "workspace:*",
     "@livebench/protocol": "workspace:*",
     "@livebench/ui": "workspace:*",
+    "@livebench/workspace": "workspace:*",
     "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",

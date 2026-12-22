@@ -1,4 +1,10 @@
-import type { Catalog, PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
+import type {
+  Catalog,
+  PartDefinition,
+  Point,
+  SymbolDefinition,
+  TerminalDefinition,
+} from '@livebench/catalog';
 import {
   type CircuitDocument,
   type Endpoint,
@@ -57,9 +63,7 @@ export function boxAround(points: Iterable<Point>): Box | undefined {
     right = Math.max(right, x);
     bottom = Math.max(bottom, y);
   }
-  return left > right
-    ? undefined
-    : { x: left, y: top, width: right - left, height: bottom - top };
+  return left > right ? undefined : { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /** Everything drawn in the circuit, or undefined if it is empty. */
@@ -149,7 +153,7 @@ export interface PlacedTerminal {
   leaves: Point;
 }
 
-const LEAVES: Record<string, Point> = {
+export const LEAVES: Record<TerminalDefinition['leaves'], Point> = {
   left: { x: -1, y: 0 },
   right: { x: 1, y: 0 },
   up: { x: 0, y: -1 },
@@ -160,7 +164,7 @@ export function placedTerminals(part: Part, definition: PartDefinition): PlacedT
   return definition.terminals.map((terminal) => ({
     end: { part: part.id, terminal: terminal.id },
     at: partToBench(part, terminal.at),
-    leaves: partToBench({ ...part, at: { x: 0, y: 0 } }, LEAVES[terminal.leaves] as Point),
+    leaves: partToBench({ ...part, at: { x: 0, y: 0 } }, LEAVES[terminal.leaves]),
   }));
 }
 

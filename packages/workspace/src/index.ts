@@ -1,0 +1,33 @@
+import type { BenchModule } from '@livebench/module';
+import { commands } from './commands.ts';
+import { BenchPanel } from './panels/bench-panel.tsx';
+import { InspectorPanel } from './panels/inspector-panel.tsx';
+import { PartsPanel } from './panels/parts-panel.tsx';
+
+/** Building and watching circuits: the bench, the list of parts, and the inspector. */
+export const workspaceModule: BenchModule = {
+  id: 'workspace',
+  panels: [
+    {
+      id: 'workspace.bench',
+      title: 'Bench',
+      component: BenchPanel,
+      placement: 'centre',
+    },
+    {
+      id: 'workspace.parts',
+      title: 'Parts',
+      component: PartsPanel,
+      placement: 'left',
+      size: 250,
+    },
+    {
+      id: 'workspace.inspector',
+      title: 'Inspector',
+      component: InspectorPanel,
+      placement: 'right',
+      size: 310,
+    },
+  ],
+  commands,
+};

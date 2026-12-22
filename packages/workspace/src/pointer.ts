@@ -3,12 +3,7 @@ import { type Gesture, type Recipe, setParam } from '@livebench/document';
 import type { Editor } from './editor.ts';
 import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
-import {
-  moveSegment,
-  targetAt,
-  targetOnWire,
-  type WireTarget,
-} from './wiring/edits.ts';
+import { moveSegment, targetAt, targetOnWire, type WireTarget } from './wiring/edits.ts';
 import {
   type Box,
   boxesOverlap,
@@ -79,6 +74,7 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
     if (mode === 'place') return 'grabbing';
     if (hit?.kind === 'terminal') return 'crosshair';
     if (hit?.kind === 'control') return 'pointer';
+    if (hit?.kind === 'wire' && !editor.selection.has(hit.id)) return 'crosshair';
     return hit ? 'move' : 'default';
   };
 
@@ -86,12 +82,18 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
     editor.beginWire(from);
     return {
       move: (at) => editor.previewWire(wireTarget(at) ?? snap(at)),
-      end: (at) => {
+      end: (at, event) => {
         const target = wireTarget(at);
         // Released where it began: the user clicks from point to point instead of dragging.
         if (target && samePoint(target.at, from.at)) return;
-        if (target) editor.finishWire(target);
-        else editor.addCorner(snap(at));
+        if (target) {
+          editor.finishWire(target);
+          return;
+        }
+        // Released in the open: the end stays there, and the next part can go right onto it.
+        const end = snap(at);
+        const loose = editor.finishWireLoose(end);
+        if (loose) editor.popup.set({ kind: 'add', screen: screenOf(event), at: end, loose });
       },
       cancel: () => editor.cancel(),
     };
@@ -230,6 +232,12 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
       const sliding = slideControl(hit.id);
       if (sliding) return sliding;
     }
+    if (hit.kind === 'wire' && !editor.selection.has(hit.id)) {
+      // As in a patch bay: pulling on a wire takes a branch out of it. A selected wire slides.
+      const document = editor.document;
+      const from = document && targetOnWire(document, editor.catalog, hit.id, start);
+      return from ? startWire(from) : null;
+    }
     if (!editor.selection.has(hit.id)) editor.select([hit.id]);
     return hit.kind === 'wire' && editor.selection.size === 1
       ? slideWire(hit.id, start)
@@ -249,10 +257,9 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
       return;
     }
     if (mode.kind === 'wire-start') {
-      const document = editor.document;
       const from = wireTarget(at);
       if (from) editor.beginWire(from);
-      else if (document) editor.context.notify(startHint);
+      else editor.context.notify(startHint);
       return;
     }
     const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
@@ -270,6 +277,17 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
     if (hit?.kind === 'control' && part && control?.kind === 'toggle') {
       editor.setPartParam(id, control.param, !part.params[control.param]);
     }
+  };
+
+  const openMenu = (hit: Hit | undefined, screen: Point, at: Point) => {
+    if (editor.mode.get().kind !== 'select') {
+      editor.cancel();
+      return;
+    }
+    const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
+    if (id === undefined) editor.select([]);
+    else if (!editor.selection.has(id)) editor.select([id]);
+    editor.popup.set({ kind: 'menu', screen, at });
   };
 
   const down = (event: PointerEvent) => {
@@ -321,6 +339,10 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
       canvas.style.cursor = cursorFor(hitAt(at));
       return;
     }
+    if (event.button === 2) {
+      openMenu(press?.hit, screenOf(event), at);
+      return;
+    }
     if (event.button !== 0) return;
     // A part dragged here from the parts panel is released without having been pressed here.
     if (editor.mode.get().kind === 'place') editor.place(at, event.shiftKey);
@@ -363,8 +385,7 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
     event.preventDefault();
     view.stopFlight();
     // Touchpads report small steps in both directions; pinching arrives as Ctrl and wheel.
-    const isTouchpad =
-      event.deltaMode === 0 && (event.deltaX !== 0 || Math.abs(event.deltaY) < 40);
+    const isTouchpad = event.deltaMode === 0 && (event.deltaX !== 0 || Math.abs(event.deltaY) < 40);
     if (isTouchpad && !event.ctrlKey) {
       camera.panBy(-event.deltaX, -event.deltaY);
     } else {
@@ -381,6 +402,7 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
   canvas.addEventListener('pointerup', up, { signal });
   canvas.addEventListener('pointercancel', abandon, { signal });
   canvas.addEventListener('dblclick', doubleClick, { signal });
+  canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
   canvas.addEventListener('wheel', wheel, { signal, passive: false });
   canvas.addEventListener(
     'pointerleave',

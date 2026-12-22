@@ -1,19 +1,27 @@
+import 'pixi.js/unsafe-eval';
 import type { Catalog, Point } from '@livebench/catalog';
 import type { CircuitDocument, Endpoint } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity, readCanvasPalette } from '@livebench/ui';
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
-import { type Box, endpointId, placedTerminals, simplifyPath, wirePath } from '../wiring/geometry.ts';
 import type { Landing } from '../wiring/edits.ts';
+import {
+  type Box,
+  endpointId,
+  placedTerminals,
+  simplifyPath,
+  wirePath,
+} from '../wiring/geometry.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
 import { PartView } from './part-view.ts';
 import { roundCorners } from './polyline.ts';
 import { type Ribbon, RibbonLayer, type RibbonState } from './ribbons.ts';
+import { Shapes } from './shapes.ts';
 
 const CORNER = 0.35;
 const WIRE_HALF_WIDTH = 0.095;
@@ -60,13 +68,13 @@ export class BenchView {
   readonly #ribbons = new RibbonLayer();
   readonly #heat = new Container();
   readonly #bodies = new Container();
-  readonly #marks = new Graphics();
+  readonly #marks = new Shapes();
   readonly #lights = new Container();
   readonly #texts = new Container();
   readonly #notes = new Container();
   readonly #tags = new Container();
-  readonly #outlines = new Graphics();
-  readonly #overlayMarks = new Graphics();
+  readonly #outlines = new Shapes();
+  readonly #overlayMarks = new Shapes();
   readonly #parts = new Map<string, PartView>();
   readonly #motions = new Map<string, Motion>();
   readonly #tagTexts = new Map<number, Text>();
@@ -97,8 +105,13 @@ export class BenchView {
   };
   #overlay: Overlay = {};
   #sinceReadout = 0;
-  #flight: { from: Camera['centre']; fromScale: number; to: Point; scale: number; t: number } | null =
-    null;
+  #flight: {
+    from: Camera['centre'];
+    fromScale: number;
+    to: Point;
+    scale: number;
+    t: number;
+  } | null = null;
   #dirty = true;
   #cameraMoved = true;
 
@@ -135,15 +148,15 @@ export class BenchView {
     this.#palette = readCanvasPalette();
     this.#world.addChild(
       this.#heat,
-      this.#outlines,
+      this.#outlines.graphics,
       this.#bodies,
       this.#ribbons.mesh,
-      this.#marks,
+      this.#marks.graphics,
       this.#lights,
       this.#notes,
       this.#texts,
       this.#tags,
-      this.#overlayMarks,
+      this.#overlayMarks.graphics,
     );
     app.stage.addChild(this.#grid.mesh, this.#world);
     this.camera.resize(app.screen.width, app.screen.height);
@@ -592,20 +605,22 @@ export class BenchView {
 
   #drawOutlines(): void {
     this.#dirty = true;
-    const graphics = this.#outlines.clear();
+    const shapes = this.#outlines.clear();
     const palette = this.#palette;
     const line = 1.5 / this.camera.scale;
     const outline = (box: Box, color: number, alpha: number, filled: boolean) => {
       const margin = 0.35;
-      graphics.roundRect(
-        box.x - margin,
-        box.y - margin,
-        box.width + 2 * margin,
-        box.height + 2 * margin,
+      shapes.box(
+        {
+          x: box.x - margin,
+          y: box.y - margin,
+          width: box.width + 2 * margin,
+          height: box.height + 2 * margin,
+        },
         0.35,
       );
-      if (filled) graphics.fill({ color, alpha: alpha * 0.1 });
-      graphics.stroke({ width: line, color, alpha });
+      if (filled) shapes.fill({ color, alpha: alpha * 0.1 });
+      shapes.stroke({ width: line, color, alpha });
     };
     for (const [id, view] of this.#parts) {
       if (this.#faulty.parts.has(id)) outline(view.box, palette.danger, 1, true);
@@ -618,15 +633,15 @@ export class BenchView {
     }
     for (const junction of Object.values(this.#document?.junctions ?? {})) {
       if (!this.#selection.has(junction.id)) continue;
-      graphics.circle(junction.at.x, junction.at.y, 0.45);
-      graphics.stroke({ width: line, color: palette['mat-ink'], alpha: 0.9 });
+      shapes.circle(junction.at, 0.45);
+      shapes.stroke({ width: line, color: palette['mat-ink'], alpha: 0.9 });
     }
   }
 
   /** Terminals, junctions and control handles. */
   #drawMarks(): void {
     this.#dirty = true;
-    const graphics = this.#marks.clear();
+    const shapes = this.#marks.clear();
     const document = this.#document;
     if (!document) return;
     const palette = this.#palette;
@@ -638,8 +653,8 @@ export class BenchView {
       }
     }
     const ring = (at: Point, hovered: boolean) => {
-      graphics
-        .circle(at.x, at.y, hovered ? 0.34 : 0.2)
+      shapes
+        .circle(at, hovered ? 0.34 : 0.2)
         .fill(palette.mat)
         .stroke({ width: hovered ? 0.12 : 0.08, color: palette['mat-ink'] });
     };
@@ -650,13 +665,13 @@ export class BenchView {
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(terminal.at, hovered);
         else if (wires > 1) {
-          graphics.circle(terminal.at.x, terminal.at.y, 0.19).fill(palette['mat-ink']);
+          shapes.circle(terminal.at, 0.19).fill(palette['mat-ink']);
         }
       }
       const handle = slideHandle(view.part, view.definition);
       if (handle) {
-        graphics
-          .circle(handle.x, handle.y, id === this.#hovered ? 0.4 : 0.32)
+        shapes
+          .circle(handle, id === this.#hovered ? 0.4 : 0.32)
           .fill(palette['panel-raised'])
           .stroke({ width: 0.09, color: palette['mat-ink'] });
       }
@@ -664,7 +679,7 @@ export class BenchView {
     for (const junction of Object.values(document.junctions)) {
       const hovered = junction.id === this.#hoveredEnd;
       if (hovered || joined.get(junction.id) === 1) ring(junction.at, hovered);
-      else graphics.circle(junction.at.x, junction.at.y, 0.21).fill(palette['mat-ink']);
+      else shapes.circle(junction.at, 0.21).fill(palette['mat-ink']);
     }
   }
 
@@ -689,16 +704,12 @@ export class BenchView {
 
   #drawOverlay(): void {
     this.#dirty = true;
-    const graphics = this.#overlayMarks.clear();
+    const shapes = this.#overlayMarks.clear();
     const palette = this.#palette;
     const { wire, landings, box } = this.#overlay;
     const line = 1.5 / this.camera.scale;
     if (wire && wire.points.length > 1) {
-      const points = roundCorners(simplifyPath(wire.points), CORNER);
-      const [first, ...rest] = points;
-      if (first) graphics.moveTo(first.x, first.y);
-      for (const point of rest) graphics.lineTo(point.x, point.y);
-      graphics.stroke({
+      shapes.line(roundCorners(simplifyPath(wire.points), CORNER)).stroke({
         width: Math.max(0.17, 2 / this.camera.scale),
         color: palette['mat-ink'],
         alpha: wire.joins ? 1 : 0.65,
@@ -707,16 +718,16 @@ export class BenchView {
       });
     }
     const target = (at: Point) =>
-      graphics
-        .circle(at.x, at.y, 0.45)
+      shapes
+        .circle(at, 0.45)
         .fill({ color: palette.good, alpha: 0.25 })
         .stroke({ width: Math.max(0.1, line), color: palette.good });
     const end = wire?.points.at(-1);
     if (wire?.joins && end) target(end);
     for (const landing of landings ?? []) target(landing.target.at);
     if (box) {
-      graphics
-        .rect(box.x, box.y, box.width, box.height)
+      shapes
+        .box(box)
         .fill({ color: palette['mat-ink'], alpha: 0.07 })
         .stroke({ width: line, color: palette['mat-ink'], alpha: 0.6 });
     }

@@ -132,7 +132,13 @@ void main() {
   vec3 markColor = mix(mix(uMat, vec3(1.0), 0.6), mix(lit, vec3(1.0), 0.55), uDark);
   vec3 color = mix(wire, markColor, mark);
 
-  float halo = b.y * (1.0 - smoothstep(uHalfWidth * 2.2, uHalfWidth * 2.2 + pixel * 1.5, across));
+  // A dark edge, like the outline of a patch cable, keeps crossing wires apart.
+  float edge = 1.0 - smoothstep(uHalfWidth * 1.6, uHalfWidth * 1.6 + pixel, across);
+  vec3 edgeColor = mix(uMat, uMat * 0.45, uDark);
+  color = mix(edgeColor, color, body);
+  body = edge;
+
+  float halo = b.y * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
   float alpha = max(body, halo);
   vec3 outline = mix(uEmphasis, uDanger, b.z);
   finalColor = vec4(mix(outline, color, body) * alpha, alpha);
@@ -299,4 +305,3 @@ function mitre(before: Point | undefined, at: Point, after: Point | undefined): 
   const stretch = Math.min(1.8, 2 / size);
   return { x: (x / size) * stretch, y: (y / size) * stretch };
 }
-

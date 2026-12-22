@@ -513,11 +513,7 @@ export function targetOnWire(
   const path = wire && wirePath(document, catalog, wire);
   const hit = path && nearestOnPath(path, near);
   if (!path || !hit) return undefined;
-  const at = gridPointOnSegment(
-    path[hit.segment] as Point,
-    path[hit.segment + 1] as Point,
-    hit.at,
-  );
+  const at = gridPointOnSegment(path[hit.segment] as Point, path[hit.segment + 1] as Point, hit.at);
   if (!at) return undefined;
   if (samePoint(at, path[0] as Point)) return { kind: 'end', end: wire.from, at };
   if (samePoint(at, path.at(-1) as Point)) return { kind: 'end', end: wire.to, at };
