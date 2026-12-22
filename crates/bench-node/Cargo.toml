@@ -8,6 +8,9 @@ publish.workspace = true
 
 [lib]
 crate-type = ["cdylib"]
+# Only Node can call it, and to a test build all of it is unused.
+test = false
+doctest = false
 
 [dependencies]
 bench-audio = { path = "../bench-audio" }
