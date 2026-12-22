@@ -120,7 +120,7 @@ function ParamEditor({
     );
   }
   if (param.kind === 'file') {
-    return <FileEditor part={part} param={param} path={String(value)} onChange={set} />;
+    return <FileEditor part={part} param={param} path={String(value)} onChoose={set} />;
   }
   const slider = param.range ?? (param.advanced ? undefined : ([param.min, param.max] as const));
   return <NumberEditor part={part} param={param} value={Number(value)} slider={slider} />;
@@ -130,23 +130,28 @@ function FileEditor({
   part,
   param,
   path,
-  onChange,
+  onChoose,
 }: {
   part: Part;
   param: FileParam;
   path: string;
-  onChange: (path: string) => void;
+  onChoose(path: string): void;
 }) {
   const { chooseFile } = useBench();
   const choose = async () => {
+    const { fileType, extensions } = param;
     const chosen = await chooseFile({
       title: `${param.label} for ${part.name}`,
-      fileType: param.fileType,
-      extensions: param.extensions,
+      fileType,
+      extensions,
     });
-    if (chosen) onChange(chosen);
+    if (chosen) onChoose(chosen);
   };
-  return <Button onClick={choose}>{path.split(/[\\/]/).at(-1) || 'Choose'}</Button>;
+  return (
+    <Button onClick={choose} title={path}>
+      {path.split(/[\\/]/).at(-1) || 'Choose'}
+    </Button>
+  );
 }
 
 function NumberEditor({

@@ -41,6 +41,9 @@ test('a solved challenge pays, unlocks the next one and is remembered', async ({
   const { page } = await launch();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: 'Go to the bench' }).click();
+  // The bench runs the same circuit live.
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByLabel('Time in the circuit')).toHaveText(/^[1-9].*\ss$/);
   await page.getByRole('button', { name: 'Test my circuit' }).click();
   await expect(page.getByRole('dialog', { name: 'Passed: Close the loop' })).toBeVisible();
   await page.getByRole('button', { name: 'See what opened' }).click();

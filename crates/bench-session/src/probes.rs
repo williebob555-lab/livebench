@@ -105,7 +105,7 @@ impl Bench {
             .enumerate()
             .map(|(i, ScopeRequest { inputs, screen })| {
                 let settings = &screen.settings;
-                let sweep = settings.time_per_div * f64::from(settings.divisions);
+                let sweep = settings.time_per_div * settings.divisions;
                 let window = sweep * (settings.sweeps as f64 + 1.0);
                 let kept = old.get_mut(i).and_then(|s| s.take_if(|s| s.inputs == inputs));
                 match kept {
