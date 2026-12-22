@@ -234,7 +234,14 @@ fn break_parts(
             }
         }
         if let Some((cause, value, limit)) = worst {
-            failures.push(Failure { device: info.id.clone(), cause, time: s.time(), value, limit });
+            failures.push(Failure {
+                device: info.id.clone(),
+                cause,
+                time: s.time(),
+                value,
+                limit,
+                power: s.heat[d],
+            });
         }
     }
     let remains = remains(&c, |id| failures.iter().any(|f| f.device == id));

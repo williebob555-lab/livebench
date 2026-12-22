@@ -171,3 +171,30 @@ fn long_history_stays_small_and_reachable() {
     sim.envelope(id, start, end, &mut out).unwrap();
     assert!(out.iter().all(|o| o.0 < -0.9 && o.1 > 0.9));
 }
+
+/// Dragging a scope probe over a running circuit reloads the netlist again and
+/// again. Nothing but the probe's own small load may be noticed.
+#[test]
+fn moving_a_probe_leaves_the_rest_of_the_circuit_alone() {
+    let with_probe = |net| busy().with("CH1", "scope_input", &[net, 0], &[]);
+    let start = Config::default();
+    let mut plain = Simulation::new(&with_probe(1), start).unwrap();
+    let mut moved = Simulation::new(&with_probe(1), start).unwrap();
+    let mut worst: f64 = 0.0;
+    let mut slowest = std::time::Duration::ZERO;
+    for k in 0..40u32 {
+        let t = 3e-3 + f64::from(k) * 1e-4;
+        let clock = std::time::Instant::now();
+        moved.set_netlist(&with_probe([1, 2, 6, 7][k as usize % 4])).unwrap();
+        slowest = slowest.max(clock.elapsed());
+        plain.advance_until(t, u64::MAX).unwrap();
+        moved.advance_until(t, u64::MAX).unwrap();
+        // The base sits behind the largest impedances of the circuit.
+        worst = worst.max((plain.voltage(4).unwrap() - moved.voltage(4).unwrap()).abs());
+        let (a, b) = (plain.state("Q1", "temperature"), moved.state("Q1", "temperature"));
+        assert!((a.unwrap() - b.unwrap()).abs() < 0.05);
+    }
+    println!("largest disturbance {worst} V, slowest edit {slowest:?}");
+    assert!(worst < 2e-3, "{worst}");
+    assert_eq!(moved.history().0, 0.0);
+}
