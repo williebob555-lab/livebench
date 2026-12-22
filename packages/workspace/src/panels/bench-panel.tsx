@@ -22,12 +22,14 @@ export function BenchPanel() {
   const surface = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
+  const cables = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     const element = host.current;
-    if (!element || !surface.current || !layer.current) return;
+    if (!element || !surface.current || !layer.current || !cables.current) return;
     const parts = { host: element, surface: surface.current, layer: layer.current };
+    cables.current.append(editor.cables.canvas);
     let stop: (() => void) | null = null;
     let ended = false;
     BenchView.create(element, editor.catalog).then(
@@ -54,6 +56,7 @@ export function BenchPanel() {
       <div ref={surface} className="ws-surface">
         <div ref={host} className="ws-canvas" />
         <Instruments ref={layer} />
+        <div ref={cables} className="ws-cables" />
       </div>
       {problem && <p className="ws-start">{problem}</p>}
       {isEmpty && mode.kind === 'select' && !problem && (
@@ -117,10 +120,12 @@ function run(
     const origin = camera.toScreen({ x: 0, y: 0 });
     layer.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
     layer.style.setProperty('--ws-scale', String(camera.scale));
+    editor.cables.cameraChanged();
   };
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const applyOptions = () =>
+  const applyOptions = () => {
+    editor.cables.reducedMotion = motion.matches;
     view.setOptions({
       voltage: context.settings.get(showVoltage),
       current: context.settings.get(showCurrent),
@@ -129,6 +134,7 @@ function run(
       flow: context.settings.get(flowDirection),
       reducedMotion: motion.matches,
     });
+  };
   for (const setting of [showVoltage, showCurrent, showHeat, showValues]) {
     cleanups.push(context.settings.watch(setting).subscribe(applyOptions));
   }
@@ -178,6 +184,7 @@ function run(
     last = now;
     context.core.requestFrame();
     const drawn = view.update(seconds, context.core.frame.get());
+    editor.cables.update(seconds, view.camera);
     editor.zoom.set(view.camera.scale / DEFAULT_SCALE);
     sincePulse += seconds;
     if (drawn && sincePulse >= PULSE) {

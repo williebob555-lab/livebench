@@ -135,7 +135,11 @@ export interface FaceSocket {
    * probe can be put. A clip at the same place as a probe is that probe's ground clip.
    */
   lead?: 'probe' | 'clip' | 'plug';
-  /** Any CSS colour. */
+  /** How the cable plugs in. A probe on a 'bnc' is an oscilloscope's, with a spring hook. */
+  connector?: 'bnc' | 'banana';
+  /** The switch parameter that a slide switch on the probe shows, on for 10X. */
+  switch?: string;
+  /** As #rrggbb. */
   color?: string;
 }
 
