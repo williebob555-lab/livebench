@@ -42,7 +42,8 @@
   flex-direction: column;
   gap: var(--space-2);
   height: 100%;
-  padding-bottom: var(--space-3);
+  position: relative;
+  padding-bottom: calc(40 * var(--unit));
   overflow: hidden;
   border: calc(1.5 * var(--unit)) solid var(--block-line);
   border-radius: var(--radius-lg);
@@ -53,6 +54,9 @@
 .audio-face > * {
   flex: none;
   margin-inline: var(--space-3);
+}
+.audio-face > .audio-device {
+  flex: none;
 }
 .audio-face header {
   display: flex;
@@ -73,6 +77,25 @@
   color: var(--ink-2);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A 4 mm socket. The cable of the bench starts in its middle. */
+.audio-face .audio-socket {
+  position: absolute;
+  width: calc(18 * var(--unit));
+  height: calc(18 * var(--unit));
+  margin: 0;
+  border: calc(4 * var(--unit)) solid;
+  border-radius: 50%;
+  background: var(--panel-sunken);
+  translate: -50% -50%;
+}
+.audio-socket span {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 10 * var(--unit));
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  translate: 0 -50%;
 }
 .audio-face svg:not(.lb-switch svg) {
   width: calc(15 * var(--unit));
@@ -119,8 +142,15 @@
   padding: 0 var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
+  padding-right: calc(24 * var(--unit, 1px));
   background: var(--control);
   text-overflow: ellipsis;
+  appearance: none;
+}
+.audio-device .audio-chevron {
+  margin-left: calc(-32 * var(--unit, 1px));
+  margin-right: calc(8 * var(--unit, 1px));
+  pointer-events: none;
 }
 
 .audio-note {
