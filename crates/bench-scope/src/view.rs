@@ -1,0 +1,344 @@
+//! A complete oscilloscope screen for the user interface.
+//!
+//! One [`ScopeView`] exists per oscilloscope on the bench. The caller passes the
+//! inputs' waveforms and gets bytes, which `packages/protocol/src/scope.ts`
+//! decodes. Little-endian, a multiple of eight bytes long:
+//!
+//! ```text
+//!   0  u32  length of this section in bytes
+//!   4  u32  status: 0 armed, 1 triggered, 2 free, 3 roll, 4 stopped
+//!   8  u32  channels C (the inputs, then the maths channel if there is one)
+//!  12  u32  columns N
+//!  16  u32  sweeps S
+//!  20  u32  spectrum bins B, 0 without a spectrum
+//!  24  u32  harmonics H
+//!  28  u32  measurement fields M
+//!  32  f64  phase of input 2 relative to input 1 in degrees, or NaN
+//!  40  f64  spectrum resolution in Hz, or NaN
+//!  48  f64  fundamental, level, THD, THD+N, or NaN each
+//!  80  f64  H harmonic levels
+//!      f64  C x M measurements, NaN where absent
+//!           S times: f64 from, to, trigger or NaN; f64 1 if complete, else 0
+//!      f32  B magnitudes
+//!      f32  S x C x N (min, max) pairs, NaN where there is no data
+//!           zero to seven bytes of padding
+//! ```
+
+use crate::measure::{Measurements, Span, measure, phase_degrees};
+use crate::scope::{Scope, ScopeSettings, Status};
+use crate::source::{MathOp, Record, Source};
+use crate::spectrum::{Spectrum, SpectrumSettings, spectrum};
+use serde::{Deserialize, Serialize};
+
+const MEASUREMENT_FIELDS: usize = 22;
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChannelInput {
+    pub on: bool,
+    /// Multiplies the voltage at the scope's amplifier. The probe factor the user
+    /// told the scope about, negative when the channel is inverted.
+    pub gain: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MathInput {
+    pub op: MathOp,
+    pub a: usize,
+    pub b: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrequencyRequest {
+    pub channel: usize,
+    pub settings: SpectrumSettings,
+}
+
+/// What the user interface asks of one oscilloscope.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScopeRequest {
+    pub settings: ScopeSettings,
+    pub channels: Vec<ChannelInput>,
+    pub math: Option<MathInput>,
+    pub spectrum: Option<FrequencyRequest>,
+}
+
+pub struct ScopeView {
+    request: ScopeRequest,
+    scope: Scope,
+    /// Results for a finished sweep and for a spectrum's end time, kept because
+    /// they only change when a new one arrives.
+    readings: Option<((f64, f64), Readings)>,
+    spectrum: Option<(f64, Option<Spectrum>)>,
+}
+
+#[derive(Clone)]
+struct Readings {
+    measured: Vec<Option<Measurements>>,
+    phase: Option<f64>,
+}
+
+impl ScopeView {
+    pub fn new(request: ScopeRequest) -> Self {
+        let scope = Scope::new(request.settings);
+        Self {
+            request,
+            scope,
+            readings: None,
+            spectrum: None,
+        }
+    }
+
+    pub fn set_request(&mut self, request: ScopeRequest) {
+        let trigger = request.settings.trigger_channel;
+        if self.request.channels.get(trigger) == request.channels.get(trigger) {
+            self.scope.set_settings(request.settings);
+        } else {
+            // The trigger sees a differently scaled signal, so search again.
+            self.scope = Scope::new(request.settings);
+        }
+        if self.request.channels != request.channels || self.request.math != request.math {
+            self.scope.redraw();
+        }
+        (self.readings, self.spectrum) = (None, None);
+        self.request = request;
+    }
+
+    /// Call when the past was changed and everything after `t` is recomputed.
+    pub fn discard_after(&mut self, t: f64) {
+        self.scope.discard_after(t);
+        self.readings.take_if(|((_, to), _)| *to > t);
+        self.spectrum.take_if(|(end, _)| *end > t);
+    }
+
+    /// Appends the screen at simulated time `now` to `out`. `inputs` are the
+    /// voltages at the scope's amplifiers, in channel order.
+    pub fn render(&mut self, inputs: &[Option<&dyn Source>], now: f64, out: &mut Vec<u8>) {
+        let request = &self.request;
+        let scaled: Vec<Option<Scaled>> = request
+            .channels
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let source = inputs.get(i).copied().flatten().filter(|_| c.on)?;
+                Some(Scaled {
+                    source,
+                    gain: c.gain,
+                })
+            })
+            .collect();
+        // The maths channel may use an input whose own trace is off.
+        let operand = |i: usize| {
+            let source = inputs.get(i).copied().flatten()?;
+            Some(Scaled {
+                source,
+                gain: request.channels.get(i)?.gain,
+            })
+        };
+        let math = request.math.map(|m| Math {
+            op: m.op,
+            a: operand(m.a),
+            b: operand(m.b),
+        });
+
+        let mut channels: Vec<Option<&dyn Source>> = scaled
+            .iter()
+            .map(|c| c.as_ref().map(|c| c as &dyn Source))
+            .collect();
+        if let Some(math) = &math {
+            channels.push(math.is_ready().then_some(math as &dyn Source));
+        }
+        // The trigger works with the trace switched off too.
+        let trigger = operand(request.settings.trigger_channel);
+        let trigger = trigger.as_ref().map(|t| t as &dyn Source);
+
+        let frame = self.scope.frame(&channels, trigger, now);
+        let shown = frame
+            .sweeps
+            .iter()
+            .find(|s| s.acquisition.complete)
+            .or(frame.sweeps.first());
+        let window = shown.map(|s| (s.acquisition.from, s.acquisition.to.min(now)));
+        let covers = |c: &&dyn Source, (from, to): (f64, f64)| {
+            c.range().is_some_and(|r| r.0 <= from && r.1 >= to)
+        };
+        let readings = match (&self.readings, window) {
+            (Some((kept, readings)), Some(window)) if *kept == window => readings.clone(),
+            (_, None) => Readings {
+                measured: vec![None; channels.len()],
+                phase: None,
+            },
+            (_, Some((from, to))) => {
+                let both = channels
+                    .first()
+                    .copied()
+                    .flatten()
+                    .zip(channels.get(1).copied().flatten());
+                let readings = Readings {
+                    measured: channels
+                        .iter()
+                        .map(|c| c.and_then(|c| measure(c, from, to)))
+                        .collect(),
+                    phase: both
+                        .filter(|_| request.channels.len() > 1)
+                        .and_then(|(a, b)| phase_degrees(a, b, from, to)),
+                };
+                let last = channels.iter().flatten().all(|c| covers(c, (from, to)));
+                self.readings = last.then(|| ((from, to), readings.clone()));
+                readings
+            }
+        };
+        let Readings { measured, phase } = readings;
+
+        let end = self.scope.settings().stopped_at.map_or(now, |t| t.min(now));
+        let spectrum = request.spectrum.and_then(|r| {
+            let source = channels.get(r.channel).copied().flatten()?;
+            // Overlapping spectra on a fixed grid in time, so that the same
+            // moment always shows the same one.
+            let step = r.settings.duration() / 8.0;
+            let end = (end / step).floor() * step;
+            if let Some((at, kept)) = &self.spectrum
+                && *at == end
+            {
+                return kept.clone();
+            }
+            let fresh = spectrum(source, end, &r.settings);
+            let window = (end - r.settings.duration(), end);
+            self.spectrum = covers(&source, window).then(|| (end, fresh.clone()));
+            fresh
+        });
+        let distortion = spectrum.as_ref().and_then(|s| s.distortion.as_ref());
+
+        let start = out.len();
+        let u32s = [
+            0,
+            match frame.status {
+                Status::Armed => 0,
+                Status::Triggered => 1,
+                Status::Free => 2,
+                Status::Roll => 3,
+                Status::Stopped => 4,
+            },
+            channels.len() as u32,
+            request.settings.columns as u32,
+            frame.sweeps.len() as u32,
+            spectrum.as_ref().map_or(0, |s| s.magnitude.len() as u32),
+            distortion.map_or(0, |d| d.harmonics.len() as u32),
+            MEASUREMENT_FIELDS as u32,
+        ];
+        out.extend(u32s.iter().flat_map(|v| v.to_le_bytes()));
+        let mut f64s = |values: &[f64]| out.extend(values.iter().flat_map(|v| v.to_le_bytes()));
+        f64s(&[phase.unwrap_or(f64::NAN)]);
+        f64s(&[spectrum.as_ref().map_or(f64::NAN, |s| s.resolution)]);
+        f64s(&distortion.map_or([f64::NAN; 4], |d| {
+            [d.fundamental, d.level, d.thd, d.thd_plus_noise]
+        }));
+        f64s(distortion.map_or(&[], |d| &d.harmonics));
+        for m in &measured {
+            f64s(&m.as_ref().map_or([f64::NAN; MEASUREMENT_FIELDS], fields));
+        }
+        for sweep in &frame.sweeps {
+            let a = sweep.acquisition;
+            let complete = f64::from(u8::from(a.complete));
+            f64s(&[a.from, a.to, a.trigger.unwrap_or(f64::NAN), complete]);
+        }
+        let mut f32s = |v: f32| out.extend(v.to_le_bytes());
+        spectrum
+            .iter()
+            .flat_map(|s| &s.magnitude)
+            .for_each(|v| f32s(*v));
+        for channel in frame.sweeps.iter().flat_map(|s| &s.channels) {
+            for i in 0..request.settings.columns {
+                f32s(channel.min.get(i).copied().unwrap_or(f32::NAN));
+                f32s(channel.max.get(i).copied().unwrap_or(f32::NAN));
+            }
+        }
+        while !(out.len() - start).is_multiple_of(8) {
+            out.push(0);
+        }
+        let length = (out.len() - start) as u32;
+        out[start..start + 4].copy_from_slice(&length.to_le_bytes());
+    }
+}
+
+/// The order is part of the format.
+fn fields(m: &Measurements) -> [f64; MEASUREMENT_FIELDS] {
+    let or_nan = |v: Option<f64>| v.unwrap_or(f64::NAN);
+    let from = |s: Option<Span>| or_nan(s.map(|s| s.from));
+    let to = |s: Option<Span>| or_nan(s.map(|s| s.to));
+    [
+        m.min,
+        m.max,
+        m.top,
+        m.base,
+        m.mean,
+        m.rms,
+        m.ac_rms,
+        or_nan(m.frequency),
+        or_nan(m.period),
+        or_nan(m.duty),
+        or_nan(m.rise_time),
+        or_nan(m.fall_time),
+        m.overshoot,
+        f64::from(m.cycles),
+        from(m.cycles_span),
+        to(m.cycles_span),
+        from(m.period_span),
+        to(m.period_span),
+        from(m.rise_span),
+        to(m.rise_span),
+        from(m.fall_span),
+        to(m.fall_span),
+    ]
+}
+
+struct Scaled<'a> {
+    source: &'a dyn Source,
+    gain: f64,
+}
+
+impl Source for Scaled<'_> {
+    fn range(&self) -> Option<(f64, f64)> {
+        self.source.range()
+    }
+
+    fn visit(&self, from: f64, to: f64, visit: &mut dyn FnMut(&[f64], &[f32])) {
+        if self.gain == 1.0 {
+            return self.source.visit(from, to, visit);
+        }
+        let mut scaled = Vec::new();
+        self.source.visit(from, to, &mut |times, values| {
+            scaled.clear();
+            scaled.extend(values.iter().map(|v| v * self.gain as f32));
+            visit(times, &scaled);
+        });
+    }
+}
+
+struct Math<'a> {
+    op: MathOp,
+    a: Option<Scaled<'a>>,
+    b: Option<Scaled<'a>>,
+}
+
+impl Math<'_> {
+    fn is_ready(&self) -> bool {
+        self.a.is_some() && self.b.is_some()
+    }
+}
+
+impl Source for Math<'_> {
+    fn range(&self) -> Option<(f64, f64)> {
+        let (a, b) = (self.a.as_ref()?.range()?, self.b.as_ref()?.range()?);
+        Some((a.0.max(b.0), a.1.min(b.1))).filter(|(from, to)| from <= to)
+    }
+
+    fn visit(&self, from: f64, to: f64, visit: &mut dyn FnMut(&[f64], &[f32])) {
+        if let (Some(a), Some(b)) = (&self.a, &self.b) {
+            Record::combined(a, b, self.op, from, to).visit(from, to, visit);
+        }
+    }
+}
