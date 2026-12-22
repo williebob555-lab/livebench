@@ -1,6 +1,6 @@
 import { type Catalog, defaultParams, type PartDefinition } from '@livebench/catalog';
 import type { Netlist, NetlistDevice } from '@livebench/protocol';
-import type { CircuitDocument, Endpoint, PartId, WireId } from './types.ts';
+import type { CircuitDocument, Endpoint, Part, PartId, WireId } from './types.ts';
 
 export type Problem =
   | { kind: 'no-ground'; message: string }
@@ -103,7 +103,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
         model: simulation.model,
         preset: part.preset ?? null,
         nets: partNets,
-        params: { ...part.params },
+        params: engineParams(part, definition),
       });
     }
   }
@@ -125,6 +125,12 @@ function earthedTerminals(definition: PartDefinition | undefined): string[] {
   if (definition?.simulation.kind === 'devices') return definition.simulation.earthed;
   if (definition?.simulation.kind !== 'ground') return [];
   return definition.terminals.map((terminal) => terminal.id);
+}
+
+/** Session parameters, such as the file a player reads, mean nothing to the engine. */
+function engineParams(part: Part, { params }: PartDefinition): Part['params'] {
+  const session = new Set(params.filter((param) => param.session).map((param) => param.id));
+  return Object.fromEntries(Object.entries(part.params).filter(([id]) => !session.has(id)));
 }
 
 class DisjointSet {

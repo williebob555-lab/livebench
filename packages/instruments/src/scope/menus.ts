@@ -17,7 +17,8 @@ const definitions = new Map(oscilloscope.params.map((param) => [param.id, param]
 
 function find(id: string): ChoiceParam | NumberParam | SwitchParam {
   const definition = definitions.get(id);
-  if (!definition) throw new Error(`The oscilloscope has no parameter '${id}'`);
+  if (!definition || definition.kind === 'file')
+    throw new Error(`The oscilloscope has no parameter '${id}'`);
   return definition;
 }
 

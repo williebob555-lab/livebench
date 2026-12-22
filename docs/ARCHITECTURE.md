@@ -63,7 +63,7 @@ packages/
   module/           the contribution API through which features join the shell.
   workspace/        bench surface: camera, placing, wiring, selection, animation.
   instruments/      oscilloscope, power supply, generator, meter panels.
-  audio/            audio routing UI, device choice, level meters, audio parts' panels.
+  audio/            the audio parts' devices on the bench, sound settings, level meters.
 apps/desktop/       main, preload, renderer shell, packaging.
 ```
 

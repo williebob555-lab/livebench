@@ -1,9 +1,11 @@
 import type { DocumentStore } from '@livebench/document';
 import {
+  AudioLink,
   type BenchContext,
   type BenchModule,
   type CommandContribution,
   CoreClient,
+  type FileRequest,
   type Notice,
   type PanelContribution,
   SettingsStore,
@@ -34,6 +36,7 @@ export interface PanelHost {
 export class App implements BenchContext {
   readonly core = new CoreClient();
   readonly settings: SettingsStore;
+  readonly audio: AudioLink;
   readonly theme: ThemeController['effective'];
   readonly circuit = new Observable<DocumentStore | null>(null);
   readonly selection = new Observable<ReadonlySet<string>>(new Set());
@@ -57,6 +60,7 @@ export class App implements BenchContext {
     this.modules = modules;
     this.panels = modules.flatMap((module) => module.panels ?? []);
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
+    this.audio = new AudioLink(this.core, this.settings);
     this.#theme = new ThemeController(this.settings, desktop);
     this.theme = this.#theme.effective;
     this.session = new CircuitSession(desktop, this.circuit, (notice) => this.notify(notice));
@@ -82,6 +86,7 @@ export class App implements BenchContext {
     this.#theme.start();
     this.commands.listen(window);
     this.#connectCore();
+    this.audio.start();
     this.#sync.start();
     this.transport.start();
     this.session.start();
@@ -96,6 +101,9 @@ export class App implements BenchContext {
   readonly runCommand = (id: string): void => this.commands.run(id);
 
   readonly showPanel = (id: string): void => this.panelHost?.show(id);
+
+  readonly chooseFile = (request: FileRequest): Promise<string | null> =>
+    this.desktop.files.choose(request);
 
   readonly notify = (notice: Notice): void => {
     const id = this.#nextNotice++;
