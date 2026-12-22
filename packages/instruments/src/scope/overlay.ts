@@ -2,6 +2,7 @@ import type { ScopeScreen, ScopeSpectrum } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity } from '@livebench/ui';
 import { CHANNELS, COLUMNS_ACROSS, channelIndex, ROWS, type ScopeParams } from './params.ts';
 import { READOUTS } from './readouts.ts';
+import { ceil125 } from './scales.ts';
 
 const css = (color: number, alpha = 1) =>
   `rgb(${color >> 16} ${(color >> 8) & 255} ${color & 255} / ${alpha})`;
@@ -186,16 +187,22 @@ function drawSpectrum(
 
   context.font = `11px ${getComputedStyle(context.canvas).fontFamily}`;
   context.fillStyle = css(palette['ink-2']);
-  context.textAlign = 'left';
+  context.textAlign = 'right';
   for (let row = 1; row < ROWS; row += 1) {
     const level = `${TOP_DBV - row * DB_PER_DIV} dBV`.replace('-', '\u2212');
-    context.fillText(level, 34, (row * height) / ROWS - 4);
+    context.fillText(level, width - 6, (row * height) / ROWS - 4);
   }
   context.textAlign = 'center';
-  for (let column = 2; column < COLUMNS_ACROSS; column += 2) {
-    const hertz = (column * p.fftSpan) / COLUMNS_ACROSS;
-    context.fillText(formatQuantity(hertz, 'Hz'), (column * width) / COLUMNS_ACROSS, height - 6);
+  // Round numbers are easier to read than whole divisions, which mean time here.
+  const step = ceil125(p.fftSpan / 12, 1, 1e8);
+  context.beginPath();
+  context.strokeStyle = css(palette['ink-2']);
+  for (let hertz = step; hertz < p.fftSpan * 0.93; hertz += step) {
+    context.moveTo(toX(hertz), height);
+    context.lineTo(toX(hertz), height - 5);
+    context.fillText(formatQuantity(hertz, 'Hz'), toX(hertz), height - 9);
   }
+  context.stroke();
   if (!distortion) return;
 
   context.fillStyle = css(palette.ink);

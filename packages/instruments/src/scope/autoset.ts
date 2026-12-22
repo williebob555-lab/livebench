@@ -1,7 +1,7 @@
 import type { ParamValue } from '@livebench/catalog';
 import type { ScopeMeasurements } from '@livebench/protocol';
 import { CHANNELS, type ChannelKey, ROWS, type ScopeParams } from './params.ts';
-import { ceil125 } from './scales.ts';
+import { ceil125, middle } from './scales.ts';
 
 /**
  * Settings that give a steady, well-sized picture of whatever is connected, from measurements over
@@ -32,7 +32,7 @@ export function autoset(
   const rows = found.length === 1 ? ROWS - 2 : ROWS / 2 - 1;
   found.forEach(({ key, m }, index) => {
     const { probe } = p.channels[key];
-    const middle = found.length === 1 ? 0 : index === 0 ? ROWS / 4 : -ROWS / 4;
+    const centre = found.length === 1 ? 0 : index === 0 ? ROWS / 4 : -ROWS / 4;
     const swing = m.max - m.min;
     // A steady voltage has no height, so show its distance from zero instead.
     const steady = swing < 0.02 * Math.max(Math.abs(m.min), Math.abs(m.max));
@@ -40,7 +40,7 @@ export function autoset(
     const high = steady ? Math.max(0, m.max) : m.max;
     const scale = ceil125((high - low) / rows, 2e-3 * probe, 10 * probe);
     changes[`${key}VoltsPerDiv`] = scale;
-    changes[`${key}Position`] = roundTo(middle - (low + high) / 2 / scale, 0.1);
+    changes[`${key}Position`] = roundTo(centre - (low + high) / 2 / scale, 0.1);
     changes[`${key}Coupling`] = 'dc';
   });
 
@@ -51,7 +51,7 @@ export function autoset(
     const { key, m } = slowest;
     changes.secondsPerDiv = ceil125((2.5 * m.period) / 14, 2e-9, 100);
     changes.triggerSource = key satisfies ChannelKey;
-    changes.triggerLevel = Number(((m.top + m.base) / 2).toPrecision(3));
+    changes.triggerLevel = middle(m.base, m.top);
   }
   return changes;
 }

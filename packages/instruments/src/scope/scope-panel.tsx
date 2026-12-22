@@ -20,9 +20,10 @@ import {
   readScope,
   type ScopeParams,
   scopeRequest,
+  screenWidth,
 } from './params.ts';
 import { READOUTS, steady } from './readouts.ts';
-import { step125 } from './scales.ts';
+import { logPosition, middle, step125 } from './scales.ts';
 import { ScopeScreen } from './scope-screen.tsx';
 import { SoftMenu } from './soft-menu.tsx';
 
@@ -221,6 +222,8 @@ function Scope({ instrument }: { instrument: Instrument }) {
                   label={`${name} position`}
                   description="Moves the trace up or down."
                   value={`${position} div`}
+                  position={0.5 + position / 16}
+                  centred
                   size="small"
                   tint={tint}
                   push={{
@@ -249,6 +252,7 @@ function Scope({ instrument }: { instrument: Instrument }) {
                   label={`${name} volts per division`}
                   description="Clockwise makes the trace taller."
                   value={`${formatQuantity(voltsPerDiv, 'V')} per division`}
+                  position={1 - logPosition(voltsPerDiv, 2e-3 * probe, 10 * probe)}
                   size="large"
                   tint={tint}
                   onTurn={(steps) =>
@@ -285,6 +289,8 @@ function Scope({ instrument }: { instrument: Instrument }) {
               label="Horizontal position"
               description="Moves the trigger point left or right."
               value={formatQuantity(params.timeOffset, 's')}
+              position={0.5 - params.timeOffset / screenWidth(params)}
+              centred
               size="small"
               push={{
                 label: 'centre it',
@@ -309,6 +315,7 @@ function Scope({ instrument }: { instrument: Instrument }) {
               label="Time per division"
               description="Clockwise shows less time in more detail."
               value={`${formatQuantity(params.secondsPerDiv, 's')} per division`}
+              position={1 - logPosition(params.secondsPerDiv, 2e-9, 100)}
               size="large"
               onTurn={(steps) =>
                 turn('Set time per division', (current) => scaleTime(readScope(current), -steps))
@@ -324,14 +331,19 @@ function Scope({ instrument }: { instrument: Instrument }) {
               label="Trigger level"
               description="The voltage at which each drawing starts."
               value={formatQuantity(params.triggerLevel, 'V')}
+              position={
+                0.5 + params.triggerLevel / params.channels[params.triggerSource].voltsPerDiv / 8
+              }
+              centred
               size="small"
               push={{
                 label: 'set it to the middle of the signal',
                 run: () => {
                   const m = screen?.measurements[channelIndex(params.triggerSource)];
                   if (m) {
-                    const middle = Number(((m.max + m.min) / 2).toPrecision(3));
-                    change('Set trigger level to 50%', { triggerLevel: middle });
+                    change('Set trigger level to 50%', {
+                      triggerLevel: middle(m.min, m.max),
+                    });
                   }
                 },
               }}

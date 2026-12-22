@@ -9,6 +9,7 @@ import {
   type ScopeParams,
   usesTwoLevels,
 } from './params.ts';
+import { middle } from './scales.ts';
 
 export interface Advice {
   tone: 'fine' | 'hint' | 'problem';
@@ -72,7 +73,7 @@ export function advise(p: ScopeParams, run: RunState, screen: ScopeScreen | null
 
   if (m && !usesTwoLevels(p.triggerType)) {
     const swing = m.max - m.min;
-    const middle = Number(((m.max + m.min) / 2).toPrecision(3));
+    const level = middle(m.min, m.max);
     if (swing < 0.2 * p.channels[p.triggerSource].voltsPerDiv) {
       return {
         tone: 'hint',
@@ -83,7 +84,7 @@ export function advise(p: ScopeParams, run: RunState, screen: ScopeScreen | null
       return {
         tone: 'hint',
         text: `${name} stays between ${volts(m.min)} and ${volts(m.max)} and never crosses the trigger level of ${volts(p.triggerLevel)}, so the trace cannot stand still.`,
-        fix: { label: `Set level to ${volts(middle)}`, changes: { triggerLevel: middle } },
+        fix: { label: `Set level to ${volts(level)}`, changes: { triggerLevel: level } },
       };
     }
   }

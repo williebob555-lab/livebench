@@ -18,3 +18,14 @@ function at125(index: number): number {
   const decade = Math.floor(index / 3);
   return Number(`${[1, 2, 5][index - decade * 3]}e${decade}`);
 }
+
+/** Where a value lies in a range that spans many decades, 0 to 1. */
+export const logPosition = (value: number, min: number, max: number): number =>
+  Math.log(value / min) / Math.log(max / min);
+
+/** The middle between two levels, rounded to about a hundredth of their distance. */
+export function middle(low: number, high: number): number {
+  const step = ceil125((high - low) / 200, 1e-9, 1e9);
+  // Through a decimal string, so that rounding leaves no residue.
+  return Number((Math.round((low + high) / 2 / step) * step).toPrecision(12)) || 0;
+}

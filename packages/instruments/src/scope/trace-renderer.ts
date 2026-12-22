@@ -14,20 +14,33 @@ uniform sampler2D ranges;
 uniform vec2 size;
 uniform float scale, zero, reach, pitch;
 out vec2 at;
-flat out vec2 ends;
+flat out vec4 line;
 void main() {
   // Two triangles per column. Instancing would be simpler, but is very slow without a GPU.
   int column = gl_VertexID / 6;
+  int last = textureSize(ranges, 0).x - 1;
   vec2 range = texelFetch(ranges, ivec2(column, 0), 0).xy;
   // Missing data arrives as a huge number, because GPUs may not honour NaN.
   if (range.x > 1e20) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; }
+  vec2 before = texelFetch(ranges, ivec2(max(column - 1, 0), 0), 0).xy;
+  vec2 after = texelFetch(ranges, ivec2(min(column + 1, last), 0), 0).xy;
+
+  // Far outside the screen, floats are too coarse for a clean edge.
+  vec2 y = clamp(zero - range * scale, -4.0 * size.y, 5.0 * size.y);
+  // Neighbouring columns share the value at their boundary. If this one takes over where the last
+  // stopped, the signal went straight through, and a slanted line is smoother than a bar.
+  float near = 0.5 / scale;
+  bool rises = abs(before.y - range.x) < near && abs(after.x - range.y) < near;
+  bool falls = abs(before.x - range.y) < near && abs(after.y - range.x) < near;
+  float slant = rises ? 0.5 * pitch : falls ? -0.5 * pitch : 0.0;
+  line = vec4(-slant, y.x, slant, y.y);
+
   int index = gl_VertexID % 6;
   vec2 corner = vec2(index == 1 || index >= 4 ? 1 : 0, index == 2 || index == 3 || index == 5 ? 1 : 0);
-  float x = (float(column) + 0.5) * pitch;
-  // Far outside the screen, floats are too coarse for a clean edge.
-  ends = clamp(zero - range.yx * scale, -4.0 * size.y, 5.0 * size.y);
-  at = vec2(mix(-reach, reach, corner.x), mix(ends.x - reach, ends.y + reach, corner.y));
-  gl_Position = vec4((x + at.x) / size.x * 2.0 - 1.0, 1.0 - at.y / size.y * 2.0, 0.0, 1.0);
+  float side = reach + 0.5 * pitch;
+  at = vec2(mix(-side, side, corner.x), mix(y.y - reach, y.x + reach, corner.y));
+  float x = (float(column) + 0.5) * pitch + at.x;
+  gl_Position = vec4(x / size.x * 2.0 - 1.0, 1.0 - at.y / size.y * 2.0, 0.0, 1.0);
 }`;
 
 const FRAGMENT = `#version 300 es
@@ -35,15 +48,16 @@ precision highp float;
 uniform vec3 color;
 uniform float brightness, radius, reach;
 in vec2 at;
-flat in vec2 ends;
+flat in vec4 line;
 out vec4 result;
 void main() {
-  float outside = max(max(ends.x - at.y, at.y - ends.y), 0.0);
-  float distance = length(vec2(at.x, outside));
+  vec2 along = line.zw - line.xy;
+  float part = clamp(dot(at - line.xy, along) / max(dot(along, along), 1e-6), 0.0, 1.0);
+  float distance = length(at - line.xy - part * along);
   float core = 1.0 - smoothstep(radius - 0.5, radius + 0.5, distance);
   float glow = 0.22 * pow(max(1.0 - distance / reach, 0.0), 2.0);
   // The beam moves fast through tall columns, so they get less light.
-  float light = mix(1.0, 0.5, smoothstep(12.0, 260.0, ends.y - ends.x));
+  float light = mix(1.0, 0.5, smoothstep(12.0, 260.0, abs(along.y)));
   float alpha = max(core * light, glow * light) * brightness;
   result = vec4(color * alpha, alpha);
 }`;

@@ -80,6 +80,7 @@ function Supply({ instrument: { part, set, turn } }: { instrument: Instrument })
               label="Voltage, coarse"
               description="Changes the set voltage by 1 V per click."
               value={formatQuantity(settings.voltage, 'V', 4)}
+              position={settings.voltage / MAX_VOLTS}
               onTurn={turnVoltage(1)}
             />
           </LabelledKnob>
@@ -88,6 +89,8 @@ function Supply({ instrument: { part, set, turn } }: { instrument: Instrument })
               label="Voltage, fine"
               description="Changes the set voltage by 0.01 V per click, or 0.1 V with Shift."
               value={formatQuantity(settings.voltage, 'V', 4)}
+              // Within the volt that the coarse knob is at.
+              position={settings.voltage % 1}
               onTurn={(steps, shift) => turnVoltage(shift ? 0.1 : 0.01)(steps)}
             />
           </LabelledKnob>
@@ -96,6 +99,7 @@ function Supply({ instrument: { part, set, turn } }: { instrument: Instrument })
               label="Current limit"
               description="The most the supply lets through. 10 mA per click, or 1 mA with Shift."
               value={formatQuantity(settings.currentLimit, 'A', 4)}
+              position={settings.currentLimit / MAX_AMPS}
               onTurn={(steps, fine) =>
                 turn('Set current limit', (current) => ({
                   currentLimit: limit(
