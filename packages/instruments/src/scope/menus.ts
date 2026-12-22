@@ -11,6 +11,7 @@ export type MenuId =
   | 'measure'
   | 'cursor'
   | 'display'
+  | 'acquire'
   | 'generator';
 
 const definitions = new Map(oscilloscope.params.map((param) => [param.id, param]));
@@ -31,6 +32,7 @@ export const MENU_TITLES: Record<MenuId, string> = {
   measure: 'Measure',
   cursor: 'Cursor',
   display: 'Display',
+  acquire: 'Acquire',
   generator: 'Wave Gen',
 };
 
@@ -77,6 +79,13 @@ function menuParams(menu: MenuId, p: ScopeParams): string[] {
       return ['cursors'];
     case 'display':
       return ['persistence'];
+    case 'acquire':
+      return [
+        'acquireMode',
+        ...(p.acquireMode === 'average' ? ['averages'] : []),
+        // Peak sees everything, however few samples it keeps.
+        ...(p.acquireMode === 'peak' ? [] : ['memoryDepth']),
+      ];
     case 'generator':
       return [
         'generatorShape',

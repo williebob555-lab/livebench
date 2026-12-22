@@ -349,6 +349,38 @@ const scopeParams: ParamDefinition[] = [
     default: '4',
     options: options({ '1': 'Off', '4': 'Short', '16': 'Medium', '64': 'Long' }),
   }),
+  choice({
+    id: 'acquireMode',
+    label: 'Acquisition',
+    help: 'Normal takes one sample at a time and misses what happens in between. Peak keeps the highest and lowest value, so no spike is missed. Average combines many triggered sweeps, which removes noise. High resolution averages neighbouring readings, which removes noise from a signal that happens only once.',
+    default: 'normal',
+    options: options({
+      normal: 'Normal',
+      average: 'Average',
+      peak: 'Peak',
+      highResolution: 'HR',
+    }),
+  }),
+  choice({
+    id: 'averages',
+    label: 'Averages',
+    help: 'Sweeps that are combined. Four times as many halve the noise, but changes take longer to show.',
+    default: '16',
+    options: options({ '4': '4', '8': '8', '16': '16', '32': '32', '64': '64', '128': '128' }),
+  }),
+  choice({
+    id: 'memoryDepth',
+    label: 'Memory depth',
+    help: 'Samples in one sweep. With more of them they are closer together, so a slow time base still shows fast details. 8M needs the other channel off.',
+    default: '4000',
+    options: options({
+      '4000': '4K',
+      '40000': '40K',
+      '400000': '400K',
+      '4000000': '4M',
+      '8000000': '8M',
+    }),
+  }),
   toggle({
     id: 'generatorOn',
     label: 'Generator on',

@@ -25,9 +25,9 @@ pub mod sweep;
 pub mod trigger;
 pub mod view;
 
-pub use front_end::{FrontEnd, Limited};
+pub use front_end::{FrontEnd, Limited, Sampling};
 pub use measure::{Measurements, measure, phase_degrees};
-pub use scope::{Acquisition, Mode, Scope, ScopeFrame, ScopeSettings, Status, Sweep};
+pub use scope::{Acquisition, Averaged, Mode, Scope, ScopeFrame, ScopeSettings, Status, Sweep};
 pub use source::{MathOp, Record, Source};
 pub use spectrum::{Spectrum, SpectrumSettings, Window, spectrum};
 pub use trigger::{Condition, Detector, Polarity, Slope, TriggerKind};

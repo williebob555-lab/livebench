@@ -55,6 +55,9 @@ export interface ScopeParams {
   cursorA: number;
   cursorB: number;
   persistence: string;
+  acquireMode: 'normal' | 'average' | 'peak' | 'highResolution';
+  averages: string;
+  memoryDepth: string;
   generatorOn: boolean;
   generatorShape: string;
   generatorFrequency: number;
@@ -102,6 +105,32 @@ export const usesTwoLevels = (type: ScopeParams['triggerType']): boolean =>
   type === 'transition' || type === 'window' || type === 'runt';
 
 export const screenWidth = (p: ScopeParams): number => p.secondsPerDiv * COLUMNS_ACROSS;
+
+/** A record is a little longer than the screen. */
+const RECORD_DIVISIONS = 16;
+
+/** Samples in one sweep. Both channels share the memory. */
+export function memoryDepth({ memoryDepth, channels }: ScopeParams): number {
+  return Math.min(Number(memoryDepth), channels.ch1.on && channels.ch2.on ? 4e6 : 8e6);
+}
+
+const converterRate = ({ channels }: ScopeParams): number =>
+  channels.ch1.on && channels.ch2.on ? 500e6 : 1e9;
+
+/** Samples per second. It falls when the memory has to last for a longer sweep. */
+export function sampleRate(p: ScopeParams): number {
+  return Math.min(converterRate(p), memoryDepth(p) / (RECORD_DIVISIONS * p.secondsPerDiv));
+}
+
+/** High resolution gains at most four bits. */
+const MOST_OVERSAMPLING = 256;
+
+function sampling(p: ScopeParams): ScopeRequest['settings']['sampling'] {
+  if (p.acquireMode === 'peak') return undefined;
+  const rate = sampleRate(p);
+  const spare = Math.min(MOST_OVERSAMPLING, converterRate(p) / rate);
+  return { interval: 1 / rate, oversampling: p.acquireMode === 'highResolution' ? spare : 1 };
+}
 
 /** The converter reaches a little past the 8 divisions of the screen, so 8 bits give 25 steps each. */
 const CONVERTER_DIVISIONS = 10.24;
@@ -179,6 +208,8 @@ export function scopeRequest(
       stoppedAt: run.stoppedAt,
       sweeps: Number(p.persistence),
       columns,
+      sampling: sampling(p),
+      averages: p.acquireMode === 'average' ? Number(p.averages) : 0,
     },
   };
 }

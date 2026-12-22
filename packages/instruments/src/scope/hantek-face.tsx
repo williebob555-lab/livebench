@@ -45,7 +45,6 @@ const UNUSED_KEYS: Pick<FaceKeyProps, 'at' | 'name' | 'look' | 'children'>[] = [
     look: 'dark',
     children: twoLines('SAVE/', 'RECALL'),
   },
-  { at: [1355, 77, 63, 43], name: 'Acquire', look: 'dark', children: 'ACQUIRE' },
   { at: [1178, 148, 63, 43], name: 'Utility', look: 'dark', children: 'UTILITY' },
   { at: [1281, 217, 42, 42], name: 'Save to USB', look: 'round' },
   { at: [1393, 217, 42, 42], name: 'Decode', look: 'round' },
@@ -186,6 +185,12 @@ function Hantek({ instrument }: { instrument: Instrument }) {
         name="Measure"
         onPress={toggleMenu('measure')}
         help="Choose up to four values to read from the traces."
+      />
+      <MenuKey
+        at={[1355, 77]}
+        name="Acquire"
+        onPress={toggleMenu('acquire')}
+        help="How the signal is turned into samples: averaging against noise, catching spikes, and memory."
       />
       <MenuKey
         at={[1267, 148]}

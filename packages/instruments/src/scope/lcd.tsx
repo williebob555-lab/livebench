@@ -4,7 +4,14 @@ import { formatQuantity, Tooltip } from '@livebench/ui';
 import { useState } from 'react';
 import type { Advice } from './advice.ts';
 import { TRACE_TOKENS } from './overlay.ts';
-import { CHANNELS, type ChannelKey, channelIndex, type ScopeParams } from './params.ts';
+import {
+  CHANNELS,
+  type ChannelKey,
+  channelIndex,
+  memoryDepth,
+  type ScopeParams,
+  sampleRate,
+} from './params.ts';
 import { READOUTS, steady } from './readouts.ts';
 import { ScopeScreen } from './scope-screen.tsx';
 import { type MenuState, SideMenu } from './side-menu.tsx';
@@ -81,12 +88,14 @@ function StatusBar({ params, screen }: { params: ScopeParams; screen: Screen | n
       </Tooltip>
       <Tooltip
         title="Sample rate and memory"
-        description="How often the real scope would measure at this setting, and how many samples it would keep."
+        description="How often the scope measures the voltage, and how many samples one sweep has. More memory, in the Acquire menu, allows a higher rate."
       >
         <span>
-          {formatQuantity(sampleRate(params), 'Sa/s', 3)} <small>4 kpt</small>
+          {formatQuantity(sampleRate(params), 'Sa/s', 3)}{' '}
+          <small>{formatQuantity(memoryDepth(params), 'pt')}</small>
         </span>
       </Tooltip>
+      <AcquisitionState params={params} screen={screen} />
       <Tooltip title="Delay" description="Time from the trigger to the middle of the screen.">
         <span>
           <i>D</i> {formatQuantity(params.timeOffset, 's')}
@@ -105,6 +114,24 @@ function StatusBar({ params, screen }: { params: ScopeParams; screen: Screen | n
   );
 }
 
+/** Says so when the trace is more than plain samples. */
+function AcquisitionState({ params, screen }: { params: ScopeParams; screen: Screen | null }) {
+  if (params.acquireMode === 'normal') return null;
+  const [word, help] = {
+    average: [
+      `Avg ${screen?.averaged ?? 0}/${params.averages}`,
+      'Sweeps in the average so far. The rest have not happened yet.',
+    ],
+    peak: ['Peak', 'The highest and lowest value in every column are drawn.'],
+    highResolution: ['HR', 'Every sample is the average of many readings.'],
+  }[params.acquireMode] as [string, string];
+  return (
+    <Tooltip title={word} description={help}>
+      <span>{word}</span>
+    </Tooltip>
+  );
+}
+
 const SLOPE_SIGNS = { rising: '↗', falling: '↘', either: '↕' };
 const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
   pulse: 'Pulse',
@@ -114,15 +141,6 @@ const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
   interval: 'Intv',
   runt: 'Runt',
 };
-
-const MEMORY = 4000;
-/** A record is a little longer than the screen. */
-const RECORD_DIVISIONS = 16;
-
-function sampleRate({ secondsPerDiv, channels }: ScopeParams): number {
-  const fastest = channels.ch1.on && channels.ch2.on ? 500e6 : 1e9;
-  return Math.min(fastest, MEMORY / (RECORD_DIVISIONS * secondsPerDiv));
-}
 
 /** The channel and generator settings along the bottom. */
 function Cards({ params }: { params: ScopeParams }) {
