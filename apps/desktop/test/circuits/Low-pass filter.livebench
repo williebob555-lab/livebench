@@ -1,0 +1,146 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "low-pass",
+  "title": "Low-pass filter",
+  "parts": {
+    "scope": {
+      "id": "scope",
+      "type": "hantek-dso2d15",
+      "name": "Scope1",
+      "at": {
+        "x": 0,
+        "y": -12
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {
+        "ch2On": true,
+        "secondsPerDiv": 0.0005,
+        "ch1VoltsPerDiv": 2,
+        "ch2VoltsPerDiv": 2,
+        "triggerLevel": 0.5,
+        "generatorOn": true,
+        "generatorShape": "square",
+        "generatorFrequency": 500,
+        "generatorAmplitude": 6
+      }
+    },
+    "r1": {
+      "id": "r1",
+      "type": "resistor",
+      "name": "R1",
+      "at": {
+        "x": 4,
+        "y": 8
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {
+        "resistance": 1000
+      }
+    },
+    "c1": {
+      "id": "c1",
+      "type": "capacitor",
+      "name": "C1",
+      "at": {
+        "x": 12,
+        "y": 12
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "capacitance": 1e-07
+      }
+    },
+    "gnd": {
+      "id": "gnd",
+      "type": "ground",
+      "name": "GND1",
+      "at": {
+        "x": 8,
+        "y": 18
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    }
+  },
+  "junctions": {},
+  "wires": {
+    "w1": {
+      "id": "w1",
+      "from": {
+        "part": "scope",
+        "terminal": "generator"
+      },
+      "to": {
+        "part": "r1",
+        "terminal": "a"
+      },
+      "via": []
+    },
+    "w2": {
+      "id": "w2",
+      "from": {
+        "part": "r1",
+        "terminal": "b"
+      },
+      "to": {
+        "part": "c1",
+        "terminal": "a"
+      },
+      "via": []
+    },
+    "w3": {
+      "id": "w3",
+      "from": {
+        "part": "c1",
+        "terminal": "b"
+      },
+      "to": {
+        "part": "gnd",
+        "terminal": "gnd"
+      },
+      "via": []
+    },
+    "w4": {
+      "id": "w4",
+      "from": {
+        "part": "scope",
+        "terminal": "ch1"
+      },
+      "to": {
+        "part": "r1",
+        "terminal": "a"
+      },
+      "via": []
+    },
+    "w5": {
+      "id": "w5",
+      "from": {
+        "part": "scope",
+        "terminal": "ch2"
+      },
+      "to": {
+        "part": "c1",
+        "terminal": "a"
+      },
+      "via": []
+    },
+    "w6": {
+      "id": "w6",
+      "from": {
+        "part": "scope",
+        "terminal": "ch1Ground"
+      },
+      "to": {
+        "part": "gnd",
+        "terminal": "gnd"
+      },
+      "via": []
+    }
+  },
+  "notes": {}
+}

@@ -74,19 +74,20 @@ pub struct EvalCtx<'a> {
     pub b: &'a mut [f64],
     pub row_pos: &'a [u32],
     pub limited: bool,
+    /// Where devices leave their linearisation for [`Nonlinear::commit`].
+    pub tangent: &'a mut [f64],
 }
 
 pub struct CommitCtx<'a> {
     pub x: &'a [f64],
     pub lim: &'a mut [f64],
-    pub par: &'a [f64],
-    pub ctl: &'a [f64],
-    pub aux: &'a [f64],
     pub a: f64,
     pub hist: &'a [f64],
     pub q: &'a mut [f64],
     pub iq: &'a mut [f64],
     pub cur: &'a mut [f64],
+    /// Linearisations left by the last evaluation.
+    pub tangent: &'a [f64],
 }
 
 /// Where a device's data lives in the shared arrays.
@@ -99,6 +100,7 @@ pub struct Bases {
     pub cur: usize,
     pub ctl: usize,
     pub aux: usize,
+    pub tangent: usize,
     pub device: usize,
 }
 
@@ -114,7 +116,8 @@ pub trait Nonlinear: Send + Sync {
     fn derive(&self, t: f64, par: &mut [f64]);
     fn eval(&self, c: &mut EvalCtx);
     /// Records charges and currents at an accepted solution and returns the
-    /// power turned into heat.
+    /// power turned into heat. Uses the linearisation the solution was found
+    /// with, so the recorded currents balance exactly at every node.
     fn commit(&self, c: &mut CommitCtx) -> f64;
 }
 
@@ -206,8 +209,19 @@ impl<E: Equations<K, M>, const K: usize, const M: usize> Nonlinear for Instance<
         }
         let out = self.evaluate(&u, env);
         let mut e = bs.entry;
+        let tangent = &mut c.tangent[bs.tangent..bs.tangent + M * (2 + 2 * K)];
         for m in 0..M {
             let br = &out[m];
+            let line = &mut tangent[m * (2 + 2 * K)..(m + 1) * (2 + 2 * K)];
+            let (mut i0, mut q0) = (br.i.v, br.q.v);
+            for k in 0..K {
+                i0 -= br.i.d[k] * u[k];
+                q0 -= br.q.d[k] * u[k];
+                line[2 + k] = br.i.d[k];
+                line[2 + K + k] = br.q.d[k];
+            }
+            line[0] = i0;
+            line[1] = q0;
             let mut offset = c.static_weight * br.i.v + c.a * (br.q.v - c.hist[bs.q + m]);
             for k in 0..K {
                 if !self.eq.depends(m, k) {
@@ -232,22 +246,22 @@ impl<E: Equations<K, M>, const K: usize, const M: usize> Nonlinear for Instance<
         let bs = &self.bases;
         let u = self.controls_at(c.x);
         c.lim[bs.lim..bs.lim + K].copy_from_slice(&u);
-        let env = Env {
-            par: &c.par[bs.par..bs.par + E::DERIVED],
-            ctl: &c.ctl[bs.ctl..],
-            aux: &c.aux[bs.aux..],
-        };
-        let out = self.evaluate(&u, env);
+        let tangent = &c.tangent[bs.tangent..bs.tangent + M * (2 + 2 * K)];
         let mut heat = 0.0;
         for m in 0..M {
-            let q = out[m].q.v;
+            let line = &tangent[m * (2 + 2 * K)..(m + 1) * (2 + 2 * K)];
+            let (mut i, mut q) = (line[0], line[1]);
+            for k in 0..K {
+                i += line[2 + k] * u[k];
+                q += line[2 + K + k] * u[k];
+            }
             let iq = c.a * (q - c.hist[bs.q + m]);
             c.q[bs.q + m] = q;
             c.iq[bs.q + m] = iq;
-            c.cur[bs.cur + m] = self.sign * (out[m].i.v + iq);
+            c.cur[bs.cur + m] = self.sign * (i + iq);
             if self.heats[m] {
                 let (a, b) = self.branches[m];
-                heat += self.sign * out[m].i.v * (c.x[a as usize] - c.x[b as usize]);
+                heat += self.sign * i * (c.x[a as usize] - c.x[b as usize]);
             }
         }
         heat

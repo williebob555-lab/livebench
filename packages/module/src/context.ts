@@ -1,5 +1,5 @@
 import type { CircuitDocument, CompiledCircuit, DocumentStore } from '@livebench/document';
-import type { CoreError } from '@livebench/protocol';
+import type { CircuitStatus, CoreError } from '@livebench/protocol';
 import type { Observable, Readable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
 import type { AudioLink } from './audio-link.ts';
@@ -44,6 +44,8 @@ export interface BenchContext {
   live: Readable<LiveCircuit | null>;
   /** Why the newest version of the circuit cannot be simulated, or null if it can. */
   circuitError: Readable<CoreError | null>;
+  /** Parts that have failed by the moment shown, and why time stopped, if it did. */
+  status: Readable<CircuitStatus | null>;
   /** Ids of the selected parts, wires, junctions and notes. Set by the workspace. */
   selection: Observable<ReadonlySet<string>>;
   settings: SettingsStore;

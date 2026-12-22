@@ -364,9 +364,10 @@ fn opamp(b: &mut Builder) {
     b.c(inp, inn, ci);
     b.i(inp, vn, Wave::Const(ib));
     b.i(inn, vn, Wave::Const(ib));
+    // The gain node settles just short of its limits, by up to 50 mV.
     b.state("clipping", move |v| {
         let (x, span) = (v.v(g, vn), v.v(vp, vn));
-        f64::from(u8::from(span > 1.0 && (x > span - high - 0.01 || x < low + 0.01)))
+        f64::from(u8::from(span > 1.0 && (x > span - high - 0.05 || x < low + 0.05)))
     });
     b.state("current_limiting", move |v| (v.s.cur[u.cur + 2] - v.s.cur[u.cur + 3]).abs() / i_max);
     let max = b.p("max_supply");
@@ -513,9 +514,9 @@ fn lm386(b: &mut Builder) {
     let (n17, n2b, n10, n9, n18) = (b.node(), b.node(), b.node(), b.node(), b.node());
     transistor(b, 1.0, 1.0, npn, n17, n4, gnd);
     b.c(n4, n17, 15e-12);
-    // The 5 mA bias comes from the supply through a resistor-like source that
+    // The bias current of about 1.5 mA is set by a resistor, so it
     // fades with the supply voltage.
-    b.r(n2b, gnd, 1.2e3);
+    b.r(n2b, gnd, 5.6e3);
     transistor(b, -1.0, 1.0, pnp, n10, n2b, vs);
     transistor(b, -1.0, 1.0, pnp, n2b, n2b, vs);
     // Quasi-complementary output stage.
