@@ -1,5 +1,5 @@
 import { Button, useObservable } from '@livebench/ui';
-import { Check, Gift, Lock, Star } from 'lucide-react';
+import { Check, Circle, Gift, Lock, Star } from 'lucide-react';
 import { equipment, paths, skillById } from '../content/index.ts';
 import { bonusKey, skillState } from '../model/progress.ts';
 import type { Skill } from '../model/types.ts';
@@ -31,7 +31,7 @@ export function SkillDetails() {
             <ul className="skill-goals">
               {challenge.goals.map((goal) => (
                 <li key={goal.id}>
-                  <Check aria-hidden data-done={state === 'passed' || undefined} />
+                  {state === 'passed' ? <Check aria-hidden data-done /> : <Circle aria-hidden />}
                   <span>{goal.text}</span>
                 </li>
               ))}

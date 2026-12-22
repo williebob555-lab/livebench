@@ -3,13 +3,17 @@ import { paths, skills } from '../content/index.ts';
 import type { PathId, Skill } from '../model/types.ts';
 
 export const NODE = 46;
-const STEP = 104;
+const STEP = 124;
 const COLUMN = 156;
 const ROW = 72;
-const PATH_HEIGHT = 2 * ROW + 26;
-const MARGIN = { x: 56, y: 44 };
+/** Two rows, and a line for the title of the next path. */
+const PATH_HEIGHT = 2 * ROW + 30;
+const MARGIN = { x: 56, y: 56 };
 
 const introduction = skills.filter((skill) => skill.path === null);
+/** Top left corner of a title above a node at `y`. */
+const TITLE_ABOVE = 50;
+
 /** Where the paths begin: after the introduction, with room for the traces to fan out. */
 const PATHS_X = MARGIN.x + introduction.length * STEP + 64;
 
@@ -27,9 +31,14 @@ export function position({ path, at }: Skill): Point {
   return { x: PATHS_X + at.x * COLUMN, y: pathTop(path) + at.y * ROW };
 }
 
+export const introductionLabel: Point = {
+  x: MARGIN.x - NODE / 2,
+  y: pathTop('amplifiers') + ROW / 2 - TITLE_ABOVE,
+};
+
 export const pathLabel = (path: PathId): Point => ({
   x: PATHS_X - NODE / 2,
-  y: pathTop(path) - 40,
+  y: pathTop(path) - TITLE_ABOVE,
 });
 
 /** A trace as on a circuit board: straight, one 45° bend each way, straight. */

@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react';
 import type { BenchAccess } from './access.ts';
 import type { CoreClient } from './core-client.ts';
 import type { DeviceLogs } from './device-logs.ts';
+import type { FaceComponent } from './module.ts';
 import type { SettingsStore } from './settings.ts';
 
 export interface Notice {
@@ -41,6 +42,8 @@ export interface BenchContext {
   settings: SettingsStore;
   /** Small files that modules share between devices through the LiveBench folder. */
   logs: DeviceLogs;
+  /** The front panels of all modules, by part type. Shown by the bench. */
+  faces: Readonly<Record<string, FaceComponent>>;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;
   runCommand(id: string): void;

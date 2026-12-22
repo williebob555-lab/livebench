@@ -32,7 +32,7 @@ const partPrices: Record<string, number> = {
   opamp: 1.2,
   regulator: 1,
   triode: 15,
-  speaker: 12,
+  loudspeaker: 12,
 };
 
 export const partPrice = (type: string): number => partPrices[type] ?? 1;

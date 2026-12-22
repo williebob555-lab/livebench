@@ -26,7 +26,7 @@ export const tone: Skill[] = [
       given: [
         {
           id: 'player',
-          type: 'function-generator',
+          type: 'signal-source',
           role: 'Recording',
           at: { x: 0, y: 0 },
           params: { frequency: 1000, amplitude: 1, output_resistance: 50 },

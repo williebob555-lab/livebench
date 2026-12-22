@@ -35,7 +35,7 @@ export function NumberField({
   };
   const nudge = (direction: 1 | -1) => {
     const base = valid ? parsed : value;
-    const size = Math.abs(base) || (scale === 'log' ? min : 1);
+    const size = Math.abs(base) || (scale === 'log' && min > 0 ? min : 1);
     const step = 10 ** (Math.floor(Math.log10(size) + 1e-9) - 1);
     const next = Number((base + direction * step).toPrecision(12));
     setDraft(null);

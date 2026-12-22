@@ -12,7 +12,7 @@ export const speakers: Skill[] = [
     after: ['let-the-music-through'],
     at: { x: 0, y: 0 },
     glyph: 'M4 9h4l6-5v16l-6-5H4zM17 9l4 6M21 9l-4 6',
-    parts: ['speaker', 'inductor'],
+    parts: ['loudspeaker', 'inductor'],
     challenge: {
       brief:
         'A tweeter is light and quick, which makes it good at high notes. Bass would tear it apart. **Keep 100 Hz away from it, and let 5 kHz through.**',
@@ -26,14 +26,14 @@ export const speakers: Skill[] = [
       given: [
         {
           id: 'amplifier',
-          type: 'function-generator',
+          type: 'signal-source',
           role: 'Amplifier output',
           at: { x: 0, y: 0 },
           params: { frequency: 1000, amplitude: 4, output_resistance: 0.1 },
         },
         {
           id: 'tweeter',
-          type: 'speaker',
+          type: 'loudspeaker',
           role: 'Tweeter',
           at: { x: 20, y: 0 },
           params: {
@@ -134,7 +134,7 @@ export const speakers: Skill[] = [
     after: ['let-the-music-through'],
     at: { x: 0, y: 1 },
     glyph: 'M3 17c4 0 4-11 6-11s2 9 5 9 4-3 7-5M3 20h18',
-    parts: ['speaker'],
+    parts: ['loudspeaker'],
   },
   {
     id: 'share-the-work',

@@ -92,7 +92,7 @@
   position: absolute;
   display: grid;
   justify-items: center;
-  width: 150px;
+  width: max-content;
   padding: 0;
   border: 0;
   background: none;

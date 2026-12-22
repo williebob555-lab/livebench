@@ -25,7 +25,7 @@ export const distortion: Skill[] = [
       given: [
         {
           id: 'guitar',
-          type: 'function-generator',
+          type: 'signal-source',
           role: 'Guitar with a booster',
           at: { x: 0, y: 0 },
           params: { frequency: 440, amplitude: 3, output_resistance: 1000 },

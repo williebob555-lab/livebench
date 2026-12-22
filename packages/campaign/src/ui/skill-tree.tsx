@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { paths, skillById, skills } from '../content/index.ts';
 import { skillState } from '../model/progress.ts';
 import { useCampaign } from './context.ts';
-import { pathLabel, position, trace, treeSize } from './layout.ts';
+import { introductionLabel, pathLabel, position, trace, treeSize } from './layout.ts';
 
 const MIN_SCALE = 0.72;
 const MAX_SCALE = 1.35;
@@ -61,13 +61,16 @@ export function SkillTree() {
                 </g>
               ))}
           </svg>
-          <h2 className="tree-label" style={{ left: 33, top: position(skills[0] as never).y - 66 }}>
+          <h2
+            className="tree-label"
+            style={{ left: introductionLabel.x, top: introductionLabel.y }}
+          >
             Introduction
           </h2>
           {paths.map((path) => {
             const { x, y } = pathLabel(path.id);
             return (
-              <h2 key={path.id} className="tree-label" style={{ left: x, top: y - 24 }}>
+              <h2 key={path.id} className="tree-label" style={{ left: x, top: y }}>
                 {path.title}
               </h2>
             );

@@ -1,0 +1,7993 @@
+{
+  "common_states": [
+    {
+      "about": "Temperature of the hottest part inside the device.",
+      "name": "temperature",
+      "unit": "°C"
+    },
+    {
+      "about": "Power being turned into heat, averaged over 20 ms.",
+      "name": "heat",
+      "unit": "W"
+    },
+    {
+      "about": "The worst rating in use, as a fraction of its limit. Above 1 is abuse.",
+      "name": "stress",
+      "unit": ""
+    },
+    {
+      "about": "Accumulated damage. The device fails at 1.",
+      "name": "damage",
+      "unit": ""
+    },
+    {
+      "about": "1 once the device has failed.",
+      "name": "failed",
+      "unit": ""
+    }
+  ],
+  "models": [
+    {
+      "about": "Turns voltage into a proportional current, and the rest into heat.",
+      "name": "resistor",
+      "params": [
+        {
+          "about": "Resistance.",
+          "change": "smooth",
+          "default": 1000.0,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Heat it can shed continuously.",
+          "change": "swap",
+          "default": 0.25,
+          "max": 100000.0,
+          "min": 0.001,
+          "name": "power_rating",
+          "unit": "W"
+        },
+        {
+          "about": "Body temperature it survives.",
+          "change": "swap",
+          "default": 155.0,
+          "max": 3000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "One end.",
+          "name": "a"
+        },
+        {
+          "about": "The other end.",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "A resistor with a movable tap. Turns a voltage into any fraction of itself.",
+      "name": "potentiometer",
+      "params": [
+        {
+          "about": "End-to-end resistance.",
+          "change": "swap",
+          "default": 10000.0,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Shaft position, 0 to 1.",
+          "change": "smooth",
+          "default": 0.5,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "position",
+          "unit": ""
+        },
+        {
+          "about": "0 linear, 1 audio (logarithmic), 2 reverse audio.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 2.0,
+          "min": 0.0,
+          "name": "taper",
+          "unit": ""
+        },
+        {
+          "about": "Heat it can shed continuously.",
+          "change": "swap",
+          "default": 0.2,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "power_rating",
+          "unit": "W"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Start of the track (fully anticlockwise).",
+          "name": "a"
+        },
+        {
+          "about": "The moving contact.",
+          "name": "wiper"
+        },
+        {
+          "about": "End of the track (fully clockwise).",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "Resistance falls as more light reaches it.",
+      "name": "photoresistor",
+      "params": [
+        {
+          "about": "Light level, 0 dark to 1 bright.",
+          "change": "smooth",
+          "default": 0.5,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "light",
+          "unit": ""
+        },
+        {
+          "about": "Resistance in the dark.",
+          "change": "swap",
+          "default": 1000000.0,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "dark_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Resistance in bright light.",
+          "change": "swap",
+          "default": 500.0,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "bright_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Heat it can shed continuously.",
+          "change": "swap",
+          "default": 0.1,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "power_rating",
+          "unit": "W"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "One end.",
+          "name": "a"
+        },
+        {
+          "about": "The other end.",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "Stores charge. Blocks steady voltage and passes changes.",
+      "name": "capacitor",
+      "params": [
+        {
+          "about": "Capacitance.",
+          "change": "swap",
+          "default": 1e-7,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "capacitance",
+          "unit": "F"
+        },
+        {
+          "about": "Series resistance of leads and foils.",
+          "change": "swap",
+          "default": 0.02,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "esr",
+          "unit": "Ω"
+        },
+        {
+          "about": "Resistance of the insulation.",
+          "change": "swap",
+          "default": 10000000000.0,
+          "max": 1000000000000000.0,
+          "min": 1.0,
+          "name": "leakage",
+          "unit": "Ω"
+        },
+        {
+          "about": "Rated voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 63.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_voltage",
+          "unit": "V"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Voltage across the capacitor itself.",
+          "name": "voltage",
+          "unit": "V"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "One end.",
+          "name": "a"
+        },
+        {
+          "about": "The other end.",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "A large capacitor that must be connected the right way round.",
+      "name": "electrolytic_capacitor",
+      "params": [
+        {
+          "about": "Capacitance.",
+          "change": "swap",
+          "default": 0.0001,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "capacitance",
+          "unit": "F"
+        },
+        {
+          "about": "Series resistance of the electrolyte.",
+          "change": "swap",
+          "default": 0.2,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "esr",
+          "unit": "Ω"
+        },
+        {
+          "about": "Resistance of the oxide layer.",
+          "change": "swap",
+          "default": 5000000.0,
+          "max": 1000000000000000.0,
+          "min": 1.0,
+          "name": "leakage",
+          "unit": "Ω"
+        },
+        {
+          "about": "Rated voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 25.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Reverse voltage it tolerates.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_reverse",
+          "unit": "V"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Voltage across the capacitor itself.",
+          "name": "voltage",
+          "unit": "V"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Positive lead.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative lead, marked with a stripe.",
+          "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "Stores energy in a magnetic field. Resists changes in current.",
+      "name": "inductor",
+      "params": [
+        {
+          "about": "Inductance at small currents.",
+          "change": "swap",
+          "default": 0.01,
+          "max": 10000.0,
+          "min": 0.0,
+          "name": "inductance",
+          "unit": "H"
+        },
+        {
+          "about": "Resistance of the wire.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Current that costs 30 % of the inductance. 0 for an air core.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "saturation_current",
+          "unit": "A"
+        },
+        {
+          "about": "Capacitance between the turns.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "capacitance",
+          "unit": "F"
+        },
+        {
+          "about": "Current that brings the wire to its limit. 0 for unlimited.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Flux linkage.",
+          "name": "flux",
+          "unit": "Wb"
+        },
+        {
+          "about": "How much inductance the core has lost, 0 to 1.",
+          "name": "saturation",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "One end.",
+          "name": "a"
+        },
+        {
+          "about": "The other end.",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "Couples two windings by magnetism. Changes voltage, current and impedance.",
+      "name": "transformer",
+      "params": [
+        {
+          "about": "Primary turns divided by secondary turns.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 10000.0,
+          "min": 0.0001,
+          "name": "ratio",
+          "unit": ""
+        },
+        {
+          "about": "Primary inductance with the secondary open.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 100000.0,
+          "min": 1e-6,
+          "name": "primary_inductance",
+          "unit": "H"
+        },
+        {
+          "about": "Fraction of the flux that misses the other winding.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 0.9,
+          "min": 0.0,
+          "name": "leakage",
+          "unit": ""
+        },
+        {
+          "about": "Resistance of the primary wire.",
+          "change": "swap",
+          "default": 50.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "primary_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Resistance of the secondary wire.",
+          "change": "swap",
+          "default": 0.5,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "secondary_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Core loss, as a resistance across the primary.",
+          "change": "swap",
+          "default": 100000.0,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "core_loss",
+          "unit": "Ω"
+        },
+        {
+          "about": "Primary flux linkage at which the core saturates. 0 for never.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "saturation_flux",
+          "unit": "Wb"
+        },
+        {
+          "about": "Power it is built for.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000.0,
+          "min": 0.001,
+          "name": "power_rating",
+          "unit": "W"
+        }
+      ],
+      "presets": [
+        {
+          "about": "Small mains transformer.",
+          "name": "mains 230 V to 12 V, 20 VA",
+          "params": [
+            [
+              "ratio",
+              17.0
+            ],
+            [
+              "primary_inductance",
+              25.0
+            ],
+            [
+              "leakage",
+              0.01
+            ],
+            [
+              "primary_resistance",
+              90.0
+            ],
+            [
+              "secondary_resistance",
+              0.35
+            ],
+            [
+              "core_loss",
+              40000.0
+            ],
+            [
+              "saturation_flux",
+              1.35
+            ],
+            [
+              "power_rating",
+              20.0
+            ]
+          ]
+        },
+        {
+          "about": "Small mains transformer.",
+          "name": "mains 120 V to 12 V, 20 VA",
+          "params": [
+            [
+              "ratio",
+              9.0
+            ],
+            [
+              "primary_inductance",
+              7.0
+            ],
+            [
+              "leakage",
+              0.01
+            ],
+            [
+              "primary_resistance",
+              25.0
+            ],
+            [
+              "secondary_resistance",
+              0.35
+            ],
+            [
+              "core_loss",
+              11000.0
+            ],
+            [
+              "saturation_flux",
+              0.6
+            ],
+            [
+              "power_rating",
+              20.0
+            ]
+          ]
+        },
+        {
+          "about": "Single-ended output transformer.",
+          "name": "tube output 5 kΩ to 8 Ω, 5 W",
+          "params": [
+            [
+              "ratio",
+              25.0
+            ],
+            [
+              "primary_inductance",
+              12.0
+            ],
+            [
+              "leakage",
+              0.004
+            ],
+            [
+              "primary_resistance",
+              250.0
+            ],
+            [
+              "secondary_resistance",
+              0.4
+            ],
+            [
+              "core_loss",
+              60000.0
+            ],
+            [
+              "saturation_flux",
+              1.6
+            ],
+            [
+              "power_rating",
+              5.0
+            ]
+          ]
+        },
+        {
+          "about": "Step-up transformer for dynamic microphones.",
+          "name": "microphone 1:10",
+          "params": [
+            [
+              "ratio",
+              0.1
+            ],
+            [
+              "primary_inductance",
+              0.8
+            ],
+            [
+              "leakage",
+              0.002
+            ],
+            [
+              "primary_resistance",
+              40.0
+            ],
+            [
+              "secondary_resistance",
+              1200.0
+            ],
+            [
+              "core_loss",
+              5000.0
+            ],
+            [
+              "saturation_flux",
+              0.004
+            ],
+            [
+              "power_rating",
+              0.05
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "Flux linkage of the primary.",
+          "name": "flux",
+          "unit": "Wb"
+        },
+        {
+          "about": "Flux as a fraction of the saturation flux.",
+          "name": "saturation",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Primary, dotted end.",
+          "name": "p1"
+        },
+        {
+          "about": "Primary.",
+          "name": "p2"
+        },
+        {
+          "about": "Secondary, dotted end.",
+          "name": "s1"
+        },
+        {
+          "about": "Secondary.",
+          "name": "s2"
+        }
+      ]
+    },
+    {
+      "about": "A transformer with a tap in the middle of its secondary.",
+      "name": "transformer_center_tapped",
+      "params": [
+        {
+          "about": "Primary turns divided by secondary turns.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 10000.0,
+          "min": 0.0001,
+          "name": "ratio",
+          "unit": ""
+        },
+        {
+          "about": "Primary inductance with the secondary open.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 100000.0,
+          "min": 1e-6,
+          "name": "primary_inductance",
+          "unit": "H"
+        },
+        {
+          "about": "Fraction of the flux that misses the other winding.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 0.9,
+          "min": 0.0,
+          "name": "leakage",
+          "unit": ""
+        },
+        {
+          "about": "Resistance of the primary wire.",
+          "change": "swap",
+          "default": 50.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "primary_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Resistance of the secondary wire.",
+          "change": "swap",
+          "default": 0.5,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "secondary_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Core loss, as a resistance across the primary.",
+          "change": "swap",
+          "default": 100000.0,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "core_loss",
+          "unit": "Ω"
+        },
+        {
+          "about": "Primary flux linkage at which the core saturates. 0 for never.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "saturation_flux",
+          "unit": "Wb"
+        },
+        {
+          "about": "Power it is built for.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000.0,
+          "min": 0.001,
+          "name": "power_rating",
+          "unit": "W"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Flux linkage of the primary.",
+          "name": "flux",
+          "unit": "Wb"
+        },
+        {
+          "about": "Flux as a fraction of the saturation flux.",
+          "name": "saturation",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Primary, dotted end.",
+          "name": "p1"
+        },
+        {
+          "about": "Primary.",
+          "name": "p2"
+        },
+        {
+          "about": "Secondary, dotted end.",
+          "name": "s1"
+        },
+        {
+          "about": "Middle of the secondary.",
+          "name": "ct"
+        },
+        {
+          "about": "Secondary.",
+          "name": "s2"
+        }
+      ]
+    },
+    {
+      "about": "Connects or separates two wires. Also serves as a pushbutton.",
+      "name": "switch_spst",
+      "params": [
+        {
+          "about": "1 when closed.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "closed",
+          "unit": ""
+        },
+        {
+          "about": "Contact resistance.",
+          "change": "swap",
+          "default": 0.01,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Contact rating. 0 for unlimited.",
+          "change": "swap",
+          "default": 3.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "One end.",
+          "name": "a"
+        },
+        {
+          "about": "The other end.",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "Connects a common wire to one of two others.",
+      "name": "switch_spdt",
+      "params": [
+        {
+          "about": "0 connects a, 1 connects b.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "position",
+          "unit": ""
+        },
+        {
+          "about": "Contact resistance.",
+          "change": "swap",
+          "default": 0.01,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Contact rating. 0 for unlimited.",
+          "change": "swap",
+          "default": 3.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "The moving contact.",
+          "name": "common"
+        },
+        {
+          "about": "Connected in position 0.",
+          "name": "a"
+        },
+        {
+          "about": "Connected in position 1.",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "A switch moved by an electromagnet, so one circuit can switch another.",
+      "name": "relay",
+      "params": [
+        {
+          "about": "Rated coil voltage.",
+          "change": "swap",
+          "default": 12.0,
+          "max": 1000.0,
+          "min": 0.1,
+          "name": "coil_voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Coil resistance.",
+          "change": "swap",
+          "default": 360.0,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "coil_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Coil inductance, the reason it needs a flyback diode.",
+          "change": "swap",
+          "default": 0.5,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "coil_inductance",
+          "unit": "H"
+        },
+        {
+          "about": "Fraction of rated current that pulls it in.",
+          "change": "swap",
+          "default": 0.7,
+          "max": 1.0,
+          "min": 0.01,
+          "name": "pull_in",
+          "unit": ""
+        },
+        {
+          "about": "Fraction of rated current at which it lets go.",
+          "change": "swap",
+          "default": 0.2,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "drop_out",
+          "unit": ""
+        },
+        {
+          "about": "Contact resistance.",
+          "change": "swap",
+          "default": 0.02,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Contact rating. 0 for unlimited.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "1 while the armature is pulled in.",
+          "name": "energized",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Coil.",
+          "name": "coil1"
+        },
+        {
+          "about": "Coil.",
+          "name": "coil2"
+        },
+        {
+          "about": "The moving contact.",
+          "name": "common"
+        },
+        {
+          "about": "Connected while the coil is off.",
+          "name": "nc"
+        },
+        {
+          "about": "Connected while the coil is on.",
+          "name": "no"
+        }
+      ]
+    },
+    {
+      "about": "A thin wire that melts before anything more valuable does.",
+      "name": "fuse",
+      "params": [
+        {
+          "about": "Current it carries indefinitely.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "rating",
+          "unit": "A"
+        },
+        {
+          "about": "1 for a slow-blow fuse that rides out surges.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "slow",
+          "unit": ""
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "One end.",
+          "name": "a"
+        },
+        {
+          "about": "The other end.",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "A filament that glows. Its resistance rises about tenfold when hot.",
+      "name": "lamp",
+      "params": [
+        {
+          "about": "Rated voltage.",
+          "change": "swap",
+          "default": 12.0,
+          "max": 10000.0,
+          "min": 0.1,
+          "name": "voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Power at the rated voltage.",
+          "change": "swap",
+          "default": 1.2,
+          "max": 100000.0,
+          "min": 0.001,
+          "name": "power",
+          "unit": "W"
+        },
+        {
+          "about": "Roughly how long the filament takes to heat.",
+          "change": "swap",
+          "default": 0.05,
+          "max": 100.0,
+          "min": 0.0001,
+          "name": "warm_up",
+          "unit": "s"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Light output, 1 at rated voltage.",
+          "name": "brightness",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "One end.",
+          "name": "a"
+        },
+        {
+          "about": "The other end.",
+          "name": "b"
+        }
+      ]
+    },
+    {
+      "about": "The point all voltages are measured from: 0 V.",
+      "name": "ground",
+      "params": [],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Ground.",
+          "name": "gnd"
+        }
+      ]
+    },
+    {
+      "about": "A voltage with internal resistance, so it sags under load.",
+      "name": "battery",
+      "params": [
+        {
+          "about": "Voltage without load.",
+          "change": "swap",
+          "default": 9.0,
+          "max": 1000000.0,
+          "min": -1000000.0,
+          "name": "voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Internal resistance.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 1000000.0,
+          "min": 0.0001,
+          "name": "internal_resistance",
+          "unit": "Ω"
+        }
+      ],
+      "presets": [
+        {
+          "about": "Alkaline 6LR61.",
+          "name": "9 V block",
+          "params": [
+            [
+              "voltage",
+              9.0
+            ],
+            [
+              "internal_resistance",
+              1.7
+            ]
+          ]
+        },
+        {
+          "about": "Alkaline LR6.",
+          "name": "AA",
+          "params": [
+            [
+              "voltage",
+              1.55
+            ],
+            [
+              "internal_resistance",
+              0.15
+            ]
+          ]
+        },
+        {
+          "about": "Alkaline LR03.",
+          "name": "AAA",
+          "params": [
+            [
+              "voltage",
+              1.55
+            ],
+            [
+              "internal_resistance",
+              0.25
+            ]
+          ]
+        },
+        {
+          "about": "Lithium CR2032.",
+          "name": "coin cell",
+          "params": [
+            [
+              "voltage",
+              3.1
+            ],
+            [
+              "internal_resistance",
+              15.0
+            ]
+          ]
+        },
+        {
+          "about": "Charged cell.",
+          "name": "lithium-ion 18650",
+          "params": [
+            [
+              "voltage",
+              4.0
+            ],
+            [
+              "internal_resistance",
+              0.04
+            ]
+          ]
+        },
+        {
+          "about": "Small sealed battery.",
+          "name": "12 V lead-acid",
+          "params": [
+            [
+              "voltage",
+              12.7
+            ],
+            [
+              "internal_resistance",
+              0.02
+            ]
+          ]
+        }
+      ],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Positive terminal.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative terminal.",
+          "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "An ideal voltage, whatever current that takes.",
+      "name": "voltage_source",
+      "params": [
+        {
+          "about": "Voltage.",
+          "change": "smooth",
+          "default": 5.0,
+          "max": 1000000.0,
+          "min": -1000000.0,
+          "name": "voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Series resistance.",
+          "change": "swap",
+          "default": 0.001,
+          "max": 1000000000.0,
+          "min": 1e-6,
+          "name": "resistance",
+          "unit": "Ω"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Positive terminal.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative terminal.",
+          "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "An ideal current, whatever voltage that takes.",
+      "name": "current_source",
+      "params": [
+        {
+          "about": "Current.",
+          "change": "smooth",
+          "default": 0.001,
+          "max": 1000000.0,
+          "min": -1000000.0,
+          "name": "current",
+          "unit": "A"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Current enters here.",
+          "name": "from"
+        },
+        {
+          "about": "Current leaves here.",
+          "name": "to"
+        }
+      ]
+    },
+    {
+      "about": "One channel of a lab power supply: holds its voltage until the current limit is reached, then holds the current.",
+      "name": "bench_supply",
+      "params": [
+        {
+          "about": "Voltage setting.",
+          "change": "smooth",
+          "default": 5.0,
+          "max": 10000.0,
+          "min": 0.0,
+          "name": "voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Current setting.",
+          "change": "smooth",
+          "default": 1.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "current_limit",
+          "unit": "A"
+        },
+        {
+          "about": "Output switch.",
+          "change": "instant",
+          "default": 1.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "on",
+          "unit": ""
+        },
+        {
+          "about": "Over-current protection: switch off at the limit instead of holding it.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "ocp",
+          "unit": ""
+        },
+        {
+          "about": "Residual output resistance.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 1000.0,
+          "min": 1e-6,
+          "name": "output_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Output capacitor. Its charge escapes the current limit.",
+          "change": "swap",
+          "default": 0.0001,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "output_capacitance",
+          "unit": "F"
+        },
+        {
+          "about": "Discharge path across the output.",
+          "change": "swap",
+          "default": 4700.0,
+          "max": 1000000000000.0,
+          "min": 1.0,
+          "name": "bleed",
+          "unit": "Ω"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "0 while holding voltage, 1 while holding current.",
+          "name": "constant_current",
+          "unit": ""
+        },
+        {
+          "about": "1 after the over-current protection has switched off.",
+          "name": "tripped",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Positive terminal.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative terminal.",
+          "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "Produces test signals of a chosen shape, frequency and size.",
+      "name": "function_generator",
+      "params": [
+        {
+          "about": "0 sine, 1 square, 2 triangle, 3 ramp, 4 pulse, 5 white noise, 6 pink noise, 7 exponential, 8 DC (offset only).",
+          "change": "instant",
+          "default": 0.0,
+          "max": 8.0,
+          "min": 0.0,
+          "name": "shape",
+          "unit": ""
+        },
+        {
+          "about": "Frequency. Changes without a jump in phase.",
+          "change": "instant",
+          "default": 1000.0,
+          "max": 1000000000.0,
+          "min": 0.0,
+          "name": "frequency",
+          "unit": "Hz"
+        },
+        {
+          "about": "Peak voltage without load.",
+          "change": "smooth",
+          "default": 1.0,
+          "max": 10000.0,
+          "min": 0.0,
+          "name": "amplitude",
+          "unit": "V"
+        },
+        {
+          "about": "Steady voltage added to the signal.",
+          "change": "smooth",
+          "default": 0.0,
+          "max": 1000000.0,
+          "min": -1000000.0,
+          "name": "offset",
+          "unit": "V"
+        },
+        {
+          "about": "Fraction of the cycle spent high, for pulse and exponential.",
+          "change": "instant",
+          "default": 0.5,
+          "max": 0.999,
+          "min": 0.001,
+          "name": "duty",
+          "unit": ""
+        },
+        {
+          "about": "Phase shift.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 360.0,
+          "min": -360.0,
+          "name": "phase",
+          "unit": "°"
+        },
+        {
+          "about": "Duration of the edges.",
+          "change": "instant",
+          "default": 2e-8,
+          "max": 1.0,
+          "min": 1e-12,
+          "name": "rise_time",
+          "unit": "s"
+        },
+        {
+          "about": "Output switch.",
+          "change": "instant",
+          "default": 1.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "on",
+          "unit": ""
+        },
+        {
+          "about": "Output resistance.",
+          "change": "swap",
+          "default": 50.0,
+          "max": 1000000.0,
+          "min": 1e-6,
+          "name": "output_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "0 off, 1 linear, 2 logarithmic.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 2.0,
+          "min": 0.0,
+          "name": "sweep",
+          "unit": ""
+        },
+        {
+          "about": "Frequency at the end of the sweep. It starts at `frequency`.",
+          "change": "instant",
+          "default": 20000.0,
+          "max": 1000000000.0,
+          "min": 0.0,
+          "name": "sweep_stop",
+          "unit": "Hz"
+        },
+        {
+          "about": "Duration of one sweep.",
+          "change": "instant",
+          "default": 1.0,
+          "max": 10000.0,
+          "min": 1e-6,
+          "name": "sweep_time",
+          "unit": "s"
+        },
+        {
+          "about": "Selects the noise sequence.",
+          "change": "instant",
+          "default": 1.0,
+          "max": 1000000000.0,
+          "min": 0.0,
+          "name": "seed",
+          "unit": ""
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Frequency at this moment.",
+          "name": "frequency",
+          "unit": "Hz"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Signal.",
+          "name": "out"
+        },
+        {
+          "about": "Signal return.",
+          "name": "ref"
+        }
+      ]
+    },
+    {
+      "about": "Measures the voltage between two points and hardly loads them.",
+      "name": "voltmeter",
+      "params": [
+        {
+          "about": "Input resistance.",
+          "change": "swap",
+          "default": 10000000.0,
+          "max": 1000000000000000.0,
+          "min": 1.0,
+          "name": "input_resistance",
+          "unit": "Ω"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Voltage from plus to minus.",
+          "name": "measured",
+          "unit": "V"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Positive terminal.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative terminal.",
+          "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "Measures the current through it. Goes in series, never across a supply.",
+      "name": "ammeter",
+      "params": [
+        {
+          "about": "Resistance it adds to the circuit.",
+          "change": "swap",
+          "default": 0.05,
+          "max": 1000000.0,
+          "min": 1e-6,
+          "name": "burden",
+          "unit": "Ω"
+        },
+        {
+          "about": "Internal fuse. 0 for none.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "fuse_rating",
+          "unit": "A"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Current from plus to minus.",
+          "name": "measured",
+          "unit": "A"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Positive terminal.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative terminal.",
+          "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "An oscilloscope channel with its probe, including the load it puts on the circuit.",
+      "name": "scope_input",
+      "params": [
+        {
+          "about": "Probe division: 1 or 10.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000.0,
+          "min": 1.0,
+          "name": "attenuation",
+          "unit": ""
+        },
+        {
+          "about": "Probe trimmer. 0.5 is correct, less rounds edges, more overshoots.",
+          "change": "swap",
+          "default": 0.5,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "compensation",
+          "unit": ""
+        },
+        {
+          "about": "0 DC, 1 AC, 2 ground.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 2.0,
+          "min": 0.0,
+          "name": "coupling",
+          "unit": ""
+        },
+        {
+          "about": "Resistance of the scope input.",
+          "change": "swap",
+          "default": 1000000.0,
+          "max": 1000000000000.0,
+          "min": 1.0,
+          "name": "input_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Capacitance of the scope input.",
+          "change": "swap",
+          "default": 1.3e-11,
+          "max": 1e-6,
+          "min": 0.0,
+          "name": "input_capacitance",
+          "unit": "F"
+        },
+        {
+          "about": "Capacitance of the probe cable.",
+          "change": "swap",
+          "default": 6e-11,
+          "max": 1e-6,
+          "min": 0.0,
+          "name": "cable_capacitance",
+          "unit": "F"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "Voltage at the scope's amplifier, after coupling and still divided by the probe.",
+          "name": "measured",
+          "unit": "V"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Probe tip.",
+          "name": "tip"
+        },
+        {
+          "about": "Probe ground clip.",
+          "name": "ref"
+        }
+      ]
+    },
+    {
+      "about": "Lets current through in one direction only.",
+      "name": "diode",
+      "params": [
+        {
+          "about": "Saturation current. Sets the forward voltage.",
+          "change": "swap",
+          "default": 2.5e-9,
+          "max": 1.0,
+          "min": 1e-30,
+          "name": "is",
+          "unit": "A"
+        },
+        {
+          "about": "Emission coefficient. Sets the steepness.",
+          "change": "swap",
+          "default": 1.75,
+          "max": 10.0,
+          "min": 0.5,
+          "name": "n",
+          "unit": ""
+        },
+        {
+          "about": "Series resistance.",
+          "change": "swap",
+          "default": 0.57,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rs",
+          "unit": "Ω"
+        },
+        {
+          "about": "Reverse voltage at which it breaks down. 0 for never.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "bv",
+          "unit": "V"
+        },
+        {
+          "about": "Junction capacitance at 0 V.",
+          "change": "swap",
+          "default": 4e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cj",
+          "unit": "F"
+        },
+        {
+          "about": "Junction potential.",
+          "change": "swap",
+          "default": 0.75,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "vj",
+          "unit": "V"
+        },
+        {
+          "about": "Grading coefficient.",
+          "change": "swap",
+          "default": 0.333,
+          "max": 0.95,
+          "min": 0.01,
+          "name": "m",
+          "unit": ""
+        },
+        {
+          "about": "Transit time. Sets reverse recovery.",
+          "change": "swap",
+          "default": 1.2e-8,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "tt",
+          "unit": "s"
+        },
+        {
+          "about": "Band gap.",
+          "change": "swap",
+          "default": 1.11,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "eg",
+          "unit": "eV"
+        },
+        {
+          "about": "Temperature exponent of the saturation current.",
+          "change": "swap",
+          "default": 3.0,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "xti",
+          "unit": ""
+        },
+        {
+          "about": "Rated forward current. 0 for unlimited.",
+          "change": "swap",
+          "default": 0.3,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        },
+        {
+          "about": "Junction to ambient.",
+          "change": "swap",
+          "default": 350.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "thermal_resistance",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 175.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "Fast small-signal diode.",
+          "name": "1N4148",
+          "params": [
+            [
+              "is",
+              2.52e-9
+            ],
+            [
+              "n",
+              1.752
+            ],
+            [
+              "rs",
+              0.568
+            ],
+            [
+              "bv",
+              110.0
+            ],
+            [
+              "cj",
+              4e-12
+            ],
+            [
+              "vj",
+              0.75
+            ],
+            [
+              "m",
+              0.333
+            ],
+            [
+              "tt",
+              2e-8
+            ],
+            [
+              "max_current",
+              0.3
+            ],
+            [
+              "thermal_resistance",
+              350.0
+            ]
+          ]
+        },
+        {
+          "about": "1 A rectifier, 50 V.",
+          "name": "1N4001",
+          "params": [
+            [
+              "is",
+              1.411e-8
+            ],
+            [
+              "n",
+              1.984
+            ],
+            [
+              "rs",
+              0.0339
+            ],
+            [
+              "bv",
+              75.0
+            ],
+            [
+              "cj",
+              2.59e-11
+            ],
+            [
+              "vj",
+              0.325
+            ],
+            [
+              "m",
+              0.44
+            ],
+            [
+              "tt",
+              5.7e-6
+            ],
+            [
+              "max_current",
+              1.0
+            ],
+            [
+              "thermal_resistance",
+              65.0
+            ]
+          ]
+        },
+        {
+          "about": "1 A rectifier, 1000 V.",
+          "name": "1N4007",
+          "params": [
+            [
+              "is",
+              7.03e-9
+            ],
+            [
+              "n",
+              1.8
+            ],
+            [
+              "rs",
+              0.0342
+            ],
+            [
+              "bv",
+              1100.0
+            ],
+            [
+              "cj",
+              1e-11
+            ],
+            [
+              "vj",
+              0.7
+            ],
+            [
+              "m",
+              0.5
+            ],
+            [
+              "tt",
+              4e-6
+            ],
+            [
+              "max_current",
+              1.0
+            ],
+            [
+              "thermal_resistance",
+              65.0
+            ]
+          ]
+        },
+        {
+          "about": "3 A rectifier, 400 V.",
+          "name": "1N5404",
+          "params": [
+            [
+              "is",
+              2.6e-8
+            ],
+            [
+              "n",
+              1.9
+            ],
+            [
+              "rs",
+              0.014
+            ],
+            [
+              "bv",
+              440.0
+            ],
+            [
+              "cj",
+              5e-11
+            ],
+            [
+              "vj",
+              0.5
+            ],
+            [
+              "m",
+              0.45
+            ],
+            [
+              "tt",
+              5e-6
+            ],
+            [
+              "max_current",
+              3.0
+            ],
+            [
+              "thermal_resistance",
+              30.0
+            ]
+          ]
+        },
+        {
+          "about": "1 A Schottky, 40 V. Low forward voltage.",
+          "name": "1N5819",
+          "params": [
+            [
+              "is",
+              0.0000317
+            ],
+            [
+              "n",
+              1.373
+            ],
+            [
+              "rs",
+              0.051
+            ],
+            [
+              "bv",
+              45.0
+            ],
+            [
+              "cj",
+              1.1e-10
+            ],
+            [
+              "vj",
+              0.35
+            ],
+            [
+              "m",
+              0.35
+            ],
+            [
+              "tt",
+              0.0
+            ],
+            [
+              "eg",
+              0.69
+            ],
+            [
+              "xti",
+              2.0
+            ],
+            [
+              "max_current",
+              1.0
+            ],
+            [
+              "thermal_resistance",
+              80.0
+            ],
+            [
+              "max_temperature",
+              125.0
+            ]
+          ]
+        },
+        {
+          "about": "Small-signal Schottky.",
+          "name": "BAT85",
+          "params": [
+            [
+              "is",
+              2.117e-7
+            ],
+            [
+              "n",
+              1.016
+            ],
+            [
+              "rs",
+              2.326
+            ],
+            [
+              "bv",
+              33.0
+            ],
+            [
+              "cj",
+              1.12e-11
+            ],
+            [
+              "vj",
+              0.2
+            ],
+            [
+              "m",
+              0.32
+            ],
+            [
+              "tt",
+              0.0
+            ],
+            [
+              "eg",
+              0.69
+            ],
+            [
+              "xti",
+              2.0
+            ],
+            [
+              "max_current",
+              0.2
+            ],
+            [
+              "thermal_resistance",
+              320.0
+            ],
+            [
+              "max_temperature",
+              125.0
+            ]
+          ]
+        },
+        {
+          "about": "Germanium point contact. Soft clipping in fuzz and overdrive.",
+          "name": "1N34A",
+          "params": [
+            [
+              "is",
+              2e-7
+            ],
+            [
+              "n",
+              2.19
+            ],
+            [
+              "rs",
+              7.0
+            ],
+            [
+              "bv",
+              75.0
+            ],
+            [
+              "cj",
+              5e-13
+            ],
+            [
+              "vj",
+              0.1
+            ],
+            [
+              "m",
+              0.27
+            ],
+            [
+              "tt",
+              1.44e-7
+            ],
+            [
+              "eg",
+              0.67
+            ],
+            [
+              "max_current",
+              0.05
+            ],
+            [
+              "thermal_resistance",
+              600.0
+            ],
+            [
+              "max_temperature",
+              90.0
+            ]
+          ]
+        }
+      ],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Current enters here.",
+          "name": "anode"
+        },
+        {
+          "about": "Current leaves here, marked with a band.",
+          "name": "cathode"
+        }
+      ]
+    },
+    {
+      "about": "A diode that conducts backwards at a precise voltage. A simple voltage reference.",
+      "name": "zener",
+      "params": [
+        {
+          "about": "Zener voltage at the test current.",
+          "change": "swap",
+          "default": 5.1,
+          "max": 1000.0,
+          "min": 1.0,
+          "name": "voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Current at which the voltage is specified.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 10.0,
+          "min": 1e-6,
+          "name": "test_current",
+          "unit": "A"
+        },
+        {
+          "about": "Dynamic resistance at the test current.",
+          "change": "swap",
+          "default": 7.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "impedance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Forward saturation current.",
+          "change": "swap",
+          "default": 1e-14,
+          "max": 1.0,
+          "min": 1e-30,
+          "name": "is",
+          "unit": "A"
+        },
+        {
+          "about": "Junction capacitance at 0 V.",
+          "change": "swap",
+          "default": 4e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cj",
+          "unit": "F"
+        },
+        {
+          "about": "Junction potential.",
+          "change": "swap",
+          "default": 0.75,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "vj",
+          "unit": "V"
+        },
+        {
+          "about": "Grading coefficient.",
+          "change": "swap",
+          "default": 0.333,
+          "max": 0.95,
+          "min": 0.01,
+          "name": "m",
+          "unit": ""
+        },
+        {
+          "about": "Junction to ambient.",
+          "change": "swap",
+          "default": 300.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "thermal_resistance",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 175.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "3.3 V, 0.5 W.",
+          "name": "BZX55C3V3",
+          "params": [
+            [
+              "voltage",
+              3.3
+            ],
+            [
+              "impedance",
+              85.0
+            ],
+            [
+              "cj",
+              2.5e-10
+            ]
+          ]
+        },
+        {
+          "about": "4.7 V, 0.5 W.",
+          "name": "BZX55C4V7",
+          "params": [
+            [
+              "voltage",
+              4.7
+            ],
+            [
+              "impedance",
+              60.0
+            ],
+            [
+              "cj",
+              1.8e-10
+            ]
+          ]
+        },
+        {
+          "about": "5.1 V, 0.5 W.",
+          "name": "BZX55C5V1",
+          "params": [
+            [
+              "voltage",
+              5.1
+            ],
+            [
+              "impedance",
+              35.0
+            ],
+            [
+              "cj",
+              1.5e-10
+            ]
+          ]
+        },
+        {
+          "about": "9.1 V, 0.5 W.",
+          "name": "BZX55C9V1",
+          "params": [
+            [
+              "voltage",
+              9.1
+            ],
+            [
+              "impedance",
+              10.0
+            ],
+            [
+              "cj",
+              9e-11
+            ]
+          ]
+        },
+        {
+          "about": "12 V, 0.5 W.",
+          "name": "BZX55C12",
+          "params": [
+            [
+              "voltage",
+              12.0
+            ],
+            [
+              "impedance",
+              20.0
+            ],
+            [
+              "cj",
+              7e-11
+            ]
+          ]
+        },
+        {
+          "about": "12 V, 1 W.",
+          "name": "1N4742A",
+          "params": [
+            [
+              "voltage",
+              12.0
+            ],
+            [
+              "test_current",
+              0.021
+            ],
+            [
+              "impedance",
+              9.0
+            ],
+            [
+              "cj",
+              1.5e-10
+            ],
+            [
+              "thermal_resistance",
+              100.0
+            ]
+          ]
+        }
+      ],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Current enters here.",
+          "name": "anode"
+        },
+        {
+          "about": "Current leaves here, marked with a band.",
+          "name": "cathode"
+        }
+      ]
+    },
+    {
+      "about": "A diode that shines. Needs something to limit its current.",
+      "name": "led",
+      "params": [
+        {
+          "about": "Voltage at the rated current.",
+          "change": "swap",
+          "default": 2.0,
+          "max": 10.0,
+          "min": 0.5,
+          "name": "forward_voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Current for full brightness.",
+          "change": "swap",
+          "default": 0.02,
+          "max": 10.0,
+          "min": 0.0001,
+          "name": "rated_current",
+          "unit": "A"
+        },
+        {
+          "about": "Emission coefficient. Sets the steepness.",
+          "change": "swap",
+          "default": 2.0,
+          "max": 10.0,
+          "min": 1.0,
+          "name": "n",
+          "unit": ""
+        },
+        {
+          "about": "Series resistance.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rs",
+          "unit": "Ω"
+        },
+        {
+          "about": "Reverse voltage it tolerates.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_reverse",
+          "unit": "V"
+        },
+        {
+          "about": "Junction to ambient.",
+          "change": "swap",
+          "default": 350.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "thermal_resistance",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 110.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "5 mm red.",
+          "name": "red",
+          "params": [
+            [
+              "forward_voltage",
+              1.85
+            ],
+            [
+              "n",
+              1.9
+            ],
+            [
+              "rs",
+              4.0
+            ]
+          ]
+        },
+        {
+          "about": "5 mm yellow.",
+          "name": "yellow",
+          "params": [
+            [
+              "forward_voltage",
+              2.0
+            ],
+            [
+              "n",
+              2.0
+            ],
+            [
+              "rs",
+              6.0
+            ]
+          ]
+        },
+        {
+          "about": "5 mm green.",
+          "name": "green",
+          "params": [
+            [
+              "forward_voltage",
+              2.1
+            ],
+            [
+              "n",
+              2.1
+            ],
+            [
+              "rs",
+              7.0
+            ]
+          ]
+        },
+        {
+          "about": "5 mm blue.",
+          "name": "blue",
+          "params": [
+            [
+              "forward_voltage",
+              3.1
+            ],
+            [
+              "n",
+              3.0
+            ],
+            [
+              "rs",
+              9.0
+            ]
+          ]
+        },
+        {
+          "about": "5 mm white.",
+          "name": "white",
+          "params": [
+            [
+              "forward_voltage",
+              3.1
+            ],
+            [
+              "n",
+              3.0
+            ],
+            [
+              "rs",
+              9.0
+            ]
+          ]
+        },
+        {
+          "about": "940 nm emitter.",
+          "name": "infrared",
+          "params": [
+            [
+              "forward_voltage",
+              1.25
+            ],
+            [
+              "rated_current",
+              0.05
+            ],
+            [
+              "n",
+              1.6
+            ],
+            [
+              "rs",
+              1.5
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "Light output, 1 at the rated current. Follows fast changes.",
+          "name": "brightness",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Current enters here.",
+          "name": "anode"
+        },
+        {
+          "about": "Current leaves here, marked with a band.",
+          "name": "cathode"
+        }
+      ]
+    },
+    {
+      "about": "A small current into the base lets a large one flow from collector to emitter.",
+      "name": "npn",
+      "params": [
+        {
+          "about": "Saturation current. Sets the base-emitter voltage.",
+          "change": "swap",
+          "default": 1e-14,
+          "max": 1.0,
+          "min": 1e-30,
+          "name": "is",
+          "unit": "A"
+        },
+        {
+          "about": "Current gain (beta, hFE).",
+          "change": "swap",
+          "default": 200.0,
+          "max": 100000.0,
+          "min": 0.1,
+          "name": "bf",
+          "unit": ""
+        },
+        {
+          "about": "Forward emission coefficient.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 5.0,
+          "min": 0.5,
+          "name": "nf",
+          "unit": ""
+        },
+        {
+          "about": "Early voltage. Sets the output resistance.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 1000000000.0,
+          "min": 0.1,
+          "name": "vaf",
+          "unit": "V"
+        },
+        {
+          "about": "Collector current where the gain starts to fall.",
+          "change": "swap",
+          "default": 0.1,
+          "max": 1000000000.0,
+          "min": 1e-9,
+          "name": "ikf",
+          "unit": "A"
+        },
+        {
+          "about": "Base leakage. Lowers the gain at small currents.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "ise",
+          "unit": "A"
+        },
+        {
+          "about": "Emission coefficient of the base leakage.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": 0.5,
+          "name": "ne",
+          "unit": ""
+        },
+        {
+          "about": "Current gain with collector and emitter swapped.",
+          "change": "swap",
+          "default": 4.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "br",
+          "unit": ""
+        },
+        {
+          "about": "Reverse Early voltage.",
+          "change": "swap",
+          "default": 1000000000.0,
+          "max": 1000000000.0,
+          "min": 0.1,
+          "name": "var",
+          "unit": "V"
+        },
+        {
+          "about": "Reverse high-current corner.",
+          "change": "swap",
+          "default": 1000000000.0,
+          "max": 1000000000.0,
+          "min": 1e-9,
+          "name": "ikr",
+          "unit": "A"
+        },
+        {
+          "about": "Base-collector leakage.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "isc",
+          "unit": "A"
+        },
+        {
+          "about": "Emission coefficient of the base-collector leakage.",
+          "change": "swap",
+          "default": 2.0,
+          "max": 10.0,
+          "min": 0.5,
+          "name": "nc",
+          "unit": ""
+        },
+        {
+          "about": "Base resistance.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rb",
+          "unit": "Ω"
+        },
+        {
+          "about": "Emitter resistance.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "re",
+          "unit": "Ω"
+        },
+        {
+          "about": "Collector resistance.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rc",
+          "unit": "Ω"
+        },
+        {
+          "about": "Base-emitter capacitance at 0 V.",
+          "change": "swap",
+          "default": 8e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cje",
+          "unit": "F"
+        },
+        {
+          "about": "Base-emitter junction potential.",
+          "change": "swap",
+          "default": 0.75,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "vje",
+          "unit": "V"
+        },
+        {
+          "about": "Base-emitter grading coefficient.",
+          "change": "swap",
+          "default": 0.33,
+          "max": 0.95,
+          "min": 0.01,
+          "name": "mje",
+          "unit": ""
+        },
+        {
+          "about": "Base-collector capacitance at 0 V. The Miller effect multiplies it.",
+          "change": "swap",
+          "default": 4e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cjc",
+          "unit": "F"
+        },
+        {
+          "about": "Base-collector junction potential.",
+          "change": "swap",
+          "default": 0.75,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "vjc",
+          "unit": "V"
+        },
+        {
+          "about": "Base-collector grading coefficient.",
+          "change": "swap",
+          "default": 0.33,
+          "max": 0.95,
+          "min": 0.01,
+          "name": "mjc",
+          "unit": ""
+        },
+        {
+          "about": "Forward transit time. Sets the speed limit.",
+          "change": "swap",
+          "default": 4e-10,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "tf",
+          "unit": "s"
+        },
+        {
+          "about": "Reverse transit time. Delays leaving saturation.",
+          "change": "swap",
+          "default": 1e-7,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "tr",
+          "unit": "s"
+        },
+        {
+          "about": "Band gap: 1.11 silicon, 0.67 germanium.",
+          "change": "swap",
+          "default": 1.11,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "eg",
+          "unit": "eV"
+        },
+        {
+          "about": "Temperature exponent of the saturation current.",
+          "change": "swap",
+          "default": 3.0,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "xti",
+          "unit": ""
+        },
+        {
+          "about": "Temperature exponent of the gain.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": -5.0,
+          "name": "xtb",
+          "unit": ""
+        },
+        {
+          "about": "Rated collector-emitter voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 40.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vce",
+          "unit": "V"
+        },
+        {
+          "about": "Rated reverse base-emitter voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 6.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vbe_reverse",
+          "unit": "V"
+        },
+        {
+          "about": "Rated collector current. 0 for unlimited.",
+          "change": "swap",
+          "default": 0.2,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        },
+        {
+          "about": "Heat path from the chip to the case.",
+          "change": "swap",
+          "default": 80.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "junction_to_case",
+          "unit": "K/W"
+        },
+        {
+          "about": "Heat path from the case to the air. A heat sink lowers it.",
+          "change": "swap",
+          "default": 120.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "case_to_ambient",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 150.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "General-purpose small signal.",
+          "name": "2N3904",
+          "params": [
+            [
+              "is",
+              6.734e-15
+            ],
+            [
+              "bf",
+              416.4
+            ],
+            [
+              "vaf",
+              74.03
+            ],
+            [
+              "ikf",
+              0.06678
+            ],
+            [
+              "ise",
+              6.734e-15
+            ],
+            [
+              "ne",
+              1.259
+            ],
+            [
+              "br",
+              0.7371
+            ],
+            [
+              "rb",
+              10.0
+            ],
+            [
+              "rc",
+              1.0
+            ],
+            [
+              "cje",
+              4.493e-12
+            ],
+            [
+              "vje",
+              0.75
+            ],
+            [
+              "mje",
+              0.2593
+            ],
+            [
+              "cjc",
+              3.638e-12
+            ],
+            [
+              "vjc",
+              0.75
+            ],
+            [
+              "mjc",
+              0.3085
+            ],
+            [
+              "tf",
+              3.012e-10
+            ],
+            [
+              "tr",
+              2.395e-7
+            ],
+            [
+              "max_vce",
+              40.0
+            ],
+            [
+              "max_current",
+              0.2
+            ]
+          ]
+        },
+        {
+          "about": "General-purpose, up to 0.6 A.",
+          "name": "2N2222",
+          "params": [
+            [
+              "is",
+              1.434e-14
+            ],
+            [
+              "bf",
+              255.9
+            ],
+            [
+              "vaf",
+              74.03
+            ],
+            [
+              "ikf",
+              0.2847
+            ],
+            [
+              "ise",
+              1.434e-14
+            ],
+            [
+              "ne",
+              1.307
+            ],
+            [
+              "br",
+              6.092
+            ],
+            [
+              "rb",
+              10.0
+            ],
+            [
+              "rc",
+              1.0
+            ],
+            [
+              "cje",
+              2.201e-11
+            ],
+            [
+              "vje",
+              0.75
+            ],
+            [
+              "mje",
+              0.377
+            ],
+            [
+              "cjc",
+              7.306e-12
+            ],
+            [
+              "vjc",
+              0.75
+            ],
+            [
+              "mjc",
+              0.3416
+            ],
+            [
+              "tf",
+              4.111e-10
+            ],
+            [
+              "tr",
+              4.691e-8
+            ],
+            [
+              "max_vce",
+              40.0
+            ],
+            [
+              "max_current",
+              0.6
+            ]
+          ]
+        },
+        {
+          "about": "Low-noise small signal, European standard.",
+          "name": "BC547B",
+          "params": [
+            [
+              "is",
+              2.39e-14
+            ],
+            [
+              "bf",
+              294.3
+            ],
+            [
+              "nf",
+              1.008
+            ],
+            [
+              "vaf",
+              63.2
+            ],
+            [
+              "ikf",
+              0.1357
+            ],
+            [
+              "ise",
+              3.545e-15
+            ],
+            [
+              "ne",
+              1.541
+            ],
+            [
+              "br",
+              7.946
+            ],
+            [
+              "ikr",
+              0.1144
+            ],
+            [
+              "isc",
+              6.272e-14
+            ],
+            [
+              "nc",
+              1.243
+            ],
+            [
+              "var",
+              25.9
+            ],
+            [
+              "rb",
+              60.0
+            ],
+            [
+              "re",
+              0.4683
+            ],
+            [
+              "rc",
+              0.85
+            ],
+            [
+              "cje",
+              1.358e-11
+            ],
+            [
+              "vje",
+              0.65
+            ],
+            [
+              "mje",
+              0.3279
+            ],
+            [
+              "cjc",
+              3.728e-12
+            ],
+            [
+              "vjc",
+              0.3997
+            ],
+            [
+              "mjc",
+              0.2955
+            ],
+            [
+              "tf",
+              4.391e-10
+            ],
+            [
+              "tr",
+              0.0
+            ],
+            [
+              "max_vce",
+              45.0
+            ],
+            [
+              "max_current",
+              0.1
+            ]
+          ]
+        },
+        {
+          "about": "High gain, low noise. Common in audio preamps and fuzz.",
+          "name": "2N5088",
+          "params": [
+            [
+              "is",
+              5.911e-15
+            ],
+            [
+              "bf",
+              1122.0
+            ],
+            [
+              "vaf",
+              62.37
+            ],
+            [
+              "ikf",
+              0.01492
+            ],
+            [
+              "ise",
+              5.911e-15
+            ],
+            [
+              "ne",
+              1.394
+            ],
+            [
+              "br",
+              1.271
+            ],
+            [
+              "rb",
+              10.0
+            ],
+            [
+              "rc",
+              1.61
+            ],
+            [
+              "cje",
+              4.973e-12
+            ],
+            [
+              "vje",
+              0.75
+            ],
+            [
+              "mje",
+              0.4146
+            ],
+            [
+              "cjc",
+              4.017e-12
+            ],
+            [
+              "vjc",
+              0.75
+            ],
+            [
+              "mjc",
+              0.3174
+            ],
+            [
+              "tf",
+              8.217e-10
+            ],
+            [
+              "tr",
+              4.673e-9
+            ],
+            [
+              "max_vce",
+              30.0
+            ],
+            [
+              "max_current",
+              0.05
+            ]
+          ]
+        },
+        {
+          "about": "1.5 A driver transistor.",
+          "name": "BD139",
+          "params": [
+            [
+              "is",
+              1e-13
+            ],
+            [
+              "bf",
+              160.0
+            ],
+            [
+              "vaf",
+              220.0
+            ],
+            [
+              "ikf",
+              1.0
+            ],
+            [
+              "ise",
+              2e-13
+            ],
+            [
+              "ne",
+              1.6
+            ],
+            [
+              "br",
+              10.0
+            ],
+            [
+              "rb",
+              5.0
+            ],
+            [
+              "rc",
+              0.1
+            ],
+            [
+              "cje",
+              1e-10
+            ],
+            [
+              "cjc",
+              2.5e-11
+            ],
+            [
+              "tf",
+              8e-10
+            ],
+            [
+              "tr",
+              5e-7
+            ],
+            [
+              "max_vce",
+              80.0
+            ],
+            [
+              "max_current",
+              1.5
+            ],
+            [
+              "junction_to_case",
+              10.0
+            ],
+            [
+              "case_to_ambient",
+              90.0
+            ]
+          ]
+        },
+        {
+          "about": "3 A power transistor.",
+          "name": "TIP31C",
+          "params": [
+            [
+              "is",
+              1.8e-12
+            ],
+            [
+              "bf",
+              100.0
+            ],
+            [
+              "vaf",
+              100.0
+            ],
+            [
+              "ikf",
+              1.8
+            ],
+            [
+              "ise",
+              5e-12
+            ],
+            [
+              "ne",
+              1.6
+            ],
+            [
+              "br",
+              5.0
+            ],
+            [
+              "rb",
+              1.0
+            ],
+            [
+              "rc",
+              0.08
+            ],
+            [
+              "cje",
+              2.3e-10
+            ],
+            [
+              "cjc",
+              1.2e-10
+            ],
+            [
+              "tf",
+              4.5e-8
+            ],
+            [
+              "tr",
+              1e-6
+            ],
+            [
+              "max_vce",
+              100.0
+            ],
+            [
+              "max_current",
+              3.0
+            ],
+            [
+              "junction_to_case",
+              3.1
+            ],
+            [
+              "case_to_ambient",
+              59.0
+            ]
+          ]
+        },
+        {
+          "about": "15 A power transistor. Classic power amplifier output.",
+          "name": "2N3055",
+          "params": [
+            [
+              "is",
+              4.66e-12
+            ],
+            [
+              "bf",
+              110.0
+            ],
+            [
+              "vaf",
+              100.0
+            ],
+            [
+              "ikf",
+              4.0
+            ],
+            [
+              "ise",
+              1.339e-11
+            ],
+            [
+              "ne",
+              1.53
+            ],
+            [
+              "br",
+              2.949
+            ],
+            [
+              "rb",
+              0.5
+            ],
+            [
+              "rc",
+              0.04
+            ],
+            [
+              "cje",
+              5.8e-10
+            ],
+            [
+              "cjc",
+              2.1e-10
+            ],
+            [
+              "tf",
+              8e-8
+            ],
+            [
+              "tr",
+              2e-6
+            ],
+            [
+              "max_vce",
+              60.0
+            ],
+            [
+              "max_vbe_reverse",
+              7.0
+            ],
+            [
+              "max_current",
+              15.0
+            ],
+            [
+              "junction_to_case",
+              1.5
+            ],
+            [
+              "case_to_ambient",
+              35.0
+            ],
+            [
+              "max_temperature",
+              200.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "What the transistor is doing: 0 off, 1 amplifying, 2 fully on, 3 reversed.",
+          "name": "region",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Carries the large, controlled current.",
+          "name": "collector"
+        },
+        {
+          "about": "The small current here controls the large one.",
+          "name": "base"
+        },
+        {
+          "about": "Where both currents leave (NPN) or enter (PNP).",
+          "name": "emitter"
+        }
+      ]
+    },
+    {
+      "about": "The mirror image of an NPN: current drawn out of the base lets current flow from emitter to collector.",
+      "name": "pnp",
+      "params": [
+        {
+          "about": "Saturation current. Sets the base-emitter voltage.",
+          "change": "swap",
+          "default": 1e-14,
+          "max": 1.0,
+          "min": 1e-30,
+          "name": "is",
+          "unit": "A"
+        },
+        {
+          "about": "Current gain (beta, hFE).",
+          "change": "swap",
+          "default": 200.0,
+          "max": 100000.0,
+          "min": 0.1,
+          "name": "bf",
+          "unit": ""
+        },
+        {
+          "about": "Forward emission coefficient.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 5.0,
+          "min": 0.5,
+          "name": "nf",
+          "unit": ""
+        },
+        {
+          "about": "Early voltage. Sets the output resistance.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 1000000000.0,
+          "min": 0.1,
+          "name": "vaf",
+          "unit": "V"
+        },
+        {
+          "about": "Collector current where the gain starts to fall.",
+          "change": "swap",
+          "default": 0.1,
+          "max": 1000000000.0,
+          "min": 1e-9,
+          "name": "ikf",
+          "unit": "A"
+        },
+        {
+          "about": "Base leakage. Lowers the gain at small currents.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "ise",
+          "unit": "A"
+        },
+        {
+          "about": "Emission coefficient of the base leakage.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": 0.5,
+          "name": "ne",
+          "unit": ""
+        },
+        {
+          "about": "Current gain with collector and emitter swapped.",
+          "change": "swap",
+          "default": 4.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "br",
+          "unit": ""
+        },
+        {
+          "about": "Reverse Early voltage.",
+          "change": "swap",
+          "default": 1000000000.0,
+          "max": 1000000000.0,
+          "min": 0.1,
+          "name": "var",
+          "unit": "V"
+        },
+        {
+          "about": "Reverse high-current corner.",
+          "change": "swap",
+          "default": 1000000000.0,
+          "max": 1000000000.0,
+          "min": 1e-9,
+          "name": "ikr",
+          "unit": "A"
+        },
+        {
+          "about": "Base-collector leakage.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "isc",
+          "unit": "A"
+        },
+        {
+          "about": "Emission coefficient of the base-collector leakage.",
+          "change": "swap",
+          "default": 2.0,
+          "max": 10.0,
+          "min": 0.5,
+          "name": "nc",
+          "unit": ""
+        },
+        {
+          "about": "Base resistance.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rb",
+          "unit": "Ω"
+        },
+        {
+          "about": "Emitter resistance.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "re",
+          "unit": "Ω"
+        },
+        {
+          "about": "Collector resistance.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rc",
+          "unit": "Ω"
+        },
+        {
+          "about": "Base-emitter capacitance at 0 V.",
+          "change": "swap",
+          "default": 8e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cje",
+          "unit": "F"
+        },
+        {
+          "about": "Base-emitter junction potential.",
+          "change": "swap",
+          "default": 0.75,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "vje",
+          "unit": "V"
+        },
+        {
+          "about": "Base-emitter grading coefficient.",
+          "change": "swap",
+          "default": 0.33,
+          "max": 0.95,
+          "min": 0.01,
+          "name": "mje",
+          "unit": ""
+        },
+        {
+          "about": "Base-collector capacitance at 0 V. The Miller effect multiplies it.",
+          "change": "swap",
+          "default": 4e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cjc",
+          "unit": "F"
+        },
+        {
+          "about": "Base-collector junction potential.",
+          "change": "swap",
+          "default": 0.75,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "vjc",
+          "unit": "V"
+        },
+        {
+          "about": "Base-collector grading coefficient.",
+          "change": "swap",
+          "default": 0.33,
+          "max": 0.95,
+          "min": 0.01,
+          "name": "mjc",
+          "unit": ""
+        },
+        {
+          "about": "Forward transit time. Sets the speed limit.",
+          "change": "swap",
+          "default": 4e-10,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "tf",
+          "unit": "s"
+        },
+        {
+          "about": "Reverse transit time. Delays leaving saturation.",
+          "change": "swap",
+          "default": 1e-7,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "tr",
+          "unit": "s"
+        },
+        {
+          "about": "Band gap: 1.11 silicon, 0.67 germanium.",
+          "change": "swap",
+          "default": 1.11,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "eg",
+          "unit": "eV"
+        },
+        {
+          "about": "Temperature exponent of the saturation current.",
+          "change": "swap",
+          "default": 3.0,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "xti",
+          "unit": ""
+        },
+        {
+          "about": "Temperature exponent of the gain.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": -5.0,
+          "name": "xtb",
+          "unit": ""
+        },
+        {
+          "about": "Rated collector-emitter voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 40.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vce",
+          "unit": "V"
+        },
+        {
+          "about": "Rated reverse base-emitter voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 6.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vbe_reverse",
+          "unit": "V"
+        },
+        {
+          "about": "Rated collector current. 0 for unlimited.",
+          "change": "swap",
+          "default": 0.2,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        },
+        {
+          "about": "Heat path from the chip to the case.",
+          "change": "swap",
+          "default": 80.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "junction_to_case",
+          "unit": "K/W"
+        },
+        {
+          "about": "Heat path from the case to the air. A heat sink lowers it.",
+          "change": "swap",
+          "default": 120.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "case_to_ambient",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 150.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "General-purpose small signal. Partner of the 2N3904.",
+          "name": "2N3906",
+          "params": [
+            [
+              "is",
+              1.41e-15
+            ],
+            [
+              "bf",
+              180.7
+            ],
+            [
+              "vaf",
+              18.7
+            ],
+            [
+              "ikf",
+              0.08
+            ],
+            [
+              "ise",
+              0.0
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              4.977
+            ],
+            [
+              "rb",
+              10.0
+            ],
+            [
+              "rc",
+              2.5
+            ],
+            [
+              "cje",
+              8.063e-12
+            ],
+            [
+              "vje",
+              0.75
+            ],
+            [
+              "mje",
+              0.3677
+            ],
+            [
+              "cjc",
+              9.728e-12
+            ],
+            [
+              "vjc",
+              0.75
+            ],
+            [
+              "mjc",
+              0.5776
+            ],
+            [
+              "tf",
+              1.793e-10
+            ],
+            [
+              "tr",
+              3.342e-8
+            ],
+            [
+              "max_vce",
+              40.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.2
+            ]
+          ]
+        },
+        {
+          "about": "General-purpose, up to 0.6 A. Partner of the 2N2222.",
+          "name": "2N2907",
+          "params": [
+            [
+              "is",
+              6.506e-16
+            ],
+            [
+              "bf",
+              231.7
+            ],
+            [
+              "vaf",
+              115.7
+            ],
+            [
+              "ikf",
+              1.079
+            ],
+            [
+              "ise",
+              5.481e-14
+            ],
+            [
+              "ne",
+              1.829
+            ],
+            [
+              "br",
+              3.563
+            ],
+            [
+              "rb",
+              10.0
+            ],
+            [
+              "rc",
+              0.715
+            ],
+            [
+              "cje",
+              1.982e-11
+            ],
+            [
+              "vje",
+              0.75
+            ],
+            [
+              "mje",
+              0.3357
+            ],
+            [
+              "cjc",
+              1.476e-11
+            ],
+            [
+              "vjc",
+              0.75
+            ],
+            [
+              "mjc",
+              0.5383
+            ],
+            [
+              "tf",
+              6.037e-10
+            ],
+            [
+              "tr",
+              1.113e-7
+            ],
+            [
+              "max_vce",
+              60.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.6
+            ]
+          ]
+        },
+        {
+          "about": "Low-noise small signal. Partner of the BC547.",
+          "name": "BC557B",
+          "params": [
+            [
+              "is",
+              3.834e-14
+            ],
+            [
+              "bf",
+              344.4
+            ],
+            [
+              "nf",
+              1.008
+            ],
+            [
+              "vaf",
+              21.11
+            ],
+            [
+              "ikf",
+              0.08039
+            ],
+            [
+              "ise",
+              1.219e-14
+            ],
+            [
+              "ne",
+              1.528
+            ],
+            [
+              "br",
+              14.84
+            ],
+            [
+              "ikr",
+              0.047
+            ],
+            [
+              "isc",
+              2.852e-13
+            ],
+            [
+              "nc",
+              1.28
+            ],
+            [
+              "var",
+              32.02
+            ],
+            [
+              "rb",
+              50.0
+            ],
+            [
+              "re",
+              0.6202
+            ],
+            [
+              "rc",
+              0.5713
+            ],
+            [
+              "cje",
+              1.23e-11
+            ],
+            [
+              "vje",
+              0.6106
+            ],
+            [
+              "mje",
+              0.378
+            ],
+            [
+              "cjc",
+              1.084e-11
+            ],
+            [
+              "vjc",
+              0.1022
+            ],
+            [
+              "mjc",
+              0.3563
+            ],
+            [
+              "tf",
+              5.595e-10
+            ],
+            [
+              "tr",
+              0.0
+            ],
+            [
+              "max_vce",
+              45.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.1
+            ]
+          ]
+        },
+        {
+          "about": "1.5 A driver transistor. Partner of the BD139.",
+          "name": "BD140",
+          "params": [
+            [
+              "is",
+              1e-13
+            ],
+            [
+              "bf",
+              160.0
+            ],
+            [
+              "vaf",
+              120.0
+            ],
+            [
+              "ikf",
+              1.0
+            ],
+            [
+              "ise",
+              2e-13
+            ],
+            [
+              "ne",
+              1.6
+            ],
+            [
+              "br",
+              10.0
+            ],
+            [
+              "rb",
+              5.0
+            ],
+            [
+              "rc",
+              0.1
+            ],
+            [
+              "cje",
+              1.1e-10
+            ],
+            [
+              "cjc",
+              3.5e-11
+            ],
+            [
+              "tf",
+              1e-9
+            ],
+            [
+              "tr",
+              5e-7
+            ],
+            [
+              "max_vce",
+              80.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              1.5
+            ],
+            [
+              "junction_to_case",
+              10.0
+            ],
+            [
+              "case_to_ambient",
+              90.0
+            ]
+          ]
+        },
+        {
+          "about": "3 A power transistor. Partner of the TIP31.",
+          "name": "TIP32C",
+          "params": [
+            [
+              "is",
+              1.8e-12
+            ],
+            [
+              "bf",
+              90.0
+            ],
+            [
+              "vaf",
+              80.0
+            ],
+            [
+              "ikf",
+              1.6
+            ],
+            [
+              "ise",
+              5e-12
+            ],
+            [
+              "ne",
+              1.6
+            ],
+            [
+              "br",
+              5.0
+            ],
+            [
+              "rb",
+              1.0
+            ],
+            [
+              "rc",
+              0.1
+            ],
+            [
+              "cje",
+              2.5e-10
+            ],
+            [
+              "cjc",
+              1.6e-10
+            ],
+            [
+              "tf",
+              4.5e-8
+            ],
+            [
+              "tr",
+              1e-6
+            ],
+            [
+              "max_vce",
+              100.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              3.0
+            ],
+            [
+              "junction_to_case",
+              3.1
+            ],
+            [
+              "case_to_ambient",
+              59.0
+            ]
+          ]
+        },
+        {
+          "about": "15 A power transistor. Partner of the 2N3055.",
+          "name": "MJ2955",
+          "params": [
+            [
+              "is",
+              4.66e-12
+            ],
+            [
+              "bf",
+              100.0
+            ],
+            [
+              "vaf",
+              80.0
+            ],
+            [
+              "ikf",
+              4.0
+            ],
+            [
+              "ise",
+              1.3e-11
+            ],
+            [
+              "ne",
+              1.53
+            ],
+            [
+              "br",
+              3.0
+            ],
+            [
+              "rb",
+              0.5
+            ],
+            [
+              "rc",
+              0.05
+            ],
+            [
+              "cje",
+              6e-10
+            ],
+            [
+              "cjc",
+              3e-10
+            ],
+            [
+              "tf",
+              8e-8
+            ],
+            [
+              "tr",
+              2e-6
+            ],
+            [
+              "max_vce",
+              60.0
+            ],
+            [
+              "max_vbe_reverse",
+              7.0
+            ],
+            [
+              "max_current",
+              15.0
+            ],
+            [
+              "junction_to_case",
+              1.5
+            ],
+            [
+              "case_to_ambient",
+              35.0
+            ],
+            [
+              "max_temperature",
+              200.0
+            ]
+          ]
+        },
+        {
+          "about": "Germanium. The sound of early fuzz pedals; leaky and sensitive to heat.",
+          "name": "AC128",
+          "params": [
+            [
+              "is",
+              2e-6
+            ],
+            [
+              "bf",
+              90.0
+            ],
+            [
+              "vaf",
+              50.0
+            ],
+            [
+              "ikf",
+              0.5
+            ],
+            [
+              "ise",
+              1e-6
+            ],
+            [
+              "ne",
+              1.7
+            ],
+            [
+              "br",
+              10.0
+            ],
+            [
+              "rb",
+              25.0
+            ],
+            [
+              "rc",
+              0.5
+            ],
+            [
+              "cje",
+              1e-10
+            ],
+            [
+              "vje",
+              0.3
+            ],
+            [
+              "cjc",
+              1e-10
+            ],
+            [
+              "vjc",
+              0.3
+            ],
+            [
+              "mjc",
+              0.4
+            ],
+            [
+              "tf",
+              1e-7
+            ],
+            [
+              "tr",
+              2e-6
+            ],
+            [
+              "eg",
+              0.67
+            ],
+            [
+              "max_vce",
+              32.0
+            ],
+            [
+              "max_vbe_reverse",
+              10.0
+            ],
+            [
+              "max_current",
+              1.0
+            ],
+            [
+              "junction_to_case",
+              40.0
+            ],
+            [
+              "case_to_ambient",
+              250.0
+            ],
+            [
+              "max_temperature",
+              90.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "What the transistor is doing: 0 off, 1 amplifying, 2 fully on, 3 reversed.",
+          "name": "region",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Carries the large, controlled current.",
+          "name": "collector"
+        },
+        {
+          "about": "The small current here controls the large one.",
+          "name": "base"
+        },
+        {
+          "about": "Where both currents leave (NPN) or enter (PNP).",
+          "name": "emitter"
+        }
+      ]
+    },
+    {
+      "about": "Conducts until a negative gate voltage pinches it off. Gentle on weak signals.",
+      "name": "njfet",
+      "params": [
+        {
+          "about": "Gate voltage that shuts it off (pinch-off).",
+          "change": "swap",
+          "default": -2.0,
+          "max": 0.0,
+          "min": -100.0,
+          "name": "vto",
+          "unit": "V"
+        },
+        {
+          "about": "Transconductance coefficient.",
+          "change": "swap",
+          "default": 0.001,
+          "max": 1000.0,
+          "min": 1e-9,
+          "name": "beta",
+          "unit": "A/V²"
+        },
+        {
+          "about": "Channel-length modulation. Sets the output resistance.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "lambda",
+          "unit": "1/V"
+        },
+        {
+          "about": "Gate junction saturation current.",
+          "change": "swap",
+          "default": 1e-14,
+          "max": 1.0,
+          "min": 1e-30,
+          "name": "is",
+          "unit": "A"
+        },
+        {
+          "about": "Gate-source capacitance at 0 V.",
+          "change": "swap",
+          "default": 4e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgs",
+          "unit": "F"
+        },
+        {
+          "about": "Gate-drain capacitance at 0 V.",
+          "change": "swap",
+          "default": 3e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgd",
+          "unit": "F"
+        },
+        {
+          "about": "Gate junction potential.",
+          "change": "swap",
+          "default": 0.8,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "pb",
+          "unit": "V"
+        },
+        {
+          "about": "Drain resistance.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rd",
+          "unit": "Ω"
+        },
+        {
+          "about": "Source resistance.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rs",
+          "unit": "Ω"
+        },
+        {
+          "about": "Rated drain-source voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 25.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vds",
+          "unit": "V"
+        },
+        {
+          "about": "Heat path from the chip to the case.",
+          "change": "swap",
+          "default": 80.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "junction_to_case",
+          "unit": "K/W"
+        },
+        {
+          "about": "Heat path from the case to the air. A heat sink lowers it.",
+          "change": "swap",
+          "default": 120.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "case_to_ambient",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 150.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "General-purpose audio JFET.",
+          "name": "2N5457",
+          "params": [
+            [
+              "vto",
+              -1.8
+            ],
+            [
+              "beta",
+              0.001125
+            ],
+            [
+              "lambda",
+              0.0023
+            ],
+            [
+              "is",
+              3.357e-14
+            ],
+            [
+              "cgs",
+              4.627e-12
+            ],
+            [
+              "cgd",
+              2.8e-12
+            ],
+            [
+              "max_vds",
+              25.0
+            ]
+          ]
+        },
+        {
+          "about": "Low pinch-off. Common in guitar preamps.",
+          "name": "J201",
+          "params": [
+            [
+              "vto",
+              -0.65
+            ],
+            [
+              "beta",
+              0.0014
+            ],
+            [
+              "lambda",
+              0.004
+            ],
+            [
+              "is",
+              1.145e-13
+            ],
+            [
+              "cgs",
+              3.9e-12
+            ],
+            [
+              "cgd",
+              4.6e-12
+            ],
+            [
+              "max_vds",
+              40.0
+            ]
+          ]
+        },
+        {
+          "about": "General-purpose.",
+          "name": "2N3819",
+          "params": [
+            [
+              "vto",
+              -3.0
+            ],
+            [
+              "beta",
+              0.001304
+            ],
+            [
+              "lambda",
+              0.00225
+            ],
+            [
+              "is",
+              3.357e-14
+            ],
+            [
+              "rd",
+              1.0
+            ],
+            [
+              "rs",
+              1.0
+            ],
+            [
+              "cgs",
+              2.414e-12
+            ],
+            [
+              "cgd",
+              1.6e-12
+            ],
+            [
+              "max_vds",
+              25.0
+            ]
+          ]
+        },
+        {
+          "about": "Low on-resistance. Used as an audio switch.",
+          "name": "J111",
+          "params": [
+            [
+              "vto",
+              -6.0
+            ],
+            [
+              "beta",
+              0.003
+            ],
+            [
+              "lambda",
+              0.005
+            ],
+            [
+              "is",
+              1e-13
+            ],
+            [
+              "rd",
+              5.0
+            ],
+            [
+              "rs",
+              5.0
+            ],
+            [
+              "cgs",
+              1e-11
+            ],
+            [
+              "cgd",
+              1e-11
+            ],
+            [
+              "max_vds",
+              35.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "What the transistor is doing: 0 off, 1 amplifying, 2 fully on, 3 reversed.",
+          "name": "region",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Carries the controlled current.",
+          "name": "drain"
+        },
+        {
+          "about": "The voltage here controls the current. Takes almost no current itself.",
+          "name": "gate"
+        },
+        {
+          "about": "The reference for the gate voltage.",
+          "name": "source"
+        }
+      ]
+    },
+    {
+      "about": "The mirror image of an N-channel JFET.",
+      "name": "pjfet",
+      "params": [
+        {
+          "about": "Gate voltage that shuts it off (pinch-off).",
+          "change": "swap",
+          "default": -2.0,
+          "max": 0.0,
+          "min": -100.0,
+          "name": "vto",
+          "unit": "V"
+        },
+        {
+          "about": "Transconductance coefficient.",
+          "change": "swap",
+          "default": 0.001,
+          "max": 1000.0,
+          "min": 1e-9,
+          "name": "beta",
+          "unit": "A/V²"
+        },
+        {
+          "about": "Channel-length modulation. Sets the output resistance.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "lambda",
+          "unit": "1/V"
+        },
+        {
+          "about": "Gate junction saturation current.",
+          "change": "swap",
+          "default": 1e-14,
+          "max": 1.0,
+          "min": 1e-30,
+          "name": "is",
+          "unit": "A"
+        },
+        {
+          "about": "Gate-source capacitance at 0 V.",
+          "change": "swap",
+          "default": 4e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgs",
+          "unit": "F"
+        },
+        {
+          "about": "Gate-drain capacitance at 0 V.",
+          "change": "swap",
+          "default": 3e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgd",
+          "unit": "F"
+        },
+        {
+          "about": "Gate junction potential.",
+          "change": "swap",
+          "default": 0.8,
+          "max": 5.0,
+          "min": 0.1,
+          "name": "pb",
+          "unit": "V"
+        },
+        {
+          "about": "Drain resistance.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rd",
+          "unit": "Ω"
+        },
+        {
+          "about": "Source resistance.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rs",
+          "unit": "Ω"
+        },
+        {
+          "about": "Rated drain-source voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 25.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vds",
+          "unit": "V"
+        },
+        {
+          "about": "Heat path from the chip to the case.",
+          "change": "swap",
+          "default": 80.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "junction_to_case",
+          "unit": "K/W"
+        },
+        {
+          "about": "Heat path from the case to the air. A heat sink lowers it.",
+          "change": "swap",
+          "default": 120.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "case_to_ambient",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 150.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "General-purpose.",
+          "name": "2N5460",
+          "params": [
+            [
+              "vto",
+              -2.2
+            ],
+            [
+              "beta",
+              0.0007
+            ],
+            [
+              "lambda",
+              0.01
+            ],
+            [
+              "cgs",
+              6e-12
+            ],
+            [
+              "cgd",
+              3e-12
+            ],
+            [
+              "max_vds",
+              40.0
+            ]
+          ]
+        },
+        {
+          "about": "Low on-resistance. Used as an audio switch.",
+          "name": "J175",
+          "params": [
+            [
+              "vto",
+              -4.0
+            ],
+            [
+              "beta",
+              0.0015
+            ],
+            [
+              "lambda",
+              0.01
+            ],
+            [
+              "cgs",
+              1.1e-11
+            ],
+            [
+              "cgd",
+              1e-11
+            ],
+            [
+              "max_vds",
+              30.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "What the transistor is doing: 0 off, 1 amplifying, 2 fully on, 3 reversed.",
+          "name": "region",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Carries the controlled current.",
+          "name": "drain"
+        },
+        {
+          "about": "The voltage here controls the current. Takes almost no current itself.",
+          "name": "gate"
+        },
+        {
+          "about": "The reference for the gate voltage.",
+          "name": "source"
+        }
+      ]
+    },
+    {
+      "about": "A voltage on the gate opens a channel from drain to source.",
+      "name": "nmos",
+      "params": [
+        {
+          "about": "Gate voltage where it starts to conduct (threshold).",
+          "change": "swap",
+          "default": 2.0,
+          "max": 20.0,
+          "min": -20.0,
+          "name": "vto",
+          "unit": "V"
+        },
+        {
+          "about": "Transconductance coefficient.",
+          "change": "swap",
+          "default": 0.2,
+          "max": 10000.0,
+          "min": 1e-9,
+          "name": "kp",
+          "unit": "A/V²"
+        },
+        {
+          "about": "Channel-length modulation.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "lambda",
+          "unit": "1/V"
+        },
+        {
+          "about": "Width of the soft turn-on below the threshold.",
+          "change": "swap",
+          "default": 0.05,
+          "max": 1.0,
+          "min": 0.001,
+          "name": "ksub",
+          "unit": "V"
+        },
+        {
+          "about": "Drain resistance.",
+          "change": "swap",
+          "default": 0.5,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rd",
+          "unit": "Ω"
+        },
+        {
+          "about": "Source resistance.",
+          "change": "swap",
+          "default": 0.1,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rs",
+          "unit": "Ω"
+        },
+        {
+          "about": "Gate resistance.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rg",
+          "unit": "Ω"
+        },
+        {
+          "about": "Gate-source capacitance.",
+          "change": "swap",
+          "default": 4e-11,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgs",
+          "unit": "F"
+        },
+        {
+          "about": "Gate-drain capacitance when fully on.",
+          "change": "swap",
+          "default": 4e-11,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgd_max",
+          "unit": "F"
+        },
+        {
+          "about": "Gate-drain capacitance at high drain voltage.",
+          "change": "swap",
+          "default": 4e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgd_min",
+          "unit": "F"
+        },
+        {
+          "about": "Body diode saturation current.",
+          "change": "swap",
+          "default": 1e-12,
+          "max": 1.0,
+          "min": 1e-30,
+          "name": "body_is",
+          "unit": "A"
+        },
+        {
+          "about": "Body diode capacitance at 0 V.",
+          "change": "swap",
+          "default": 4e-11,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "body_cj",
+          "unit": "F"
+        },
+        {
+          "about": "Body diode series resistance.",
+          "change": "swap",
+          "default": 0.1,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "body_rs",
+          "unit": "Ω"
+        },
+        {
+          "about": "Rated drain-source voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 60.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vds",
+          "unit": "V"
+        },
+        {
+          "about": "Rated gate voltage. Beyond it the gate oxide is punctured. 0 for unlimited.",
+          "change": "swap",
+          "default": 20.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vgs",
+          "unit": "V"
+        },
+        {
+          "about": "Rated drain current. 0 for unlimited.",
+          "change": "swap",
+          "default": 0.3,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        },
+        {
+          "about": "Heat path from the chip to the case.",
+          "change": "swap",
+          "default": 80.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "junction_to_case",
+          "unit": "K/W"
+        },
+        {
+          "about": "Heat path from the case to the air. A heat sink lowers it.",
+          "change": "swap",
+          "default": 120.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "case_to_ambient",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 150.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "Small switch, 60 V.",
+          "name": "2N7000",
+          "params": [
+            [
+              "vto",
+              2.0
+            ],
+            [
+              "kp",
+              0.3
+            ],
+            [
+              "rd",
+              1.0
+            ],
+            [
+              "rs",
+              0.2
+            ],
+            [
+              "rg",
+              20.0
+            ],
+            [
+              "cgs",
+              2.2e-11
+            ],
+            [
+              "cgd_max",
+              5e-11
+            ],
+            [
+              "cgd_min",
+              3e-12
+            ],
+            [
+              "body_cj",
+              4e-11
+            ],
+            [
+              "max_vds",
+              60.0
+            ],
+            [
+              "max_current",
+              0.2
+            ]
+          ]
+        },
+        {
+          "about": "Small switch, 60 V, 0.5 A. Common in guitar pedals.",
+          "name": "BS170",
+          "params": [
+            [
+              "vto",
+              1.9
+            ],
+            [
+              "kp",
+              0.32
+            ],
+            [
+              "rd",
+              0.9
+            ],
+            [
+              "rs",
+              0.2
+            ],
+            [
+              "rg",
+              20.0
+            ],
+            [
+              "cgs",
+              2.4e-11
+            ],
+            [
+              "cgd_max",
+              6e-11
+            ],
+            [
+              "cgd_min",
+              5e-12
+            ],
+            [
+              "body_cj",
+              4e-11
+            ],
+            [
+              "max_vds",
+              60.0
+            ],
+            [
+              "max_current",
+              0.5
+            ]
+          ]
+        },
+        {
+          "about": "33 A power MOSFET.",
+          "name": "IRF540N",
+          "params": [
+            [
+              "vto",
+              3.6
+            ],
+            [
+              "kp",
+              35.0
+            ],
+            [
+              "lambda",
+              0.003
+            ],
+            [
+              "ksub",
+              0.1
+            ],
+            [
+              "rd",
+              0.025
+            ],
+            [
+              "rs",
+              0.009
+            ],
+            [
+              "rg",
+              2.0
+            ],
+            [
+              "cgs",
+              1.9e-9
+            ],
+            [
+              "cgd_max",
+              1.5e-9
+            ],
+            [
+              "cgd_min",
+              4e-11
+            ],
+            [
+              "body_is",
+              2e-12
+            ],
+            [
+              "body_cj",
+              1e-9
+            ],
+            [
+              "body_rs",
+              0.005
+            ],
+            [
+              "max_vds",
+              100.0
+            ],
+            [
+              "max_current",
+              33.0
+            ],
+            [
+              "junction_to_case",
+              1.15
+            ],
+            [
+              "case_to_ambient",
+              61.0
+            ],
+            [
+              "max_temperature",
+              175.0
+            ]
+          ]
+        },
+        {
+          "about": "Fully on at a 5 V gate voltage.",
+          "name": "IRLZ44N",
+          "params": [
+            [
+              "vto",
+              1.9
+            ],
+            [
+              "kp",
+              80.0
+            ],
+            [
+              "lambda",
+              0.003
+            ],
+            [
+              "ksub",
+              0.08
+            ],
+            [
+              "rd",
+              0.01
+            ],
+            [
+              "rs",
+              0.006
+            ],
+            [
+              "rg",
+              2.0
+            ],
+            [
+              "cgs",
+              1.6e-9
+            ],
+            [
+              "cgd_max",
+              1.8e-9
+            ],
+            [
+              "cgd_min",
+              1e-10
+            ],
+            [
+              "body_is",
+              5e-12
+            ],
+            [
+              "body_cj",
+              1.2e-9
+            ],
+            [
+              "body_rs",
+              0.004
+            ],
+            [
+              "max_vds",
+              55.0
+            ],
+            [
+              "max_vgs",
+              16.0
+            ],
+            [
+              "max_current",
+              47.0
+            ],
+            [
+              "junction_to_case",
+              1.4
+            ],
+            [
+              "case_to_ambient",
+              61.0
+            ],
+            [
+              "max_temperature",
+              175.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "What the transistor is doing: 0 off, 1 amplifying, 2 fully on, 3 reversed.",
+          "name": "region",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Carries the controlled current.",
+          "name": "drain"
+        },
+        {
+          "about": "The voltage here controls the current. Takes almost no current itself.",
+          "name": "gate"
+        },
+        {
+          "about": "The reference for the gate voltage.",
+          "name": "source"
+        }
+      ]
+    },
+    {
+      "about": "The mirror image of an N-channel MOSFET: conducts when the gate is below the source.",
+      "name": "pmos",
+      "params": [
+        {
+          "about": "Gate voltage where it starts to conduct (threshold).",
+          "change": "swap",
+          "default": 2.0,
+          "max": 20.0,
+          "min": -20.0,
+          "name": "vto",
+          "unit": "V"
+        },
+        {
+          "about": "Transconductance coefficient.",
+          "change": "swap",
+          "default": 0.2,
+          "max": 10000.0,
+          "min": 1e-9,
+          "name": "kp",
+          "unit": "A/V²"
+        },
+        {
+          "about": "Channel-length modulation.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "lambda",
+          "unit": "1/V"
+        },
+        {
+          "about": "Width of the soft turn-on below the threshold.",
+          "change": "swap",
+          "default": 0.05,
+          "max": 1.0,
+          "min": 0.001,
+          "name": "ksub",
+          "unit": "V"
+        },
+        {
+          "about": "Drain resistance.",
+          "change": "swap",
+          "default": 0.5,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rd",
+          "unit": "Ω"
+        },
+        {
+          "about": "Source resistance.",
+          "change": "swap",
+          "default": 0.1,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rs",
+          "unit": "Ω"
+        },
+        {
+          "about": "Gate resistance.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "rg",
+          "unit": "Ω"
+        },
+        {
+          "about": "Gate-source capacitance.",
+          "change": "swap",
+          "default": 4e-11,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgs",
+          "unit": "F"
+        },
+        {
+          "about": "Gate-drain capacitance when fully on.",
+          "change": "swap",
+          "default": 4e-11,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgd_max",
+          "unit": "F"
+        },
+        {
+          "about": "Gate-drain capacitance at high drain voltage.",
+          "change": "swap",
+          "default": 4e-12,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "cgd_min",
+          "unit": "F"
+        },
+        {
+          "about": "Body diode saturation current.",
+          "change": "swap",
+          "default": 1e-12,
+          "max": 1.0,
+          "min": 1e-30,
+          "name": "body_is",
+          "unit": "A"
+        },
+        {
+          "about": "Body diode capacitance at 0 V.",
+          "change": "swap",
+          "default": 4e-11,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "body_cj",
+          "unit": "F"
+        },
+        {
+          "about": "Body diode series resistance.",
+          "change": "swap",
+          "default": 0.1,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "body_rs",
+          "unit": "Ω"
+        },
+        {
+          "about": "Rated drain-source voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 60.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vds",
+          "unit": "V"
+        },
+        {
+          "about": "Rated gate voltage. Beyond it the gate oxide is punctured. 0 for unlimited.",
+          "change": "swap",
+          "default": 20.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_vgs",
+          "unit": "V"
+        },
+        {
+          "about": "Rated drain current. 0 for unlimited.",
+          "change": "swap",
+          "default": 0.3,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_current",
+          "unit": "A"
+        },
+        {
+          "about": "Heat path from the chip to the case.",
+          "change": "swap",
+          "default": 80.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "junction_to_case",
+          "unit": "K/W"
+        },
+        {
+          "about": "Heat path from the case to the air. A heat sink lowers it.",
+          "change": "swap",
+          "default": 120.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "case_to_ambient",
+          "unit": "K/W"
+        },
+        {
+          "about": "Junction temperature it survives.",
+          "change": "swap",
+          "default": 150.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "max_temperature",
+          "unit": "°C"
+        }
+      ],
+      "presets": [
+        {
+          "about": "Small switch, 45 V. `vto` is given as a positive number.",
+          "name": "BS250",
+          "params": [
+            [
+              "vto",
+              2.5
+            ],
+            [
+              "kp",
+              0.12
+            ],
+            [
+              "rd",
+              4.0
+            ],
+            [
+              "rs",
+              0.5
+            ],
+            [
+              "rg",
+              20.0
+            ],
+            [
+              "cgs",
+              4e-11
+            ],
+            [
+              "cgd_max",
+              6e-11
+            ],
+            [
+              "cgd_min",
+              6e-12
+            ],
+            [
+              "max_vds",
+              45.0
+            ],
+            [
+              "max_current",
+              0.25
+            ]
+          ]
+        },
+        {
+          "about": "23 A power MOSFET. Partner of the IRF540N.",
+          "name": "IRF9540N",
+          "params": [
+            [
+              "vto",
+              3.5
+            ],
+            [
+              "kp",
+              16.0
+            ],
+            [
+              "lambda",
+              0.005
+            ],
+            [
+              "ksub",
+              0.1
+            ],
+            [
+              "rd",
+              0.06
+            ],
+            [
+              "rs",
+              0.015
+            ],
+            [
+              "rg",
+              2.0
+            ],
+            [
+              "cgs",
+              1.2e-9
+            ],
+            [
+              "cgd_max",
+              1.4e-9
+            ],
+            [
+              "cgd_min",
+              8e-11
+            ],
+            [
+              "body_is",
+              2e-12
+            ],
+            [
+              "body_cj",
+              1e-9
+            ],
+            [
+              "body_rs",
+              0.01
+            ],
+            [
+              "max_vds",
+              100.0
+            ],
+            [
+              "max_current",
+              23.0
+            ],
+            [
+              "junction_to_case",
+              1.1
+            ],
+            [
+              "case_to_ambient",
+              61.0
+            ],
+            [
+              "max_temperature",
+              175.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "What the transistor is doing: 0 off, 1 amplifying, 2 fully on, 3 reversed.",
+          "name": "region",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Carries the controlled current.",
+          "name": "drain"
+        },
+        {
+          "about": "The voltage here controls the current. Takes almost no current itself.",
+          "name": "gate"
+        },
+        {
+          "about": "The reference for the gate voltage.",
+          "name": "source"
+        }
+      ]
+    },
+    {
+      "about": "Amplifies the tiny difference between its inputs enormously. Feedback turns that into precision.",
+      "name": "opamp",
+      "params": [
+        {
+          "about": "Gain without feedback at low frequencies.",
+          "change": "swap",
+          "default": 200000.0,
+          "max": 1000000000.0,
+          "min": 1.0,
+          "name": "gain",
+          "unit": ""
+        },
+        {
+          "about": "Frequency at which the gain has fallen to 1.",
+          "change": "swap",
+          "default": 3000000.0,
+          "max": 10000000000.0,
+          "min": 1.0,
+          "name": "gain_bandwidth",
+          "unit": "Hz"
+        },
+        {
+          "about": "Fastest change of the output.",
+          "change": "swap",
+          "default": 13000000.0,
+          "max": 1000000000000.0,
+          "min": 1.0,
+          "name": "slew_rate",
+          "unit": "V/s"
+        },
+        {
+          "about": "Input offset voltage.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 0.1,
+          "min": -0.1,
+          "name": "offset",
+          "unit": "V"
+        },
+        {
+          "about": "Resistance between the inputs.",
+          "change": "swap",
+          "default": 1000000000000.0,
+          "max": 1000000000000000.0,
+          "min": 1.0,
+          "name": "input_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Capacitance between the inputs.",
+          "change": "swap",
+          "default": 3e-12,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "input_capacitance",
+          "unit": "F"
+        },
+        {
+          "about": "Current into each input.",
+          "change": "swap",
+          "default": 3e-11,
+          "max": 0.001,
+          "min": -0.001,
+          "name": "bias_current",
+          "unit": "A"
+        },
+        {
+          "about": "How close the output gets to the positive supply.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "headroom_high",
+          "unit": "V"
+        },
+        {
+          "about": "How close the output gets to the negative supply.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "headroom_low",
+          "unit": "V"
+        },
+        {
+          "about": "Output resistance without feedback.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "output_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Current at which the output protects itself.",
+          "change": "swap",
+          "default": 0.03,
+          "max": 100.0,
+          "min": 1e-6,
+          "name": "max_output_current",
+          "unit": "A"
+        },
+        {
+          "about": "Current it takes for itself.",
+          "change": "swap",
+          "default": 0.0014,
+          "max": 1.0,
+          "min": 1e-9,
+          "name": "supply_current",
+          "unit": "A"
+        },
+        {
+          "about": "Total supply voltage it needs.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 100.0,
+          "min": 0.5,
+          "name": "min_supply",
+          "unit": "V"
+        },
+        {
+          "about": "Total supply voltage it survives. 0 for unlimited.",
+          "change": "swap",
+          "default": 36.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_supply",
+          "unit": "V"
+        },
+        {
+          "about": "Junction to ambient.",
+          "change": "swap",
+          "default": 110.0,
+          "max": 10000.0,
+          "min": 0.1,
+          "name": "thermal_resistance",
+          "unit": "K/W"
+        }
+      ],
+      "presets": [
+        {
+          "about": "JFET inputs, low noise. A standard for audio.",
+          "name": "TL072",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              3000000.0
+            ],
+            [
+              "slew_rate",
+              13000000.0
+            ],
+            [
+              "bias_current",
+              6.5e-11
+            ],
+            [
+              "input_resistance",
+              1000000000000.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.0014
+            ]
+          ]
+        },
+        {
+          "about": "Low noise, drives 600 Ω. Found in mixing desks.",
+          "name": "NE5532",
+          "params": [
+            [
+              "gain",
+              100000.0
+            ],
+            [
+              "gain_bandwidth",
+              10000000.0
+            ],
+            [
+              "slew_rate",
+              9000000.0
+            ],
+            [
+              "bias_current",
+              2e-7
+            ],
+            [
+              "input_resistance",
+              300000.0
+            ],
+            [
+              "output_resistance",
+              30.0
+            ],
+            [
+              "max_output_current",
+              0.038
+            ],
+            [
+              "supply_current",
+              0.004
+            ],
+            [
+              "max_supply",
+              44.0
+            ]
+          ]
+        },
+        {
+          "about": "The classic. Slow and noisy by today's standards.",
+          "name": "LM741",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              1000000.0
+            ],
+            [
+              "slew_rate",
+              500000.0
+            ],
+            [
+              "bias_current",
+              8e-8
+            ],
+            [
+              "input_resistance",
+              2000000.0
+            ],
+            [
+              "output_resistance",
+              75.0
+            ],
+            [
+              "max_output_current",
+              0.025
+            ],
+            [
+              "supply_current",
+              0.0017
+            ],
+            [
+              "min_supply",
+              10.0
+            ]
+          ]
+        },
+        {
+          "about": "Works from a single supply, output reaches the negative rail.",
+          "name": "LM358",
+          "params": [
+            [
+              "gain",
+              100000.0
+            ],
+            [
+              "gain_bandwidth",
+              1000000.0
+            ],
+            [
+              "slew_rate",
+              300000.0
+            ],
+            [
+              "bias_current",
+              -4.5e-8
+            ],
+            [
+              "input_resistance",
+              2000000.0
+            ],
+            [
+              "headroom_low",
+              0.02
+            ],
+            [
+              "output_resistance",
+              100.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.00035
+            ],
+            [
+              "min_supply",
+              3.0
+            ],
+            [
+              "max_supply",
+              32.0
+            ]
+          ]
+        },
+        {
+          "about": "The op-amp of the Tube Screamer.",
+          "name": "RC4558",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              3000000.0
+            ],
+            [
+              "slew_rate",
+              1700000.0
+            ],
+            [
+              "bias_current",
+              1.5e-7
+            ],
+            [
+              "input_resistance",
+              5000000.0
+            ],
+            [
+              "output_resistance",
+              75.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.0018
+            ]
+          ]
+        },
+        {
+          "about": "Low distortion, for high-quality audio.",
+          "name": "OPA2134",
+          "params": [
+            [
+              "gain",
+              1000000.0
+            ],
+            [
+              "gain_bandwidth",
+              8000000.0
+            ],
+            [
+              "slew_rate",
+              20000000.0
+            ],
+            [
+              "bias_current",
+              5e-12
+            ],
+            [
+              "input_resistance",
+              10000000000000.0
+            ],
+            [
+              "headroom_high",
+              1.0
+            ],
+            [
+              "headroom_low",
+              1.0
+            ],
+            [
+              "output_resistance",
+              10.0
+            ],
+            [
+              "max_output_current",
+              0.04
+            ],
+            [
+              "supply_current",
+              0.004
+            ]
+          ]
+        },
+        {
+          "about": "Output reaches both rails. For 1.8 to 6 V.",
+          "name": "MCP6002",
+          "params": [
+            [
+              "gain",
+              400000.0
+            ],
+            [
+              "gain_bandwidth",
+              1000000.0
+            ],
+            [
+              "slew_rate",
+              600000.0
+            ],
+            [
+              "bias_current",
+              1e-12
+            ],
+            [
+              "input_resistance",
+              10000000000000.0
+            ],
+            [
+              "headroom_high",
+              0.02
+            ],
+            [
+              "headroom_low",
+              0.02
+            ],
+            [
+              "max_output_current",
+              0.023
+            ],
+            [
+              "supply_current",
+              0.0001
+            ],
+            [
+              "min_supply",
+              1.8
+            ],
+            [
+              "max_supply",
+              7.0
+            ]
+          ]
+        },
+        {
+          "about": "68 W power amplifier. Needs a heat sink and a gain of at least 10.",
+          "name": "LM3886",
+          "params": [
+            [
+              "gain",
+              560000.0
+            ],
+            [
+              "gain_bandwidth",
+              8000000.0
+            ],
+            [
+              "slew_rate",
+              19000000.0
+            ],
+            [
+              "bias_current",
+              2e-7
+            ],
+            [
+              "input_resistance",
+              1000000.0
+            ],
+            [
+              "headroom_high",
+              1.6
+            ],
+            [
+              "headroom_low",
+              2.5
+            ],
+            [
+              "output_resistance",
+              0.5
+            ],
+            [
+              "max_output_current",
+              11.5
+            ],
+            [
+              "supply_current",
+              0.05
+            ],
+            [
+              "min_supply",
+              20.0
+            ],
+            [
+              "max_supply",
+              94.0
+            ],
+            [
+              "thermal_resistance",
+              4.0
+            ]
+          ]
+        },
+        {
+          "about": "14 W power amplifier. Needs a heat sink.",
+          "name": "TDA2030",
+          "params": [
+            [
+              "gain",
+              30000.0
+            ],
+            [
+              "gain_bandwidth",
+              5000000.0
+            ],
+            [
+              "slew_rate",
+              8000000.0
+            ],
+            [
+              "bias_current",
+              2e-7
+            ],
+            [
+              "input_resistance",
+              5000000.0
+            ],
+            [
+              "headroom_high",
+              2.0
+            ],
+            [
+              "headroom_low",
+              2.0
+            ],
+            [
+              "output_resistance",
+              0.8
+            ],
+            [
+              "max_output_current",
+              3.5
+            ],
+            [
+              "supply_current",
+              0.04
+            ],
+            [
+              "min_supply",
+              12.0
+            ],
+            [
+              "max_supply",
+              36.0
+            ],
+            [
+              "thermal_resistance",
+              8.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "1 while the output is stuck at a supply rail.",
+          "name": "clipping",
+          "unit": ""
+        },
+        {
+          "about": "Output current as a fraction of its maximum.",
+          "name": "current_limiting",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Non-inverting input.",
+          "name": "in+"
+        },
+        {
+          "about": "Inverting input.",
+          "name": "in-"
+        },
+        {
+          "about": "Output.",
+          "name": "out"
+        },
+        {
+          "about": "Positive supply.",
+          "name": "v+"
+        },
+        {
+          "about": "Negative supply.",
+          "name": "v-"
+        }
+      ]
+    },
+    {
+      "about": "Turns a higher, wavering voltage into a steady lower one.",
+      "name": "regulator",
+      "params": [
+        {
+          "about": "Voltage it holds between output and common terminal.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 1000.0,
+          "min": 0.5,
+          "name": "voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Input must exceed the output by this much.",
+          "change": "swap",
+          "default": 2.0,
+          "max": 10.0,
+          "min": 0.01,
+          "name": "dropout",
+          "unit": "V"
+        },
+        {
+          "about": "Current at which it protects itself.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 1000.0,
+          "min": 0.001,
+          "name": "current_limit",
+          "unit": "A"
+        },
+        {
+          "about": "Residual output resistance.",
+          "change": "swap",
+          "default": 0.015,
+          "max": 10.0,
+          "min": 1e-6,
+          "name": "output_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Current out of the common terminal.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "bias_current",
+          "unit": "A"
+        },
+        {
+          "about": "Rated input voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 35.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_input",
+          "unit": "V"
+        },
+        {
+          "about": "Heat path from the chip to the case.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "junction_to_case",
+          "unit": "K/W"
+        },
+        {
+          "about": "Heat path from the case to the air. A heat sink lowers it.",
+          "change": "swap",
+          "default": 60.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "case_to_ambient",
+          "unit": "K/W"
+        }
+      ],
+      "presets": [
+        {
+          "about": "5 V.",
+          "name": "7805",
+          "params": [
+            [
+              "voltage",
+              5.0
+            ]
+          ]
+        },
+        {
+          "about": "9 V.",
+          "name": "7809",
+          "params": [
+            [
+              "voltage",
+              9.0
+            ]
+          ]
+        },
+        {
+          "about": "12 V.",
+          "name": "7812",
+          "params": [
+            [
+              "voltage",
+              12.0
+            ]
+          ]
+        },
+        {
+          "about": "15 V.",
+          "name": "7815",
+          "params": [
+            [
+              "voltage",
+              15.0
+            ]
+          ]
+        },
+        {
+          "about": "Adjustable: holds 1.25 V between out and adjust.",
+          "name": "LM317",
+          "params": [
+            [
+              "voltage",
+              1.25
+            ],
+            [
+              "bias_current",
+              0.00005
+            ],
+            [
+              "max_input",
+              40.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "1 while the input is too low to regulate.",
+          "name": "dropout",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Unregulated input.",
+          "name": "in"
+        },
+        {
+          "about": "Ground, or the adjust terminal of an adjustable part.",
+          "name": "common"
+        },
+        {
+          "about": "Regulated output.",
+          "name": "out"
+        }
+      ]
+    },
+    {
+      "about": "Regulator for negative supplies. Its input and output are below the common terminal.",
+      "name": "regulator_negative",
+      "params": [
+        {
+          "about": "Voltage it holds between output and common terminal.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 1000.0,
+          "min": 0.5,
+          "name": "voltage",
+          "unit": "V"
+        },
+        {
+          "about": "Input must exceed the output by this much.",
+          "change": "swap",
+          "default": 2.0,
+          "max": 10.0,
+          "min": 0.01,
+          "name": "dropout",
+          "unit": "V"
+        },
+        {
+          "about": "Current at which it protects itself.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 1000.0,
+          "min": 0.001,
+          "name": "current_limit",
+          "unit": "A"
+        },
+        {
+          "about": "Residual output resistance.",
+          "change": "swap",
+          "default": 0.015,
+          "max": 10.0,
+          "min": 1e-6,
+          "name": "output_resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Current out of the common terminal.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "bias_current",
+          "unit": "A"
+        },
+        {
+          "about": "Rated input voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 35.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_input",
+          "unit": "V"
+        },
+        {
+          "about": "Heat path from the chip to the case.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "junction_to_case",
+          "unit": "K/W"
+        },
+        {
+          "about": "Heat path from the case to the air. A heat sink lowers it.",
+          "change": "swap",
+          "default": 60.0,
+          "max": 10000.0,
+          "min": 0.001,
+          "name": "case_to_ambient",
+          "unit": "K/W"
+        }
+      ],
+      "presets": [
+        {
+          "about": "-5 V.",
+          "name": "7905",
+          "params": [
+            [
+              "voltage",
+              5.0
+            ]
+          ]
+        },
+        {
+          "about": "-12 V.",
+          "name": "7912",
+          "params": [
+            [
+              "voltage",
+              12.0
+            ]
+          ]
+        },
+        {
+          "about": "-15 V.",
+          "name": "7915",
+          "params": [
+            [
+              "voltage",
+              15.0
+            ]
+          ]
+        },
+        {
+          "about": "Adjustable: holds 1.25 V between adjust and out.",
+          "name": "LM337",
+          "params": [
+            [
+              "voltage",
+              1.25
+            ],
+            [
+              "bias_current",
+              0.000065
+            ],
+            [
+              "max_input",
+              40.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "1 while the input is not negative enough to regulate.",
+          "name": "dropout",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Unregulated input.",
+          "name": "in"
+        },
+        {
+          "about": "Ground, or the adjust terminal of an adjustable part.",
+          "name": "common"
+        },
+        {
+          "about": "Regulated output.",
+          "name": "out"
+        }
+      ]
+    },
+    {
+      "about": "Two comparators and a memory. Makes pulses, blinks and tones.",
+      "name": "timer_555",
+      "params": [
+        {
+          "about": "Supply voltage it survives. 0 for unlimited.",
+          "change": "swap",
+          "default": 16.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_supply",
+          "unit": "V"
+        },
+        {
+          "about": "Current it takes for itself at 5 V.",
+          "change": "swap",
+          "default": 0.003,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "supply_current",
+          "unit": "A"
+        },
+        {
+          "about": "Junction to ambient.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 10000.0,
+          "min": 0.1,
+          "name": "thermal_resistance",
+          "unit": "K/W"
+        }
+      ],
+      "presets": [],
+      "states": [
+        {
+          "about": "1 while the output is high.",
+          "name": "output_high",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Ground.",
+          "name": "gnd"
+        },
+        {
+          "about": "Starts the output when it falls below a third of the supply.",
+          "name": "trigger"
+        },
+        {
+          "about": "Output.",
+          "name": "out"
+        },
+        {
+          "about": "Holds the output low when pulled low.",
+          "name": "reset"
+        },
+        {
+          "about": "Upper threshold, normally two thirds of the supply.",
+          "name": "control"
+        },
+        {
+          "about": "Ends the output when it rises above `control`.",
+          "name": "threshold"
+        },
+        {
+          "about": "Connected to ground while the output is low.",
+          "name": "discharge"
+        },
+        {
+          "about": "Supply.",
+          "name": "vcc"
+        }
+      ]
+    },
+    {
+      "about": "Complete small loudspeaker amplifier, simulated down to its 14 transistors.",
+      "name": "lm386",
+      "params": [
+        {
+          "about": "Supply voltage it survives. 0 for unlimited.",
+          "change": "swap",
+          "default": 15.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_supply",
+          "unit": "V"
+        },
+        {
+          "about": "Junction to ambient.",
+          "change": "swap",
+          "default": 107.0,
+          "max": 10000.0,
+          "min": 0.1,
+          "name": "thermal_resistance",
+          "unit": "K/W"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Gain. A capacitor to `gain8` raises it from 20 to 200.",
+          "name": "gain1"
+        },
+        {
+          "about": "Inverting input.",
+          "name": "in-"
+        },
+        {
+          "about": "Non-inverting input.",
+          "name": "in+"
+        },
+        {
+          "about": "Ground.",
+          "name": "gnd"
+        },
+        {
+          "about": "Output. Rests at half the supply, so couple it with a capacitor.",
+          "name": "out"
+        },
+        {
+          "about": "Supply, 4 to 12 V.",
+          "name": "vs"
+        },
+        {
+          "about": "Supply noise filter.",
+          "name": "bypass"
+        },
+        {
+          "about": "Gain, see `gain1`.",
+          "name": "gain8"
+        }
+      ]
+    },
+    {
+      "about": "Electrons boil off the cathode; the grid's voltage decides how many reach the plate.",
+      "name": "triode",
+      "params": [
+        {
+          "about": "Amplification factor.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 1000.0,
+          "min": 1.0,
+          "name": "mu",
+          "unit": ""
+        },
+        {
+          "about": "Exponent of the current law.",
+          "change": "swap",
+          "default": 1.4,
+          "max": 3.0,
+          "min": 0.5,
+          "name": "ex",
+          "unit": ""
+        },
+        {
+          "about": "Inverse of the plate current scale.",
+          "change": "swap",
+          "default": 1060.0,
+          "max": 1000000.0,
+          "min": 1.0,
+          "name": "kg1",
+          "unit": ""
+        },
+        {
+          "about": "Behaviour near cutoff.",
+          "change": "swap",
+          "default": 600.0,
+          "max": 100000.0,
+          "min": 1.0,
+          "name": "kp",
+          "unit": ""
+        },
+        {
+          "about": "Behaviour at low plate voltage.",
+          "change": "swap",
+          "default": 300.0,
+          "max": 100000.0,
+          "min": 0.1,
+          "name": "kvb",
+          "unit": "V"
+        },
+        {
+          "about": "Grid-cathode capacitance.",
+          "change": "swap",
+          "default": 2.3e-12,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "cgk",
+          "unit": "F"
+        },
+        {
+          "about": "Grid-plate capacitance. The Miller effect multiplies it.",
+          "change": "swap",
+          "default": 2.4e-12,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "cgp",
+          "unit": "F"
+        },
+        {
+          "about": "Plate-cathode capacitance.",
+          "change": "swap",
+          "default": 9e-13,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "cpk",
+          "unit": "F"
+        },
+        {
+          "about": "Plate dissipation it is rated for.",
+          "change": "swap",
+          "default": 1.2,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_plate_power",
+          "unit": "W"
+        },
+        {
+          "about": "Rated plate voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 330.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_plate_voltage",
+          "unit": "V"
+        }
+      ],
+      "presets": [
+        {
+          "about": "High gain (ECC83). The guitar preamp tube.",
+          "name": "12AX7",
+          "params": [
+            [
+              "mu",
+              100.0
+            ],
+            [
+              "ex",
+              1.4
+            ],
+            [
+              "kg1",
+              1060.0
+            ],
+            [
+              "kp",
+              600.0
+            ],
+            [
+              "kvb",
+              300.0
+            ],
+            [
+              "cgk",
+              2.3e-12
+            ],
+            [
+              "cgp",
+              2.4e-12
+            ],
+            [
+              "cpk",
+              9e-13
+            ],
+            [
+              "max_plate_power",
+              1.2
+            ],
+            [
+              "max_plate_voltage",
+              330.0
+            ]
+          ]
+        },
+        {
+          "about": "Medium gain (ECC82). Drivers and buffers.",
+          "name": "12AU7",
+          "params": [
+            [
+              "mu",
+              21.5
+            ],
+            [
+              "ex",
+              1.3
+            ],
+            [
+              "kg1",
+              1180.0
+            ],
+            [
+              "kp",
+              84.0
+            ],
+            [
+              "kvb",
+              300.0
+            ],
+            [
+              "cgk",
+              2.3e-12
+            ],
+            [
+              "cgp",
+              2.2e-12
+            ],
+            [
+              "cpk",
+              1e-12
+            ],
+            [
+              "max_plate_power",
+              2.75
+            ],
+            [
+              "max_plate_voltage",
+              330.0
+            ]
+          ]
+        },
+        {
+          "about": "ECC81. Phase inverters and reverb drivers.",
+          "name": "12AT7",
+          "params": [
+            [
+              "mu",
+              60.0
+            ],
+            [
+              "ex",
+              1.35
+            ],
+            [
+              "kg1",
+              460.0
+            ],
+            [
+              "kp",
+              300.0
+            ],
+            [
+              "kvb",
+              300.0
+            ],
+            [
+              "cgk",
+              2.7e-12
+            ],
+            [
+              "cgp",
+              2.2e-12
+            ],
+            [
+              "cpk",
+              1e-12
+            ],
+            [
+              "max_plate_power",
+              2.5
+            ],
+            [
+              "max_plate_voltage",
+              330.0
+            ]
+          ]
+        },
+        {
+          "about": "ECC88. Low noise at low voltage.",
+          "name": "6DJ8",
+          "params": [
+            [
+              "mu",
+              28.0
+            ],
+            [
+              "ex",
+              1.3
+            ],
+            [
+              "kg1",
+              330.0
+            ],
+            [
+              "kp",
+              320.0
+            ],
+            [
+              "kvb",
+              300.0
+            ],
+            [
+              "cgk",
+              3.3e-12
+            ],
+            [
+              "cgp",
+              1.4e-12
+            ],
+            [
+              "cpk",
+              1.8e-12
+            ],
+            [
+              "max_plate_power",
+              1.8
+            ],
+            [
+              "max_plate_voltage",
+              130.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "Current drawn by the grid once it turns positive.",
+          "name": "grid_current",
+          "unit": "A"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Collects the electrons. High positive voltage.",
+          "name": "plate"
+        },
+        {
+          "about": "Controls the current. Normally negative to the cathode.",
+          "name": "grid"
+        },
+        {
+          "about": "Emits the electrons.",
+          "name": "cathode"
+        }
+      ]
+    },
+    {
+      "about": "A power tube. A second, positive grid keeps the current steady while the plate voltage swings.",
+      "name": "pentode",
+      "params": [
+        {
+          "about": "Amplification factor.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 1000.0,
+          "min": 1.0,
+          "name": "mu",
+          "unit": ""
+        },
+        {
+          "about": "Exponent of the current law.",
+          "change": "swap",
+          "default": 1.4,
+          "max": 3.0,
+          "min": 0.5,
+          "name": "ex",
+          "unit": ""
+        },
+        {
+          "about": "Inverse of the plate current scale.",
+          "change": "swap",
+          "default": 1060.0,
+          "max": 1000000.0,
+          "min": 1.0,
+          "name": "kg1",
+          "unit": ""
+        },
+        {
+          "about": "Inverse of the screen current scale.",
+          "change": "swap",
+          "default": 4500.0,
+          "max": 1000000.0,
+          "min": 1.0,
+          "name": "kg2",
+          "unit": ""
+        },
+        {
+          "about": "Behaviour near cutoff.",
+          "change": "swap",
+          "default": 600.0,
+          "max": 100000.0,
+          "min": 1.0,
+          "name": "kp",
+          "unit": ""
+        },
+        {
+          "about": "Behaviour at low plate voltage.",
+          "change": "swap",
+          "default": 300.0,
+          "max": 100000.0,
+          "min": 0.1,
+          "name": "kvb",
+          "unit": "V"
+        },
+        {
+          "about": "Grid-cathode capacitance.",
+          "change": "swap",
+          "default": 2.3e-12,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "cgk",
+          "unit": "F"
+        },
+        {
+          "about": "Grid-plate capacitance. The Miller effect multiplies it.",
+          "change": "swap",
+          "default": 2.4e-12,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "cgp",
+          "unit": "F"
+        },
+        {
+          "about": "Plate-cathode capacitance.",
+          "change": "swap",
+          "default": 9e-13,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "cpk",
+          "unit": "F"
+        },
+        {
+          "about": "Plate dissipation it is rated for.",
+          "change": "swap",
+          "default": 1.2,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_plate_power",
+          "unit": "W"
+        },
+        {
+          "about": "Rated plate voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 330.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_plate_voltage",
+          "unit": "V"
+        }
+      ],
+      "presets": [
+        {
+          "about": "25 W. British power amplifiers.",
+          "name": "EL34",
+          "params": [
+            [
+              "mu",
+              11.0
+            ],
+            [
+              "ex",
+              1.35
+            ],
+            [
+              "kg1",
+              650.0
+            ],
+            [
+              "kg2",
+              4200.0
+            ],
+            [
+              "kp",
+              60.0
+            ],
+            [
+              "kvb",
+              24.0
+            ],
+            [
+              "cgk",
+              1.5e-11
+            ],
+            [
+              "cgp",
+              1e-12
+            ],
+            [
+              "cpk",
+              8e-12
+            ],
+            [
+              "max_plate_power",
+              25.0
+            ],
+            [
+              "max_plate_voltage",
+              800.0
+            ]
+          ]
+        },
+        {
+          "about": "30 W. American power amplifiers.",
+          "name": "6L6GC",
+          "params": [
+            [
+              "mu",
+              8.7
+            ],
+            [
+              "ex",
+              1.35
+            ],
+            [
+              "kg1",
+              1460.0
+            ],
+            [
+              "kg2",
+              4500.0
+            ],
+            [
+              "kp",
+              48.0
+            ],
+            [
+              "kvb",
+              12.0
+            ],
+            [
+              "cgk",
+              1e-11
+            ],
+            [
+              "cgp",
+              6e-13
+            ],
+            [
+              "cpk",
+              6.5e-12
+            ],
+            [
+              "max_plate_power",
+              30.0
+            ],
+            [
+              "max_plate_voltage",
+              500.0
+            ]
+          ]
+        },
+        {
+          "about": "12 W. Small American amplifiers.",
+          "name": "6V6GT",
+          "params": [
+            [
+              "mu",
+              10.7
+            ],
+            [
+              "ex",
+              1.31
+            ],
+            [
+              "kg1",
+              1672.0
+            ],
+            [
+              "kg2",
+              4500.0
+            ],
+            [
+              "kp",
+              41.16
+            ],
+            [
+              "kvb",
+              12.7
+            ],
+            [
+              "cgk",
+              9e-12
+            ],
+            [
+              "cgp",
+              7e-13
+            ],
+            [
+              "cpk",
+              7.5e-12
+            ],
+            [
+              "max_plate_power",
+              14.0
+            ],
+            [
+              "max_plate_voltage",
+              350.0
+            ]
+          ]
+        },
+        {
+          "about": "12 W. Chime of small British amplifiers.",
+          "name": "EL84",
+          "params": [
+            [
+              "mu",
+              21.29
+            ],
+            [
+              "ex",
+              1.24
+            ],
+            [
+              "kg1",
+              401.7
+            ],
+            [
+              "kg2",
+              4500.0
+            ],
+            [
+              "kp",
+              111.04
+            ],
+            [
+              "kvb",
+              17.9
+            ],
+            [
+              "cgk",
+              1.08e-11
+            ],
+            [
+              "cgp",
+              5e-13
+            ],
+            [
+              "cpk",
+              6.5e-12
+            ],
+            [
+              "max_plate_power",
+              12.0
+            ],
+            [
+              "max_plate_voltage",
+              300.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "Current drawn by the grid once it turns positive.",
+          "name": "grid_current",
+          "unit": "A"
+        },
+        {
+          "about": "Current drawn by the screen.",
+          "name": "screen_current",
+          "unit": "A"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Collects the electrons. High positive voltage.",
+          "name": "plate"
+        },
+        {
+          "about": "Second grid, held at a steady positive voltage.",
+          "name": "screen"
+        },
+        {
+          "about": "Controls the current. Negative to the cathode.",
+          "name": "grid"
+        },
+        {
+          "about": "Emits the electrons.",
+          "name": "cathode"
+        }
+      ]
+    },
+    {
+      "about": "Brings sound from a file or your computer into the circuit as a line-level voltage.",
+      "name": "audio_input",
+      "params": [
+        {
+          "about": "Size of the incoming signal.",
+          "change": "smooth",
+          "default": 1.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "level",
+          "unit": ""
+        },
+        {
+          "about": "Peak voltage of a full-scale sample.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "full_scale",
+          "unit": "V"
+        },
+        {
+          "about": "Output resistance.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 1000000.0,
+          "min": 1e-6,
+          "name": "output_resistance",
+          "unit": "Ω"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Signal.",
+          "name": "out"
+        },
+        {
+          "about": "Signal return.",
+          "name": "ref"
+        }
+      ]
+    },
+    {
+      "about": "Sends the voltage at this point to your computer's speakers.",
+      "name": "audio_output",
+      "params": [
+        {
+          "about": "Size of the incoming signal.",
+          "change": "smooth",
+          "default": 1.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "level",
+          "unit": ""
+        },
+        {
+          "about": "Peak voltage that plays at full volume.",
+          "change": "swap",
+          "default": 1.0,
+          "max": 1000000.0,
+          "min": 1e-6,
+          "name": "full_scale",
+          "unit": "V"
+        },
+        {
+          "about": "Load it puts on the circuit.",
+          "change": "swap",
+          "default": 10000.0,
+          "max": 1000000000.0,
+          "min": 0.1,
+          "name": "input_resistance",
+          "unit": "Ω"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Signal.",
+          "name": "in"
+        },
+        {
+          "about": "Signal return.",
+          "name": "ref"
+        }
+      ]
+    },
+    {
+      "about": "A coil in a magnet moves a cone. The moving cone pushes back as voltage, so its impedance varies with frequency.",
+      "name": "speaker",
+      "params": [
+        {
+          "about": "Resistance of the voice coil.",
+          "change": "swap",
+          "default": 6.4,
+          "max": 10000.0,
+          "min": 0.1,
+          "name": "re",
+          "unit": "Ω"
+        },
+        {
+          "about": "Inductance of the voice coil.",
+          "change": "swap",
+          "default": 0.0005,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "le",
+          "unit": "H"
+        },
+        {
+          "about": "Force per ampere.",
+          "change": "swap",
+          "default": 7.0,
+          "max": 1000.0,
+          "min": 0.01,
+          "name": "bl",
+          "unit": "T·m"
+        },
+        {
+          "about": "Moving mass, including air.",
+          "change": "swap",
+          "default": 0.015,
+          "max": 10.0,
+          "min": 1e-7,
+          "name": "mms",
+          "unit": "kg"
+        },
+        {
+          "about": "Free-air resonance.",
+          "change": "swap",
+          "default": 50.0,
+          "max": 100000.0,
+          "min": 1.0,
+          "name": "fs",
+          "unit": "Hz"
+        },
+        {
+          "about": "Mechanical damping. Higher rings longer.",
+          "change": "swap",
+          "default": 3.5,
+          "max": 100.0,
+          "min": 0.1,
+          "name": "qms",
+          "unit": ""
+        },
+        {
+          "about": "Cone area.",
+          "change": "swap",
+          "default": 0.022,
+          "max": 1.0,
+          "min": 1e-6,
+          "name": "sd",
+          "unit": "m²"
+        },
+        {
+          "about": "Cone travel before it is overdriven.",
+          "change": "swap",
+          "default": 0.004,
+          "max": 0.1,
+          "min": 1e-6,
+          "name": "xmax",
+          "unit": "m"
+        },
+        {
+          "about": "Heat the voice coil can shed.",
+          "change": "swap",
+          "default": 40.0,
+          "max": 100000.0,
+          "min": 0.001,
+          "name": "power_rating",
+          "unit": "W"
+        },
+        {
+          "about": "Size of the incoming signal.",
+          "change": "smooth",
+          "default": 1.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "level",
+          "unit": ""
+        }
+      ],
+      "presets": [
+        {
+          "about": "Bass-midrange driver, 8 Ω.",
+          "name": "6.5 inch woofer",
+          "params": [
+            [
+              "re",
+              6.4
+            ],
+            [
+              "le",
+              0.0005
+            ],
+            [
+              "bl",
+              7.0
+            ],
+            [
+              "mms",
+              0.015
+            ],
+            [
+              "fs",
+              50.0
+            ],
+            [
+              "qms",
+              3.5
+            ],
+            [
+              "sd",
+              0.0133
+            ],
+            [
+              "xmax",
+              0.004
+            ],
+            [
+              "power_rating",
+              40.0
+            ]
+          ]
+        },
+        {
+          "about": "Guitar speaker, 8 Ω.",
+          "name": "12 inch guitar",
+          "params": [
+            [
+              "re",
+              6.6
+            ],
+            [
+              "le",
+              0.0006
+            ],
+            [
+              "bl",
+              14.0
+            ],
+            [
+              "mms",
+              0.03
+            ],
+            [
+              "fs",
+              75.0
+            ],
+            [
+              "qms",
+              6.0
+            ],
+            [
+              "sd",
+              0.053
+            ],
+            [
+              "xmax",
+              0.0015
+            ],
+            [
+              "power_rating",
+              60.0
+            ]
+          ]
+        },
+        {
+          "about": "Small radio speaker, 8 Ω.",
+          "name": "3 inch full range",
+          "params": [
+            [
+              "re",
+              7.2
+            ],
+            [
+              "le",
+              0.00015
+            ],
+            [
+              "bl",
+              3.2
+            ],
+            [
+              "mms",
+              0.0022
+            ],
+            [
+              "fs",
+              140.0
+            ],
+            [
+              "qms",
+              4.0
+            ],
+            [
+              "sd",
+              0.0032
+            ],
+            [
+              "xmax",
+              0.0015
+            ],
+            [
+              "power_rating",
+              5.0
+            ]
+          ]
+        },
+        {
+          "about": "The small round speaker of electronics kits, 8 Ω.",
+          "name": "small 0.5 W",
+          "params": [
+            [
+              "re",
+              7.4
+            ],
+            [
+              "le",
+              0.00007
+            ],
+            [
+              "bl",
+              1.3
+            ],
+            [
+              "mms",
+              0.0008
+            ],
+            [
+              "fs",
+              350.0
+            ],
+            [
+              "qms",
+              5.0
+            ],
+            [
+              "sd",
+              0.0012
+            ],
+            [
+              "xmax",
+              0.0007
+            ],
+            [
+              "power_rating",
+              0.5
+            ]
+          ]
+        },
+        {
+          "about": "One earpiece of a pair of headphones.",
+          "name": "headphone 32 ohm",
+          "params": [
+            [
+              "re",
+              31.0
+            ],
+            [
+              "le",
+              0.00008
+            ],
+            [
+              "bl",
+              1.6
+            ],
+            [
+              "mms",
+              0.0002
+            ],
+            [
+              "fs",
+              90.0
+            ],
+            [
+              "qms",
+              2.0
+            ],
+            [
+              "sd",
+              0.0009
+            ],
+            [
+              "xmax",
+              0.0005
+            ],
+            [
+              "power_rating",
+              0.1
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "Position of the cone. Positive is outwards.",
+          "name": "displacement",
+          "unit": "m"
+        },
+        {
+          "about": "Speed of the cone.",
+          "name": "velocity",
+          "unit": "m/s"
+        },
+        {
+          "about": "Sound pressure one metre in front.",
+          "name": "pressure",
+          "unit": "Pa"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Positive terminal.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative terminal.",
+          "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "A charged membrane driving a built-in transistor. Needs a resistor to a positive supply.",
+      "name": "electret_microphone",
+      "params": [
+        {
+          "about": "Size of the incoming signal.",
+          "change": "smooth",
+          "default": 1.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "level",
+          "unit": ""
+        },
+        {
+          "about": "Capsule voltage for a full-scale sound.",
+          "change": "swap",
+          "default": 0.02,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "sensitivity",
+          "unit": "V"
+        },
+        {
+          "about": "Current it draws.",
+          "change": "swap",
+          "default": 0.0003,
+          "max": 0.01,
+          "min": 1e-6,
+          "name": "current",
+          "unit": "A"
+        },
+        {
+          "about": "Rated supply voltage. 0 for unlimited.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_voltage",
+          "unit": "V"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Output and supply.",
+          "name": "out"
+        },
+        {
+          "about": "Ground, connected to the case.",
+          "name": "gnd"
+        }
+      ]
+    },
+    {
+      "about": "A tiny speaker in reverse: sound moves a coil in a magnet. Needs no supply.",
+      "name": "dynamic_microphone",
+      "params": [
+        {
+          "about": "Size of the incoming signal.",
+          "change": "smooth",
+          "default": 1.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "level",
+          "unit": ""
+        },
+        {
+          "about": "Peak voltage for a full-scale sound.",
+          "change": "swap",
+          "default": 0.01,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "sensitivity",
+          "unit": "V"
+        },
+        {
+          "about": "Resistance of the coil.",
+          "change": "swap",
+          "default": 200.0,
+          "max": 100000.0,
+          "min": 0.1,
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Inductance of the coil.",
+          "change": "swap",
+          "default": 0.0005,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "inductance",
+          "unit": "H"
+        }
+      ],
+      "presets": [],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Positive terminal.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative terminal.",
+          "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "Thousands of turns around magnets under the strings. Its inductance and the cable's capacitance shape the tone.",
+      "name": "guitar_pickup",
+      "params": [
+        {
+          "about": "Size of the incoming signal.",
+          "change": "smooth",
+          "default": 1.0,
+          "max": 1000.0,
+          "min": 0.0,
+          "name": "level",
+          "unit": ""
+        },
+        {
+          "about": "Peak voltage for a full-scale signal.",
+          "change": "swap",
+          "default": 0.3,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "sensitivity",
+          "unit": "V"
+        },
+        {
+          "about": "Inductance of the coil.",
+          "change": "swap",
+          "default": 2.5,
+          "max": 100.0,
+          "min": 0.001,
+          "name": "inductance",
+          "unit": "H"
+        },
+        {
+          "about": "Resistance of the coil.",
+          "change": "swap",
+          "default": 6000.0,
+          "max": 1000000.0,
+          "min": 1.0,
+          "name": "resistance",
+          "unit": "Ω"
+        },
+        {
+          "about": "Capacitance of the coil.",
+          "change": "swap",
+          "default": 1.1e-10,
+          "max": 1e-6,
+          "min": 0.0,
+          "name": "capacitance",
+          "unit": "F"
+        },
+        {
+          "about": "Losses in magnets and cover, as a parallel resistance.",
+          "change": "swap",
+          "default": 500000.0,
+          "max": 1000000000000.0,
+          "min": 1.0,
+          "name": "eddy_loss",
+          "unit": "Ω"
+        }
+      ],
+      "presets": [
+        {
+          "about": "Bright, with a clear resonance.",
+          "name": "single coil",
+          "params": [
+            [
+              "sensitivity",
+              0.2
+            ],
+            [
+              "inductance",
+              2.4
+            ],
+            [
+              "resistance",
+              5800.0
+            ],
+            [
+              "capacitance",
+              1e-10
+            ],
+            [
+              "eddy_loss",
+              600000.0
+            ]
+          ]
+        },
+        {
+          "about": "Louder and darker, and cancels hum.",
+          "name": "humbucker",
+          "params": [
+            [
+              "sensitivity",
+              0.4
+            ],
+            [
+              "inductance",
+              4.6
+            ],
+            [
+              "resistance",
+              8000.0
+            ],
+            [
+              "capacitance",
+              1.3e-10
+            ],
+            [
+              "eddy_loss",
+              300000.0
+            ]
+          ]
+        }
+      ],
+      "states": [],
+      "terminals": [
+        {
+          "about": "Positive terminal.",
+          "name": "plus"
+        },
+        {
+          "about": "Negative terminal.",
+          "name": "minus"
+        }
+      ]
+    }
+  ]
+}

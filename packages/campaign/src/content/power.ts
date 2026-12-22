@@ -23,7 +23,7 @@ export const power: Skill[] = [
       given: [
         {
           id: 'mains',
-          type: 'function-generator',
+          type: 'signal-source',
           role: 'Transformer, 10 V at 50 Hz',
           at: { x: 0, y: 0 },
           params: { frequency: 50, amplitude: 10, output_resistance: 1 },

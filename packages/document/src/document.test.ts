@@ -228,7 +228,7 @@ describe('netlist', () => {
       model: 'resistor',
       preset: null,
       nets: [0, 1],
-      params: { resistance: 1000 },
+      params: { resistance: 1000, power_rating: 0.25 },
     });
     expect(wireNets.get(toGround)).toBe(0);
     expect(problems).toEqual([]);

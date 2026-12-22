@@ -6,6 +6,7 @@
     { "path": "packages/document" },
     { "path": "packages/ui" },
     { "path": "packages/module" },
+    { "path": "packages/workspace" },
     { "path": "packages/instruments" },
     { "path": "packages/campaign" },
     { "path": "apps/desktop" }

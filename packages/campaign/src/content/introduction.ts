@@ -10,7 +10,7 @@ export const introduction: Skill[] = [
     after: [],
     at: { x: 0, y: 0 },
     glyph: 'M12 4a7 7 0 1 1-6.1 3.6M5 4v4h4M9 12h2l1-3 2 6 1-3h1',
-    parts: ['battery', 'lamp', 'switch-spst', 'ground'],
+    parts: ['battery', 'lamp', 'switch', 'ground'],
     challenge: {
       brief:
         'There is a battery and a lamp on the bench. **Make the lamp light, and let the switch turn it on and off.**\n\nDrag from one terminal to another to lay a wire.',
@@ -30,7 +30,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'switch',
-          type: 'switch-spst',
+          type: 'switch',
           role: 'Switch',
           at: { x: 8, y: -6 },
           params: { closed: true },
@@ -295,7 +295,7 @@ export const introduction: Skill[] = [
     after: ['split-the-voltage'],
     at: { x: 3, y: 0 },
     glyph: 'M2 12c1.5-5 3-5 4 0M10 6v12M14 6v12M18 12c1 5 2.5 5 4 0M6 12h4M14 12h4',
-    parts: ['capacitor', 'function-generator'],
+    parts: ['capacitor', 'signal-source'],
     gift: 'scope-pocket',
     challenge: {
       brief:
@@ -310,7 +310,7 @@ export const introduction: Skill[] = [
       given: [
         {
           id: 'player',
-          type: 'function-generator',
+          type: 'signal-source',
           role: 'Music player',
           at: { x: 0, y: 0 },
           params: { frequency: 1000, amplitude: 0.5, offset: 4.5, output_resistance: 50 },
