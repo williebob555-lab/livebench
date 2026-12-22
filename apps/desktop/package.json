@@ -19,6 +19,7 @@
   "devDependencies": {
     "@livebench/catalog": "workspace:*",
     "@livebench/document": "workspace:*",
+    "@livebench/instruments": "workspace:*",
     "@livebench/module": "workspace:*",
     "@livebench/protocol": "workspace:*",
     "@livebench/ui": "workspace:*",

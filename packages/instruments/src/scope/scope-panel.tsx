@@ -21,7 +21,7 @@ import {
   type ScopeParams,
   scopeRequest,
 } from './params.ts';
-import { READOUTS } from './readouts.ts';
+import { READOUTS, steady } from './readouts.ts';
 import { step125 } from './scales.ts';
 import { ScopeScreen } from './scope-screen.tsx';
 import { SoftMenu } from './soft-menu.tsx';
@@ -468,12 +468,8 @@ function Spectrum({ distortion }: { distortion: Distortion }) {
   if (!distortion) return <span>No single tone stands out.</span>;
   const percent = (value: number) => `${(100 * value).toPrecision(3)}\u202f%`;
   const entries = [
-    [
-      'Tone',
-      formatQuantity(distortion.fundamental, 'Hz', 5),
-      'The strongest frequency in the signal.',
-    ],
-    ['Level', formatQuantity(distortion.level, 'V', 4), 'RMS voltage of that tone alone.'],
+    ['Tone', steady(distortion.fundamental, 'Hz', 5), 'The strongest frequency in the signal.'],
+    ['Level', steady(distortion.level, 'V'), 'RMS voltage of that tone alone.'],
     [
       'THD',
       percent(distortion.thd),

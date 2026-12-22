@@ -10,16 +10,20 @@ export interface Trace {
 }
 
 const VERTEX = `#version 300 es
-layout(location = 0) in vec2 range;
+uniform sampler2D ranges;
 uniform vec2 size;
 uniform float scale, zero, reach, pitch;
 out vec2 at;
 flat out vec2 ends;
 void main() {
+  // Two triangles per column. Instancing would be simpler, but is very slow without a GPU.
+  int column = gl_VertexID / 6;
+  vec2 range = texelFetch(ranges, ivec2(column, 0), 0).xy;
   // Missing data arrives as a huge number, because GPUs may not honour NaN.
   if (range.x > 1e20) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; }
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  float x = (float(gl_InstanceID) + 0.5) * pitch;
+  int index = gl_VertexID % 6;
+  vec2 corner = vec2(index == 1 || index >= 4 ? 1 : 0, index == 2 || index == 3 || index == 5 ? 1 : 0);
+  float x = (float(column) + 0.5) * pitch;
   // Far outside the screen, floats are too coarse for a clean edge.
   ends = clamp(zero - range.yx * scale, -4.0 * size.y, 5.0 * size.y);
   at = vec2(mix(-reach, reach, corner.x), mix(ends.x - reach, ends.y + reach, corner.y));
@@ -86,10 +90,9 @@ export class TraceRenderer {
     this.#uniforms = Object.fromEntries(
       UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]),
     ) as Uniforms;
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.vertexAttribDivisor(0, 1);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.enable(gl.BLEND);
     // The brightest wins, so overlapping columns and sweeps do not add up to white.
     gl.blendEquation(gl.MAX);
@@ -113,13 +116,13 @@ export class TraceRenderer {
         const value = columns[i] as number;
         this.#upload[i] = Number.isNaN(value) ? 1e30 : value;
       }
-      gl.bufferData(gl.ARRAY_BUFFER, this.#upload.subarray(0, columns.length), gl.STREAM_DRAW);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, count, 1, 0, gl.RG, gl.FLOAT, this.#upload);
       gl.uniform1f(uniform.pitch, width / count);
       gl.uniform1f(uniform.scale, scale);
       gl.uniform1f(uniform.zero, zero);
       gl.uniform3f(uniform.color, ...color);
       gl.uniform1f(uniform.brightness, brightness);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+      gl.drawArrays(gl.TRIANGLES, 0, 6 * count);
     }
   }
 }

@@ -4,6 +4,7 @@ import { useBench } from '@livebench/module';
 import type { ScopeScreen } from '@livebench/protocol';
 import { formatQuantity, Segmented } from '@livebench/ui';
 import { useEffect, useId, useRef } from 'react';
+import { steady } from '../scope/readouts.ts';
 import { averagesRequest, DISPLAY_WINDOW } from '../shared/averages.ts';
 import { InstrumentFrame } from '../shared/instrument-frame.tsx';
 import { ScopeFeed } from '../shared/scope-feed.ts';
@@ -52,7 +53,7 @@ function Meter({ instrument: { part, set } }: { instrument: Instrument }) {
   return (
     <div className="lb-meter">
       <div className="lb-meter-display" data-theme="dark">
-        <output className="lb-reading">{formatQuantity(value, unit, 4)}</output>
+        <output className="lb-reading">{steady(value, unit)}</output>
         <Trend read={(frame) => feed.screen(key, frame)} />
       </div>
       <Segmented

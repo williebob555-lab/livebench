@@ -12,7 +12,6 @@
     "@livebench/module": "workspace:*",
     "@livebench/protocol": "workspace:*",
     "@livebench/ui": "workspace:*",
-    "lucide-react": "^1.95.0",
     "react": "^19.3.1"
   },
   "devDependencies": {

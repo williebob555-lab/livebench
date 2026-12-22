@@ -635,7 +635,7 @@ button.lb-softkey:hover,
   margin: var(--space-3) 0 0;
 }
 .lb-operating-point svg {
-  width: 100%;
+  width: min(100%, 17rem);
 }
 .lb-operating-point path {
   fill: none;

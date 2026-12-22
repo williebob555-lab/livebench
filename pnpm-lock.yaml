@@ -32,6 +32,9 @@ importers:
       '@livebench/document':
         specifier: workspace:*
         version: link:../../packages/document
+      '@livebench/instruments':
+        specifier: workspace:*
+        version: link:../../packages/instruments
       '@livebench/module':
         specifier: workspace:*
         version: link:../../packages/module
@@ -119,9 +122,6 @@ importers:
       '@livebench/ui':
         specifier: workspace:*
         version: link:../ui
-      lucide-react:
-        specifier: ^1.95.0
-        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1

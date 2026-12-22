@@ -11,15 +11,21 @@ interface Readout {
   levels?(m: ScopeMeasurements): number[];
 }
 
-const volts = (value: number) => formatQuantity(value, 'V', 4);
-const seconds = (value: number) => formatQuantity(value, 's', 4);
+/** Always the same number of digits, so that a changing value does not jump about. */
+export function steady(value: number, unit: string, digits = 4): string {
+  const text = formatQuantity(value, unit, digits);
+  return text.replace(/\d+(\.\d+)?/, (number) => Number(number).toPrecision(digits));
+}
+
+const volts = (value: number) => steady(value, 'V');
+const seconds = (value: number) => steady(value, 's');
 const percent = (value: number) =>
   Number.isNaN(value) ? '–' : `${(100 * value).toFixed(1)}\u202f%`;
 
 export const READOUTS: Record<string, Readout> = {
   frequency: {
     help: 'Cycles per second. For sound, this is the pitch.',
-    text: (m) => formatQuantity(m.frequency, 'Hz', 5),
+    text: (m) => steady(m.frequency, 'Hz', 5),
     span: (m) => m.cyclesSpan,
   },
   period: {
