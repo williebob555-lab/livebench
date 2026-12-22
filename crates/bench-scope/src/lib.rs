@@ -8,6 +8,7 @@
 //! is derived from the retained waveform and the trigger times found in it.
 //!
 //! * [`source`]: how waveforms are read.
+//! * [`front_end`]: the limits of a real input: bandwidth, noise and resolution.
 //! * [`trigger`]: finding trigger events.
 //! * [`sweep`]: reducing a stretch of waveform to screen columns.
 //! * [`measure`]: automatic measurements, with where on the waveform each was taken.
@@ -15,6 +16,7 @@
 //! * [`scope`]: which sweeps are on the screen at a given moment.
 //! * [`view`]: a complete screen for the user interface, as bytes.
 
+pub mod front_end;
 pub mod measure;
 pub mod scope;
 pub mod source;
@@ -23,6 +25,7 @@ pub mod sweep;
 pub mod trigger;
 pub mod view;
 
+pub use front_end::{FrontEnd, Limited};
 pub use measure::{Measurements, measure, phase_degrees};
 pub use scope::{Acquisition, Mode, Scope, ScopeFrame, ScopeSettings, Status, Sweep};
 pub use source::{MathOp, Record, Source};

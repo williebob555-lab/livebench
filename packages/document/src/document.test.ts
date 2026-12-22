@@ -171,7 +171,7 @@ describe('instruments', () => {
     const { netlist, terminalNets, problems } = compileNetlist(store.get(), catalog);
     const devices = netlist.devices.filter((device) => device.id !== r);
     expect(devices.map((device) => device.id)).toEqual(
-      ['ch1', 'ch2', 'generator'].map((id) => deviceId(scope, id)),
+      ['ch1', 'ch2', 'generator', 'calibrator'].map((id) => deviceId(scope, id)),
     );
     expect(devices[1]?.nets).toEqual([terminalNets.get(terminalKey(r, 'a')), 0]);
     // The resistor's other end is open; unused sockets are not worth a warning.

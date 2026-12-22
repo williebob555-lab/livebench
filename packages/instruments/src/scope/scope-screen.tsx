@@ -72,7 +72,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
     if (!drawing.current || !canvas || !context || width === 0) return;
     const { renderer, palette } = drawing.current;
     const screen = readScreen(frame);
-    renderer.draw(toTraces(params, screen, palette, height * ratio), ratio);
+    renderer.draw(toTraces(params, screen, palette, height * ratio), columns / 770);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawAnnotations({ context, width, height, palette }, params, screen, highlight);
   };
@@ -94,6 +94,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
     let rest = 0;
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      event.stopPropagation();
       rest +=
         event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY / 100 : event.deltaY / 3;
       const steps = Math.trunc(rest);
@@ -148,7 +149,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
             kind="level"
             tint={source === 'ch1' ? 'channel-1' : 'channel-2'}
             label={`Trigger level: ${formatQuantity(params.triggerLevel, 'V')}`}
-            x={width}
+            x={0}
             y={place(source, params.triggerLevel)}
             onMove={(_, y) => onTurn('Set trigger level', { triggerLevel: volts(source, y) })}
           >
@@ -159,7 +160,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
               kind="level"
               tint={source === 'ch1' ? 'channel-1' : 'channel-2'}
               label={`Trigger lower level: ${formatQuantity(params.triggerLowerLevel, 'V')}`}
-              x={width}
+              x={0}
               y={place(source, params.triggerLowerLevel)}
               onMove={(_, y) =>
                 onTurn('Set trigger lower level', { triggerLowerLevel: volts(source, y) })
