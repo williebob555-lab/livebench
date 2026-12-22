@@ -1,7 +1,5 @@
-@import "@fontsource-variable/instrument-sans/index.css";
-@import "@fontsource/ibm-plex-mono/400.css";
-@import "@fontsource/ibm-plex-mono/500.css";
-@import "./tokens.css";
+@import '@fontsource-variable/inter/index.css';
+@import './tokens.css';
 
 *,
 *::before,
@@ -15,7 +13,7 @@ body {
   margin: 0;
   background: var(--panel-sunken);
   color: var(--ink);
-  font: 450 var(--text-md) / 1.45 var(--font-ui);
+  font: 400 var(--text-md) / 1.45 var(--font-ui);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -34,17 +32,16 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--inverse);
-  color: var(--on-inverse);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .lb-reading {
-  font-family: var(--font-reading);
   font-variant-numeric: tabular-nums;
 }
 
@@ -58,12 +55,16 @@ select {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--control);
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
   transition: background var(--quick);
 }
 .lb-button:hover:not(:disabled) {
-  background: var(--control-hover);
+  border-color: var(--accent);
+}
+.lb-button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .lb-button:active:not(:disabled) {
   transform: translateY(1px);
@@ -72,19 +73,20 @@ select {
   color: var(--ink-3);
   opacity: 0.6;
 }
-.lb-button[data-variant="primary"] {
+.lb-button[data-variant='primary'] {
   border-color: transparent;
-  background: var(--inverse);
-  color: var(--on-inverse);
+  background: var(--accent);
+  color: var(--on-accent);
 }
-.lb-button[data-variant="primary"]:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--inverse) 88%, var(--panel));
+.lb-button[data-variant='primary']:hover:not(:disabled) {
+  filter: brightness(1.12);
 }
-.lb-button[data-variant="quiet"] {
+.lb-button[data-variant='quiet'] {
   border-color: transparent;
   background: transparent;
 }
-.lb-button[data-variant="quiet"]:hover:not(:disabled) {
+.lb-button[data-variant='quiet']:hover:not(:disabled) {
+  border-color: var(--line);
   background: var(--control);
 }
 .lb-button[data-icon-only] {
@@ -99,7 +101,7 @@ select {
 
 .lb-kbd {
   color: var(--ink-3);
-  font: 400 var(--text-xs) / 1 var(--font-reading);
+  font: 400 var(--text-xs) / 1 var(--font-ui);
   white-space: nowrap;
 }
 
@@ -147,11 +149,11 @@ select {
     transform var(--quick),
     background var(--quick);
 }
-.lb-switch[data-state="checked"] {
-  background: var(--inverse);
+.lb-switch[data-state='checked'] {
+  background: var(--accent);
 }
-.lb-switch[data-state="checked"] span {
-  background: var(--on-inverse);
+.lb-switch[data-state='checked'] span {
+  background: var(--on-accent);
   transform: translateX(0.875rem);
 }
 
@@ -169,15 +171,15 @@ select {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-2);
-  font-weight: 550;
+  font-weight: 500;
 }
 .lb-segmented button:hover {
   color: var(--ink);
 }
-.lb-segmented button[data-state="on"] {
+.lb-segmented button[data-state='on'] {
   background: var(--control);
-  color: var(--ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .lb-number {
@@ -187,10 +189,10 @@ select {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--panel-sunken);
-  font-family: var(--font-reading);
+  font-variant-numeric: tabular-nums;
 }
 .lb-number:focus-within {
-  border-color: var(--ink-2);
+  border-color: var(--accent);
 }
 .lb-number[data-invalid] {
   border-color: var(--danger);
@@ -236,7 +238,7 @@ select {
 }
 .lb-dialog-body h2 {
   font-size: var(--text-lg);
-  font-weight: 620;
+  font-weight: 700;
 }
 .lb-dialog-body p {
   margin-top: var(--space-2);
@@ -268,4 +270,16 @@ select {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* A group's heading inside a panel. */
+.lb-section-title {
+  padding-bottom: var(--space-1);
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
 }

@@ -19,7 +19,8 @@ execFileSync('cargo', ['build', '--release', '--locked', '-p', 'bench-node', ...
 
 const isWindows = values.target?.includes('windows') ?? process.platform === 'win32';
 const library = isWindows ? 'bench_node.dll' : 'libbench_node.so';
-const folder = join(root, 'apps/desktop/build/core');
+// The folder names are the values of ${os} in electron-builder.yml.
+const folder = join(root, 'apps/desktop/build/core', isWindows ? 'win' : 'linux');
 mkdirSync(folder, { recursive: true });
 copyFileSync(
   join(root, 'target', values.target ?? '', 'release', library),

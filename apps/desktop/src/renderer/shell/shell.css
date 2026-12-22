@@ -50,14 +50,11 @@ body {
 .title-bar-right {
   justify-content: flex-end;
 }
-.logo {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.25;
-  stroke-linecap: round;
+.app-name {
+  margin-right: var(--space-1);
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 .circuit-title {
   overflow: hidden;
@@ -87,7 +84,7 @@ body {
   white-space: nowrap;
 }
 .search-button:hover {
-  border-color: var(--line-strong);
+  border-color: var(--accent);
   color: var(--ink);
 }
 .search-button svg {
@@ -106,12 +103,12 @@ body {
   border-radius: var(--radius-md);
   background: transparent;
   font-size: var(--text-sm);
-  font-weight: 550;
+  font-weight: 600;
 }
 .update-button[data-ready] {
   border-color: transparent;
-  background: var(--inverse);
-  color: var(--on-inverse);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Menus */
@@ -124,10 +121,10 @@ body {
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--ink-2);
+  color: var(--ink);
 }
 .menu-trigger:hover,
-.menu-trigger[data-state="open"],
+.menu-trigger[data-state='open'],
 .menu-trigger[data-highlighted] {
   background: var(--control);
   color: var(--ink);
@@ -221,7 +218,7 @@ body {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
 }
-.command-result[aria-selected="true"] {
+.command-result[aria-selected='true'] {
   background: var(--control-hover);
 }
 .command-text {
@@ -229,7 +226,7 @@ body {
   flex: 1;
 }
 .command-text span:first-child {
-  font-weight: 550;
+  font-weight: 600;
 }
 .command-text span:last-child {
   color: var(--ink-2);
@@ -240,15 +237,14 @@ body {
   color: var(--ink-2);
 }
 
-/* Start screen: the empty mat */
+/* Start screen: the empty bench */
 .start {
   flex: 1;
   overflow-y: auto;
-  background-color: var(--mat);
-  /* Holes at the pitch of a breadboard. */
-  background-image: radial-gradient(circle, var(--mat-grid) 1.25px, transparent 1.75px);
+  background-color: var(--bench);
+  background-image: radial-gradient(circle, var(--bench-grid) 1.25px, transparent 1.75px);
   background-size: 24px 24px;
-  color: var(--mat-ink);
+  color: var(--bench-ink);
 }
 .start-column {
   width: min(38rem, calc(100vw - 4rem));
@@ -257,7 +253,7 @@ body {
 }
 .start h1 {
   font-size: var(--text-2xl);
-  font-weight: 580;
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
@@ -279,10 +275,9 @@ body {
 .start section {
   margin-top: var(--space-12);
 }
-.start h2 {
-  margin-bottom: var(--space-2);
-  font-size: var(--text-md);
-  font-weight: 600;
+.start .lb-section-title {
+  padding: 0;
+  border: 0;
 }
 .file-list {
   padding: 0;
@@ -314,7 +309,7 @@ body {
   outline-offset: -2px;
 }
 .file-name {
-  font-weight: 550;
+  font-weight: 600;
 }
 .file-folder {
   grid-row: 2;
@@ -340,31 +335,34 @@ body {
   flex: 1;
   min-height: 0;
   border-top: 1px solid var(--line);
-  background: var(--mat);
+  background: var(--bench);
 }
 .dockview-livebench {
   --dv-background-color: var(--panel-sunken);
   --dv-group-view-background-color: var(--panel);
-  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-tabs-and-actions-container-background-color: var(--panel-raised);
   --dv-tabs-and-actions-container-height: 32px;
   --dv-tabs-and-actions-container-font-size: var(--text-sm);
-  --dv-activegroup-visiblepanel-tab-background-color: var(--panel);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--panel-raised);
   --dv-activegroup-visiblepanel-tab-color: var(--ink);
-  --dv-activegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--panel-raised);
   --dv-activegroup-hiddenpanel-tab-color: var(--ink-3);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel-raised);
   --dv-inactivegroup-visiblepanel-tab-color: var(--ink-2);
-  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--panel-raised);
   --dv-inactivegroup-hiddenpanel-tab-color: var(--ink-3);
   --dv-tab-divider-color: transparent;
   --dv-separator-border: var(--line);
   --dv-paneview-header-border-color: var(--line);
-  --dv-active-sash-color: var(--line-strong);
-  --dv-drag-over-background-color: color-mix(in oklch, var(--inverse) 16%, transparent);
-  --dv-drag-over-border-color: var(--ink-2);
+  --dv-active-sash-color: var(--accent);
+  --dv-drag-over-background-color: color-mix(in oklch, var(--accent) 16%, transparent);
+  --dv-drag-over-border-color: var(--accent);
   --dv-icon-hover-background-color: var(--control-hover);
   --dv-font-size: var(--text-sm);
   --dv-floating-box-shadow: var(--shadow);
+}
+.dockview-livebench .dv-default-tab-content {
+  font-weight: 600;
 }
 
 /* Time */
@@ -382,9 +380,6 @@ body {
   display: flex;
   gap: var(--space-1);
   align-items: center;
-}
-.transport .lb-button[aria-pressed="true"] {
-  background: var(--control-hover);
 }
 .step-size {
   display: flex;
@@ -457,7 +452,7 @@ body {
 }
 .speed input {
   width: 100%;
-  accent-color: var(--ink-2);
+  accent-color: var(--accent);
 }
 .speed-limited {
   grid-column: 2 / -1;
@@ -490,7 +485,7 @@ body {
   width: 0.8125rem;
   height: 0.8125rem;
 }
-.status-item[data-tone="problem"] svg {
+.status-item[data-tone='problem'] svg {
   color: var(--caution);
 }
 
@@ -515,7 +510,7 @@ body {
   box-shadow: var(--shadow);
   animation: lb-rise var(--settle);
 }
-.notice[data-tone="problem"] {
+.notice[data-tone='problem'] {
   border-color: var(--caution);
 }
 .notice-text {
@@ -542,7 +537,7 @@ body {
 }
 .settings-header h2 {
   font-size: var(--text-lg);
-  font-weight: 620;
+  font-weight: 700;
 }
 .settings-body {
   overflow-y: auto;
@@ -553,10 +548,8 @@ body {
 .settings-section + .settings-section {
   border-top: 1px solid var(--line);
 }
-.settings-section h3 {
+.settings-section .lb-section-title {
   margin-bottom: var(--space-4);
-  font-size: var(--text-md);
-  font-weight: 620;
 }
 .settings-row {
   display: flex;
@@ -568,7 +561,7 @@ body {
   margin-top: var(--space-4);
 }
 .settings-row > div:first-child > span {
-  font-weight: 550;
+  font-weight: 600;
 }
 .settings-row p {
   color: var(--ink-2);
@@ -578,7 +571,7 @@ body {
   width: 100%;
   height: 4px;
   margin: var(--space-3) 0;
-  accent-color: var(--ink);
+  accent-color: var(--accent);
 }
 .update-notes {
   max-height: 14rem;

@@ -222,16 +222,20 @@ agree and everything can be found by name.
 
 ## 9. Design language
 
-- **Colour belongs to the electricity.** Chrome is neutral. Saturated colour is
-  reserved for physical quantities, signal identity and warnings.
-  Voltage runs from blue (negative) through grey (zero) to amber (positive).
-  Current is shown by motion. Scope channels are yellow, cyan, magenta, green.
+- **One family.** LiveBench looks like its sibling LivePatch: the same blue-grey
+  chrome, bench background, dotted grid, block bodies, corner radii and blue
+  accent. The dark tokens are LivePatch's own values. When in doubt about a
+  control, do what LivePatch does.
+- **Colour has a job.** Blue marks what is active, focused or set. Every other
+  saturated colour is a physical quantity, a signal or a warning. Voltage runs
+  from violet (negative) through grey (zero) to amber (positive). Current is
+  shown by motion. Scope channels are yellow, cyan, pink, green.
 - **Colour is never the only cue.** Polarity also has a sign, and state a shape.
 - **Motion explains.** Movement shows current, time or cause. Chrome transitions
   are short, and `prefers-reduced-motion` is respected.
 - **Depth is layered, not hidden.** First the reading, then its explanation, then
   the equations and full parameters. No separate "beginner mode".
-- Light and dark themes are equal. Tokens are in `packages/ui/src/tokens.css`,
+- Dark is the default, and light is an option. Tokens are in `packages/ui/src/tokens.css`,
   and components never use raw colour values.
 
 ## 10. Quality gates

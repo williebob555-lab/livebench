@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="LiveBench">
+  <title>LiveBench mark</title>
+  <!-- Sibling of LivePatch's cable-into-socket LP and LiveSample's take-into-sample LS: same tile,
+       same L. Here the L is the red lead of a power supply. It feeds a B in audio blue, whose bowls
+       are two half-waves on their side. -->
+  <rect width="256" height="256" rx="56" fill="#14161a"/>
+  <path d="M126 188 V70 H160 C182 70 192 82 192 98 S182 126 160 126 H126 M160 126 C186 126 200 138 200 157 S186 188 160 188 H118" fill="none" stroke="#5fb2ff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M58 70 V188 H126" fill="none" stroke="#ff6f61" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

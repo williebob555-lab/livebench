@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "A virtual electronics test bench for learning, specialised in audio",
   "author": "LiveBench",
+  "homepage": "https://github.com/williebob555-lab/livebench",
   "license": "UNLICENSED",
   "private": true,
   "type": "module",

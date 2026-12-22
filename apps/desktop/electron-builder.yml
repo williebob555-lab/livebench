@@ -1,0 +1,69 @@
+# The names here repeat packages/protocol/src/product.ts.
+appId: io.github.williebob555_lab.livebench
+productName: LiveBench
+executableName: livebench
+artifactName: LiveBench-${version}-${arch}.${ext}
+
+directories:
+  output: release
+  buildResources: build
+
+# Everything the app needs is bundled into `out`.
+files:
+  - out/**
+  - package.json
+  - "!node_modules/**"
+extraResources:
+  - from: build/core/${os}/bench_core.node
+    to: core/bench_core.node
+electronLanguages: [en-US]
+npmRebuild: false
+
+fileAssociations:
+  - ext: livebench
+    name: LiveBench circuit
+    description: LiveBench circuit
+    mimeType: application/x-livebench+json
+    icon: build/icon.ico
+
+linux:
+  target: rpm
+  icon: build/icons
+  category: Education;Science;Electronics;Engineering
+  synopsis: Learn electronics on a virtual test bench
+  description: >-
+    Build circuits, power them up and watch what the electricity does. Stop time, step through it
+    or run it backwards. Specialised in audio.
+  maintainer: LiveBench <noreply@github.com>
+  vendor: LiveBench
+  desktop:
+    entry:
+      GenericName: Circuit Simulator
+      Keywords: electronics;circuit;simulator;oscilloscope;audio;amplifier;schematic;
+      StartupWMClass: livebench
+      StartupNotify: "true"
+rpm:
+  packageName: livebench
+  fpm:
+    - --rpm-summary=Learn electronics on a virtual test bench
+    - build/icon.svg=/usr/share/icons/hicolor/scalable/apps/livebench.svg
+    - build/linux/io.github.williebob555_lab.livebench.metainfo.xml=/usr/share/metainfo/io.github.williebob555_lab.livebench.metainfo.xml
+
+win:
+  target:
+    - target: nsis
+      arch: x64
+  icon: build/icon.ico
+nsis:
+  # Installs for the current user, so neither installing nor updating needs an administrator.
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  shortcutName: LiveBench
+  deleteAppDataOnUninstall: false
+
+publish:
+  provider: github
+  owner: williebob555-lab
+  repo: livebench
+  releaseType: release

@@ -37,7 +37,12 @@ export class CoreHost {
   #start(): UtilityProcess {
     const library = app.isPackaged
       ? join(process.resourcesPath, 'core', 'bench_core.node')
-      : join(app.getAppPath(), 'build/core/bench_core.node');
+      : join(
+          app.getAppPath(),
+          'build/core',
+          process.platform === 'win32' ? 'win' : 'linux',
+          'bench_core.node',
+        );
     const child = utilityProcess.fork(join(import.meta.dirname, 'core.js'), [library], {
       serviceName: 'LiveBench core',
       stdio: 'inherit',

@@ -26,7 +26,7 @@ export function StartScreen() {
 
         {recoverable.length > 0 && (
           <section>
-            <h2>Unsaved work from last time</h2>
+            <h2 className="lb-section-title">Unsaved work from last time</h2>
             <ul className="file-list">
               {recoverable.map((copy) => (
                 <RecoveryRow key={copy.documentId} copy={copy} />
@@ -36,7 +36,7 @@ export function StartScreen() {
         )}
         {recent.length > 0 && (
           <section>
-            <h2>Recent circuits</h2>
+            <h2 className="lb-section-title">Recent circuits</h2>
             <ul className="file-list">
               {recent.map((file) => (
                 <RecentRow key={file.path} file={file} />

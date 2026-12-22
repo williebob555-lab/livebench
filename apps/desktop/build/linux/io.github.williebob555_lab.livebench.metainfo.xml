@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.williebob555_lab.livebench</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>LiveBench</name>
+  <summary>Learn electronics on a virtual test bench</summary>
+  <developer id="io.github.williebob555_lab">
+    <name>LiveBench</name>
+  </developer>
+  <description>
+    <p>
+      Build circuits, power them up and watch what the electricity does. Stop time, step through it
+      or run it backwards to see how a circuit got where it is.
+    </p>
+    <p>LiveBench specialises in audio equipment and is made for people who are learning.</p>
+  </description>
+  <launchable type="desktop-id">livebench.desktop</launchable>
+  <url type="homepage">https://github.com/williebob555-lab/livebench</url>
+  <url type="bugtracker">https://github.com/williebob555-lab/livebench/issues</url>
+  <categories>
+    <category>Education</category>
+    <category>Electronics</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>

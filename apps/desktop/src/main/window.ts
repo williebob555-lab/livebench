@@ -24,7 +24,7 @@ export const isThemeChoice = (value: unknown): value is ThemeChoice =>
 
 export function createMainWindow(settings: Settings): BrowserWindow {
   const theme = settings.get('appearance.theme');
-  nativeTheme.themeSource = isThemeChoice(theme) ? theme : 'system';
+  nativeTheme.themeSource = isThemeChoice(theme) ? theme : 'dark';
   const dark = nativeTheme.shouldUseDarkColors;
 
   const saved = settings.get('window.state');
@@ -38,11 +38,11 @@ export function createMainWindow(settings: Settings): BrowserWindow {
     show: false,
     title: PRODUCT_NAME,
     // Close to the panel colour, so that nothing flashes before the first paint.
-    backgroundColor: dark ? '#1b1a18' : '#dddbd7',
+    backgroundColor: dark ? '#14161a' : '#e1e5eb',
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: dark ? '#262523' : '#e9e7e4',
-      symbolColor: dark ? '#eeece7' : '#23211e',
+      color: dark ? '#1d2026' : '#eef0f4',
+      symbolColor: dark ? '#d6dae2' : '#14161a',
       height: TITLE_BAR_HEIGHT,
     },
     webPreferences: {

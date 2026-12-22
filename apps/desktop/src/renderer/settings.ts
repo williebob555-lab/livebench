@@ -4,7 +4,7 @@ import type { ThemeChoice } from '../shared/api.ts';
 export const themeSetting: Setting<ThemeChoice> = choiceSetting(
   'appearance.theme',
   ['system', 'dark', 'light'],
-  'system',
+  'dark',
 );
 
 /** Main reads this key too, in src/main/updates.ts. */

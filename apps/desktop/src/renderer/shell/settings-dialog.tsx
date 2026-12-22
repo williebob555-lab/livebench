@@ -42,7 +42,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="settings-section">
-      <h3>{title}</h3>
+      <h3 className="lb-section-title">{title}</h3>
       {children}
     </section>
   );

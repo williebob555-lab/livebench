@@ -94,7 +94,7 @@ function drawRuler(
   if (span > 0) {
     const major = tickSpacing((span * TICK_GAP) / width);
     const minor = major / 5;
-    context.font = `400 10px ${color('font-reading')}`;
+    context.font = `400 10px ${color('font-ui')}`;
     context.textBaseline = 'top';
     for (let index = Math.ceil(start / minor); index * minor <= end; index += 1) {
       const moment = index * minor;
@@ -112,7 +112,7 @@ function drawRuler(
 
   // What lies ahead of the present moment has happened before and will replay the same way.
   const now = xOf(time);
-  context.fillStyle = color('ink-2');
+  context.fillStyle = color('accent');
   context.fillRect(0, 0, now, 3);
   context.fillStyle = color('line-strong');
   context.fillRect(now, 0, width - now, 3);

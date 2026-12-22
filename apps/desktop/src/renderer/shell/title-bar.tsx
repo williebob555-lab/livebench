@@ -1,4 +1,5 @@
 import type { DocumentStore } from '@livebench/document';
+import { PRODUCT_NAME } from '@livebench/protocol';
 import { Kbd, useObservable } from '@livebench/ui';
 import { Search } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
@@ -13,7 +14,7 @@ export function TitleBar() {
   return (
     <header className="title-bar">
       <div className="title-bar-left">
-        <Logo />
+        <span className="app-name">{PRODUCT_NAME}</span>
         <MenuBar />
       </div>
       <div className="title-bar-centre">{circuit && <CircuitTitle store={circuit} />}</div>
@@ -41,14 +42,5 @@ function CircuitTitle({ store }: { store: DocumentStore }) {
       {title}
       {modified && <span className="circuit-unsaved">not saved</span>}
     </h1>
-  );
-}
-
-/** The app icon's motif: a sine wave whose top is clipped. */
-export function Logo() {
-  return (
-    <svg className="logo" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M2 12C3.6 7.6 4.6 6 6 6H9C10.400 6 11 8.500 12 12S14.500 18.500 17 18.500 20.400 16 22 12" />
-    </svg>
   );
 }

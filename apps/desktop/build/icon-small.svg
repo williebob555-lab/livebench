@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="LiveBench">
+  <title>LiveBench mark, for 16 to 32 pixels</title>
+  <!-- Heavier and larger, so that both holes of the B stay open. -->
+  <rect width="256" height="256" rx="52" fill="#14161a"/>
+  <path d="M128 204 V52 H164 C190 52 202 66 202 88 S190 124 164 124 H128 M164 124 C196 124 212 140 212 164 S196 204 164 204 H120" fill="none" stroke="#5fb2ff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M46 52 V204 H128" fill="none" stroke="#ff6f61" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
