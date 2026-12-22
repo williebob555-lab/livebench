@@ -1,0 +1,141 @@
+//! Self-description of the models, for building palettes and parameter forms.
+
+use crate::circuit::Builder;
+use serde::Serialize;
+
+/// How a parameter behaves when it is changed while the circuit runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Change {
+    /// Glides to the new value over a few milliseconds, like turning a knob.
+    Smooth,
+    /// Jumps to the new value, like flipping a switch.
+    Instant,
+    /// Swaps the part for one with the new value, keeping its stored energy.
+    Swap,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Terminal {
+    pub name: &'static str,
+    pub about: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Param {
+    pub name: &'static str,
+    /// SI unit, or empty for a plain number.
+    pub unit: &'static str,
+    pub default: f64,
+    pub min: f64,
+    pub max: f64,
+    pub change: Change,
+    pub about: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct StateInfo {
+    pub name: &'static str,
+    pub unit: &'static str,
+    pub about: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Preset {
+    pub name: &'static str,
+    pub about: &'static str,
+    pub params: &'static [(&'static str, f64)],
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct ModelSpec {
+    pub name: &'static str,
+    pub about: &'static str,
+    pub terminals: &'static [Terminal],
+    pub params: &'static [Param],
+    /// States specific to this model. Every device also has [`COMMON_STATES`],
+    /// which come first in every reading.
+    pub states: &'static [StateInfo],
+    pub presets: &'static [Preset],
+    #[serde(skip)]
+    pub(crate) build: fn(&mut Builder),
+}
+
+/// States every device has, in this order, before the model's own.
+pub const COMMON_STATES: &[StateInfo] = &[
+    st("temperature", "°C", "Temperature of the hottest part inside the device."),
+    st("heat", "W", "Power being turned into heat, averaged over 20 ms."),
+    st("stress", "", "The worst rating in use, as a fraction of its limit. Above 1 is abuse."),
+    st("damage", "", "Accumulated damage. The device fails at 1."),
+    st("failed", "", "1 once the device has failed."),
+];
+
+pub(crate) const fn t(name: &'static str, about: &'static str) -> Terminal {
+    Terminal { name, about }
+}
+pub(crate) const fn st(name: &'static str, unit: &'static str, about: &'static str) -> StateInfo {
+    StateInfo { name, unit, about }
+}
+const fn par(
+    name: &'static str,
+    unit: &'static str,
+    default: f64,
+    range: (f64, f64),
+    change: Change,
+    about: &'static str,
+) -> Param {
+    Param { name, unit, default, min: range.0, max: range.1, change, about }
+}
+/// A fixed property of the part.
+pub(crate) const fn fixed(
+    name: &'static str,
+    unit: &'static str,
+    default: f64,
+    range: (f64, f64),
+    about: &'static str,
+) -> Param {
+    par(name, unit, default, range, Change::Swap, about)
+}
+/// A continuous control.
+pub(crate) const fn knob(
+    name: &'static str,
+    unit: &'static str,
+    default: f64,
+    range: (f64, f64),
+    about: &'static str,
+) -> Param {
+    par(name, unit, default, range, Change::Smooth, about)
+}
+/// A control that jumps.
+pub(crate) const fn switch(
+    name: &'static str,
+    unit: &'static str,
+    default: f64,
+    range: (f64, f64),
+    about: &'static str,
+) -> Param {
+    par(name, unit, default, range, Change::Instant, about)
+}
+pub(crate) const fn preset(
+    name: &'static str,
+    about: &'static str,
+    params: &'static [(&'static str, f64)],
+) -> Preset {
+    Preset { name, about, params }
+}
+
+impl ModelSpec {
+    pub fn param_index(&self, name: &str) -> Option<usize> {
+        self.params.iter().position(|p| p.name == name)
+    }
+    pub fn preset(&self, name: &str) -> Option<&Preset> {
+        self.presets.iter().find(|p| p.name == name)
+    }
+    /// Index of a state in the device's readings, counting the common ones.
+    pub fn state_index(&self, name: &str) -> Option<usize> {
+        COMMON_STATES.iter().chain(self.states).position(|s| s.name == name)
+    }
+    pub fn state_count(&self) -> usize {
+        COMMON_STATES.len() + self.states.len()
+    }
+}
