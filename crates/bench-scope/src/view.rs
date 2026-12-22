@@ -24,6 +24,7 @@
 //!           zero to seven bytes of padding
 //! ```
 
+use crate::front_end::{FrontEnd, Limited};
 use crate::measure::{Measurements, Span, measure, phase_degrees};
 use crate::scope::{Scope, ScopeSettings, Status};
 use crate::source::{MathOp, Record, Source};
@@ -39,6 +40,23 @@ pub struct ChannelInput {
     /// Multiplies the voltage at the scope's amplifier. The probe factor the user
     /// told the scope about, negative when the channel is inverted.
     pub gain: f64,
+    /// Limits of the input, in volts after `gain`. Absent for an ideal one.
+    #[serde(default)]
+    pub front_end: Option<FrontEnd>,
+}
+
+impl ChannelInput {
+    /// What the trigger sees: it is analogue, so it knows nothing of the converter's steps, and it
+    /// works with the trace switched off too.
+    fn before_converter(&self) -> Self {
+        let front_end = self.front_end.map(|f| FrontEnd { step: 0.0, ..f });
+        Self { on: true, front_end, ..*self }
+    }
+
+    fn read<'a>(&self, source: &'a dyn Source, channel: usize) -> Limited<Scaled<'a>> {
+        let front_end = self.front_end.unwrap_or(FrontEnd::IDEAL);
+        Limited { source: Scaled { source, gain: self.gain }, front_end, channel }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -89,7 +107,8 @@ impl ScopeView {
 
     pub fn set_request(&mut self, request: ScopeRequest) {
         let trigger = request.settings.trigger_channel;
-        if self.request.channels.get(trigger) == request.channels.get(trigger) {
+        let seen = |r: &ScopeRequest| r.channels.get(trigger).map(ChannelInput::before_converter);
+        if seen(&self.request) == seen(&request) {
             self.scope.set_settings(request.settings);
         } else {
             // The trigger sees a differently scaled signal, so search again.
@@ -113,19 +132,19 @@ impl ScopeView {
     /// voltages at the scope's amplifiers, in channel order.
     pub fn render(&mut self, inputs: &[Option<&dyn Source>], now: f64, out: &mut Vec<u8>) {
         let request = &self.request;
-        let scaled: Vec<Option<Scaled>> = request
+        let scaled: Vec<Option<Limited<Scaled>>> = request
             .channels
             .iter()
             .enumerate()
             .map(|(i, c)| {
                 let source = inputs.get(i).copied().flatten().filter(|_| c.on)?;
-                Some(Scaled { source, gain: c.gain })
+                Some(c.read(source, i))
             })
             .collect();
         // The maths channel may use an input whose own trace is off.
         let operand = |i: usize| {
             let source = inputs.get(i).copied().flatten()?;
-            Some(Scaled { source, gain: request.channels.get(i)?.gain })
+            Some(request.channels.get(i)?.read(source, i))
         };
         let math = request.math.map(|m| Math { op: m.op, a: operand(m.a), b: operand(m.b) });
 
@@ -134,8 +153,13 @@ impl ScopeView {
         if let Some(math) = &math {
             channels.push(math.is_ready().then_some(math as &dyn Source));
         }
-        // The trigger works with the trace switched off too.
-        let trigger = operand(request.settings.trigger_channel);
+        let trigger = request.settings.trigger_channel;
+        let trigger = inputs
+            .get(trigger)
+            .copied()
+            .flatten()
+            .zip(request.channels.get(trigger))
+            .map(|(source, c)| c.before_converter().read(source, trigger));
         let trigger = trigger.as_ref().map(|t| t as &dyn Source);
 
         let frame = self.scope.frame(&channels, trigger, now);
@@ -266,7 +290,7 @@ fn fields(m: &Measurements) -> [f64; MEASUREMENT_FIELDS] {
     ]
 }
 
-struct Scaled<'a> {
+pub(crate) struct Scaled<'a> {
     source: &'a dyn Source,
     gain: f64,
 }
@@ -291,8 +315,8 @@ impl Source for Scaled<'_> {
 
 struct Math<'a> {
     op: MathOp,
-    a: Option<Scaled<'a>>,
-    b: Option<Scaled<'a>>,
+    a: Option<Limited<Scaled<'a>>>,
+    b: Option<Limited<Scaled<'a>>>,
 }
 
 impl Math<'_> {

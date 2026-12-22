@@ -1,0 +1,278 @@
+import { oscilloscope } from '@livebench/catalog';
+import type { ScopeScreen as Screen } from '@livebench/protocol';
+import { formatQuantity, Tooltip } from '@livebench/ui';
+import { useState } from 'react';
+import type { Advice } from './advice.ts';
+import { TRACE_TOKENS } from './overlay.ts';
+import { CHANNELS, type ChannelKey, channelIndex, type ScopeParams } from './params.ts';
+import { READOUTS, steady } from './readouts.ts';
+import { ScopeScreen } from './scope-screen.tsx';
+import { type MenuState, SideMenu } from './side-menu.tsx';
+import type { Scope } from './use-scope.ts';
+
+interface LcdProps {
+  scope: Scope;
+  /** Null while nothing needs saying. */
+  advice: Advice | null;
+  menu: MenuState | null;
+  onMenu(menu: MenuState): void;
+  onZoomTime(steps: number): void;
+}
+
+/** The scope's 800 by 480 display. Sizes in its styles are pixels of the real one. */
+export function Lcd({ scope, advice, menu, onMenu, onZoomTime }: LcdProps) {
+  const { params, screen, readScreen, setColumns, change, turn } = scope;
+  const [pointedAt, setPointedAt] = useState<number | null>(null);
+  if (!params.power) return <div className="lb-lcd" data-off="" />;
+  return (
+    <div className="lb-lcd">
+      <StatusBar params={params} screen={screen} />
+      <div className="lb-lcd-wave">
+        <ScopeScreen
+          params={params}
+          readScreen={readScreen}
+          highlight={params.measurements.find(({ slot }) => slot === pointedAt) ?? null}
+          onColumns={setColumns}
+          onTurn={(label, changes) => turn(label, () => changes)}
+          onZoomTime={onZoomTime}
+        />
+        {advice && (
+          <p className="lb-lcd-advice" data-tone={advice.tone}>
+            <span>{advice.text}</span>
+            {advice.fix && (
+              <button
+                type="button"
+                onClick={() => advice.fix && change(advice.fix.label, advice.fix.changes)}
+              >
+                {advice.fix.label}
+              </button>
+            )}
+          </p>
+        )}
+        {params.cursors !== 'off' && params.math !== 'fft' && <CursorReading params={params} />}
+        <Readings params={params} screen={screen} onPoint={setPointedAt} />
+      </div>
+      <Cards params={params} />
+      {menu && <SideMenu state={menu} scope={scope} onChange={onMenu} />}
+    </div>
+  );
+}
+
+const STATUS_WORDS = {
+  armed: ['READY', 'Waiting for a trigger.'],
+  triggered: ['TD', 'Triggered: each drawing starts at a trigger.'],
+  free: ['AUTO', 'Drawing without a trigger.'],
+  roll: ['ROLL', 'The trace scrolls from right to left.'],
+  stopped: ['STOP', 'The picture is frozen.'],
+} as const;
+
+function StatusBar({ params, screen }: { params: ScopeParams; screen: Screen | null }) {
+  const [word, help] = screen ? STATUS_WORDS[screen.status] : ['–', 'Waiting for the simulation.'];
+  return (
+    <header className="lb-lcd-status">
+      <strong>Hantek</strong>
+      <Tooltip title={word} description={help}>
+        <em data-status={screen?.status}>{word}</em>
+      </Tooltip>
+      <Tooltip title="Time per division" description="How much time one square is wide.">
+        <span>
+          <i>H</i> {formatQuantity(params.secondsPerDiv, 's')}
+        </span>
+      </Tooltip>
+      <Tooltip
+        title="Sample rate and memory"
+        description="How often the real scope would measure at this setting, and how many samples it would keep."
+      >
+        <span>
+          {formatQuantity(sampleRate(params), 'Sa/s', 3)} <small>4 kpt</small>
+        </span>
+      </Tooltip>
+      <Tooltip title="Delay" description="Time from the trigger to the middle of the screen.">
+        <span>
+          <i>D</i> {formatQuantity(params.timeOffset, 's')}
+        </span>
+      </Tooltip>
+      <Tooltip title="Trigger level" description="The voltage at which each drawing starts.">
+        <span>
+          <i>T</i>{' '}
+          <b data-tint={TRACE_TOKENS[channelIndex(params.triggerSource)]}>
+            {TRIGGER_SIGNS[params.triggerType] ?? SLOPE_SIGNS[params.triggerSlope]}{' '}
+            {formatQuantity(params.triggerLevel, 'V')}
+          </b>
+        </span>
+      </Tooltip>
+    </header>
+  );
+}
+
+const SLOPE_SIGNS = { rising: '↗', falling: '↘', either: '↕' };
+const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
+  pulse: 'Pulse',
+  transition: 'Slope',
+  timeout: 'Over',
+  window: 'Win',
+  interval: 'Intv',
+  runt: 'Runt',
+};
+
+const MEMORY = 4000;
+/** A record is a little longer than the screen. */
+const RECORD_DIVISIONS = 16;
+
+function sampleRate({ secondsPerDiv, channels }: ScopeParams): number {
+  const fastest = channels.ch1.on && channels.ch2.on ? 500e6 : 1e9;
+  return Math.min(fastest, MEMORY / (RECORD_DIVISIONS * secondsPerDiv));
+}
+
+/** The channel and generator settings along the bottom. */
+function Cards({ params }: { params: ScopeParams }) {
+  const shape = GENERATOR_SHAPES[params.generatorShape];
+  return (
+    <footer className="lb-lcd-cards">
+      {CHANNELS.map((key) => (
+        <ChannelCard key={key} id={key} params={params} />
+      ))}
+      <Tooltip
+        title="Signal generator"
+        description="The waveform at GEN OUT, its frequency, height and offset."
+        side="top"
+      >
+        <div data-card="generator" data-on={params.generatorOn || undefined}>
+          <strong>G</strong>
+          <svg viewBox="0 0 40 14" aria-hidden="true">
+            <path d={shape} />
+          </svg>
+          <span>{formatQuantity(params.generatorFrequency, 'Hz')}</span>
+          <span>{formatQuantity(params.generatorAmplitude, 'V')}pp</span>
+          <span>{formatQuantity(params.generatorOffset, 'V')}</span>
+        </div>
+      </Tooltip>
+      {params.math !== 'off' && params.math !== 'fft' && (
+        <div data-card="math">
+          M {formatQuantity(params.mathVoltsPerDiv, params.math === 'multiply' ? 'V²' : 'V')}
+        </div>
+      )}
+    </footer>
+  );
+}
+
+const GENERATOR_SHAPES: Record<string, string> = {
+  sine: 'M2 7C7 -3 15 -3 20 7S33 17 38 7',
+  square: 'M2 12V2H20V12H38V2',
+  triangle: 'M2 7L11 2L29 12L38 7',
+  ramp: 'M2 12L20 2V12L38 2',
+  noise: 'M2 7L5 3L8 11L11 5L14 9L17 1L20 12L23 6L26 9L29 2L32 11L35 5L38 8',
+  dc: 'M2 7H38',
+};
+
+function ChannelCard({ id, params }: { id: ChannelKey; params: ScopeParams }) {
+  const { on, voltsPerDiv, coupling, probe, invert } = params.channels[id];
+  return (
+    <Tooltip
+      title={`${id.toUpperCase()} settings`}
+      description={`${coupling.toUpperCase()} coupling, ${probe}X probe${invert ? ', inverted' : ''}. One square is ${formatQuantity(voltsPerDiv, 'V')} tall.`}
+      side="top"
+    >
+      <div data-card="" data-on={on || undefined} data-tint={TRACE_TOKENS[channelIndex(id)]}>
+        <strong>{id.slice(2)}</strong>
+        <span>
+          {coupling.toUpperCase()}
+          {invert && ' ↓'}
+          {probe !== 10 && <small> {probe}X</small>}
+        </span>
+        <b>{formatQuantity(voltsPerDiv, 'V')}</b>
+      </div>
+    </Tooltip>
+  );
+}
+
+interface ReadingsProps {
+  params: ScopeParams;
+  screen: Screen | null;
+  onPoint(slot: number | null): void;
+}
+
+/** Measured values, over the bottom of the traces. */
+function Readings({ params, screen, onPoint }: ReadingsProps) {
+  if (params.math === 'fft') {
+    return (
+      <div className="lb-lcd-readings">
+        <SpectrumReadings distortion={screen?.spectrum?.distortion ?? null} />
+      </div>
+    );
+  }
+  const options = oscilloscope.params.find(({ id }) => id === 'measure1');
+  const name = (type: string) =>
+    (options?.kind === 'choice' && options.options.find(({ value }) => value === type)?.label) ||
+    type;
+  return (
+    <div className="lb-lcd-readings">
+      {params.measurements.map(({ slot, type, source }) => {
+        const m = screen?.measurements[channelIndex(source)];
+        const readout = READOUTS[type];
+        return (
+          <Tooltip key={slot} title={name(type)} description={readout?.help} side="top">
+            <button
+              type="button"
+              data-tint={TRACE_TOKENS[channelIndex(source)]}
+              onPointerEnter={() => onPoint(slot)}
+              onPointerLeave={() => onPoint(null)}
+              onFocus={() => onPoint(slot)}
+              onBlur={() => onPoint(null)}
+            >
+              {name(type)}={m && screen && readout ? readout.text(m, screen) : '–'}
+            </button>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
+type Distortion = NonNullable<Screen['spectrum']>['distortion'];
+
+function SpectrumReadings({ distortion }: { distortion: Distortion }) {
+  if (!distortion) return <span>No single tone stands out.</span>;
+  const percent = (value: number) => `${(100 * value).toPrecision(3)}\u202f%`;
+  const entries = [
+    ['Tone', steady(distortion.fundamental, 'Hz', 5), 'The strongest frequency in the signal.'],
+    ['Level', steady(distortion.level, 'V'), 'RMS voltage of that tone alone.'],
+    [
+      'THD',
+      percent(distortion.thd),
+      'Total harmonic distortion: how much the circuit adds at multiples of the tone. Under 0.1 % is hard to hear.',
+    ],
+    [
+      'THD+N',
+      percent(distortion.thdPlusNoise),
+      'Everything that is not the tone, including noise and hum.',
+    ],
+  ] as const;
+  return entries.map(([label, value, help]) => (
+    <Tooltip key={label} title={label} description={help} side="top">
+      <button type="button" data-tint="channel-3">
+        {label}={value}
+      </button>
+    </Tooltip>
+  ));
+}
+
+function CursorReading({ params }: { params: ScopeParams }) {
+  const distance = Math.abs(params.cursorB - params.cursorA);
+  if (params.cursors === 'time') {
+    const time = distance * params.secondsPerDiv;
+    return (
+      <p className="lb-lcd-cursors">
+        ΔT={formatQuantity(time, 's', 4)}
+        <br />
+        1/ΔT={formatQuantity(1 / time, 'Hz', 4)}
+      </p>
+    );
+  }
+  const { voltsPerDiv } = params.channels[params.triggerSource];
+  return (
+    <p className="lb-lcd-cursors" data-tint={TRACE_TOKENS[channelIndex(params.triggerSource)]}>
+      ΔV={formatQuantity(distance * voltsPerDiv, 'V', 4)}
+    </p>
+  );
+}

@@ -1,4 +1,4 @@
-import type { InstrumentLimits, ScopeLimits, SupplyLimits } from '@livebench/catalog';
+import { fullLimits, type ScopeLimits, type SupplyLimits } from '@livebench/catalog';
 import type { Equipment, InstrumentType } from '../model/types.ts';
 
 const item = <T extends InstrumentType>(equipment: Equipment<T>): Equipment =>
@@ -31,8 +31,6 @@ const wallAdapter: SupplyLimits = {
   overCurrentProtection: false,
 };
 
-const allMeterModes: InstrumentLimits['multimeter']['modes'] = [];
-
 /**
  * Three grades per instrument. The last one is as good as the real thing. No challenge needs a
  * better grade than its skill gives, so nobody can get stuck without money.
@@ -43,9 +41,9 @@ export const equipment: Equipment[] = [
     instrument: 'multimeter',
     grade: 1,
     name: 'Yellow bargain meter',
-    summary: 'Volts, amps and ohms, give or take a little. Good enough to find most mistakes.',
+    summary: 'Volts and DC amps, give or take a little. Good enough to find most mistakes.',
     price: 10,
-    limits: { digits: 3, accuracy: 0.02, modes: allMeterModes },
+    limits: { digits: 3, accuracy: 0.02, modes: ['dcVolts', 'acVolts', 'dcAmps'] },
     specs: [
       ['Digits', '3'],
       ['Accuracy', '2 %'],
@@ -56,9 +54,9 @@ export const equipment: Equipment[] = [
     instrument: 'multimeter',
     grade: 2,
     name: 'Handheld meter',
-    summary: 'Shows the small differences that a 1 % resistor makes.',
+    summary: 'Measures AC current too, and shows what a 1 % resistor changes.',
     price: 60,
-    limits: { digits: 4, accuracy: 0.005, modes: allMeterModes },
+    limits: { digits: 4, accuracy: 0.005, modes: fullLimits.multimeter.modes },
     specs: [
       ['Digits', '4'],
       ['Accuracy', '0.5 %'],
@@ -69,11 +67,11 @@ export const equipment: Equipment[] = [
     instrument: 'multimeter',
     grade: 3,
     name: 'Bench meter',
-    summary: 'Six digits, for matching parts and chasing the last millivolt.',
+    summary: 'Five digits, for matching parts and chasing the last millivolt.',
     price: 280,
     limits: null,
     specs: [
-      ['Digits', '6'],
+      ['Digits', '5'],
       ['Accuracy', 'Exact'],
     ],
   }),
