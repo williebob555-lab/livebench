@@ -1,0 +1,296 @@
+import type { Catalog } from '@livebench/catalog';
+import {
+  addPart,
+  addWire,
+  type CircuitDocument,
+  type CompiledCircuit,
+  compileNetlist,
+  createDocument,
+  type Endpoint,
+  endpointPosition,
+  removeItems,
+  sameEndpoint,
+  terminalKey,
+} from '@livebench/document';
+import type {
+  SignalQuantity,
+  Trial,
+  TrialFailure,
+  TrialReport,
+  TrialSignal,
+} from '@livebench/protocol';
+import type {
+  Challenge,
+  ChallengeSignal,
+  GivenPart,
+  Goal,
+  Skill,
+  Solution,
+  TerminalName,
+} from './types.ts';
+
+const split = (name: TerminalName): [part: string, terminal: string] => {
+  const dot = name.indexOf('.');
+  return [name.slice(0, dot), name.slice(dot + 1)];
+};
+
+const endpoint = (name: TerminalName): Endpoint => {
+  const [part, terminal] = split(name);
+  return { part, terminal };
+};
+
+function placeGiven(draft: CircuitDocument, given: GivenPart, catalog: Catalog): void {
+  const definition = catalog.get(given.type);
+  if (!definition) throw new Error(`Unknown part type '${given.type}'`);
+  const part = addPart(draft, definition, given.at, {
+    ...(given.rotation === undefined ? {} : { rotation: given.rotation }),
+    ...(given.preset === undefined ? {} : { preset: given.preset }),
+    ...(given.params === undefined ? {} : { params: given.params }),
+  });
+  delete draft.parts[part.id];
+  draft.parts[given.id] = { ...part, id: given.id, ...(given.role && { name: given.role }) };
+}
+
+/** The bench as it looks when a challenge is opened for the first time. */
+export function startingCircuit(skill: Skill, challenge: Challenge, catalog: Catalog) {
+  const document = createDocument(skill.title);
+  document.campaign = { skill: skill.id };
+  restoreGiven(document, challenge, catalog);
+  for (const [from, to] of challenge.wired) {
+    const a = endpointPosition(document, catalog, endpoint(from));
+    const b = endpointPosition(document, catalog, endpoint(to));
+    // One corner is enough, because given parts stand on a common rail.
+    const corner = a && b && a.x !== b.x && a.y !== b.y ? [{ x: a.x, y: b.y }] : [];
+    addWire(document, endpoint(from), endpoint(to), corner);
+  }
+  return document;
+}
+
+/** Puts back given parts that were deleted. Used inside a document edit. */
+export function restoreGiven(draft: CircuitDocument, challenge: Challenge, catalog: Catalog) {
+  for (const given of challenge.given) {
+    if (!draft.parts[given.id]) placeGiven(draft, given, catalog);
+  }
+}
+
+/** Adds the parts and wires of a solution. Lets tests prove that a challenge can be passed. */
+export function applySolution(document: CircuitDocument, solution: Solution, catalog: Catalog) {
+  for (const [id, part] of Object.entries(solution.parts)) {
+    placeGiven(document, { id, role: '', at: { x: 0, y: 0 }, ...part }, catalog);
+  }
+  for (const [from, to] of solution.removes ?? []) {
+    const wire = Object.values(document.wires).find(
+      (w) => sameEndpoint(w.from, endpoint(from)) && sameEndpoint(w.to, endpoint(to)),
+    );
+    if (!wire) throw new Error(`There is no wire from '${from}' to '${to}'`);
+    removeItems(document, [wire.id]);
+  }
+  for (const [from, to] of solution.wires) addWire(document, endpoint(from), endpoint(to));
+}
+
+/** Something to fix before a circuit can be checked at all. */
+export type Obstacle =
+  | { kind: 'missing-given'; roles: string[] }
+  | { kind: 'locked-parts'; types: string[] }
+  | { kind: 'no-ground' };
+
+export interface PreparedCheck {
+  trial: Trial;
+  compiled: CompiledCircuit;
+}
+
+/** Turns a circuit into the tests of a challenge, or says what is in the way. */
+export function prepareCheck(
+  document: CircuitDocument,
+  challenge: Challenge,
+  catalog: Catalog,
+  mayUse: (type: string) => boolean,
+): PreparedCheck | Obstacle {
+  const missing = challenge.given.filter((g) => document.parts[g.id]?.type !== g.type);
+  if (missing.length > 0) return { kind: 'missing-given', roles: missing.map((g) => g.role) };
+
+  const given = new Set(challenge.given.map((g) => g.id));
+  const locked = Object.values(document.parts).filter(
+    (part) => !given.has(part.id) && !mayUse(part.type),
+  );
+  if (locked.length > 0) {
+    return { kind: 'locked-parts', types: [...new Set(locked.map((part) => part.type))] };
+  }
+
+  // Given parts are tested as the challenge defines them, so their knobs are free to explore.
+  const parts = { ...document.parts };
+  for (const g of challenge.given) {
+    const pristine = createDocument('');
+    placeGiven(pristine, g, catalog);
+    const { params, preset } = pristine.parts[g.id] as CircuitDocument['parts'][string];
+    const { preset: _, ...part } = parts[g.id] as CircuitDocument['parts'][string];
+    parts[g.id] = { ...part, params, ...(preset === undefined ? {} : { preset }) };
+  }
+  const compiled = compileNetlist({ ...document, parts }, catalog);
+  if (compiled.problems.some((problem) => problem.kind === 'no-ground')) {
+    return { kind: 'no-ground' };
+  }
+
+  const measured = (test: string) =>
+    [
+      ...challenge.goals.map((goal) => ({ key: goalKey(goal), goal })),
+      ...challenge.bonuses.flatMap((bonus) =>
+        bonus.goals.map((goal) => ({ key: goalKey(goal, bonus.id), goal })),
+      ),
+    ].filter(({ goal }) => goal.test === test);
+
+  return {
+    compiled,
+    trial: {
+      netlist: compiled.netlist,
+      runs: challenge.tests.map((test) => ({
+        id: test.id,
+        set: (test.set ?? []).map(({ part, param, value }) => ({ device: part, param, value })),
+        begin: test.begin ?? 'settled',
+        settle: test.settle,
+        window: test.window,
+        measures: measured(test.id).map(({ key, goal }) => ({
+          id: key,
+          ...resolve(goal.measure, compiled, document, catalog),
+        })),
+      })),
+    },
+  };
+}
+
+export const goalKey = (goal: Pick<Goal, 'id'>, bonus?: string): string =>
+  bonus === undefined ? goal.id : `${bonus}/${goal.id}`;
+
+function resolve(
+  measure: SignalQuantity<ChallengeSignal>,
+  compiled: CompiledCircuit,
+  document: CircuitDocument,
+  catalog: Catalog,
+): SignalQuantity<TrialSignal> {
+  const net = (name: TerminalName): number => {
+    const found = compiled.terminalNets.get(terminalKey(...split(name)));
+    if (found === undefined) throw new Error(`No terminal is called '${name}'`);
+    return found;
+  };
+  const signal = (source: ChallengeSignal): TrialSignal => {
+    switch (source.kind) {
+      case 'voltage':
+        return { kind: 'voltage', plus: net(source.plus), minus: net(source.minus) };
+      case 'current': {
+        const [part, terminal] = split(source.into);
+        const terminals = catalog.get(document.parts[part]?.type ?? '')?.terminals ?? [];
+        const index = terminals.findIndex((candidate) => candidate.id === terminal);
+        if (index < 0) throw new Error(`No terminal is called '${source.into}'`);
+        return { kind: 'current', device: part, terminal: index };
+      }
+      case 'power':
+        return { kind: 'power', device: source.part };
+      case 'state':
+        return { kind: 'state', device: source.part, state: source.state };
+    }
+  };
+  return measure.quantity === 'gain'
+    ? { ...measure, input: signal(measure.input), output: signal(measure.output) }
+    : { ...measure, signal: signal(measure.signal) };
+}
+
+export interface GoalResult {
+  met: boolean;
+  /** Null if it could not be measured. */
+  value: number | null;
+}
+
+export interface DestroyedPart {
+  part: string;
+  name: string;
+  type: string;
+  given: boolean;
+  failure: TrialFailure;
+}
+
+export interface CheckResult {
+  passed: boolean;
+  goals: Record<string, GoalResult>;
+  /** Bonuses only count when all goals are met. */
+  bonuses: Record<string, { met: boolean; goals: Record<string, GoalResult> }>;
+  /** Each part once, the first to fail first. */
+  destroyed: DestroyedPart[];
+  /** Why the circuit could not be simulated. */
+  error: { message: string; parts: string[] } | null;
+}
+
+export function gradeReport(
+  report: TrialReport,
+  challenge: Challenge,
+  document: CircuitDocument,
+): CheckResult {
+  const values = Object.assign({}, ...report.runs.map((run) => run.values)) as Record<
+    string,
+    number | null
+  >;
+  const grade = (goal: Omit<Goal, 'text'>, bonus?: string): GoalResult => {
+    const value = values[goalKey(goal, bonus)] ?? null;
+    return { value, met: value !== null && isWithin(value, goal) };
+  };
+
+  const given = new Set(challenge.given.map((g) => g.id));
+  const destroyed = new Map<string, DestroyedPart>();
+  for (const failure of report.runs.flatMap((run) => run.failures)) {
+    // Parts made of several devices have ids like '<part>:<device>'.
+    const id = failure.device.split(':')[0] as string;
+    const part = document.parts[id];
+    if (!part || destroyed.has(id)) continue;
+    destroyed.set(id, {
+      part: id,
+      name: part.name,
+      type: part.type,
+      given: given.has(id),
+      failure,
+    });
+  }
+
+  const goals = Object.fromEntries(challenge.goals.map((goal) => [goal.id, grade(goal)]));
+  const failed = report.runs.find((run) => run.error)?.error ?? null;
+  const passed =
+    failed === null && destroyed.size === 0 && Object.values(goals).every((goal) => goal.met);
+  const bonuses = Object.fromEntries(
+    challenge.bonuses.map((bonus) => {
+      const results = Object.fromEntries(
+        bonus.goals.map((goal) => [goal.id, grade(goal, bonus.id)]),
+      );
+      return [
+        bonus.id,
+        { met: passed && Object.values(results).every((goal) => goal.met), goals: results },
+      ];
+    }),
+  );
+  const parts = failed
+    ? [...(failed.devices ?? []), ...(failed.device ? [failed.device] : [])]
+    : [];
+  return {
+    passed,
+    goals,
+    bonuses,
+    destroyed: [...destroyed.values()],
+    error: failed && {
+      message: explainError(failed.code),
+      parts: [...new Set(parts.map((id) => id.split(':')[0] as string))],
+    },
+  };
+}
+
+export const isWithin = (value: number, { min, max }: Pick<Goal, 'min' | 'max'>): boolean =>
+  (min === undefined || value >= min) && (max === undefined || value <= max);
+
+function explainError(code: string): string {
+  switch (code) {
+    case 'undetermined':
+      return 'Part of the circuit has no complete path, so its voltages could be anything.';
+    case 'no_convergence':
+      return 'The simulator found no stable voltages for this circuit.';
+    case 'parameter_out_of_range':
+      return 'One of the parts has a value that is not possible.';
+    default:
+      return 'This circuit could not be simulated.';
+  }
+}

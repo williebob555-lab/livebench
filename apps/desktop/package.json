@@ -18,6 +18,7 @@
     "package": "electron-builder --publish never"
   },
   "devDependencies": {
+    "@livebench/campaign": "workspace:*",
     "@livebench/audio": "workspace:*",
     "@livebench/catalog": "workspace:*",
     "@livebench/document": "workspace:*",
