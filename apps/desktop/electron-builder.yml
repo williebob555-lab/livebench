@@ -28,6 +28,7 @@ fileAssociations:
 
 linux:
   target: rpm
+  syncDesktopName: true
   icon: build/icons
   category: Education;Science;Electronics;Engineering
   synopsis: Learn electronics on a virtual test bench

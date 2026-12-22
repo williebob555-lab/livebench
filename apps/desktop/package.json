@@ -1,6 +1,7 @@
 {
   "name": "livebench",
   "productName": "LiveBench",
+  "desktopName": "livebench.desktop",
   "version": "0.1.0",
   "description": "A virtual electronics test bench for learning, specialised in audio",
   "author": "LiveBench",
