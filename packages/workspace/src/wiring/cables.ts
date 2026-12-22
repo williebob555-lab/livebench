@@ -10,7 +10,12 @@ export const CABLE_POINTS = 56;
 const CLEARANCE = 0.7;
 const MARGIN = 8;
 /** What it costs to lie on something, in grid units of detour. */
-const COST = { part: 60, label: 25, wire: 14, face: 1.5, cable: 3 };
+const COST = { part: 120, label: 50, wire: 45, face: 1.5, cable: 4 };
+
+/** A ground lead that reaches this far just hangs from its probe. A longer one is laid. */
+const LOOSE = 7;
+
+const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** A map of the bench in steps of one grid unit: how unwelcome a cable is in each place. */
 class Ground {
@@ -34,8 +39,26 @@ class Ground {
     return row * this.columns + column;
   }
 
-  at(point: Point): number {
-    return this.cost[this.cell(point.x, point.y)] ?? 0;
+  /** Between the grid points it changes gradually. */
+  at({ x, y }: Point): number {
+    const left = Math.floor(x);
+    const top = Math.floor(y);
+    const right = x - left;
+    const down = y - top;
+    const cost = (dx: number, dy: number) => this.cost[this.cell(left + dx, top + dy)] ?? 0;
+    return (
+      (cost(0, 0) * (1 - right) + cost(1, 0) * right) * (1 - down) +
+      (cost(0, 1) * (1 - right) + cost(1, 1) * right) * down
+    );
+  }
+
+  /** Which way it gets worse, scaled so that lying beside something holds a cable's weight. */
+  slope({ x, y }: Point): Point {
+    const by = 0.7;
+    const dx = this.at({ x: x + by, y }) - this.at({ x: x - by, y });
+    const dy = this.at({ x, y: y + by }) - this.at({ x, y: y - by });
+    const strength = 0.03 / Math.max(6, Math.hypot(dx, dy));
+    return { x: dx * strength, y: dy * strength };
   }
 
   /** The place itself counts, not what lies on the same spot twice. */
@@ -51,7 +74,9 @@ class Ground {
   }
 
   add(points: readonly Point[], cost: number): void {
-    const cells = new Set(points.map((point) => this.cell(point.x, point.y)));
+    const cells = new Set(
+      points.flatMap(({ x, y }) => [this.cell(x, y), this.cell(x, y - 1), this.cell(x, y + 1)]),
+    );
     for (const cell of cells) this.cost[cell] = (this.cost[cell] ?? 0) + cost;
   }
 
@@ -153,14 +178,15 @@ export function layCables(
   catalog: Catalog,
   leads: readonly PlacedLead[],
 ): Point[][] {
-  const routed = leads.filter((lead) => !lead.parked && !lead.onProbe);
+  const isLoose = (lead: PlacedLead) => lead.onProbe && distance(lead.from, lead.tip) < LOOSE;
+  const routed = leads.filter((lead) => !lead.parked && !isLoose(lead));
   const ground = survey(document, catalog, routed);
   return leads.map((lead) => {
     const end = cableEnd(lead);
     if (lead.parked && !lead.onProbe) return resample([lead.from, end]);
-    if (lead.onProbe) return resample(loop(lead.from, end, lead.tail));
-    const down = { x: lead.from.x, y: lead.from.y + 1.6 };
-    const behind = along(end, lead.tail, 1.2);
+    if (isLoose(lead) || lead.parked) return resample(loop(lead.from, end, lead.tail));
+    const down = { x: lead.from.x, y: lead.from.y + (lead.onProbe ? 0 : 1.6) };
+    const behind = along(end, lead.tail, 1);
     const path = resample([lead.from, ...ground.route(down, behind), behind, end]);
     settle(path, ground);
     ground.add(path, COST.cable);
@@ -212,26 +238,38 @@ function survey(document: CircuitDocument, catalog: Catalog, leads: PlacedLead[]
   return ground;
 }
 
-/** Lets a cable go slack: it straightens and sags, but never onto something it went around. */
+/**
+ * Lets a cable go slack: it bends like a springy rod and sags, but never onto something that it
+ * went around.
+ */
 function settle(points: Point[], ground: Ground): void {
-  for (let round = 0; round < 260; round += 1) {
-    // Some stiffness: the ends keep the direction in which the cable leaves its plug and handle.
-    for (let index = 2; index < points.length - 3; index += 1) {
+  const first = points[0] as Point;
+  const second = points[1] as Point;
+  const spacing = Math.hypot(second.x - first.x, second.y - first.y);
+  const weight = 0.05 * Math.min(0.32, spacing) ** 2;
+  for (let round = 0; round < 420; round += 1) {
+    for (let index = 2; index < points.length - 2; index += 1) {
       const point = points[index] as Point;
-      const before = points[index - 1] as Point;
-      const after = points[index + 1] as Point;
+      const a = points[index - 2] as Point;
+      const b = points[index - 1] as Point;
+      const c = points[index + 1] as Point;
+      const d = points[index + 2] as Point;
+      const push = ground.slope(point);
       const next = {
-        x: (before.x + after.x) / 2,
-        y: (before.y + after.y) / 2 + 0.012,
+        x: -push.x + 0.35 * (b.x + c.x) * 0.5 + (0.65 * (4 * (b.x + c.x) - a.x - d.x)) / 6,
+        y: -push.y + 0.35 * (b.y + c.y) * 0.5 + (0.65 * (4 * (b.y + c.y) - a.y - d.y)) / 6 + weight,
       };
-      if (ground.at(next) <= ground.at(point)) points[index] = next;
+      const now = ground.at(point);
+      const then = ground.at(next);
+      // Closer to the circuit is fine where it takes a kink out, but not onto it.
+      if (then <= now || then < 0.45 * COST.wire) points[index] = next;
     }
   }
 }
 
 /** A short wire that hangs in a loop from a probe to its clip. */
 function loop(from: Point, to: Point, tail: Point): Point[] {
-  const reach = Math.hypot(to.x - from.x, to.y - from.y);
+  const reach = distance(from, to);
   const slack = 1 + 0.35 * reach;
   const behind = along(to, tail, slack);
   return Array.from({ length: 24 }, (_, index) => {

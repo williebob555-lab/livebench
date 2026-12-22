@@ -97,7 +97,7 @@ export function placedLeads(
       tip,
       parked,
       touching: lead?.on !== undefined,
-      onProbe: probe !== undefined,
+      onProbe: Boolean(probe),
       socket,
     });
   }

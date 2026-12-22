@@ -71,22 +71,30 @@ export function paintCable(
   unit: number,
 ): void {
   const path = curve(points);
-  const pass = (style: string, width: number, shift: number) => {
-    pen.save();
-    pen.translate(-0.57 * shift, -0.82 * shift);
-    pen.strokeStyle = style;
-    pen.lineWidth = width;
-    pen.stroke(path);
-    pen.restore();
-  };
   pen.lineCap = 'butt';
   pen.lineJoin = 'round';
-  withShadow(pen, unit, 0.55, () => pass('#07090b', 2 * radius + 0.06, 0));
-  pass(tone(color, -0.45), 2 * radius, 0);
-  pass(tone(color, -0.12), 1.55 * radius, 0.2 * radius);
-  pass(tone(color, 0.08), 1.05 * radius, 0.34 * radius);
-  pass(tone(color, 0.3), 0.55 * radius, 0.42 * radius);
-  pass('rgb(255 255 255 / 0.38)', 0.17 * radius, 0.5 * radius);
+  withShadow(pen, unit, 0.55, () => pass(pen, path, '#07090b', 2 * radius + 0.06, 0));
+  paintRound(pen, path, color, radius, unit);
+}
+
+function pass(pen: Pen, path: Path2D, style: string, width: number, shift: number): void {
+  pen.save();
+  pen.translate(-0.57 * shift, -0.82 * shift);
+  pen.strokeStyle = style;
+  pen.lineWidth = width;
+  pen.stroke(path);
+  pen.restore();
+}
+
+/** Narrower and lighter strokes, each a little closer to the lamp, make a line look round. */
+function paintRound(pen: Pen, path: Path2D, color: string, radius: number, unit: number): void {
+  const steps = Math.min(12, Math.max(3, Math.round(radius * unit * 0.8)));
+  for (let step = 0; step <= steps; step += 1) {
+    const t = step / steps;
+    const shade = tone(color, -0.5 + 0.78 * Math.sin((t * Math.PI) / 2));
+    pass(pen, path, shade, 2 * radius * (1 - 0.82 * t), 0.44 * radius * t);
+  }
+  pass(pen, path, 'rgb(255 255 255 / 0.32)', 0.18 * radius, 0.5 * radius);
 }
 
 /** The plug in the front of an instrument, seen from the front, before its cable. */
@@ -125,7 +133,12 @@ export function paintPlug(pen: Pen, lead: PlacedLead, unit: number): void {
 }
 
 /** The rubber sleeve where the cable leaves its plug, on top of the cable. */
-export function paintSleeve(pen: Pen, lead: PlacedLead, points: readonly Point[]): void {
+export function paintSleeve(
+  pen: Pen,
+  lead: PlacedLead,
+  points: readonly Point[],
+  unit: number,
+): void {
   const isBnc = lead.connector === 'bnc';
   const start = isBnc ? 0.34 : 0.3;
   const color = isBnc ? BLACK : plastic(lead.color);
@@ -157,9 +170,10 @@ export function paintSleeve(pen: Pen, lead: PlacedLead, points: readonly Point[]
     brush.dome(spot, radius, { color, gloss: 0.7 }, 0.85);
   }
   if (lead.kind === 'probe' && isBnc) {
-    const ring = at(1.25);
-    brush.fill(circle(ring, 0.24), '#07090b');
-    brush.dome(ring, 0.21, { color: lead.color, gloss: 0.6 }, 0.85);
+    const ring = curve([at(1.15), at(1.25), at(1.42)]);
+    pen.lineCap = 'butt';
+    pass(pen, ring, '#07090b', 0.5, 0);
+    paintRound(pen, ring, lead.color, 0.21, unit);
   }
 }
 

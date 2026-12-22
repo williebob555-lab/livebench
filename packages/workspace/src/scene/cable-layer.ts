@@ -174,7 +174,7 @@ export class CableLayer {
     for (const { lead, points } of cables) {
       paintCable(pen, points, cableColor(lead), cableRadius(lead), unit);
     }
-    for (const { lead, points } of cables) if (!lead.onProbe) paintSleeve(pen, lead, points);
+    for (const { lead, points } of cables) if (!lead.onProbe) paintSleeve(pen, lead, points, unit);
     // Probes last: they are what the user reaches for.
     for (const { lead, angle } of cables)
       if (lead.kind !== 'probe') paintTip(pen, lead, angle, unit);
