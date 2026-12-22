@@ -297,7 +297,7 @@ button.lb-softkey:hover,
 }
 .lb-softkey-slot .lb-number {
   min-height: 1.4rem;
-  margin: 0 var(--space-2) var(--space-1);
+  margin: 0 var(--space-2) var(--space-2);
 }
 .lb-softkey-slot .lb-number input {
   width: 100%;
@@ -457,27 +457,19 @@ button.lb-softkey:hover,
 }
 .lb-knob-column {
   display: grid;
-  grid-template: auto auto / auto auto;
+  grid-template-rows: 3.5rem 1.75rem;
+  grid-auto-flow: column;
   align-items: center;
   justify-items: center;
   gap: var(--space-1) var(--space-3);
 }
-.lb-knob-column > .lb-knob[data-size='large'] {
-  grid-area: 1 / 3 / 3 / 4;
-}
-.lb-knob-column > output {
-  grid-area: 1 / 4 / 3 / 5;
-  min-width: 4.5rem;
-  font-size: var(--text-sm);
-}
 .lb-knob-column > .lb-key {
-  grid-column: 1;
-  grid-row: 2;
   min-width: 3.25rem;
 }
-.lb-knob-column > .lb-knob[data-size='small'] {
-  grid-column: 1;
-  grid-row: 1;
+.lb-knob-column > output {
+  min-width: 4rem;
+  font-size: var(--text-sm);
+  text-align: center;
 }
 .lb-knob-column[data-off] > .lb-knob,
 .lb-knob-column[data-off] > output {

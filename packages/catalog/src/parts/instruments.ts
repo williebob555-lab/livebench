@@ -395,10 +395,10 @@ const scopeParams: ParamDefinition[] = [
     id: 'generatorDuty',
     label: 'Generator duty',
     help: 'The part of each cycle that a square wave is high.',
-    unit: '',
-    default: 0.5,
-    min: 0.01,
-    max: 0.99,
+    unit: '%',
+    default: 50,
+    min: 1,
+    max: 99,
     scale: 'linear',
   }),
 ];
@@ -432,7 +432,7 @@ function scopeDevices(params: Record<string, ParamValue>): ModelDevice[] {
         // The panel shows peak to peak, as the Hantek does.
         amplitude: flat ? 0 : amount(params.generatorAmplitude) / 2,
         offset: amount(params.generatorOffset),
-        duty: amount(params.generatorDuty),
+        duty: amount(params.generatorDuty) / 100,
         on: params.generatorOn === true,
         output_resistance: 50,
       },

@@ -72,12 +72,7 @@ impl ScopeSettings {
 
     /// The settings that decide which triggers are accepted.
     fn trigger_key(&self) -> (usize, TriggerKind, f64, f64) {
-        (
-            self.trigger_channel,
-            self.trigger,
-            self.hysteresis,
-            self.width().max(self.holdoff),
-        )
+        (self.trigger_channel, self.trigger, self.hysteresis, self.width().max(self.holdoff))
     }
 }
 
@@ -178,10 +173,7 @@ impl Scope {
         }
         let (at, detector) = match self.checkpoints.back() {
             Some(&(at, detector)) => (Some(at), detector),
-            None => (
-                None,
-                Detector::new(self.settings.trigger, self.settings.hysteresis),
-            ),
+            None => (None, Detector::new(self.settings.trigger, self.settings.hysteresis)),
         };
         self.detector = detector;
         self.scanned_to = at;
@@ -199,10 +191,7 @@ impl Scope {
         trigger: Option<&dyn Source>,
         now: f64,
     ) -> ScopeFrame {
-        let nothing = ScopeFrame {
-            status: Status::Armed,
-            sweeps: Vec::new(),
-        };
+        let nothing = ScopeFrame { status: Status::Armed, sweeps: Vec::new() };
         if !self.settings.is_valid() || now.is_nan() {
             return nothing;
         }
@@ -225,10 +214,7 @@ impl Scope {
                 let reduce = |c: &Option<&dyn Source>| {
                     c.map_or_else(Columns::default, |s| self.reduce(s, acquisition, now))
                 };
-                Sweep {
-                    acquisition,
-                    channels: channels.iter().map(reduce).collect(),
-                }
+                Sweep { acquisition, channels: channels.iter().map(reduce).collect() }
             })
             .collect();
         // History can still be filled in for a signal that was only just
@@ -263,12 +249,7 @@ impl Scope {
         let from = self.scanned_to.unwrap_or(start).max(start);
         let spacing = self.settings.width().max(self.settings.holdoff);
         if end > from || self.scanned_to.is_none() {
-            let Self {
-                detector,
-                events,
-                accepted,
-                ..
-            } = self;
+            let Self { detector, events, accepted, .. } = self;
             segments(source, from, end, |s| {
                 detector.feed(s, |t| {
                     if events.back().is_some_and(|&last| t <= last) {
@@ -284,9 +265,8 @@ impl Scope {
             self.checkpoints.push_back((end, self.detector));
         }
         for list in [&mut self.events, &mut self.accepted] {
-            let old = list
-                .partition_point(|&t| t < start)
-                .max(list.len().saturating_sub(MAX_EVENTS));
+            let old =
+                list.partition_point(|&t| t < start).max(list.len().saturating_sub(MAX_EVENTS));
             list.drain(..old);
         }
         if self.checkpoints.len() > MAX_CHECKPOINTS {
@@ -324,12 +304,7 @@ impl Scope {
             };
         }
 
-        let newest = Acquisition {
-            from: now - s.width(),
-            to: now,
-            trigger: None,
-            complete: true,
-        };
+        let newest = Acquisition { from: now - s.width(), to: now, trigger: None, complete: true };
         if s.mode == Mode::Roll {
             return (status(Status::Roll), vec![newest]);
         }
@@ -338,10 +313,7 @@ impl Scope {
         let mut triggered = Vec::new();
         for &t in self.accepted.range(..seen).rev() {
             let sweep = at(t);
-            let finished = triggered
-                .iter()
-                .filter(|a: &&Acquisition| a.complete)
-                .count();
+            let finished = triggered.iter().filter(|a: &&Acquisition| a.complete).count();
             if finished >= s.sweeps.max(1) {
                 break;
             }
@@ -354,16 +326,9 @@ impl Scope {
         // How long the trigger may be late before it counts as missing. Triggers
         // can be a full spacing plus one signal period apart.
         let patience = 2.0 * s.width().max(s.holdoff) + s.after().max(0.0);
-        let recent = triggered
-            .first()
-            .and_then(|a| a.trigger)
-            .is_some_and(|t| now - t <= patience);
+        let recent = triggered.first().and_then(|a| a.trigger).is_some_and(|t| now - t <= patience);
         if s.mode == Mode::Normal || recent {
-            let running = if recent {
-                Status::Triggered
-            } else {
-                Status::Armed
-            };
+            let running = if recent { Status::Triggered } else { Status::Armed };
             return (status(running), triggered);
         }
 
@@ -381,12 +346,7 @@ impl Scope {
             if from + width <= start || (!complete && from >= now) {
                 continue;
             }
-            free.push(Acquisition {
-                from,
-                to: from + width,
-                trigger: None,
-                complete,
-            });
+            free.push(Acquisition { from, to: from + width, trigger: None, complete });
         }
         (status(Status::Free), free)
     }
@@ -400,16 +360,11 @@ struct Until<'a> {
 
 impl Source for Until<'_> {
     fn range(&self) -> Option<(f64, f64)> {
-        self.source
-            .range()
-            .filter(|r| r.0 <= self.end)
-            .map(|(a, b)| (a, b.min(self.end)))
+        self.source.range().filter(|r| r.0 <= self.end).map(|(a, b)| (a, b.min(self.end)))
     }
 
     fn visit(&self, from: f64, to: f64, visit: &mut dyn FnMut(&[f64], &[f32])) {
         let to = to.min(self.end);
-        segments(self.source, from, to, |s| {
-            visit(&[s.t0, s.t1], &[s.v0 as f32, s.v1 as f32])
-        });
+        segments(self.source, from, to, |s| visit(&[s.t0, s.t1], &[s.v0 as f32, s.v1 as f32]));
     }
 }

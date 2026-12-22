@@ -4,16 +4,11 @@ use bench_scope::*;
 use std::f64::consts::{PI, SQRT_2, TAU};
 
 fn close(a: f64, b: f64, tolerance: f64) {
-    assert!(
-        (a - b).abs() <= tolerance,
-        "{a} is not within {tolerance} of {b}"
-    );
+    assert!((a - b).abs() <= tolerance, "{a} is not within {tolerance} of {b}");
 }
 
 fn sine(frequency: f64, peak: f64, until: f64) -> Record {
-    Record::sampled(0.0, until, 1.0 / (frequency * 200.0), |t| {
-        peak * (TAU * frequency * t).sin()
-    })
+    Record::sampled(0.0, until, 1.0 / (frequency * 200.0), |t| peak * (TAU * frequency * t).sin())
 }
 
 /// A pulse train given as `(start, width)` pairs, 0 V to 5 V with fast edges.
@@ -46,10 +41,7 @@ fn settings() -> ScopeSettings {
         divisions: 10,
         trigger_position: 0.5,
         trigger_channel: 0,
-        trigger: TriggerKind::Edge {
-            slope: Slope::Rising,
-            level: 0.0,
-        },
+        trigger: TriggerKind::Edge { slope: Slope::Rising, level: 0.0 },
         hysteresis: 0.05,
         holdoff: 0.0,
         mode: Mode::Auto,
@@ -63,10 +55,7 @@ fn settings() -> ScopeSettings {
 fn edge_trigger_is_exact_and_ignores_noise_within_hysteresis() {
     let found = events(
         &sine(1000.0, 1.0, 5.5e-3),
-        TriggerKind::Edge {
-            slope: Slope::Rising,
-            level: 0.5,
-        },
+        TriggerKind::Edge { slope: Slope::Rising, level: 0.5 },
         0.05,
     );
     assert_eq!(found.len(), 6);
@@ -76,10 +65,7 @@ fn edge_trigger_is_exact_and_ignores_noise_within_hysteresis() {
     let noisy = Record::sampled(0.0, 10e-3, 1e-6, |t| {
         (TAU * 1000.0 * t).sin() + 0.04 * (TAU * 90_000.0 * t).sin()
     });
-    let edge = TriggerKind::Edge {
-        slope: Slope::Rising,
-        level: 0.0,
-    };
+    let edge = TriggerKind::Edge { slope: Slope::Rising, level: 0.0 };
     assert!(events(&noisy, edge, 0.0).len() > 9);
     assert!((9..=10).contains(&events(&noisy, edge, 0.1).len()));
 }
@@ -87,22 +73,12 @@ fn edge_trigger_is_exact_and_ignores_noise_within_hysteresis() {
 #[test]
 fn pulse_trigger_selects_by_width() {
     let r = pulses(&[(1e-3, 100e-6), (2e-3, 20e-6), (3e-3, 300e-6)], 5e-3);
-    let kind = |width| TriggerKind::Pulse {
-        polarity: Polarity::Positive,
-        level: 2.5,
-        width,
-    };
+    let kind = |width| TriggerKind::Pulse { polarity: Polarity::Positive, level: 2.5, width };
     let short = events(&r, kind(Condition::ShorterThan { time: 50e-6 }), 0.1);
     assert_eq!(short.len(), 1);
     close(short[0], 2.02e-3, 1e-6);
-    assert_eq!(
-        events(&r, kind(Condition::LongerThan { time: 50e-6 }), 0.1).len(),
-        2
-    );
-    let between = Condition::Between {
-        min: 50e-6,
-        max: 200e-6,
-    };
+    assert_eq!(events(&r, kind(Condition::LongerThan { time: 50e-6 }), 0.1).len(), 2);
+    let between = Condition::Between { min: 50e-6, max: 200e-6 };
     assert_eq!(events(&r, kind(between), 0.1).len(), 1);
 }
 
@@ -123,11 +99,7 @@ fn runt_trigger_finds_only_the_pulse_that_falls_short() {
     ] {
         r.push(t, v);
     }
-    let kind = TriggerKind::Runt {
-        polarity: Polarity::Positive,
-        low: 1.0,
-        high: 4.0,
-    };
+    let kind = TriggerKind::Runt { polarity: Polarity::Positive, low: 1.0, high: 4.0 };
     let found = events(&r, kind, 0.1);
     assert_eq!(found.len(), 1);
     close(found[0], 4.05, 1e-9);
@@ -136,23 +108,12 @@ fn runt_trigger_finds_only_the_pulse_that_falls_short() {
 #[test]
 fn transition_trigger_separates_slow_edges_from_fast() {
     let mut r = Record::new();
-    for (t, v) in [
-        (0.0, 0.0),
-        (1.0, 0.0),
-        (1.1, 10.0),
-        (2.0, 10.0),
-        (2.1, 0.0),
-        (3.0, 0.0),
-        (5.0, 10.0),
-    ] {
+    for (t, v) in
+        [(0.0, 0.0), (1.0, 0.0), (1.1, 10.0), (2.0, 10.0), (2.1, 0.0), (3.0, 0.0), (5.0, 10.0)]
+    {
         r.push(t, v);
     }
-    let kind = |time| TriggerKind::Transition {
-        slope: Slope::Rising,
-        low: 1.0,
-        high: 9.0,
-        time,
-    };
+    let kind = |time| TriggerKind::Transition { slope: Slope::Rising, low: 1.0, high: 9.0, time };
     let slow = events(&r, kind(Condition::LongerThan { time: 1.0 }), 0.0);
     assert_eq!(slow.len(), 1);
     close(slow[0], 4.8, 1e-6);
@@ -164,14 +125,7 @@ fn transition_trigger_separates_slow_edges_from_fast() {
 #[test]
 fn timeout_trigger_reports_each_silence_once() {
     let r = pulses(&[(1.0, 0.5), (2.0, 0.5), (6.0, 0.5)], 12.0);
-    let found = events(
-        &r,
-        TriggerKind::Timeout {
-            level: 2.5,
-            time: 2.0,
-        },
-        0.1,
-    );
+    let found = events(&r, TriggerKind::Timeout { level: 2.5, time: 2.0 }, 0.1);
     assert_eq!(found.len(), 2, "{found:?}");
     close(found[0], 4.5, 1e-6);
     close(found[1], 8.5, 1e-6);
@@ -201,21 +155,10 @@ fn sweep_is_centred_on_the_trigger() {
     let r = sine(1000.0, 1.0, 20.2e-3);
     let frame = Scope::new(settings()).frame(&[Some(&r)], Some(&r), 20.2e-3);
     assert_eq!(frame.status, Status::Triggered);
-    let s = frame
-        .sweeps
-        .iter()
-        .find(|s| s.acquisition.complete)
-        .unwrap();
+    let s = frame.sweeps.iter().find(|s| s.acquisition.complete).unwrap();
     let middle = f64::from(s.channels[0].min[250] + s.channels[0].max[249]) / 2.0;
     close(middle, 0.0, 0.02);
-    assert_eq!(
-        frame
-            .sweeps
-            .iter()
-            .filter(|s| s.acquisition.complete)
-            .count(),
-        4
-    );
+    assert_eq!(frame.sweeps.iter().filter(|s| s.acquisition.complete).count(), 4);
 }
 
 #[test]
@@ -265,14 +208,9 @@ fn changing_the_past_replaces_later_triggers() {
 #[test]
 fn single_keeps_the_first_trigger_after_arming() {
     let r = sine(1000.0, 1.0, 30e-3);
-    let mut scope = Scope::new(ScopeSettings {
-        mode: Mode::Single { armed_at: 5.2e-3 },
-        ..settings()
-    });
-    assert_eq!(
-        scope.frame(&[Some(&r)], Some(&r), 5.5e-3).status,
-        Status::Armed
-    );
+    let mut scope =
+        Scope::new(ScopeSettings { mode: Mode::Single { armed_at: 5.2e-3 }, ..settings() });
+    assert_eq!(scope.frame(&[Some(&r)], Some(&r), 5.5e-3).status, Status::Armed);
     let frame = scope.frame(&[Some(&r)], Some(&r), 29e-3);
     assert_eq!(frame.status, Status::Stopped);
     close(frame.sweeps[0].acquisition.trigger.unwrap(), 7e-3, 1e-6);
@@ -285,29 +223,17 @@ fn auto_draws_without_a_trigger_and_normal_waits() {
     let frame = scope.frame(&[Some(&r)], Some(&r), 50.5e-3 - 1e-3);
     assert_eq!(frame.status, Status::Free);
     assert!(!frame.sweeps.is_empty());
-    scope.set_settings(ScopeSettings {
-        mode: Mode::Normal,
-        ..settings()
-    });
+    scope.set_settings(ScopeSettings { mode: Mode::Normal, ..settings() });
     let frame = scope.frame(&[Some(&r)], Some(&r), 50e-3);
     assert_eq!((frame.status, frame.sweeps.len()), (Status::Armed, 0));
-    scope.set_settings(ScopeSettings {
-        time_per_div: 0.1,
-        ..settings()
-    });
-    assert_eq!(
-        scope.frame(&[Some(&r)], Some(&r), 50e-3).status,
-        Status::Roll
-    );
+    scope.set_settings(ScopeSettings { time_per_div: 0.1, ..settings() });
+    assert_eq!(scope.frame(&[Some(&r)], Some(&r), 50e-3).status, Status::Roll);
 }
 
 #[test]
 fn roll_mode_always_shows_the_latest_stretch() {
     let r = sine(1000.0, 1.0, 50e-3);
-    let mut scope = Scope::new(ScopeSettings {
-        mode: Mode::Roll,
-        ..settings()
-    });
+    let mut scope = Scope::new(ScopeSettings { mode: Mode::Roll, ..settings() });
     let frame = scope.frame(&[Some(&r)], Some(&r), 31.3e-3);
     assert_eq!((frame.status, frame.sweeps.len()), (Status::Roll, 1));
     close(frame.sweeps[0].acquisition.to, 31.3e-3, 1e-12);
@@ -316,17 +242,9 @@ fn roll_mode_always_shows_the_latest_stretch() {
 #[test]
 fn holdoff_spaces_triggers() {
     let r = sine(1000.0, 1.0, 50e-3);
-    let s = ScopeSettings {
-        holdoff: 7.5e-3,
-        time_per_div: 0.05e-3,
-        ..settings()
-    };
+    let s = ScopeSettings { holdoff: 7.5e-3, time_per_div: 0.05e-3, ..settings() };
     let frame = Scope::new(s).frame(&[Some(&r)], Some(&r), 50e-3);
-    let times: Vec<f64> = frame
-        .sweeps
-        .iter()
-        .filter_map(|s| s.acquisition.trigger)
-        .collect();
+    let times: Vec<f64> = frame.sweeps.iter().filter_map(|s| s.acquisition.trigger).collect();
     assert!(times.len() > 1);
     for pair in times.windows(2) {
         close(pair[0] - pair[1], 8e-3, 1e-6);
@@ -354,14 +272,9 @@ fn pulse_measurements_use_settled_levels() {
     let mut r = Record::new();
     for i in 0..10 {
         let t = i as f64 * 1e-3;
-        for (dt, v) in [
-            (0.0, 0.0),
-            (10e-6, 5.0),
-            (12e-6, 5.5),
-            (14e-6, 5.0),
-            (250e-6, 5.0),
-            (260e-6, 0.0),
-        ] {
+        for (dt, v) in
+            [(0.0, 0.0), (10e-6, 5.0), (12e-6, 5.5), (14e-6, 5.0), (250e-6, 5.0), (260e-6, 0.0)]
+        {
             r.push(t + dt, v);
         }
     }
@@ -388,16 +301,10 @@ fn constant_voltage_has_no_timing() {
 #[test]
 fn phase_has_the_right_sign() {
     let a = sine(1000.0, 1.0, 10e-3);
-    let lag = Record::sampled(0.0, 10e-3, 1e-6, |t| {
-        0.3 * (TAU * 1000.0 * t - PI / 4.0).sin()
-    });
+    let lag = Record::sampled(0.0, 10e-3, 1e-6, |t| 0.3 * (TAU * 1000.0 * t - PI / 4.0).sin());
     close(phase_degrees(&a, &lag, 0.0, 10e-3).unwrap(), -45.0, 0.1);
     let inverted = sine(1000.0, -1.0, 10e-3);
-    close(
-        phase_degrees(&a, &inverted, 0.0, 10e-3).unwrap().abs(),
-        180.0,
-        0.1,
-    );
+    close(phase_degrees(&a, &inverted, 0.0, 10e-3).unwrap().abs(), 180.0, 0.1);
 }
 
 #[test]
@@ -407,10 +314,7 @@ fn spectrum_reads_level_and_distortion() {
         SQRT_2 * (x.sin() + 0.01 * (2.0 * x).sin() + 0.02 * (3.0 * x).sin())
     });
     for window in [Window::Hann, Window::FlatTop, Window::BlackmanHarris] {
-        let s = SpectrumSettings {
-            window,
-            ..Default::default()
-        };
+        let s = SpectrumSettings { window, ..Default::default() };
         let d = spectrum(&r, 0.5, &s).unwrap().distortion.unwrap();
         close(d.fundamental, 1000.0, 0.5);
         close(d.level, 1.0, 2e-3);
@@ -423,10 +327,7 @@ fn spectrum_reads_level_and_distortion() {
 #[test]
 fn spectrum_keeps_level_at_high_frequency() {
     let r = Record::sampled(0.0, 0.3, 1e-6, |t| SQRT_2 * (TAU * 18_000.0 * t).sin());
-    let d = spectrum(&r, 0.3, &SpectrumSettings::default())
-        .unwrap()
-        .distortion
-        .unwrap();
+    let d = spectrum(&r, 0.3, &SpectrumSettings::default()).unwrap().distortion.unwrap();
     close(d.level, 1.0, 3e-3);
 }
 
@@ -452,9 +353,7 @@ fn maths_channel_keeps_corners_of_both_inputs() {
     }
     let d = Record::combined(&a, &b, MathOp::Subtract, 0.0, 3.0);
     let mut seen = Vec::new();
-    d.visit(0.0, 3.0, &mut |t, v| {
-        seen.extend(t.iter().copied().zip(v.iter().copied()))
-    });
+    d.visit(0.0, 3.0, &mut |t, v| seen.extend(t.iter().copied().zip(v.iter().copied())));
     assert_eq!(seen, vec![(0.0, -1.0), (1.0, 3.0), (2.0, 3.0), (3.0, 1.0)]);
 }
 
@@ -475,14 +374,7 @@ fn window_trigger_reports_leaving_the_band_either_way() {
     for (t, v) in [(0.0, 0.0), (1.0, 2.0), (3.0, -2.0), (4.0, 0.0)] {
         r.push(t, v);
     }
-    let found = events(
-        &r,
-        TriggerKind::Window {
-            low: -1.0,
-            high: 1.0,
-        },
-        0.1,
-    );
+    let found = events(&r, TriggerKind::Window { low: -1.0, high: 1.0 }, 0.1);
     assert_eq!(found, vec![0.5, 2.5]);
 }
 
@@ -490,15 +382,7 @@ fn window_trigger_reports_leaving_the_band_either_way() {
 fn interval_trigger_finds_the_missing_pulse() {
     let r = pulses(&[(1.0, 0.1), (2.0, 0.1), (4.0, 0.1), (5.0, 0.1)], 6.0);
     let time = Condition::LongerThan { time: 1.5 };
-    let found = events(
-        &r,
-        TriggerKind::Interval {
-            slope: Slope::Rising,
-            level: 2.5,
-            time,
-        },
-        0.1,
-    );
+    let found = events(&r, TriggerKind::Interval { slope: Slope::Rising, level: 2.5, time }, 0.1);
     assert_eq!(found.len(), 1);
     close(found[0], 4.0, 1e-6);
 }
@@ -507,20 +391,10 @@ fn request() -> ScopeRequest {
     ScopeRequest {
         settings: settings(),
         channels: vec![
-            ChannelInput {
-                on: true,
-                gain: 10.0,
-            },
-            ChannelInput {
-                on: false,
-                gain: 1.0,
-            },
+            ChannelInput { on: true, gain: 10.0 },
+            ChannelInput { on: false, gain: 1.0 },
         ],
-        math: Some(MathInput {
-            op: MathOp::Subtract,
-            a: 0,
-            b: 1,
-        }),
+        math: Some(MathInput { op: MathOp::Subtract, a: 0, b: 1 }),
         spectrum: None,
     }
 }
@@ -561,10 +435,7 @@ fn view_is_fast_enough_for_every_frame() {
     let mut r = request();
     r.channels[1].on = true;
     r.settings.time_per_div = 10e-3;
-    r.spectrum = Some(FrequencyRequest {
-        channel: 0,
-        settings: SpectrumSettings::default(),
-    });
+    r.spectrum = Some(FrequencyRequest { channel: 0, settings: SpectrumSettings::default() });
     let mut view = ScopeView::new(r);
     let mut bytes = Vec::new();
     for _ in 0..3 {
@@ -580,10 +451,7 @@ fn view_shows_the_same_when_rewound_and_after_the_past_changes() {
     let mut r = request();
     r.spectrum = Some(FrequencyRequest {
         channel: 0,
-        settings: SpectrumSettings {
-            size_log2: 8,
-            ..Default::default()
-        },
+        settings: SpectrumSettings { size_log2: 8, ..Default::default() },
     });
     let a = sine(1000.0, 0.1, 30e-3);
     let render = |view: &mut ScopeView, a: &Record, now: f64| {
@@ -592,9 +460,7 @@ fn view_shows_the_same_when_rewound_and_after_the_past_changes() {
         out
     };
     let mut view = ScopeView::new(r.clone());
-    let forward: Vec<_> = (1..30)
-        .map(|i| render(&mut view, &a, f64::from(i) * 1.01e-3))
-        .collect();
+    let forward: Vec<_> = (1..30).map(|i| render(&mut view, &a, f64::from(i) * 1.01e-3)).collect();
     for i in (1..30).rev() {
         assert!(render(&mut view, &a, f64::from(i) * 1.01e-3) == forward[i as usize - 1]);
     }
@@ -608,10 +474,7 @@ fn view_shows_the_same_when_rewound_and_after_the_past_changes() {
     for i in 12..30 {
         let now = f64::from(i) * 1e-3;
         let fresh = render(&mut ScopeView::new(r.clone()), &changed, now);
-        assert!(
-            render(&mut view, &changed, now) == fresh,
-            "differs at {now}"
-        );
+        assert!(render(&mut view, &changed, now) == fresh, "differs at {now}");
     }
 }
 
@@ -633,10 +496,7 @@ fn layout_matches_the_file_the_user_interface_is_tested_with() {
     r.math = None;
     let mut bytes = Vec::new();
     ScopeView::new(r).render(&[Some(&triangle), None], 19.5e-3, &mut bytes);
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../packages/protocol/src/scope.golden.bin"
-    );
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/protocol/src/scope.golden.bin");
     if std::env::var_os("UPDATE_GOLDEN").is_some() {
         std::fs::write(path, &bytes).unwrap();
     }

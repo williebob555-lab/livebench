@@ -26,7 +26,7 @@ export function advise(p: ScopeParams, run: RunState, screen: ScopeScreen | null
 
   for (const key of CHANNELS) {
     const { on, probe, probeSwitch } = p.channels[key];
-    if (!on || probe === probeSwitch) continue;
+    if ((!on && key !== p.triggerSource) || probe === probeSwitch) continue;
     const factor = probe / probeSwitch;
     const wrong = factor > 1 ? `${factor} times too high` : `${1 / factor} times too low`;
     return {

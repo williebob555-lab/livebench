@@ -84,12 +84,7 @@ struct Readings {
 impl ScopeView {
     pub fn new(request: ScopeRequest) -> Self {
         let scope = Scope::new(request.settings);
-        Self {
-            request,
-            scope,
-            readings: None,
-            spectrum: None,
-        }
+        Self { request, scope, readings: None, spectrum: None }
     }
 
     pub fn set_request(&mut self, request: ScopeRequest) {
@@ -124,30 +119,18 @@ impl ScopeView {
             .enumerate()
             .map(|(i, c)| {
                 let source = inputs.get(i).copied().flatten().filter(|_| c.on)?;
-                Some(Scaled {
-                    source,
-                    gain: c.gain,
-                })
+                Some(Scaled { source, gain: c.gain })
             })
             .collect();
         // The maths channel may use an input whose own trace is off.
         let operand = |i: usize| {
             let source = inputs.get(i).copied().flatten()?;
-            Some(Scaled {
-                source,
-                gain: request.channels.get(i)?.gain,
-            })
+            Some(Scaled { source, gain: request.channels.get(i)?.gain })
         };
-        let math = request.math.map(|m| Math {
-            op: m.op,
-            a: operand(m.a),
-            b: operand(m.b),
-        });
+        let math = request.math.map(|m| Math { op: m.op, a: operand(m.a), b: operand(m.b) });
 
-        let mut channels: Vec<Option<&dyn Source>> = scaled
-            .iter()
-            .map(|c| c.as_ref().map(|c| c as &dyn Source))
-            .collect();
+        let mut channels: Vec<Option<&dyn Source>> =
+            scaled.iter().map(|c| c.as_ref().map(|c| c as &dyn Source)).collect();
         if let Some(math) = &math {
             channels.push(math.is_ready().then_some(math as &dyn Source));
         }
@@ -156,27 +139,17 @@ impl ScopeView {
         let trigger = trigger.as_ref().map(|t| t as &dyn Source);
 
         let frame = self.scope.frame(&channels, trigger, now);
-        let shown = frame
-            .sweeps
-            .iter()
-            .find(|s| s.acquisition.complete)
-            .or(frame.sweeps.first());
+        let shown = frame.sweeps.iter().find(|s| s.acquisition.complete).or(frame.sweeps.first());
         let window = shown.map(|s| (s.acquisition.from, s.acquisition.to.min(now)));
         let covers = |c: &&dyn Source, (from, to): (f64, f64)| {
             c.range().is_some_and(|r| r.0 <= from && r.1 >= to)
         };
         let readings = match (&self.readings, window) {
             (Some((kept, readings)), Some(window)) if *kept == window => readings.clone(),
-            (_, None) => Readings {
-                measured: vec![None; channels.len()],
-                phase: None,
-            },
+            (_, None) => Readings { measured: vec![None; channels.len()], phase: None },
             (_, Some((from, to))) => {
-                let both = channels
-                    .first()
-                    .copied()
-                    .flatten()
-                    .zip(channels.get(1).copied().flatten());
+                let both =
+                    channels.first().copied().flatten().zip(channels.get(1).copied().flatten());
                 let readings = Readings {
                     measured: channels
                         .iter()
@@ -233,9 +206,10 @@ impl ScopeView {
         let mut f64s = |values: &[f64]| out.extend(values.iter().flat_map(|v| v.to_le_bytes()));
         f64s(&[phase.unwrap_or(f64::NAN)]);
         f64s(&[spectrum.as_ref().map_or(f64::NAN, |s| s.resolution)]);
-        f64s(&distortion.map_or([f64::NAN; 4], |d| {
-            [d.fundamental, d.level, d.thd, d.thd_plus_noise]
-        }));
+        f64s(
+            &distortion
+                .map_or([f64::NAN; 4], |d| [d.fundamental, d.level, d.thd, d.thd_plus_noise]),
+        );
         f64s(distortion.map_or(&[], |d| &d.harmonics));
         for m in &measured {
             f64s(&m.as_ref().map_or([f64::NAN; MEASUREMENT_FIELDS], fields));
@@ -246,10 +220,7 @@ impl ScopeView {
             f64s(&[a.from, a.to, a.trigger.unwrap_or(f64::NAN), complete]);
         }
         let mut f32s = |v: f32| out.extend(v.to_le_bytes());
-        spectrum
-            .iter()
-            .flat_map(|s| &s.magnitude)
-            .for_each(|v| f32s(*v));
+        spectrum.iter().flat_map(|s| &s.magnitude).for_each(|v| f32s(*v));
         for channel in frame.sweeps.iter().flat_map(|s| &s.channels) {
             for i in 0..request.settings.columns {
                 f32s(channel.min.get(i).copied().unwrap_or(f32::NAN));

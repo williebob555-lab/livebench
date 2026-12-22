@@ -270,7 +270,7 @@ function Scope({ instrument }: { instrument: Instrument }) {
               </div>
             );
           })}
-          <div className="lb-knob-column" data-narrow>
+          <div>
             <Key
               active={menu === 'math'}
               lit={params.math !== 'off'}

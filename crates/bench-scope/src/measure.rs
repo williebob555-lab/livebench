@@ -74,24 +74,13 @@ pub fn measure(source: &dyn Source, from: f64, to: f64) -> Option<Measurements> 
     let amplitude = top - base;
     // Below this, movement is numerical residue rather than a signal.
     let has_signal = amplitude > 1e-9 * (1.0 + max.abs().max(min.abs()));
-    let edges = if has_signal {
-        edges(source, from, to, base, top)
-    } else {
-        Edges::default()
-    };
+    let edges = if has_signal { edges(source, from, to, base, top) } else { Edges::default() };
 
     let rising = &edges.rising;
     let falling = &edges.falling;
-    let main = if rising.len() >= falling.len() {
-        rising
-    } else {
-        falling
-    };
+    let main = if rising.len() >= falling.len() { rising } else { falling };
     let cycles = main.len().saturating_sub(1);
-    let cycles_span = (cycles > 0).then(|| Span {
-        from: main[0],
-        to: main[cycles],
-    });
+    let cycles_span = (cycles > 0).then(|| Span { from: main[0], to: main[cycles] });
     let period = cycles_span.map(|s| (s.to - s.from) / cycles as f64);
 
     let (a, b) = cycles_span.map_or((from, to), |s| (s.from, s.to));
@@ -107,22 +96,13 @@ pub fn measure(source: &dyn Source, from: f64, to: f64) -> Option<Measurements> 
         ac_rms: (rms * rms - mean * mean).max(0.0).sqrt(),
         frequency: period.map(|p| 1.0 / p),
         period,
-        duty: cycles_span
-            .zip(period)
-            .map(|(s, p)| edges.high_time(s) / (p * cycles as f64)),
+        duty: cycles_span.zip(period).map(|(s, p)| edges.high_time(s) / (p * cycles as f64)),
         rise_time: average(&edges.rises),
         fall_time: average(&edges.falls),
-        overshoot: if has_signal {
-            (max - top) / amplitude
-        } else {
-            0.0
-        },
+        overshoot: if has_signal { (max - top) / amplitude } else { 0.0 },
         cycles: cycles as u32,
         cycles_span,
-        period_span: (cycles > 0).then(|| Span {
-            from: main[0],
-            to: main[1],
-        }),
+        period_span: (cycles > 0).then(|| Span { from: main[0], to: main[1] }),
         rise_span: edges.rises.first().copied(),
         fall_span: edges.falls.first().copied(),
     })
@@ -137,14 +117,7 @@ pub fn phase_degrees(a: &dyn Source, b: &dyn Source, from: f64, to: f64) -> Opti
     }
     let crossings = |s: &dyn Source, m: &Measurements| {
         // Crossings of the mean, which are unaffected by unequal amplitudes.
-        edges(
-            s,
-            from,
-            to,
-            m.mean - m.amplitude() / 2.0,
-            m.mean + m.amplitude() / 2.0,
-        )
-        .rising
+        edges(s, from, to, m.mean - m.amplitude() / 2.0, m.mean + m.amplitude() / 2.0).rising
     };
     let (ca, cb) = (crossings(a, &ma), crossings(b, &mb));
     if ca.is_empty() || cb.is_empty() {
@@ -153,9 +126,7 @@ pub fn phase_degrees(a: &dyn Source, b: &dyn Source, from: f64, to: f64) -> Opti
     // Averaged as vectors, because 179 and -179 degrees are neighbours.
     let (mut x, mut y) = (0.0, 0.0);
     for t in &ca {
-        let nearest = cb
-            .iter()
-            .min_by(|p, q| (*p - t).abs().total_cmp(&(*q - t).abs()))?;
+        let nearest = cb.iter().min_by(|p, q| (*p - t).abs().total_cmp(&(*q - t).abs()))?;
         let angle = (t - nearest) / pa * std::f64::consts::TAU;
         x += angle.cos();
         y += angle.sin();
@@ -204,20 +175,13 @@ fn settled_levels(source: &dyn Source, from: f64, to: f64, min: f64, max: f64) -
         }
     });
     let level = |bins: std::ops::Range<usize>, fallback: f64| {
-        let peak = bins
-            .clone()
-            .max_by(|&a, &b| dwell[a].total_cmp(&dwell[b]))
-            .unwrap_or(0);
+        let peak = bins.clone().max_by(|&a, &b| dwell[a].total_cmp(&dwell[b])).unwrap_or(0);
         // A settled level may straddle a bin boundary, so include its neighbours.
         let near = peak.saturating_sub(1).max(bins.start)..(peak + 2).min(bins.end);
         let time: f64 = near.clone().map(|i| dwell[i]).sum();
         // A sine spends about 7% of its time in the outer three bins; a settled
         // level holds clearly more.
-        if time > 0.12 * total {
-            near.map(|i| weighted[i]).sum::<f64>() / time
-        } else {
-            fallback
-        }
+        if time > 0.12 * total { near.map(|i| weighted[i]).sum::<f64>() / time } else { fallback }
     };
     let base = level(0..LEVEL_BINS * 2 / 5, min);
     let top = level(LEVEL_BINS * 3 / 5..LEVEL_BINS, max);
@@ -292,18 +256,12 @@ fn edges(source: &dyn Source, from: f64, to: f64, base: f64, top: f64) -> Edges 
         if up(high)
             && let Some(t) = left_low.take()
         {
-            out.rises.push(Span {
-                from: t,
-                to: s.crossing(high),
-            });
+            out.rises.push(Span { from: t, to: s.crossing(high) });
         }
         if down(low) {
             left_low = None;
             if let Some(t) = left_high.take() {
-                out.falls.push(Span {
-                    from: t,
-                    to: s.crossing(low),
-                });
+                out.falls.push(Span { from: t, to: s.crossing(low) });
             }
         }
         if up(high) {

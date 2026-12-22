@@ -23,13 +23,7 @@ impl Window {
     fn coefficients(self) -> &'static [f64] {
         match self {
             Self::Hann => &[0.5, 0.5],
-            Self::FlatTop => &[
-                0.21557895,
-                0.41663158,
-                0.277263158,
-                0.083578947,
-                0.006947368,
-            ],
+            Self::FlatTop => &[0.21557895, 0.41663158, 0.277263158, 0.083578947, 0.006947368],
             Self::BlackmanHarris => &[0.35875, 0.48829, 0.14128, 0.01168],
             Self::Rectangular => &[1.0],
         }
@@ -64,11 +58,7 @@ pub struct SpectrumSettings {
 
 impl Default for SpectrumSettings {
     fn default() -> Self {
-        Self {
-            window: Window::BlackmanHarris,
-            max_frequency: 24_000.0,
-            size_log2: 14,
-        }
+        Self { window: Window::BlackmanHarris, max_frequency: 24_000.0, size_log2: 14 }
     }
 }
 
@@ -119,9 +109,7 @@ pub fn spectrum(source: &dyn Source, end: f64, settings: &SpectrumSettings) -> O
     }
     let n = settings.size();
     let samples = averages(source, end - settings.duration(), end, n)?;
-    let window: Vec<f64> = (0..n)
-        .map(|i| settings.window.at(i as f64 / n as f64))
-        .collect();
+    let window: Vec<f64> = (0..n).map(|i| settings.window.at(i as f64 / n as f64)).collect();
     let gain: f64 = window.iter().sum();
     let noise_bandwidth = n as f64 * window.iter().map(|w| w * w).sum::<f64>() / (gain * gain);
 

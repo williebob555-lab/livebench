@@ -14,10 +14,7 @@ pub struct Columns {
 }
 
 pub fn columns(source: &dyn Source, from: f64, to: f64, count: usize) -> Columns {
-    let mut out = Columns {
-        min: vec![f32::NAN; count],
-        max: vec![f32::NAN; count],
-    };
+    let mut out = Columns { min: vec![f32::NAN; count], max: vec![f32::NAN; count] };
     let width = (to - from) / count as f64;
     if count == 0 || width.is_nan() || width <= 0.0 {
         return out;
@@ -74,11 +71,7 @@ pub fn averages(source: &dyn Source, from: f64, to: f64, count: usize) -> Option
         let (first, last) = (index(s.t0), index(s.t1));
         let mut start = s.t0;
         for (i, slot) in out.iter_mut().enumerate().take(last + 1).skip(first) {
-            let end = if i == last {
-                s.t1
-            } else {
-                from + (i + 1) as f64 * width
-            };
+            let end = if i == last { s.t1 } else { from + (i + 1) as f64 * width };
             *slot += (end - start) * 0.5 * (s.at(start) + s.at(end)) / width;
             start = end;
         }

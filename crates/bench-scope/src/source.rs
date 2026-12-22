@@ -60,12 +60,7 @@ pub fn segments(source: &dyn Source, from: f64, to: f64, mut f: impl FnMut(Segme
         for (&t, &v) in times.iter().zip(values) {
             let v = f64::from(v);
             if let Some((t0, v0)) = last {
-                let whole = Segment {
-                    t0,
-                    v0,
-                    t1: t,
-                    v1: v,
-                };
+                let whole = Segment { t0, v0, t1: t, v1: v };
                 if t >= from && t0 <= to && (t > from || t0 == t) && (t0 < to || t0 == t) {
                     f(Segment {
                         t0: t0.max(from),

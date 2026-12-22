@@ -48,36 +48,19 @@ pub enum TriggerKind {
     /// The signal passes `level`.
     Edge { slope: Slope, level: f64 },
     /// A pulse of a given width. The event is the edge that ends the pulse.
-    Pulse {
-        polarity: Polarity,
-        level: f64,
-        width: Condition,
-    },
+    Pulse { polarity: Polarity, level: f64, width: Condition },
     /// The signal takes a given time from one level to the other.
     /// The event is when it arrives.
-    Transition {
-        slope: Slope,
-        low: f64,
-        high: f64,
-        time: Condition,
-    },
+    Transition { slope: Slope, low: f64, high: f64, time: Condition },
     /// A pulse passes the first level but falls back before reaching the second.
-    Runt {
-        polarity: Polarity,
-        low: f64,
-        high: f64,
-    },
+    Runt { polarity: Polarity, low: f64, high: f64 },
     /// The signal has not crossed `level` for `time` seconds.
     Timeout { level: f64, time: f64 },
     /// The signal leaves the band between the two levels.
     Window { low: f64, high: f64 },
     /// A given time passes from one edge to the next in the same direction.
     /// The event is the second edge.
-    Interval {
-        slope: Slope,
-        level: f64,
-        time: Condition,
-    },
+    Interval { slope: Slope, level: f64, time: Condition },
 }
 
 /// Detects a crossing of `level`, ignoring movement smaller than the hysteresis.
@@ -91,12 +74,7 @@ struct Comparator {
 
 impl Comparator {
     fn new(level: f64, hysteresis: f64) -> Self {
-        Self {
-            level,
-            hysteresis: hysteresis.max(0.0),
-            armed_rise: false,
-            armed_fall: false,
-        }
+        Self { level, hysteresis: hysteresis.max(0.0), armed_rise: false, armed_fall: false }
     }
 
     fn arm(&mut self, v: f64) {
@@ -163,9 +141,7 @@ impl Detector {
                     event(t);
                 }
             }
-            TriggerKind::Pulse {
-                polarity, width, ..
-            } => {
+            TriggerKind::Pulse { polarity, width, .. } => {
                 if let Some((t, rising)) = self.first.feed(s) {
                     if rising == (polarity == Polarity::Positive) {
                         self.since = Some(t);
