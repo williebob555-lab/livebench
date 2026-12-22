@@ -37,7 +37,8 @@ export interface RibbonColors {
   zero: number;
   positive: number;
   idle: number;
-  mat: number;
+  edge: number;
+  core: number;
   emphasis: number;
   danger: number;
 }
@@ -90,7 +91,8 @@ uniform vec3 uNegative;
 uniform vec3 uZero;
 uniform vec3 uPositive;
 uniform vec3 uIdle;
-uniform vec3 uMat;
+uniform vec3 uEdge;
+uniform vec3 uCore;
 uniform vec3 uEmphasis;
 uniform vec3 uDanger;
 
@@ -127,15 +129,15 @@ void main() {
   mark *= x > 0.0 ? 1.0 : 1.0 - behind;
   mark *= b.w * smoothstep(0.0, 0.2, strengthOfFlow);
 
-  vec3 wire = mix(lit, mix(uMat, lit, mix(0.8, 0.62, uDark)), b.w);
+  // Darkened a little while it is live, so that the bright marks stand out.
+  vec3 wire = mix(lit, mix(uEdge, lit, mix(0.85, 0.68, uDark)), b.w);
   wire *= 1.0 - 0.22 * smoothstep(0.2, 1.0, across / uHalfWidth);
-  vec3 markColor = mix(mix(uMat, vec3(1.0), 0.6), mix(lit, vec3(1.0), 0.55), uDark);
+  vec3 markColor = mix(uEdge, mix(lit, uCore, 0.7), uDark);
   vec3 color = mix(wire, markColor, mark);
 
   // A dark edge, like the outline of a patch cable, keeps crossing wires apart.
   float edge = 1.0 - smoothstep(uHalfWidth * 1.6, uHalfWidth * 1.6 + pixel, across);
-  vec3 edgeColor = mix(uMat, uMat * 0.45, uDark);
-  color = mix(edgeColor, color, body);
+  color = mix(uEdge, color, body);
   body = edge;
 
   float halo = b.y * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
@@ -162,7 +164,8 @@ export class RibbonLayer {
       uZero: { value: new Float32Array(3), type: 'vec3<f32>' },
       uPositive: { value: new Float32Array(3), type: 'vec3<f32>' },
       uIdle: { value: new Float32Array(3), type: 'vec3<f32>' },
-      uMat: { value: new Float32Array(3), type: 'vec3<f32>' },
+      uEdge: { value: new Float32Array(3), type: 'vec3<f32>' },
+      uCore: { value: new Float32Array(3), type: 'vec3<f32>' },
       uEmphasis: { value: new Float32Array(3), type: 'vec3<f32>' },
       uDanger: { value: new Float32Array(3), type: 'vec3<f32>' },
     });
@@ -217,7 +220,8 @@ export class RibbonLayer {
     set('uZero', colors.zero);
     set('uPositive', colors.positive);
     set('uIdle', colors.idle);
-    set('uMat', colors.mat);
+    set('uEdge', colors.edge);
+    set('uCore', colors.core);
     set('uEmphasis', colors.emphasis);
     set('uDanger', colors.danger);
     uniforms.uDark = dark ? 1 : 0;

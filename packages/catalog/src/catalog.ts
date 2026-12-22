@@ -25,6 +25,21 @@ export class Catalog {
   }
 }
 
+/** What a new part stores. Advanced values are left out, so the engine's own apply. */
 export function defaultParams(definition: PartDefinition): Record<string, ParamValue> {
-  return Object.fromEntries(definition.params.map((param) => [param.id, param.default]));
+  return Object.fromEntries(
+    definition.params.filter((param) => !param.advanced).map((param) => [param.id, param.default]),
+  );
+}
+
+/** Every value a part works with: its own, then those of the real part it is, then the defaults. */
+export function effectiveParams(
+  definition: PartDefinition,
+  { params, preset }: { params: Record<string, ParamValue>; preset?: string },
+): Record<string, ParamValue> {
+  return {
+    ...Object.fromEntries(definition.params.map((param) => [param.id, param.default])),
+    ...definition.presets?.find((candidate) => candidate.id === preset)?.params,
+    ...params,
+  };
 }

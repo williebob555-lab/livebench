@@ -129,7 +129,7 @@ function ValuePopup({ popup }: { popup: Open<'value'> }) {
   const editor = useEditor();
   const part = useDocument()?.parts[popup.part];
   const definition = part && editor.catalog.get(part.type);
-  const form = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFieldSetElement>(null);
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('.lb-number input, select, button')?.focus();
   }, []);
@@ -137,10 +137,9 @@ function ValuePopup({ popup }: { popup: Open<'value'> }) {
   const main = definition.params.filter((param) => definition.label?.includes(param.id));
   const shown = main.length > 0 ? main : definition.params.filter((param) => !param.advanced);
   return (
-    <div
+    <fieldset
       ref={form}
       className="ws-value"
-      role="group"
       aria-label={part.name}
       onKeyUp={(event) => {
         if (event.key === 'Enter') editor.popup.set(null);
@@ -148,7 +147,7 @@ function ValuePopup({ popup }: { popup: Open<'value'> }) {
     >
       <strong>{part.name}</strong>
       <ParamForm part={part} definition={definition} params={shown} />
-    </div>
+    </fieldset>
   );
 }
 

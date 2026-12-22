@@ -1,9 +1,6 @@
-import type { PartDefinition, TerminalDefinition } from '../types.ts';
-
-const twoTerminals: TerminalDefinition[] = [
-  { id: 'a', label: 'A', at: { x: -2, y: 0 }, leaves: 'left' },
-  { id: 'b', label: 'B', at: { x: 2, y: 0 }, leaves: 'right' },
-];
+import { fromModel } from '../models.ts';
+import type { PartDefinition } from '../types.ts';
+import { acrossBounds, acrossTerminals, plainEnds } from './shared.ts';
 
 export const resistor: PartDefinition = {
   type: 'resistor',
@@ -11,23 +8,22 @@ export const resistor: PartDefinition = {
   prefix: 'R',
   category: 'passive',
   keywords: ['ohm', 'resistance', 'limit current'],
-  terminals: twoTerminals,
-  params: [
-    {
-      kind: 'number',
-      id: 'resistance',
+  terminals: plainEnds,
+  ...fromModel('resistor', {
+    resistance: {
       label: 'Resistance',
       help: 'Higher resistance lets less current through for the same voltage.',
-      unit: 'Ω',
-      default: 1000,
-      min: 1e-3,
-      max: 1e9,
-      scale: 'log',
+      range: [1, 1e7],
       series: 'E24',
     },
-  ],
+    power_rating: {
+      label: 'Power rating',
+      help: 'The heat it can shed all the time. Above it, the resistor overheats and burns out.',
+      range: [0.125, 50],
+    },
+  }),
   symbol: {
-    bounds: { x: -2, y: -0.6, width: 4, height: 1.2 },
+    bounds: acrossBounds,
     conductors: [
       { d: 'M-2 0H-1.2L-1 -.5L-.6 .5L-.2 -.5L.2 .5L.6 -.5L1 .5L1.2 0H2', from: 'a', to: 'b' },
     ],
@@ -40,7 +36,6 @@ export const resistor: PartDefinition = {
       'Real resistors have a power rating, a tolerance and a temperature coefficient. They also produce thermal noise with an RMS voltage of √(4kTRB), which is why low-noise audio inputs keep resistances low.',
   },
   label: ['resistance'],
-  simulation: { kind: 'model', model: 'resistor' },
 };
 
 export const capacitor: PartDefinition = {
@@ -49,28 +44,23 @@ export const capacitor: PartDefinition = {
   prefix: 'C',
   category: 'passive',
   keywords: ['farad', 'filter', 'coupling', 'decoupling', 'smoothing'],
-  terminals: twoTerminals,
-  params: [
-    {
-      kind: 'number',
-      id: 'capacitance',
+  terminals: plainEnds,
+  ...fromModel('capacitor', {
+    capacitance: {
       label: 'Capacitance',
       help: 'Higher capacitance stores more charge and changes voltage more slowly.',
-      unit: 'F',
-      default: 1e-6,
-      min: 1e-13,
-      max: 1,
-      scale: 'log',
+      range: [1e-11, 1e-5],
       series: 'E12',
     },
-  ],
+    max_voltage: { label: 'Rated voltage', range: [16, 1000] },
+  }),
   symbol: {
-    bounds: { x: -2, y: -1, width: 4, height: 2 },
+    bounds: acrossBounds,
     conductors: [
       { d: 'M-2 0H-.25', from: 'a' },
       { d: 'M2 0H.25', from: 'b' },
     ],
-    strokes: [{ d: 'M-.25 -1V1M.25 -1V1', weight: 'heavy' }],
+    strokes: [{ d: 'M-.25 -.7V.7M.25 -.7V.7', weight: 'heavy' }],
   },
   explanation: {
     summary: 'Stores charge. It blocks steady voltage and passes changes.',
@@ -80,7 +70,44 @@ export const capacitor: PartDefinition = {
       'For a sine wave the impedance is 1/(2πfC) and the current leads the voltage by 90°. With a resistor R it forms a filter whose corner frequency is 1/(2πRC). Real capacitors add series resistance and leakage.',
   },
   label: ['capacitance'],
-  simulation: { kind: 'model', model: 'capacitor' },
+};
+
+export const electrolyticCapacitor: PartDefinition = {
+  type: 'electrolytic-capacitor',
+  name: 'Electrolytic capacitor',
+  prefix: 'C',
+  category: 'passive',
+  keywords: ['farad', 'polarized', 'smoothing', 'reservoir', 'coupling', 'can'],
+  terminals: acrossTerminals({ id: 'plus', label: 'Plus' }, { id: 'minus', label: 'Minus' }),
+  ...fromModel('electrolytic_capacitor', {
+    capacitance: {
+      label: 'Capacitance',
+      help: 'Higher capacitance stores more charge and changes voltage more slowly.',
+      range: [1e-7, 0.01],
+      series: 'E12',
+    },
+    max_voltage: { label: 'Rated voltage', range: [6.3, 450] },
+  }),
+  symbol: {
+    bounds: acrossBounds,
+    conductors: [
+      { d: 'M-2 0H-.25', from: 'plus' },
+      { d: 'M2 0H.2', from: 'minus' },
+    ],
+    strokes: [
+      { d: 'M-.25 -.7V.7', weight: 'heavy' },
+      { d: 'M.5 -.75Q-.1 0 .5 .75', weight: 'heavy' },
+      { d: 'M-1.2 -.6H-.8M-1 -.8V-.4', weight: 'fine' },
+    ],
+  },
+  label: ['capacitance'],
+  explanation: {
+    summary: 'A large capacitance in a small can. It has a plus side and must not be reversed.',
+    howItWorks:
+      'It smooths supplies and couples audio where a film capacitor would be too big. The plus side has to be the more positive one. Reversed, or above its rated voltage, it heats up and bursts.',
+    inDepth:
+      'The insulation is an oxide film less than a thousandth of a millimetre thick, grown on aluminium by the voltage itself. Its series resistance (ESR) wastes power in supplies and rises with age, because the electrolyte dries out. That makes old electrolytics the first suspects in a humming amplifier.',
+  },
 };
 
 export const inductor: PartDefinition = {
@@ -89,28 +116,23 @@ export const inductor: PartDefinition = {
   prefix: 'L',
   category: 'passive',
   keywords: ['henry', 'coil', 'choke', 'crossover'],
-  terminals: twoTerminals,
-  params: [
-    {
-      kind: 'number',
-      id: 'inductance',
+  terminals: plainEnds,
+  ...fromModel('inductor', {
+    inductance: {
       label: 'Inductance',
       help: 'Higher inductance resists changes in current more strongly.',
-      unit: 'H',
-      default: 1e-3,
-      min: 1e-9,
-      max: 1000,
-      scale: 'log',
+      range: [1e-6, 10],
       series: 'E12',
     },
-  ],
+    resistance: { label: 'Wire resistance', range: [0.01, 1000] },
+  }),
   symbol: {
-    bounds: { x: -2, y: -0.6, width: 4, height: 1 },
+    bounds: acrossBounds,
     conductors: [
       {
         from: 'a',
         to: 'b',
-        d: 'M-2 0H-1.2A.33 .36 0 0 1 -.6 0A.33 .36 0 0 1 0 0A.33 .36 0 0 1 .6 0A.33 .36 0 0 1 1.2 0H2',
+        d: 'M-2 0H-1.2C-.85 0 -1.2 -.6 -.9 -.6S-.95 0 -.6 0S-.6 -.6 -.3 -.6S-.35 0 0 0S0 -.6 .3 -.6S.25 0 .6 0S.6 -.6 .9 -.6S.85 0 1.2 0H2',
       },
     ],
   },
@@ -122,5 +144,40 @@ export const inductor: PartDefinition = {
       'For a sine wave the impedance is 2πfL and the current lags the voltage by 90°. Interrupting the current suddenly produces a large voltage spike, so relays and motors need a diode across them. Real coils have wire resistance and saturating cores.',
   },
   label: ['inductance'],
-  simulation: { kind: 'model', model: 'inductor' },
+};
+
+export const photoresistor: PartDefinition = {
+  type: 'photoresistor',
+  name: 'Photoresistor',
+  prefix: 'LDR',
+  category: 'passive',
+  keywords: ['ldr', 'light', 'sensor', 'cds', 'optocoupler', 'tremolo'],
+  terminals: plainEnds,
+  ...fromModel('photoresistor', {
+    light: {
+      label: 'Light',
+      help: 'How much light falls on it, from dark to bright. Drag the handle on the bench.',
+      range: [0, 1],
+    },
+  }),
+  symbol: {
+    bounds: { x: -2, y: -2, width: 4, height: 3 },
+    conductors: [
+      { d: 'M-2 0H-1.2L-1 -.4L-.6 .4L-.2 -.4L.2 .4L.6 -.4L1 .4L1.2 0H2', from: 'a', to: 'b' },
+    ],
+    strokes: [
+      {
+        d: 'M-1 -1.25L-.45 -.7M-.75 -.7H-.45V-1M-.3 -1.25L.25 -.7M-.05 -.7H.25V-1',
+        weight: 'fine',
+      },
+    ],
+  },
+  control: { kind: 'slide', param: 'light', from: { x: -1.2, y: -1.6 }, to: { x: 1.2, y: -1.6 } },
+  explanation: {
+    summary: 'A resistor that light makes more conductive.',
+    howItWorks:
+      'In the dark it has about a megohm, in bright light a few hundred ohms. With a fixed resistor it forms a divider whose voltage follows the light.',
+    inDepth:
+      'Light lifts electrons in the cadmium sulphide into the conduction band, and they need tens of milliseconds to fall back. That slowness makes it smooth: with a lamp or LED facing it, it is the classic gain control in tremolo effects and optical compressors.',
+  },
 };

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { catalog, defaultParams } from './index.ts';
+import { catalog, commonStates, engineModel } from './index.ts';
 
 describe.each(catalog.all())('$type', (definition) => {
   test('has unique terminals on whole grid points', () => {
@@ -11,16 +11,54 @@ describe.each(catalog.all())('$type', (definition) => {
   });
 
   test('has defaults inside the allowed range', () => {
-    const defaults = defaultParams(definition);
     for (const param of definition.params) {
       if (param.kind === 'number') {
-        expect(defaults[param.id]).toBeGreaterThanOrEqual(param.min);
-        expect(defaults[param.id]).toBeLessThanOrEqual(param.max);
-        if (param.scale === 'log') expect(param.min).toBeGreaterThan(0);
+        expect(param.default).toBeGreaterThanOrEqual(param.min);
+        expect(param.default).toBeLessThanOrEqual(param.max);
+        if (param.range) expect(param.min).toBeLessThanOrEqual(param.range[0]);
+        if (param.range) expect(param.max).toBeGreaterThanOrEqual(param.range[1]);
+        if (param.scale === 'log') expect((param.range ?? [param.default])[0]).toBeGreaterThan(0);
       }
       if (param.kind === 'choice') {
         expect(param.options.map((option) => option.value)).toContain(param.default);
       }
+    }
+  });
+
+  test('matches the engine', () => {
+    if (definition.simulation.kind !== 'model') return;
+    const model = engineModel(definition.simulation.model);
+    // The netlist lists nets in this order, so a mistake here would connect the wrong pins.
+    expect(definition.terminals.map((terminal) => terminal.id)).toEqual(
+      model.terminals.map((terminal) => terminal.name),
+    );
+    const readings = [...commonStates, ...model.states.map((state) => state.name)];
+    const { light, states } = definition.symbol;
+    if (light) expect(readings).toContain(light.reading);
+    if (states) expect(readings).toContain(states.reading);
+  });
+
+  test('refers only to its own terminals and parameters', () => {
+    const terminals = definition.terminals.map((terminal) => terminal.id);
+    const { conductors = [], states } = definition.symbol;
+    for (const { from, to = from } of [
+      ...conductors,
+      ...(states?.on ?? []),
+      ...(states?.off ?? []),
+    ]) {
+      expect(terminals).toContain(from);
+      expect(terminals).toContain(to);
+    }
+    const params = definition.params.map((param) => param.id);
+    for (const id of definition.label ?? []) expect(params).toContain(id);
+    if (definition.control) expect(params).toContain(definition.control.param);
+  });
+
+  test('starts every conductor at its terminal', () => {
+    for (const { d, from } of definition.symbol.conductors ?? []) {
+      const at = definition.terminals.find((terminal) => terminal.id === from)?.at;
+      const [x, y] = (/^M(\S+) (-?[\d.]+)/.exec(d) ?? []).slice(1).map(Number);
+      expect({ x, y }).toEqual(at);
     }
   });
 });

@@ -18,6 +18,7 @@ import { Observable } from '@livebench/ui';
 import type { Hit } from './hit.ts';
 import type { Scales } from './live/flow.ts';
 import type { BenchView, Overlay } from './scene/bench-view.ts';
+import { DEFAULT_SCALE } from './scene/camera.ts';
 import {
   addJunction,
   boxCentre,
@@ -525,8 +526,8 @@ export class Editor {
       );
       return;
     }
-    const box = documentBox(document, this.catalog) ?? { x: -12, y: -8, width: 24, height: 16 };
-    view.flyTo(view.camera.fitting(box));
+    const box = documentBox(document, this.catalog);
+    view.flyTo(box ? view.camera.fitting(box) : { centre: { x: 0, y: 0 }, scale: DEFAULT_SCALE });
   }
 
   /** 'R1', '3 items' and so on, for the undo menu. */

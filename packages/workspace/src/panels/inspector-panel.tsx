@@ -57,7 +57,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
       <PartReadings part={part} definition={definition} />
       {(basic.length > 0 || definition.presets) && (
         <section>
-          <h3>Settings</h3>
+          <h3 className="lb-section-title">Settings</h3>
           <ParamForm
             part={part}
             definition={definition}
@@ -139,7 +139,7 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
   const damage = readings.part(frame, part.id, 'damage');
   return (
     <section>
-      <h3>Right now</h3>
+      <h3 className="lb-section-title">Right now</h3>
       {damage && damage.now >= 1 && (
         <p className="ws-problem">
           <TriangleAlert aria-hidden="true" />
@@ -225,7 +225,7 @@ function WireDetails({ wire }: { wire: Wire }) {
         </dd>
       </dl>
       <section>
-        <h3>Connects</h3>
+        <h3 className="lb-section-title">Connects</h3>
         <ul className="ws-links">
           {ends.map((end) => (
             <li key={`${end.id}/${end.label}`}>
@@ -302,7 +302,7 @@ function CircuitDetails() {
       )}
       {problems.length > 0 && (
         <section>
-          <h3>To check</h3>
+          <h3 className="lb-section-title">To check</h3>
           <ul className="ws-links">
             {problems.map((problem) => (
               <li key={problem.message}>

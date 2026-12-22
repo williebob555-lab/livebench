@@ -18,19 +18,16 @@ uniform float uScale;
 uniform vec3 uDotColor;
 out vec4 finalColor;
 
-float dots(float spacing, float radius) {
-  vec2 offset = (fract(vBench / spacing + 0.5) - 0.5) * spacing * uScale;
-  return 1.0 - smoothstep(radius - 0.6, radius + 0.6, length(offset));
-}
-
 void main() {
-  float small = dots(1.0, 1.0) * smoothstep(9.0, 16.0, uScale);
-  float large = dots(5.0, clamp(uScale * 0.075, 1.0, 2.2));
-  float alpha = max(small * 0.8, large);
+  // Far out, every second line of dots goes, so that the grid never becomes a haze.
+  float spacing = exp2(max(0.0, ceil(log2(14.0 / uScale))));
+  vec2 offset = (fract(vBench / spacing + 0.5) - 0.5) * spacing * uScale;
+  float radius = max(0.9, uScale * 0.045);
+  float alpha = 1.0 - smoothstep(radius - 0.5, radius + 0.6, length(offset));
   finalColor = vec4(uDotColor * alpha, alpha);
 }`;
 
-/** The dotted grid of the bench mat. Every fifth dot is larger, and small ones fade when far out. */
+/** The dotted grid of the bench. */
 export class GridLayer {
   readonly mesh: Mesh<Geometry, Shader>;
   readonly #uniforms = new UniformGroup({

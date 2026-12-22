@@ -26,13 +26,16 @@ export const samePoint = (a: Point, b: Point): boolean => a.x === b.x && a.y ===
 export const pointKey = (point: Point): string => `${point.x},${point.y}`;
 
 /** The symbol as it looks with the part's current settings. */
-export function symbolOf(definition: PartDefinition, params: Part['params']): SymbolDefinition {
-  return definition.symbolFor?.(params) ?? definition.symbol;
+export function symbolOf(
+  definition: PartDefinition,
+  { params, preset }: Pick<Part, 'params' | 'preset'>,
+): SymbolDefinition {
+  return definition.symbolFor?.(params, preset) ?? definition.symbol;
 }
 
 /** The part's selection box on the bench. */
 export function partBox(part: Part, definition: PartDefinition): Box {
-  const { x, y, width, height } = symbolOf(definition, part.params).bounds;
+  const { x, y, width, height } = symbolOf(definition, part).bounds;
   const a = partToBench(part, { x, y });
   const b = partToBench(part, { x: x + width, y: y + height });
   return {

@@ -3,7 +3,7 @@ import type { Box } from '../wiring/geometry.ts';
 
 const MIN_SCALE = 5;
 const MAX_SCALE = 140;
-export const DEFAULT_SCALE = 26;
+export const DEFAULT_SCALE = 24;
 
 /** Which part of the bench is on screen. `scale` is pixels per grid unit. */
 export class Camera {

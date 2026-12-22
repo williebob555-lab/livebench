@@ -2,7 +2,7 @@
   position: relative;
   height: 100%;
   overflow: hidden;
-  background: var(--mat);
+  background: var(--bench);
 }
 .ws-surface {
   position: absolute;
@@ -36,11 +36,12 @@
   color: var(--ink-3);
 }
 .ws-bar .lb-button:hover,
-.ws-bar .lb-button[aria-pressed="true"] {
+.ws-bar .lb-button[aria-pressed='true'] {
   color: var(--ink);
 }
-.ws-bar .lb-button[aria-pressed="true"] {
-  background: var(--control);
+.ws-bar .lb-button[aria-pressed='true'] {
+  background: var(--control-hover);
+  color: var(--accent);
 }
 .ws-divider {
   width: 1px;
@@ -202,7 +203,7 @@
   background: none;
   text-align: left;
 }
-.ws-add-list button[aria-selected="true"] {
+.ws-add-list button[aria-selected='true'] {
   background: var(--control);
 }
 .ws-add-list strong {
@@ -286,10 +287,10 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.ws-symbol [data-fill="solid"] {
+.ws-symbol [data-fill='solid'] {
   fill: currentColor;
 }
-.ws-symbol [data-fill="body"] {
+.ws-symbol [data-fill='body'] {
   fill: var(--panel-raised);
 }
 .ws-symbol text {
@@ -317,7 +318,7 @@
   background: var(--panel-sunken);
 }
 .ws-search:focus-within {
-  border-color: var(--ink-2);
+  border-color: var(--accent);
 }
 .ws-search svg {
   width: 0.875rem;
@@ -336,12 +337,9 @@
   padding: 0 var(--space-3) var(--space-4);
   overflow-y: auto;
 }
-.ws-parts h3,
-.ws-inspector h3 {
+.ws-parts .lb-section-title,
+.ws-inspector .lb-section-title {
   margin: var(--space-3) 0 var(--space-2);
-  color: var(--ink-3);
-  font-size: var(--text-xs);
-  font-weight: 600;
 }
 .ws-tiles {
   display: grid;
@@ -421,7 +419,7 @@
   outline: none;
   background: var(--panel-sunken);
 }
-.ws-name[aria-invalid="true"] {
+.ws-name[aria-invalid='true'] {
   border-color: var(--danger);
 }
 .ws-summary {
@@ -452,7 +450,6 @@
 }
 .ws-readings td,
 .ws-facts dd {
-  font-family: var(--font-reading);
   font-variant-numeric: tabular-nums;
 }
 .ws-readings tbody tr {
@@ -499,7 +496,7 @@
   align-items: center;
   gap: var(--space-2);
 }
-.ws-number input[type="range"] {
+.ws-number input[type='range'] {
   flex: 1;
   min-width: 4rem;
   accent-color: var(--ink-2);

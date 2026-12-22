@@ -41,8 +41,11 @@ export interface NumberParam extends ParamBase {
   /** SI unit symbol, or '' for a plain number. */
   unit: string;
   default: number;
+  /** What the engine accepts. */
   min: number;
   max: number;
+  /** The span worth exploring, offered as a slider. Without it only a number can be entered. */
+  range?: [number, number];
   scale: 'linear' | 'log';
   /** Offer standard component values while editing. */
   series?: 'E12' | 'E24' | 'E96';
@@ -50,8 +53,9 @@ export interface NumberParam extends ParamBase {
 
 export interface ChoiceParam extends ParamBase {
   kind: 'choice';
-  default: string;
-  options: { value: string; label: string }[];
+  /** Numbers where the engine takes a number, which it does for all its own parameters. */
+  default: string | number;
+  options: { value: string | number; label: string }[];
 }
 
 export interface SwitchParam extends ParamBase {
@@ -84,6 +88,8 @@ export interface SymbolDefinition {
   strokes?: Stroke[];
   /** Short text inside the symbol. It stays upright when the part turns. */
   marks?: { text: string; at: Point }[];
+  /** Conductors that depend on an engine reading, such as a relay's contact. */
+  states?: { reading: string; off: Conductor[]; on: Conductor[] };
   /** Light given off, driven by an engine reading from 0 to 1. */
   light?: { at: Point; radius: number; reading: string; color: string };
 }
@@ -101,6 +107,8 @@ export interface PartPreset {
   id: string;
   /** What sets it apart from the others, in one line. */
   description: string;
+  /** Its values. The engine uses its own copy; this one is for showing them. */
+  params: Record<string, number>;
 }
 
 /** One line on the bench face of an instrument. */
@@ -132,10 +140,12 @@ export interface PartDefinition {
   params: ParamDefinition[];
   symbol: SymbolDefinition;
   /** For parts that look different depending on their settings, such as a switch. */
-  symbolFor?(params: Record<string, ParamValue>): SymbolDefinition;
+  symbolFor?(params: Record<string, ParamValue>, preset?: string): SymbolDefinition;
   /** Parameters written next to the part on the bench. */
   label?: string[];
   presets?: PartPreset[];
+  /** The real part a new one starts as. */
+  defaultPreset?: string;
   control?: PartControl;
   /** Readouts on the bench face of an instrument. */
   face?: Readout[];

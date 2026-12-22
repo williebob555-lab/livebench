@@ -14,17 +14,18 @@ import {
   endpointId,
   placedTerminals,
   simplifyPath,
+  symbolOf,
   wirePath,
 } from '../wiring/geometry.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
-import { PartView } from './part-view.ts';
+import { FONT, PartView } from './part-view.ts';
 import { roundCorners } from './polyline.ts';
 import { type Ribbon, RibbonLayer, type RibbonState } from './ribbons.ts';
 import { Shapes } from './shapes.ts';
 
-const CORNER = 0.35;
-const WIRE_HALF_WIDTH = 0.095;
+const CORNER = 0.8;
+const WIRE_HALF_WIDTH = 0.075;
 const READOUT_INTERVAL = 0.12;
 const VOLTAGE_FLOOR = 1e-3;
 const CURRENT_FLOOR = 1e-9;
@@ -83,7 +84,6 @@ export class BenchView {
   readonly #currentPeak = new ScaleTracker(CURRENT_FLOOR);
 
   #palette: CanvasPalette;
-  #dark = true;
   #document: CircuitDocument | null = null;
   #rows: Row[] = [];
   #readings: LiveReadings | null = null;
@@ -134,10 +134,9 @@ export class BenchView {
       eventMode: 'none',
     });
     // Text is drawn once, so the fonts have to be there first.
-    await Promise.all([
-      document.fonts.load('650 16px "Instrument Sans Variable"'),
-      document.fonts.load('400 16px "IBM Plex Mono"'),
-    ]);
+    await Promise.all(
+      [400, 650].map((weight) => document.fonts.load(`${weight} 16px "Inter Variable"`)),
+    );
     host.append(app.canvas);
     return new BenchView(app, catalog);
   }
@@ -181,19 +180,19 @@ export class BenchView {
 
   /** Reads the colours of the current theme again. */
   setTheme(dark: boolean): void {
-    this.#dark = dark;
     this.#palette = readCanvasPalette();
     const palette = this.#palette;
-    this.#app.renderer.background.color = palette.mat;
-    this.#grid.setColor(palette['mat-grid']);
+    this.#app.renderer.background.color = palette.bench;
+    this.#grid.setColor(palette['bench-grid']);
     this.#ribbons.setStyle(
       {
         negative: palette['voltage-negative'],
         zero: palette['voltage-zero'],
         positive: palette['voltage-positive'],
-        idle: palette['ink-2'],
-        mat: palette.mat,
-        emphasis: palette['mat-ink'],
+        idle: palette['ink-3'],
+        edge: palette['wire-edge'],
+        core: palette['wire-core'],
+        emphasis: palette.accent,
         danger: palette.danger,
       },
       dark,
@@ -513,7 +512,7 @@ export class BenchView {
         continue;
       }
       const value = (name: string) => readings.part(frame, id, name);
-      const { light } = view.definition.symbolFor?.(view.part.params) ?? view.definition.symbol;
+      const { light } = symbolOf(view.definition, view.part);
       view.setCondition(
         {
           temperature: value('temperature')?.now ?? 0,
@@ -573,10 +572,10 @@ export class BenchView {
       const text = new Text({
         text: '',
         style: {
-          fontFamily: '"IBM Plex Mono", monospace',
+          fontFamily: FONT,
           fontSize: 16,
-          fill: this.#palette['mat-ink'],
-          stroke: { color: this.#palette.mat, width: 6, join: 'round' },
+          fill: this.#palette['bench-ink'],
+          stroke: { color: this.#palette.bench, width: 6, join: 'round' },
         },
         anchor: 0.5,
         resolution: this.#textResolution(),
@@ -607,9 +606,9 @@ export class BenchView {
     this.#dirty = true;
     const shapes = this.#outlines.clear();
     const palette = this.#palette;
-    const line = 1.5 / this.camera.scale;
+    const line = 2 / this.camera.scale;
     const outline = (box: Box, color: number, alpha: number, filled: boolean) => {
-      const margin = 0.35;
+      const margin = 0.12;
       shapes.box(
         {
           x: box.x - margin,
@@ -617,24 +616,24 @@ export class BenchView {
           width: box.width + 2 * margin,
           height: box.height + 2 * margin,
         },
-        0.35,
+        0.44,
       );
       if (filled) shapes.fill({ color, alpha: alpha * 0.1 });
       shapes.stroke({ width: line, color, alpha });
     };
     for (const [id, view] of this.#parts) {
       if (this.#faulty.parts.has(id)) outline(view.box, palette.danger, 1, true);
-      else if (this.#selection.has(id)) outline(view.box, palette['mat-ink'], 0.9, true);
-      else if (id === this.#hovered) outline(view.box, palette['mat-ink'], 0.35, false);
+      else if (this.#selection.has(id)) outline(view.box, palette.accent, 1, true);
+      else if (id === this.#hovered) outline(view.box, palette['bench-ink'], 0.35, false);
     }
     for (const note of Object.values(this.#document?.notes ?? {})) {
-      if (this.#selection.has(note.id)) outline(noteBox(note), palette['mat-ink'], 0.9, true);
-      else if (note.id === this.#hovered) outline(noteBox(note), palette['mat-ink'], 0.35, false);
+      if (this.#selection.has(note.id)) outline(noteBox(note), palette.accent, 1, true);
+      else if (note.id === this.#hovered) outline(noteBox(note), palette['bench-ink'], 0.35, false);
     }
     for (const junction of Object.values(this.#document?.junctions ?? {})) {
       if (!this.#selection.has(junction.id)) continue;
       shapes.circle(junction.at, 0.45);
-      shapes.stroke({ width: line, color: palette['mat-ink'], alpha: 0.9 });
+      shapes.stroke({ width: line, color: palette.accent });
     }
   }
 
@@ -655,8 +654,8 @@ export class BenchView {
     const ring = (at: Point, hovered: boolean) => {
       shapes
         .circle(at, hovered ? 0.34 : 0.2)
-        .fill(palette.mat)
-        .stroke({ width: hovered ? 0.12 : 0.08, color: palette['mat-ink'] });
+        .fill(palette.bench)
+        .stroke({ width: hovered ? 0.12 : 0.08, color: palette['bench-ink'] });
     };
     for (const [id, view] of this.#parts) {
       for (const terminal of placedTerminals(view.part, view.definition)) {
@@ -665,7 +664,7 @@ export class BenchView {
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(terminal.at, hovered);
         else if (wires > 1) {
-          shapes.circle(terminal.at, 0.19).fill(palette['mat-ink']);
+          shapes.circle(terminal.at, 0.19).fill(palette['bench-ink']);
         }
       }
       const handle = slideHandle(view.part, view.definition);
@@ -673,13 +672,13 @@ export class BenchView {
         shapes
           .circle(handle, id === this.#hovered ? 0.4 : 0.32)
           .fill(palette['panel-raised'])
-          .stroke({ width: 0.09, color: palette['mat-ink'] });
+          .stroke({ width: 0.09, color: palette['bench-ink'] });
       }
     }
     for (const junction of Object.values(document.junctions)) {
       const hovered = junction.id === this.#hoveredEnd;
       if (hovered || joined.get(junction.id) === 1) ring(junction.at, hovered);
-      else shapes.circle(junction.at, 0.21).fill(palette['mat-ink']);
+      else shapes.circle(junction.at, 0.21).fill(palette['bench-ink']);
     }
   }
 
@@ -689,7 +688,7 @@ export class BenchView {
       const text = new Text({
         text: note.text,
         style: {
-          fontFamily: '"Instrument Sans Variable", system-ui, sans-serif',
+          fontFamily: FONT,
           fontSize: 16,
           lineHeight: 21,
           fill: this.#palette['ink-2'],
@@ -711,7 +710,7 @@ export class BenchView {
     if (wire && wire.points.length > 1) {
       shapes.line(roundCorners(simplifyPath(wire.points), CORNER)).stroke({
         width: Math.max(0.17, 2 / this.camera.scale),
-        color: palette['mat-ink'],
+        color: palette['bench-ink'],
         alpha: wire.joins ? 1 : 0.65,
         cap: 'round',
         join: 'round',
@@ -728,8 +727,8 @@ export class BenchView {
     if (box) {
       shapes
         .box(box)
-        .fill({ color: palette['mat-ink'], alpha: 0.07 })
-        .stroke({ width: line, color: palette['mat-ink'], alpha: 0.6 });
+        .fill({ color: palette.accent, alpha: 0.12 })
+        .stroke({ width: line, color: palette.accent });
     }
   }
 }

@@ -58,7 +58,7 @@ export function hitTest(
         return { kind: 'control', id: part.id };
       }
     } else if (control) {
-      const { bounds } = symbolOf(definition, part.params);
+      const { bounds } = symbolOf(definition, part);
       const middle = partToBench(part, {
         x: bounds.x + bounds.width / 2,
         y: bounds.y + bounds.height / 2,

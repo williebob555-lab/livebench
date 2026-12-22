@@ -8,8 +8,10 @@ import { DETAIL, flattenPath, roundCorners } from './polyline.ts';
 import type { Ribbon } from './ribbons.ts';
 
 const WEIGHT = { fine: 0.06, normal: 0.1, heavy: 0.17 };
-const FONT = '"Instrument Sans Variable", system-ui, sans-serif';
-const READING_FONT = '"IBM Plex Mono", monospace';
+/** The same faces as --font-ui, which a canvas cannot read. */
+export const FONT = '"Segoe UI", "Inter Variable", system-ui, sans-serif';
+/** Corner radius of a part's body, 8 px at normal size. */
+const CORNER = 0.32;
 /** Font size the text is laid out at, and its height in grid units. */
 const TEXT_PIXELS = 16;
 const TEXT_UNITS = 0.62;
@@ -55,7 +57,7 @@ export class PartView {
     this.definition = definition;
     this.#palette = palette;
     this.box = partBox(part, definition);
-    const symbol = symbolOf(definition, part.params);
+    const symbol = symbolOf(definition, part);
 
     this.conductors = (symbol.conductors ?? []).map((conductor) => ({
       ribbon: {
@@ -71,7 +73,7 @@ export class PartView {
     this.#drawLight(symbol);
 
     for (const mark of symbol.marks ?? []) {
-      this.#addText(mark.text, partToBench(part, mark.at), { color: palette['mat-ink'] });
+      this.#addText(mark.text, partToBench(part, mark.at), { color: palette['bench-ink'] });
     }
     if (definition.face) this.#addFace();
     else if (definition.simulation.kind !== 'ground') this.#addLabel();
@@ -80,7 +82,6 @@ export class PartView {
       { x: this.box.x + this.box.width / 2, y: this.box.y },
       {
         color: palette.caution,
-        font: READING_FONT,
         anchor: { x: 0.5, y: 2.2 },
       },
     );
@@ -91,23 +92,31 @@ export class PartView {
     const { at, rotation, mirrored } = this.part;
     const graphics = new Graphics();
     const palette = this.#palette;
-    if (this.definition.face) {
+    if (this.definition.simulation.kind !== 'ground') {
       const { x, y, width, height } = symbol.bounds;
-      graphics
-        .roundRect(x * DETAIL, y * DETAIL, width * DETAIL, height * DETAIL, 0.5 * DETAIL)
-        .fill(palette['panel-raised'])
-        .stroke({ width: WEIGHT.normal * DETAIL, color: palette['line-strong'] });
+      const card = (grow: number, drop: number) =>
+        graphics.roundRect(
+          (x - grow) * DETAIL,
+          (y - grow + drop) * DETAIL,
+          (width + 2 * grow) * DETAIL,
+          (height + 2 * grow) * DETAIL,
+          (CORNER + grow) * DETAIL,
+        );
+      for (const grow of [0.24, 0.16, 0.08]) card(grow, 0.12).fill({ color: 0, alpha: 0.09 });
+      card(0, 0)
+        .fill(palette.block)
+        .stroke({ width: WEIGHT.fine * DETAIL, color: palette['block-line'] });
     }
     for (const stroke of symbol.strokes ?? []) {
       const path = new GraphicsPath(stroke.d).transform(new Matrix().scale(DETAIL, DETAIL));
       graphics.path(path);
       if (stroke.fill) {
-        graphics.fill(stroke.fill === 'solid' ? palette['mat-ink'] : palette['panel-raised']);
+        graphics.fill(stroke.fill === 'solid' ? palette['bench-ink'] : palette.block);
         graphics.path(path);
       }
       graphics.stroke({
         width: WEIGHT[stroke.weight ?? 'normal'] * DETAIL,
-        color: palette['mat-ink'],
+        color: palette['bench-ink'],
         cap: 'round',
         join: 'round',
       });
@@ -166,20 +175,24 @@ export class PartView {
     const { box, part, definition } = this;
     const lines = labelLines(part, definition);
     const palette = this.#palette;
-    const colors = [palette['mat-ink'], palette['ink-2']];
-    const beside = box.height > box.width;
+    const colors = [palette['bench-ink'], palette['ink-2']];
+    const isLarge = box.width >= 4 && box.height >= 4;
+    const beside = !isLarge && box.height > box.width;
     lines.forEach((line, index) => {
-      const at = beside
-        ? {
-            x: box.x + box.width + 0.55,
-            y: box.y + box.height / 2 + (index - (lines.length - 1) / 2) * 0.78,
-          }
-        : { x: box.x + box.width / 2, y: box.y - 0.78 - (lines.length - 1 - index) * 0.78 };
+      const middle = box.y + box.height / 2;
+      const at = isLarge
+        ? // Large parts have terminals above and below, near the middle or the right.
+          { x: box.x, y: index === 0 ? box.y - 0.6 : box.y + box.height + 0.6 }
+        : beside
+          ? {
+              x: box.x + box.width + 0.5,
+              y: middle + (index - (lines.length - 1) / 2) * 0.8,
+            }
+          : { x: box.x + box.width / 2, y: box.y - 0.6 - (lines.length - 1 - index) * 0.8 };
       this.#addText(line, at, {
         color: colors[index] ?? palette['ink-2'],
-        font: index === 0 ? FONT : READING_FONT,
         weight: index === 0 ? '650' : '400',
-        anchor: { x: beside ? 0 : 0.5, y: 0.5 },
+        anchor: { x: isLarge || beside ? 0 : 0.5, y: 0.5 },
       });
     });
   }
@@ -203,7 +216,6 @@ export class PartView {
           { x: box.x + 0.7, y: box.y + 1.9 + index * 1 },
           {
             color: palette.ink,
-            font: READING_FONT,
             anchor: { x: 0, y: 0.5 },
           },
         ),
@@ -214,12 +226,12 @@ export class PartView {
   #addText(
     text: string,
     at: Point,
-    options: { color: number; font?: string; weight?: string; anchor?: Point },
+    options: { color: number; weight?: string; anchor?: Point },
   ): Text {
     const view = new Text({
       text,
       style: {
-        fontFamily: options.font ?? FONT,
+        fontFamily: FONT,
         fontSize: TEXT_PIXELS,
         fontWeight: (options.weight ?? '550') as '400',
         fill: options.color,
@@ -243,7 +255,7 @@ export class PartView {
       .lineTo(0.18 * DETAIL, 0.18 * DETAIL)
       .moveTo(0.18 * DETAIL, -0.18 * DETAIL)
       .lineTo(-0.18 * DETAIL, 0.18 * DETAIL)
-      .stroke({ width: 0.12 * DETAIL, color: palette.mat, cap: 'round' });
+      .stroke({ width: 0.12 * DETAIL, color: palette.bench, cap: 'round' });
     this.#warning.position.set(box.x + box.width, box.y);
     this.#warning.scale.set(1 / DETAIL);
     this.#warning.visible = false;

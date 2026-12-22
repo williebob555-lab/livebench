@@ -43,7 +43,7 @@ export function PartsPanel() {
             ([category, items]) =>
               items.length > 0 && (
                 <section key={category}>
-                  <h3>{categoryNames[category]}</h3>
+                  <h3 className="lb-section-title">{categoryNames[category]}</h3>
                   <PartTiles items={items} disabled={!isOpen} />
                 </section>
               ),

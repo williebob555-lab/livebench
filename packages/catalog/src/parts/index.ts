@@ -1,5 +1,54 @@
 import { Catalog } from '../catalog.ts';
+import { opamp, pentode, triode } from './amplifiers.ts';
+import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from './audio.ts';
+import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
+import { diode, led, schottky, zener } from './diodes.ts';
 import { ground } from './ground.ts';
-import { capacitor, inductor, resistor } from './passive.ts';
+import { lm386, negativeRegulator, regulator, timer555 } from './integrated.ts';
+import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
+import { dynamicMicrophone, electretMicrophone, guitarPickup } from './pickups.ts';
+import { battery, currentSource, voltageSource } from './sources.ts';
+import { njfet, nmos, npn, pjfet, pmos, pnp } from './transistors.ts';
 
-export const catalog = new Catalog([ground, resistor, capacitor, inductor]);
+/** In the order they are listed to the user, most used first within each category. */
+export const catalog = new Catalog([
+  ground,
+  battery,
+  voltageSource,
+  currentSource,
+  resistor,
+  capacitor,
+  electrolyticCapacitor,
+  inductor,
+  photoresistor,
+  transformer,
+  centerTappedTransformer,
+  diode,
+  led,
+  zener,
+  schottky,
+  npn,
+  pnp,
+  nmos,
+  pmos,
+  njfet,
+  pjfet,
+  opamp,
+  regulator,
+  negativeRegulator,
+  timer555,
+  potentiometer,
+  toggleSwitch,
+  changeoverSwitch,
+  pushButton,
+  relay,
+  fuse,
+  lamp,
+  loudspeaker,
+  electretMicrophone,
+  dynamicMicrophone,
+  guitarPickup,
+  lm386,
+  triode,
+  pentode,
+]);
