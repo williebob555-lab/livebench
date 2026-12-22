@@ -139,6 +139,8 @@ pub struct Protected {
 #[derive(Debug)]
 pub struct Protection {
     blockers: [DcBlocker; 2],
+    /// Bass also moves the blockers' level. Only what stays for longer than a note is DC.
+    steady: [DcBlocker; 2],
     power: f32,
     power_rate: f32,
     loudness_gain: f32,
@@ -153,6 +155,7 @@ impl Protection {
     pub fn new(rate: u32) -> Self {
         Self {
             blockers: [DcBlocker::new(8.0, rate); 2],
+            steady: [DcBlocker::new(0.5, rate); 2],
             power: 0.0,
             power_rate: time_constant(LOUDNESS_WINDOW_SECONDS, rate),
             loudness_gain: 1.0,
@@ -169,9 +172,14 @@ impl Protection {
         self.soft_start = 1.0;
     }
 
-    /// DC level removed from each channel, in full-scale units before `volume`.
-    pub fn dc(&self) -> [f32; 2] {
+    /// What is being removed from each channel at this moment, bass included.
+    pub fn removed(&self) -> [f32; 2] {
         [self.blockers[0].level(), self.blockers[1].level()]
+    }
+
+    /// Steady DC level removed from each channel, in full-scale units before `volume`.
+    pub fn dc(&self) -> [f32; 2] {
+        [self.steady[0].level(), self.steady[1].level()]
     }
 
     pub fn next(&mut self, input: [f32; 2], volume: f32, level: Limits) -> Protected {
@@ -188,6 +196,9 @@ impl Protection {
         let volume = volume * self.soft_start * self.soft_start;
         for (x, blocker) in frame.iter_mut().zip(&mut self.blockers) {
             *x = blocker.next(*x) * volume;
+        }
+        for (steady, blocker) in self.steady.iter_mut().zip(&self.blockers) {
+            steady.next(blocker.level());
         }
 
         let power = (frame[0] * frame[0]).max(frame[1] * frame[1]);
@@ -285,6 +296,18 @@ mod tests {
         }
         assert!(last.frame[0].abs() < 1e-3);
         assert!((protection.dc()[0] - 12.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn bass_notes_are_not_mistaken_for_dc() {
+        let mut protection = Protection::new(RATE);
+        for n in 0..RATE * 4 {
+            // Plucked 55 Hz notes, each starting at the same phase.
+            let t = (n % 18_000) as f32 / RATE as f32;
+            let x = 0.9 * (-3.0 * t).exp() * (std::f32::consts::TAU * 55.0 * t).sin();
+            protection.next([x; 2], 1.0, SafetyLevel::Standard.into());
+            assert!(protection.dc()[0].abs() < 0.03, "{} at {n}", protection.dc()[0]);
+        }
     }
 
     #[test]
