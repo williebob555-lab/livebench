@@ -1,4 +1,40 @@
-import type { Skill } from '../model/types.ts';
+import type { Skill, Solution } from '../model/types.ts';
+import { ground, resistor, signalSource, supply, voltage } from './bench.ts';
+
+const output = voltage('load.a', 'load.b');
+const headphone = voltage('headphone.plus', 'headphone.minus');
+
+/** One stage with a base divider. Only `emitter` ohms are left in the path of the signal. */
+const commonEmitter = (collector: number, emitter: number): Solution => ({
+  parts: {
+    q: { type: 'npn', preset: '2N3904' },
+    in: { type: 'capacitor', params: { capacitance: 1e-5 } },
+    out: { type: 'capacitor', params: { capacitance: 1e-6 } },
+    top: { type: 'resistor', params: { resistance: 47_000 } },
+    bottom: { type: 'resistor', params: { resistance: 10_000 } },
+    rc: { type: 'resistor', params: { resistance: collector } },
+    re1: { type: 'resistor', params: { resistance: emitter } },
+    re2: { type: 'resistor', params: { resistance: 680 } },
+    bypass: { type: 'capacitor', params: { capacitance: 1e-4 } },
+  },
+  wires: [
+    ['pickup.out', 'in.a'],
+    ['in.b', 'q.base'],
+    ['supply.plus', 'top.a'],
+    ['top.b', 'q.base'],
+    ['bottom.a', 'q.base'],
+    ['bottom.b', 'ground.gnd'],
+    ['supply.plus', 'rc.a'],
+    ['rc.b', 'q.collector'],
+    ['q.emitter', 're1.a'],
+    ['re1.b', 're2.a'],
+    ['re2.b', 'ground.gnd'],
+    ['bypass.a', 're2.a'],
+    ['bypass.b', 'ground.gnd'],
+    ['q.collector', 'out.a'],
+    ['out.b', 'load.a'],
+  ],
+});
 
 export const amplifiers: Skill[] = [
   {
@@ -157,7 +193,138 @@ export const amplifiers: Skill[] = [
     after: ['let-the-music-through'],
     at: { x: 0, y: 1 },
     glyph: 'M6 4v16l13-8zM2 8h4M2 16h4M19 12h3',
-    parts: ['opamp'],
+    parts: ['opamp', 'voltage-source'],
+    challenge: {
+      brief:
+        'This microphone gives waves of 0.1 V. The recorder wants 1 V. **Amplify by exactly ten.** Not nine and not eleven.',
+      lesson:
+        'An **op-amp** compares its two inputs and amplifies the difference 100 000 times or more. Alone that is useless, because the output only slams from one supply to the other.\n\nThe trick is **feedback**. Send part of the output back to the − input, and the op-amp moves its output until both inputs are equal. If two resistors feed back a tenth of the output, the output has to be ten times the input. The op-amp does the work, but the resistors set the gain: **1 + R2 ÷ R1**.\n\nThe spare gain is what keeps it exact. It shrinks as the frequency rises, so a cheap op-amp runs out of it at the top of the audio range.',
+      hints: [
+        'Microphone to the + input. The op-amp also needs both supplies: +9 V on top and −9 V below.',
+        'One resistor from the output to the − input, a second from the − input to ground.',
+        'The gain is 1 + R2 ÷ R1. For ten, R2 has to be nine times R1.',
+        'No standard resistor is nine times another. Two in a row can be: 82 kΩ and 8.2 kΩ make 90.2 kΩ.',
+      ],
+      given: [
+        signalSource(
+          'microphone',
+          'Microphone',
+          { x: 0, y: 0 },
+          {
+            frequency: 1000,
+            amplitude: 0.1,
+            output_resistance: 600,
+          },
+        ),
+        supply('positive', '+9 V supply', { x: 8, y: 0 }, { voltage: 9 }),
+        supply('negative', '−9 V supply', { x: 8, y: 8 }, { voltage: 9 }),
+        resistor('load', 'Recorder input', { x: 28, y: 0 }, { resistance: 47_000 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['microphone.ref', 'ground.gnd'],
+        ['positive.minus', 'microphone.ref'],
+        ['negative.plus', 'positive.minus'],
+        ['load.b', 'positive.minus'],
+      ],
+      tests: [
+        {
+          id: 'middle',
+          set: [{ part: 'microphone', param: 'frequency', value: 1000 }],
+          settle: 0.02,
+          window: 0.01,
+        },
+        {
+          id: 'high',
+          set: [{ part: 'microphone', param: 'frequency', value: 20_000 }],
+          settle: 0.02,
+          window: 0.0005,
+        },
+      ],
+      goals: [
+        {
+          id: 'gain',
+          text: 'The recorder gets 1.9 to 2.1 V from peak to peak',
+          test: 'middle',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          min: 1.9,
+          max: 2.1,
+          unit: 'V',
+        },
+        {
+          id: 'clean',
+          text: 'With less than 0.1 % distortion',
+          test: 'middle',
+          measure: { quantity: 'distortion', signal: output, frequency: 1000 },
+          max: 0.001,
+          unit: '%',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'exact',
+          text: 'Get within 1 %, at 1 kHz and at 20 kHz',
+          reward: 10,
+          goals: [
+            {
+              id: 'middle',
+              test: 'middle',
+              measure: { quantity: 'peak_to_peak', signal: output },
+              min: 1.98,
+              max: 2.02,
+              unit: 'V',
+            },
+            {
+              id: 'high',
+              test: 'high',
+              measure: { quantity: 'peak_to_peak', signal: output },
+              min: 1.98,
+              max: 2.02,
+              unit: 'V',
+            },
+          ],
+        },
+      ],
+      reward: 25,
+      solutions: {
+        goals: {
+          parts: {
+            u: { type: 'opamp', preset: 'TL072' },
+            r1: { type: 'resistor', params: { resistance: 10_000 } },
+            r2: { type: 'resistor', params: { resistance: 91_000 } },
+          },
+          wires: [
+            ['microphone.out', 'u.in+'],
+            ['positive.plus', 'u.v+'],
+            ['negative.minus', 'u.v-'],
+            ['u.out', 'load.a'],
+            ['u.out', 'r2.a'],
+            ['r2.b', 'u.in-'],
+            ['r1.a', 'u.in-'],
+            ['r1.b', 'ground.gnd'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            u: { type: 'opamp', preset: 'TL072' },
+            r1: { type: 'resistor', params: { resistance: 10_000 } },
+            r2: { type: 'resistor', params: { resistance: 82_000 } },
+            r3: { type: 'resistor', params: { resistance: 8200 } },
+          },
+          wires: [
+            ['microphone.out', 'u.in+'],
+            ['positive.plus', 'u.v+'],
+            ['negative.minus', 'u.v-'],
+            ['u.out', 'load.a'],
+            ['u.out', 'r2.a'],
+            ['r2.b', 'r3.a'],
+            ['r3.b', 'u.in-'],
+            ['r1.a', 'u.in-'],
+            ['r1.b', 'ground.gnd'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'make-it-bigger',
@@ -167,7 +334,88 @@ export const amplifiers: Skill[] = [
     after: ['small-moves-big'],
     at: { x: 1, y: 0 },
     glyph: 'M2 12c1-2 2-2 3 0s2 2 3 0M10 12h2M13 12c1.5-9 3-9 4.5 0s3 9 4.5 0',
-    parts: ['pnp'],
+    parts: ['npn', 'pnp'],
+    challenge: {
+      brief:
+        'A guitar pickup gives waves of 20 mV, too small for the next stage. **Make them at least 25 times bigger with a single transistor**, and keep the shape of the wave.',
+      lesson:
+        'As a switch, the transistor is either on or off. An amplifier needs it **halfway open**, so it can go both ways. Setting that resting point is called **biasing**. Aim for a collector that rests near the middle of the supply.\n\nTwo resistors hold the base at a steady voltage. The emitter follows 0.65 V below it, and the emitter resistor turns that into a steady current. Now the resistors decide, and not the transistor, whose β varies wildly.\n\nThe wave comes in through a coupling capacitor. It wiggles the current, and the collector resistor turns the wiggle into a large voltage, upside down. The gain is about **collector resistor ÷ emitter resistor**. To get more, let a large capacitor bypass part of the emitter resistor. The part that remains keeps the wave clean.',
+      hints: [
+        'Base divider, collector resistor to +9 V, emitter resistor to ground, and capacitors at the input and output.',
+        'Aim for 1 mA: 47 kΩ and 10 kΩ at the base, about 5 kΩ at the collector, about 820 Ω in total at the emitter.',
+        'That alone has a gain of about 6. Split the emitter resistor and put a large capacitor across the bigger part.',
+        'With 82 Ω left in the path of the signal, the gain is about 40.',
+      ],
+      given: [
+        signalSource(
+          'pickup',
+          'Pickup',
+          { x: 0, y: 0 },
+          {
+            frequency: 1000,
+            amplitude: 0.02,
+            output_resistance: 600,
+          },
+        ),
+        supply('supply', '9 V supply', { x: 8, y: 0 }, { voltage: 9 }),
+        resistor('load', 'Next stage', { x: 28, y: 0 }, { resistance: 100_000 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['pickup.ref', 'ground.gnd'],
+        ['supply.minus', 'pickup.ref'],
+        ['load.b', 'supply.minus'],
+      ],
+      tests: [{ id: 'on', settle: 0.1, window: 0.01 }],
+      goals: [
+        {
+          id: 'gain',
+          text: 'The next stage gets at least 1 V from peak to peak',
+          test: 'on',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          min: 1,
+          unit: 'V',
+        },
+        {
+          id: 'clean',
+          text: 'With less than 5 % distortion',
+          test: 'on',
+          measure: { quantity: 'distortion', signal: output, frequency: 1000 },
+          max: 0.05,
+          unit: '%',
+        },
+        {
+          id: 'centred',
+          text: 'Centred on 0 V, give or take 0.1 V',
+          test: 'on',
+          measure: { quantity: 'mean', signal: output },
+          min: -0.1,
+          max: 0.1,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'clean',
+          text: 'Bring the distortion below 1 %',
+          reward: 10,
+          goals: [
+            {
+              id: 'clean',
+              test: 'on',
+              measure: { quantity: 'distortion', signal: output, frequency: 1000 },
+              max: 0.01,
+              unit: '%',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: {
+        goals: commonEmitter(4700, 82),
+        bonuses: commonEmitter(5600, 150),
+      },
+    },
   },
   {
     id: 'push-harder',
@@ -177,7 +425,114 @@ export const amplifiers: Skill[] = [
     after: ['small-moves-big', 'gain-you-can-trust'],
     at: { x: 1, y: 1 },
     glyph: 'M3 8h10M3 12h16M3 16h10M15 8l4 4-4 4',
-    parts: [],
+    parts: ['npn', 'opamp', 'voltage-source'],
+    challenge: {
+      brief:
+        'This preamp makes a good 1 V wave, but it is weak: connect the headphones directly and almost nothing is left. **Give it the strength to drive 100 Ω**, without making the wave any bigger.',
+      lesson:
+        'Every source has an **output resistance**. The preamp has 1 kΩ, and with 100 Ω of headphones it forms a voltage divider that leaves a tenth.\n\nA **follower** copies a voltage and supplies the current itself. With a transistor, take the output from the emitter: it follows the base, 0.65 V lower, and the preamp only has to feed the base. With an op-amp, connect the output straight to the − input.\n\nThe transistor follower can only push. Pulling is left to the resistor below it, so a steady current has to flow all the time, larger than the largest peak. This is **class A**: simple and clean, but hungry.',
+      hints: [
+        'Either build works: a transistor with its output at the emitter, or an op-amp with its output tied to the − input.',
+        'Transistor: collector to +9 V, and a resistor from the emitter to −9 V that carries more than 10 mA.',
+        'The emitter rests at −0.7 V, so block that with a large capacitor before the headphones.',
+        'For the bonus, use the version that draws no more current than the wave needs.',
+      ],
+      given: [
+        signalSource(
+          'preamp',
+          'Preamp',
+          { x: 0, y: 0 },
+          {
+            frequency: 1000,
+            amplitude: 1,
+            output_resistance: 1000,
+          },
+        ),
+        supply('positive', '+9 V supply', { x: 8, y: 0 }, { voltage: 9 }),
+        supply('negative', '−9 V supply', { x: 8, y: 8 }, { voltage: 9 }),
+        resistor('load', 'Headphones', { x: 28, y: 0 }, { resistance: 100 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['preamp.ref', 'ground.gnd'],
+        ['positive.minus', 'preamp.ref'],
+        ['negative.plus', 'positive.minus'],
+        ['load.b', 'positive.minus'],
+      ],
+      tests: [{ id: 'on', settle: 0.5, window: 0.01 }],
+      goals: [
+        {
+          id: 'strong',
+          text: 'The headphones get at least 1.8 V from peak to peak',
+          test: 'on',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          min: 1.8,
+          max: 2.2,
+          unit: 'V',
+        },
+        {
+          id: 'clean',
+          text: 'With less than 2 % distortion',
+          test: 'on',
+          measure: { quantity: 'distortion', signal: output, frequency: 1000 },
+          max: 0.02,
+          unit: '%',
+        },
+        {
+          id: 'centred',
+          text: 'Centred on 0 V, give or take 50 mV',
+          test: 'on',
+          measure: { quantity: 'mean', signal: output },
+          min: -0.05,
+          max: 0.05,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'frugal',
+          text: 'Take less than 6 mA from the +9 V supply on average',
+          reward: 5,
+          goals: [
+            {
+              id: 'current',
+              test: 'on',
+              measure: { quantity: 'mean', signal: { kind: 'current', into: 'positive.minus' } },
+              max: 0.006,
+              unit: 'A',
+            },
+          ],
+        },
+      ],
+      reward: 25,
+      solutions: {
+        goals: {
+          parts: {
+            q: { type: 'npn', preset: '2N2222' },
+            r: { type: 'resistor', params: { resistance: 470 } },
+            c: { type: 'capacitor', params: { capacitance: 0.001 } },
+          },
+          wires: [
+            ['preamp.out', 'q.base'],
+            ['positive.plus', 'q.collector'],
+            ['q.emitter', 'r.a'],
+            ['r.b', 'negative.minus'],
+            ['q.emitter', 'c.a'],
+            ['c.b', 'load.a'],
+          ],
+        },
+        bonuses: {
+          parts: { u: { type: 'opamp', preset: 'TL072' } },
+          wires: [
+            ['preamp.out', 'u.in+'],
+            ['u.out', 'u.in-'],
+            ['positive.plus', 'u.v+'],
+            ['negative.minus', 'u.v-'],
+            ['u.out', 'load.a'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'build-headphone-amp',
@@ -187,6 +542,184 @@ export const amplifiers: Skill[] = [
     after: ['make-it-bigger', 'push-harder'],
     at: { x: 2, y: 0.5 },
     glyph: 'M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z',
-    parts: [],
+    parts: ['npn', 'pnp', 'opamp', 'diode', 'loudspeaker'],
+    challenge: {
+      brief:
+        'Everything on this path, in one box. A phone gives 0.5 V peaks, and these 32 Ω headphones want nearly four times that, with 60 mA behind it. **Build an amplifier that runs from a single 9 V battery.**',
+      lesson:
+        'An op-amp gives you exact gain, but only about 30 mA. Two transistors behind it add the strength: an **NPN** pushes and a **PNP** pulls. Neither does anything until its base is 0.65 V away, so the wave gets a flat spot at zero, called **crossover distortion**. Take the feedback from *after* the transistors, and the op-amp hurries through the gap and hides it.\n\nWith one battery there is no negative side. Make a **virtual ground** at half the battery voltage with two equal resistors and a capacitor, and let the whole signal ride on it. Capacitors at the input and the output keep that 4.5 V away from the phone and the headphones.\n\nThe output capacitor and the headphones form a high-pass filter. At 32 Ω it takes hundreds of microfarads to keep the bass.',
+      hints: [
+        'Start with the op-amp alone: + input held at half the battery voltage, gain of about 4, everything coupled through capacitors.',
+        'The resistor that sets the gain ends in a capacitor to ground, so the steady 4.5 V is not amplified.',
+        'Then add an NPN to the battery and a PNP to ground. Both bases go to the op-amp, both emitters to the output. Move the feedback resistor to the emitters.',
+        'For 40 Hz into 32 Ω, the output capacitor needs 220 µF or more. For the bonus, compare how fast the op-amps are.',
+      ],
+      given: [
+        signalSource(
+          'phone',
+          'Phone',
+          { x: 0, y: 0 },
+          {
+            frequency: 1000,
+            amplitude: 0.5,
+            output_resistance: 50,
+          },
+        ),
+        {
+          id: 'battery',
+          type: 'battery',
+          role: 'Battery',
+          at: { x: 8, y: 0 },
+          rotation: 90,
+          preset: '9 V block',
+        },
+        {
+          id: 'headphone',
+          type: 'loudspeaker',
+          role: 'Headphones',
+          at: { x: 34, y: 1 },
+          preset: 'headphone 32 ohm',
+        },
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['phone.ref', 'ground.gnd'],
+        ['battery.minus', 'phone.ref'],
+        ['headphone.minus', 'battery.minus'],
+      ],
+      tests: [
+        {
+          id: 'loud',
+          set: [{ part: 'phone', param: 'frequency', value: 1000 }],
+          settle: 0.3,
+          window: 0.01,
+        },
+        {
+          id: 'bass',
+          set: [
+            { part: 'phone', param: 'frequency', value: 40 },
+            // Loud bass would move the small cones further than they can go.
+            { part: 'phone', param: 'amplitude', value: 0.1 },
+          ],
+          settle: 0.3,
+          window: 0.1,
+        },
+        {
+          id: 'silence',
+          set: [{ part: 'phone', param: 'amplitude', value: 0 }],
+          settle: 0.3,
+          window: 0.01,
+        },
+      ],
+      goals: [
+        {
+          id: 'loud',
+          text: 'The headphones get at least 3.6 V from peak to peak',
+          test: 'loud',
+          measure: { quantity: 'peak_to_peak', signal: headphone },
+          min: 3.6,
+          unit: 'V',
+        },
+        {
+          id: 'clean',
+          text: 'With less than 1 % distortion',
+          test: 'loud',
+          measure: { quantity: 'distortion', signal: headphone, frequency: 1000 },
+          max: 0.01,
+          unit: '%',
+        },
+        {
+          id: 'bass',
+          text: 'A quiet 40 Hz note still gets at least 0.6 V',
+          test: 'bass',
+          measure: { quantity: 'peak_to_peak', signal: headphone },
+          min: 0.6,
+          unit: 'V',
+        },
+        {
+          id: 'centred',
+          text: 'No steady voltage on the headphones, at most 20 mV',
+          test: 'silence',
+          measure: { quantity: 'mean', signal: headphone },
+          min: -0.02,
+          max: 0.02,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'hifi',
+          text: 'Bring the distortion below 0.1 %',
+          reward: 10,
+          goals: [
+            {
+              id: 'clean',
+              test: 'loud',
+              measure: { quantity: 'distortion', signal: headphone, frequency: 1000 },
+              max: 0.001,
+              unit: '%',
+            },
+          ],
+        },
+        {
+          id: 'battery',
+          text: 'Take less than 5 mA from the battery in silence',
+          reward: 10,
+          goals: [
+            {
+              id: 'idle',
+              test: 'silence',
+              measure: { quantity: 'mean', signal: { kind: 'current', into: 'battery.minus' } },
+              max: 0.005,
+              unit: 'A',
+            },
+          ],
+        },
+      ],
+      reward: 50,
+      solutions: {
+        goals: {
+          parts: {
+            u: { type: 'opamp', preset: 'NE5532' },
+            q1: { type: 'npn', preset: '2N2222' },
+            q2: { type: 'pnp', preset: '2N2907' },
+            top: { type: 'resistor', params: { resistance: 10_000 } },
+            bottom: { type: 'resistor', params: { resistance: 10_000 } },
+            half: { type: 'capacitor', params: { capacitance: 1e-4 } },
+            bias: { type: 'resistor', params: { resistance: 100_000 } },
+            in: { type: 'capacitor', params: { capacitance: 1e-6 } },
+            r1: { type: 'resistor', params: { resistance: 10_000 } },
+            r2: { type: 'resistor', params: { resistance: 30_000 } },
+            c1: { type: 'capacitor', params: { capacitance: 1e-5 } },
+            out: { type: 'capacitor', params: { capacitance: 4.7e-4 } },
+          },
+          wires: [
+            ['battery.plus', 'top.a'],
+            ['top.b', 'bottom.a'],
+            ['bottom.b', 'ground.gnd'],
+            ['half.a', 'top.b'],
+            ['half.b', 'ground.gnd'],
+            ['bias.a', 'top.b'],
+            ['bias.b', 'u.in+'],
+            ['phone.out', 'in.a'],
+            ['in.b', 'u.in+'],
+            ['battery.plus', 'u.v+'],
+            ['u.v-', 'ground.gnd'],
+            ['u.out', 'q1.base'],
+            ['u.out', 'q2.base'],
+            ['battery.plus', 'q1.collector'],
+            ['q2.collector', 'ground.gnd'],
+            ['q1.emitter', 'q2.emitter'],
+            ['q1.emitter', 'r2.a'],
+            ['r2.b', 'u.in-'],
+            ['r1.a', 'u.in-'],
+            ['r1.b', 'c1.a'],
+            ['c1.b', 'ground.gnd'],
+            ['q1.emitter', 'out.a'],
+            ['out.b', 'headphone.plus'],
+          ],
+        },
+      },
+    },
   },
 ];

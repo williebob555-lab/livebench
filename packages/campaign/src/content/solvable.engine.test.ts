@@ -52,7 +52,11 @@ describe.concurrent.for(written)('$id', (skill) => {
 
   test('can be solved', async () => {
     const result = await attempt(skill, challenge, challenge.solutions.goals);
-    expect(result).toMatchObject({ passed: true, error: null, destroyed: [] });
+    expect(result, JSON.stringify(result)).toMatchObject({
+      passed: true,
+      error: null,
+      destroyed: [],
+    });
   });
 
   test.runIf(challenge.bonuses.length > 0)('can earn every bonus', async () => {
