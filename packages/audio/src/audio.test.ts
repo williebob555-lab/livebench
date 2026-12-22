@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { Ballistics } from './ballistics.ts';
 import { formatDecibels, scalePosition, toDecibels } from './decibels.ts';
+import { playheadAt } from './playhead.ts';
 
 test('decibels cover silence and read like an instrument', () => {
   expect(toDecibels(0)).toBe(Number.NEGATIVE_INFINITY);
@@ -24,4 +25,11 @@ describe('meter ballistics', () => {
     for (let i = 0; i < 240; i++) bar.update(0, 0, 0.016);
     expect(bar.isAtRest).toBe(true);
   });
+});
+
+test('a recording follows simulated time from the moment it was chosen', () => {
+  expect(playheadAt(1, 3, 2, true)).toBe(0);
+  expect(playheadAt(4.5, 3, 2, true)).toBe(1.5);
+  expect(playheadAt(5.5, 3, 2, true)).toBe(0.5);
+  expect(playheadAt(5.5, 3, 2, false)).toBe(2);
 });

@@ -1,0 +1,42 @@
+name: Set up
+description: Installs the tools and libraries that LiveBench is built with.
+
+inputs:
+  node:
+    description: Whether to install Node packages.
+    default: "true"
+  rust:
+    description: Whether to prepare for Rust.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.rust == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libasound2-dev pulseaudio pulseaudio-utils libasound2-plugins rpm xvfb
+    - if: inputs.rust == 'true'
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: rust-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: rust-${{ runner.os }}-${{ github.job }}-
+    - if: inputs.rust == 'true'
+      shell: bash
+      run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+    - if: inputs.node == 'true'
+      shell: bash
+      run: npm install --global pnpm@10.28.0
+    - if: inputs.node == 'true'
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: pnpm
+    - if: inputs.node == 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile
