@@ -3,6 +3,7 @@ import { APP_ID, PRODUCT_NAME } from '@livebench/protocol';
 import { app, Menu, session } from 'electron';
 import { CircuitFiles, isCircuitPath } from './circuit-files.ts';
 import { CoreHost } from './core-host.ts';
+import { DeviceLogFiles, deviceName } from './device-logs.ts';
 import { registerApi } from './ipc.ts';
 import { Settings } from './settings.ts';
 import { Updates } from './updates.ts';
@@ -31,6 +32,12 @@ async function start(): Promise<void> {
   const files = new CircuitFiles(dataFolder, (path) => app.addRecentDocument(path));
   const updates = new Updates(settings);
   const core = new CoreHost();
+  const device = deviceName(settings.get('device.name'));
+  settings.set('device.name', device);
+  const benchFolder = join(dataFolder, 'bench');
+  const logs = new DeviceLogFiles(benchFolder, device, () => {
+    if (!window.isDestroyed()) window.webContents.send('logs:change');
+  });
 
   let openOnReady = circuitArgument(process.argv);
   const window = createMainWindow(settings);
@@ -40,6 +47,8 @@ async function start(): Promise<void> {
     files,
     updates,
     core,
+    logs,
+    benchFolder: () => benchFolder,
     takeOpenRequest: () => {
       const path = openOnReady;
       openOnReady = null;
@@ -60,7 +69,8 @@ async function start(): Promise<void> {
     core.stop();
     if (settled) return;
     event.preventDefault();
-    settings.settled().finally(() => {
+    logs.close();
+    Promise.all([settings.settled(), logs.settled()]).finally(() => {
       settled = true;
       app.quit();
     });

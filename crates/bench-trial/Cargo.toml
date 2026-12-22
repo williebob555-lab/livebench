@@ -1,0 +1,17 @@
+[package]
+name = "bench-trial"
+description = "Runs a circuit through a set of tests, apart from the live bench, and measures it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bench-engine = { path = "../bench-engine" }
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

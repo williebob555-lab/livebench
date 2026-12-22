@@ -73,6 +73,8 @@ export interface CircuitDocument {
   junctions: Record<JunctionId, Junction>;
   wires: Record<WireId, Wire>;
   notes: Record<NoteId, Note>;
+  /** Present if the circuit belongs to the campaign, with the skill that it was started for. */
+  campaign?: { skill: string };
 }
 
 export function createDocument(title: string): CircuitDocument {

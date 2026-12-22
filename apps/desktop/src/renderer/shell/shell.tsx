@@ -23,6 +23,7 @@ export function useApp(): App {
 export function Shell({ app }: { app: App }) {
   const circuit = useObservable(app.circuit);
   const overlay = useObservable(app.overlay);
+  const screen = useObservable(app.screen);
   const closeOverlay = () => app.overlay.set('none');
   return (
     <AppContext value={app}>
@@ -30,7 +31,9 @@ export function Shell({ app }: { app: App }) {
         <TooltipProvider delayDuration={450} skipDelayDuration={200}>
           <div className="shell">
             <TitleBar />
-            {circuit ? (
+            {screen ? (
+              <screen.component />
+            ) : circuit ? (
               <>
                 <PanelLayout key={circuit.get().id} />
                 <TransportBar />

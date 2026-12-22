@@ -8,6 +8,7 @@
     { "path": "packages/module" },
     { "path": "packages/workspace" },
     { "path": "packages/instruments" },
+    { "path": "packages/campaign" },
     { "path": "packages/audio" },
     { "path": "apps/desktop" }
   ]
