@@ -1,11 +1,13 @@
 import {
   effectiveParams,
+  type FileParam,
   type NumberParam,
   type ParamDefinition,
   type PartDefinition,
 } from '@livebench/catalog';
 import { type Part, setParam } from '@livebench/document';
-import { formatQuantity, NumberField, Switch, Tooltip } from '@livebench/ui';
+import { useBench } from '@livebench/module';
+import { Button, formatQuantity, NumberField, Switch, Tooltip } from '@livebench/ui';
 import { useRef } from 'react';
 import { inSentence } from '../labels.ts';
 import { useEditor } from './hooks.ts';
@@ -117,8 +119,39 @@ function ParamEditor({
       </select>
     );
   }
+  if (param.kind === 'file') {
+    return <FileEditor part={part} param={param} path={String(value)} onChoose={set} />;
+  }
   const slider = param.range ?? (param.advanced ? undefined : ([param.min, param.max] as const));
   return <NumberEditor part={part} param={param} value={Number(value)} slider={slider} />;
+}
+
+function FileEditor({
+  part,
+  param,
+  path,
+  onChoose,
+}: {
+  part: Part;
+  param: FileParam;
+  path: string;
+  onChoose(path: string): void;
+}) {
+  const { chooseFile } = useBench();
+  const choose = async () => {
+    const { fileType, extensions } = param;
+    const chosen = await chooseFile({
+      title: `${param.label} for ${part.name}`,
+      fileType,
+      extensions,
+    });
+    if (chosen) onChoose(chosen);
+  };
+  return (
+    <Button onClick={choose} title={path}>
+      {path.split(/[\\/]/).at(-1) || 'Choose'}
+    </Button>
+  );
 }
 
 function NumberEditor({

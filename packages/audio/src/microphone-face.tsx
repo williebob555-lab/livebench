@@ -20,8 +20,8 @@ export function MicrophoneFace({ partId }: { partId: string }) {
   if (!controls) return null;
   return (
     <Face
-      name={controls.part.name}
-      subtitle="Microphone"
+      controls={controls}
+      title="Microphone"
       actions={
         <Switch
           label="Use my microphone"

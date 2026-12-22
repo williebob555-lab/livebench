@@ -1,7 +1,35 @@
 import type { SoundSide } from '@livebench/protocol';
-import type { NumberParam, PartDefinition, TerminalDefinition } from '../types.ts';
+import type {
+  FaceDefinition,
+  NumberParam,
+  PartDefinition,
+  SymbolDefinition,
+  TerminalDefinition,
+} from '../types.ts';
 
 // The parts that join a circuit to this computer's sound.
+
+/**
+ * The devices are 320 units wide, and this tall. Their two sockets are in a strip at the bottom,
+ * where the components in packages/audio draw them.
+ */
+const face = (height: number, signal: string): FaceDefinition => ({
+  aspect: 320 / height,
+  width: { default: 16, min: 11, max: 32 },
+  sockets: {
+    [signal]: {
+      at: { x: 130 / 320, y: 1 - 20 / height },
+      lead: 'clip',
+      color: 'var(--channel-4)',
+    },
+    ref: { at: { x: 286 / 320, y: 1 - 20 / height }, lead: 'clip', color: 'var(--voltage-zero)' },
+  },
+});
+
+const icon = (...paths: string[]): SymbolDefinition => ({
+  bounds: { x: -3, y: -2, width: 6, height: 4 },
+  strokes: paths.map((d) => ({ d })),
+});
 
 const source: TerminalDefinition[] = [
   { id: 'out', label: 'Signal', at: { x: 3, y: -1 }, leaves: 'right' },
@@ -58,7 +86,12 @@ export const audioInput: PartDefinition = {
     },
     sourceResistance(150),
   ],
-  symbol: { bounds: { x: -3, y: -2, width: 6, height: 4 }, strokes: [] },
+  symbol: icon(
+    'M-.7 -.9V-.2A.7 .7 0 0 0 .7 -.2V-.9A.7 .7 0 0 0 -.7 -.9Z',
+    'M-1.3 -.3A1.3 1.3 0 0 0 1.3 -.3',
+    'M0 1V1.8M-.7 1.8H.7',
+  ),
+  face: face(322, 'out'),
   explanation: {
     summary: 'Your real microphone or line input, as a small live voltage in the circuit.',
     howItWorks:
@@ -115,7 +148,8 @@ export const audioFile: PartDefinition = {
     },
     sourceResistance(100),
   ],
-  symbol: { bounds: { x: -3, y: -2, width: 6, height: 4 }, strokes: [] },
+  symbol: icon('M-2.2 -1.6H2.2V1.6H-2.2Z', 'M-.7 -.9L1 0L-.7 .9Z'),
+  face: face(224, 'out'),
   explanation: {
     summary: 'Plays a recording into the circuit, like a phone or CD player plugged into it.',
     howItWorks:
@@ -192,7 +226,12 @@ export const audioOutput: PartDefinition = {
       advanced: true,
     },
   ],
-  symbol: { bounds: { x: -3, y: -2, width: 6, height: 4 }, strokes: [] },
+  symbol: icon(
+    'M-1.8 -.6H-.9L.2 -1.5V1.5L-.9 .6H-1.8Z',
+    'M.9 -.7A1 1 0 0 1 .9 .7',
+    'M1.5 -1.3A1.9 1.9 0 0 1 1.5 1.3',
+  ),
+  face: face(338, 'in'),
   explanation: {
     summary: 'Lets you hear a voltage in the circuit through your own speakers or headphones.',
     howItWorks:

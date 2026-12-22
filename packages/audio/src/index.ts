@@ -10,15 +10,13 @@ import { SpeakerFace } from './speaker-face.tsx';
 
 const VOLUME_STEP = 3;
 
-/** What the bench shows for each audio part, by part type. */
-export const audioFaces = {
-  'audio-input': MicrophoneFace,
-  'audio-file': PlayerFace,
-  'audio-output': SpeakerFace,
-};
-
 export const audioModule: BenchModule = {
   id: 'audio',
+  faces: {
+    'audio-input': MicrophoneFace,
+    'audio-file': PlayerFace,
+    'audio-output': SpeakerFace,
+  },
   settings: [{ id: 'audio', title: 'Sound', component: SoundSettings }],
   status: [{ id: 'audio', side: 'right', component: SoundStatus }],
   commands: [
