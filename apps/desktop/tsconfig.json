@@ -6,6 +6,7 @@
     { "path": "../../packages/protocol" },
     { "path": "../../packages/document" },
     { "path": "../../packages/ui" },
-    { "path": "../../packages/module" }
+    { "path": "../../packages/module" },
+    { "path": "../../packages/workspace" }
   ]
 }

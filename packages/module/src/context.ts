@@ -4,6 +4,7 @@ import type { Observable, Readable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
 import type { AudioLink } from './audio-link.ts';
 import type { CoreClient } from './core-client.ts';
+import type { FaceComponent } from './module.ts';
 import type { SettingsStore } from './settings.ts';
 
 export interface Notice {
@@ -48,6 +49,8 @@ export interface BenchContext {
   /** Ids of the selected parts, wires, junctions and notes. Set by the workspace. */
   selection: Observable<ReadonlySet<string>>;
   settings: SettingsStore;
+  /** The front panels of all modules, by part type. Shown by the bench. */
+  faces: Readonly<Record<string, FaceComponent>>;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;
   runCommand(id: string): void;

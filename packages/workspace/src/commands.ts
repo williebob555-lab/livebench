@@ -1,0 +1,291 @@
+import type { BenchContext, CommandContribution, Setting } from '@livebench/module';
+import {
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
+  FlipHorizontal2,
+  Maximize,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  Scissors,
+  StickyNote,
+  Trash2,
+  Waypoints,
+} from 'lucide-react';
+import { type Editor, editorFor } from './editor.ts';
+import { WireIcon } from './panels/icons.tsx';
+import { flowDirection, showCurrent, showHeat, showValues, showVoltage } from './settings.ts';
+
+const hasSelection = (context: BenchContext) =>
+  context.circuit.get() !== null && context.selection.get().size > 0;
+const hasCircuit = (context: BenchContext) => context.circuit.get() !== null;
+
+/** Turning also works on a part that has not been put down yet. */
+const canTurn = (context: BenchContext) =>
+  hasSelection(context) || editorFor(context).mode.get().kind === 'place';
+
+const act =
+  (action: (editor: Editor) => void) =>
+  (context: BenchContext): void =>
+    action(editorFor(context));
+
+const nudge = (
+  name: string,
+  shortcut: string,
+  by: { x: number; y: number },
+): CommandContribution => ({
+  id: `workspace.nudge.${name}`,
+  title: `Move ${name} one step`,
+  description: `Moves the selection one grid step ${name}. Its wires follow.`,
+  shortcut,
+  enabled: hasSelection,
+  run: act((editor) => editor.nudge(by)),
+});
+
+const toggle = (
+  id: string,
+  title: string,
+  description: string,
+  shortcut: string,
+  setting: Setting<boolean>,
+): CommandContribution => ({
+  id: `workspace.${id}`,
+  title,
+  description,
+  shortcut,
+  menu: { name: 'View', group: 3 },
+  enabled: hasCircuit,
+  run: ({ settings }) => settings.set(setting, !settings.get(setting)),
+});
+
+export const commands: CommandContribution[] = [
+  {
+    id: 'workspace.add',
+    title: 'Add a part…',
+    description: 'Finds a part by name or purpose and puts it on the bench.',
+    icon: Plus,
+    keywords: ['component', 'insert', 'place', 'new'],
+    shortcut: 'A',
+    menu: { name: 'Edit', group: 2 },
+    enabled: hasCircuit,
+    run: act((editor) => editor.openAdd()),
+  },
+  {
+    id: 'workspace.wire',
+    title: 'Draw a wire',
+    description:
+      'Connects two points. You can also just drag from a terminal, or from the middle of a wire.',
+    icon: WireIcon,
+    keywords: ['connect', 'cable', 'branch', 'join'],
+    shortcut: 'W',
+    menu: { name: 'Edit', group: 2 },
+    enabled: hasCircuit,
+    run: act((editor) => {
+      editor.cancel();
+      editor.mode.set({ kind: 'wire-start' });
+    }),
+  },
+  {
+    id: 'workspace.note',
+    title: 'Write a note',
+    description: 'Puts text on the bench, for labels and reminders.',
+    icon: StickyNote,
+    keywords: ['text', 'label', 'comment'],
+    shortcut: 'N',
+    menu: { name: 'Edit', group: 2 },
+    enabled: hasCircuit,
+    run: act((editor) => editor.openNote()),
+  },
+  {
+    id: 'workspace.cut',
+    title: 'Cut',
+    description: 'Takes the selection off the bench and keeps it for pasting.',
+    icon: Scissors,
+    shortcut: 'Mod+X',
+    menu: { name: 'Edit', group: 3 },
+    enabled: hasSelection,
+    run: act((editor) => editor.cut()),
+  },
+  {
+    id: 'workspace.copy',
+    title: 'Copy',
+    description: 'Keeps a copy of the selection, with the wires inside it.',
+    icon: Copy,
+    shortcut: 'Mod+C',
+    menu: { name: 'Edit', group: 3 },
+    enabled: hasSelection,
+    run: act((editor) => editor.copy()),
+  },
+  {
+    id: 'workspace.paste',
+    title: 'Paste',
+    description: 'Picks up what was copied, to put it down with a click.',
+    icon: ClipboardPaste,
+    shortcut: 'Mod+V',
+    menu: { name: 'Edit', group: 3 },
+    enabled: (context) => hasCircuit(context) && editorFor(context).canPaste.get(),
+    run: act((editor) => editor.paste()),
+  },
+  {
+    id: 'workspace.duplicate',
+    title: 'Duplicate',
+    description: 'Picks up a copy of the selection, to put it down with a click.',
+    icon: CopyPlus,
+    shortcut: 'Mod+D',
+    menu: { name: 'Edit', group: 3 },
+    enabled: hasSelection,
+    run: act((editor) => editor.duplicate()),
+  },
+  {
+    id: 'workspace.delete',
+    title: 'Delete',
+    description: 'Removes the selection and the wires attached to it.',
+    icon: Trash2,
+    keywords: ['remove', 'erase'],
+    shortcut: ['Delete', 'Backspace'],
+    menu: { name: 'Edit', group: 3 },
+    enabled: hasSelection,
+    run: act((editor) => editor.remove()),
+  },
+  {
+    id: 'workspace.selectAll',
+    title: 'Select all',
+    description: 'Selects everything on the bench.',
+    shortcut: 'Mod+A',
+    menu: { name: 'Edit', group: 3 },
+    enabled: hasCircuit,
+    run: act((editor) => editor.selectAll()),
+  },
+  {
+    id: 'workspace.rotate',
+    title: 'Rotate right',
+    description: 'Turns the selection a quarter turn. Its wires stay connected.',
+    icon: RotateCw,
+    keywords: ['turn'],
+    shortcut: 'R',
+    menu: { name: 'Edit', group: 4 },
+    enabled: canTurn,
+    run: act((editor) => editor.rotate(1)),
+  },
+  {
+    id: 'workspace.rotateLeft',
+    title: 'Rotate left',
+    description: 'Turns the selection a quarter turn the other way.',
+    icon: RotateCcw,
+    keywords: ['turn'],
+    shortcut: 'Shift+R',
+    menu: { name: 'Edit', group: 4 },
+    enabled: canTurn,
+    run: act((editor) => editor.rotate(-1)),
+  },
+  {
+    id: 'workspace.mirror',
+    title: 'Mirror',
+    description: 'Flips the selection left to right.',
+    icon: FlipHorizontal2,
+    keywords: ['flip'],
+    shortcut: 'M',
+    menu: { name: 'Edit', group: 4 },
+    enabled: canTurn,
+    run: act((editor) => editor.mirror()),
+  },
+  {
+    id: 'workspace.tidy',
+    title: 'Tidy wires',
+    description: 'Finds new paths for the selected wires, or for all wires of the selected parts.',
+    icon: Waypoints,
+    keywords: ['route', 'clean', 'reroute'],
+    shortcut: 'T',
+    menu: { name: 'Edit', group: 4 },
+    enabled: hasSelection,
+    run: act((editor) => editor.tidyWires()),
+  },
+  nudge('left', 'Left', { x: -1, y: 0 }),
+  nudge('right', 'Right', { x: 1, y: 0 }),
+  nudge('up', 'Up', { x: 0, y: -1 }),
+  nudge('down', 'Down', { x: 0, y: 1 }),
+  {
+    id: 'workspace.escape',
+    title: 'Stop or deselect',
+    description: 'Stops placing or wiring. Pressed again, it clears the selection.',
+    shortcut: 'Escape',
+    enabled: hasCircuit,
+    run: act((editor) => editor.escape()),
+  },
+  {
+    id: 'workspace.fit',
+    title: 'Show the whole circuit',
+    description: 'Zooms and moves the view so that everything is visible.',
+    icon: Maximize,
+    keywords: ['zoom', 'fit', 'centre'],
+    shortcut: 'F',
+    menu: { name: 'View', group: 2 },
+    enabled: hasCircuit,
+    run: act((editor) => editor.fit()),
+  },
+  {
+    id: 'workspace.fitSelection',
+    title: 'Show the selection',
+    description: 'Zooms in on the selected parts.',
+    keywords: ['zoom', 'focus'],
+    shortcut: 'Shift+F',
+    menu: { name: 'View', group: 2 },
+    enabled: hasSelection,
+    run: act((editor) => editor.fit(true)),
+  },
+  {
+    id: 'workspace.zoomIn',
+    title: 'Zoom in',
+    description: 'Shows the bench larger. The mouse wheel does the same around the pointer.',
+    shortcut: ['Plus', '='],
+    menu: { name: 'View', group: 2 },
+    enabled: hasCircuit,
+    run: act((editor) => editor.zoomBy(1.4)),
+  },
+  {
+    id: 'workspace.zoomOut',
+    title: 'Zoom out',
+    description: 'Shows more of the bench.',
+    shortcut: '-',
+    menu: { name: 'View', group: 2 },
+    enabled: hasCircuit,
+    run: act((editor) => editor.zoomBy(1 / 1.4)),
+  },
+  toggle(
+    'showVoltage',
+    'Colour by voltage',
+    'Colours every wire by its voltage, from negative to positive.',
+    '1',
+    showVoltage,
+  ),
+  toggle(
+    'showCurrent',
+    'Moving current',
+    'Shows current as moving marks. Faster means more current.',
+    '2',
+    showCurrent,
+  ),
+  toggle('showHeat', 'Heat', 'Shows which parts get warm, and how hot they are.', '3', showHeat),
+  toggle(
+    'showValues',
+    'Voltage values',
+    'Writes the voltage on every connection.',
+    '4',
+    showValues,
+  ),
+  {
+    id: 'workspace.flowDirection',
+    title: 'Swap the direction of current',
+    description:
+      'Switches between conventional current, from plus to minus, and the electrons, which move the other way.',
+    keywords: ['electrons', 'conventional', 'flow'],
+    menu: { name: 'View', group: 3 },
+    enabled: hasCircuit,
+    run: ({ settings }) =>
+      settings.set(
+        flowDirection,
+        settings.get(flowDirection) === 'conventional' ? 'electrons' : 'conventional',
+      ),
+  },
+];
