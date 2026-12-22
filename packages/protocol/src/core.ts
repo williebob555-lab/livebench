@@ -53,6 +53,8 @@ export interface CircuitStatus {
   warnings: { code: 'no_ground'; nets: number[]; reference: number }[];
   /** Sound outputs beyond the eight that can play at once. */
   silentOutputs: string[];
+  /** Recordings that play into the circuit, and the simulated time at which each begins. */
+  recordings: { device: string; began: number }[];
 }
 
 export interface CoreInfo {

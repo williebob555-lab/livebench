@@ -3,14 +3,21 @@ import type { AudioClip } from '@livebench/protocol';
 import { useObservable } from '@livebench/ui';
 import { useEffect, useRef, useState } from 'react';
 import { fitCanvas } from './canvas.ts';
+import { usePlayhead } from './playhead.ts';
 
 const COLUMNS = 600;
 
+interface ClipViewProps {
+  partId: string;
+  path: string;
+  repeat: boolean;
+}
+
 /** The recording of an audio file player, with the point that the circuit hears now. */
-export function ClipView({ path, repeat }: { path: string; repeat: boolean }) {
+export function ClipView({ partId, path, repeat }: ClipViewProps) {
   const clip = useClip(path);
   if (!path) return <p className="audio-note">Choose a recording to send it into the circuit.</p>;
-  if (clip?.state === 'ready') return <Waveform clip={clip} repeat={repeat} />;
+  if (clip?.state === 'ready') return <Waveform partId={partId} clip={clip} repeat={repeat} />;
   if (clip?.state === 'failed') {
     return (
       <p className="audio-note" data-tone="danger" role="alert">
@@ -45,12 +52,19 @@ function useClip(path: string): AudioClip | null {
   return clip;
 }
 
-function Waveform({ clip, repeat }: { clip: AudioClip & { state: 'ready' }; repeat: boolean }) {
-  const { core, theme } = useBench();
+interface WaveformProps {
+  partId: string;
+  clip: AudioClip & { state: 'ready' };
+  repeat: boolean;
+}
+
+function Waveform({ partId, clip, repeat }: WaveformProps) {
+  const { theme } = useBench();
   const canvas = useRef<HTMLCanvasElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   const currentTheme = useObservable(theme);
   const { seconds } = clip.info;
+  const playhead = usePlayhead(partId, seconds, repeat);
 
   useEffect(() => {
     const element = canvas.current;
@@ -64,8 +78,7 @@ function Waveform({ clip, repeat }: { clip: AudioClip & { state: 'ready' }; repe
 
     const draw = () => {
       animation = requestAnimationFrame(draw);
-      const now = core.frame.get()?.time ?? 0;
-      const position = repeat ? now % seconds : Math.min(now, seconds);
+      const position = playhead();
       const { clientWidth: width, clientHeight: height } = element;
       const x = Math.round((position / seconds) * width);
       const key = `${x} ${width} ${height} ${devicePixelRatio}`;
@@ -88,7 +101,7 @@ function Waveform({ clip, repeat }: { clip: AudioClip & { state: 'ready' }; repe
     };
     draw();
     return () => cancelAnimationFrame(animation);
-  }, [core, clip, repeat, seconds, currentTheme]);
+  }, [playhead, clip, seconds, currentTheme]);
 
   return (
     <div className="audio-waveform">
