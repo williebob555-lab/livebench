@@ -1,0 +1,920 @@
+//! Turns a netlist into the flat arrays the solver works on.
+
+use crate::devices::{Bases, Equations, Instance, Nonlinear};
+use crate::error::{EngineError, Warning};
+use crate::netlist::{Net, Netlist};
+use crate::spec::{COMMON_STATES, Change, ModelSpec};
+use crate::state::State;
+use crate::wave::Wave;
+use serde::Serialize;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// Leak from every node to ground, so that a floating node has a voltage.
+pub(crate) const GMIN: f64 = 1e-12;
+/// Ties a circuit without ground to 0 V. Carries no current.
+const TIE: f64 = 1e-3;
+
+const NO_PIN: u8 = u8::MAX;
+
+/// A point in the circuit, and the terminal it was reached through, if any.
+#[derive(Clone, Copy, Debug)]
+pub struct Nd {
+    pub u: u32,
+    pin: u8,
+}
+impl Nd {
+    pub const GND: Nd = Nd { u: 0, pin: NO_PIN };
+    /// Uses an unknown, such as a branch current, as a control quantity.
+    pub fn unknown(u: u32) -> Nd {
+        Nd { u, pin: NO_PIN }
+    }
+}
+
+/// The element a terminal current comes from.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Flow {
+    Conductor(usize),
+    Capacitor(usize),
+    Branch(u32),
+    Source(usize),
+    Gain(usize),
+    Device(usize),
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Tap {
+    pub flow: Flow,
+    pub sign: f64,
+}
+
+/// What a variable conductance, reading or rating may look at.
+pub struct View<'a> {
+    pub s: &'a State,
+    pub c: &'a Circuit,
+}
+impl View<'_> {
+    pub fn v(&self, a: Nd, b: Nd) -> f64 {
+        self.s.x[a.u as usize] - self.s.x[b.u as usize]
+    }
+    pub(crate) fn flow(&self, f: Flow) -> f64 {
+        let s = self.s;
+        match f {
+            Flow::Conductor(i) => {
+                let g = &self.c.conductors[i];
+                s.g[i] * (s.x[g.a as usize] - s.x[g.b as usize])
+            }
+            Flow::Capacitor(i) => s.iq[self.c.capacitors[i].q],
+            Flow::Branch(u) => s.x[u as usize],
+            Flow::Source(i) => s.src[i],
+            Flow::Gain(i) => {
+                let g = &self.c.gains[i];
+                g.g * (s.x[g.p as usize] - s.x[g.m as usize])
+            }
+            Flow::Device(i) => s.cur[i],
+        }
+    }
+    /// Current into terminal `pin` of device `dev`.
+    pub fn terminal_current(&self, dev: usize, pin: usize) -> f64 {
+        let d = &self.c.devices[dev];
+        self.c.taps[d.taps[pin].0..d.taps[pin].1].iter().map(|t| t.sign * self.flow(t.flow)).sum()
+    }
+}
+
+pub(crate) type Read = Box<dyn Fn(&View) -> f64 + Send + Sync>;
+/// Updates latched states after an accepted step; returns whether any changed.
+pub(crate) type Latch = Box<dyn Fn(&[f64], &[f64], &mut [f64]) -> bool + Send + Sync>;
+
+pub(crate) struct Conductor {
+    pub a: u32,
+    pub b: u32,
+    pub g: f64,
+    pub device: usize,
+}
+pub(crate) struct Capacitor {
+    pub a: u32,
+    pub b: u32,
+    pub c: f64,
+    pub q: usize,
+}
+/// A branch with series resistance and stored flux: `v = r·i + dφ/dt`.
+pub(crate) struct Inductor {
+    pub a: u32,
+    pub b: u32,
+    pub branch: u32,
+    pub r: f64,
+    pub q: usize,
+    pub device: usize,
+    /// `φ` as a sum of coefficient × unknown.
+    pub flux: Vec<(u32, f64)>,
+}
+pub(crate) struct VoltageSource {
+    pub a: u32,
+    pub b: u32,
+    pub branch: u32,
+    pub r: f64,
+    pub wave: Wave,
+    pub device: usize,
+}
+pub(crate) struct CurrentSource {
+    pub a: u32,
+    pub b: u32,
+    pub wave: Wave,
+}
+pub(crate) struct Gain {
+    pub a: u32,
+    pub b: u32,
+    pub p: u32,
+    pub m: u32,
+    pub g: f64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Thermal {
+    /// Junction heated through `r_jc`, body cooling through `r_ca`.
+    Body { r_jc: f64, tau_j: f64, r_ca: f64, tau_c: f64 },
+    /// Glowing wire that cools by radiation. `p_hot` watts hold it at `t_hot` K.
+    Filament { p_hot: f64, t_hot: f64, capacity: f64 },
+}
+
+/// Why a part failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Cause {
+    Overheated,
+    OverVoltage,
+    /// Voltage applied the wrong way round.
+    ReverseVoltage,
+    OverCurrent,
+    /// A cone or diaphragm was driven past its travel.
+    OverTravel,
+    /// A fuse doing its job.
+    Blown,
+}
+
+pub(crate) struct Rating {
+    pub cause: Cause,
+    pub limit: f64,
+    pub measure: Read,
+    pub law: Law,
+}
+/// How fast abuse turns into damage.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Law {
+    /// Tolerates `margin` × the limit, then fails faster the further beyond.
+    Level { margin: f64, tau: f64 },
+    /// Doubles in speed every 10 °C above the limit.
+    Heat,
+    /// Melts by accumulated I²t.
+    Fuse { tau: f64 },
+}
+
+pub(crate) struct DeviceInfo {
+    pub id: String,
+    pub spec: &'static ModelSpec,
+    pub ctl: usize,
+    pub aux: (usize, usize),
+    pub q: (usize, usize),
+    pub lim: (usize, usize),
+    pub cur: (usize, usize),
+    /// Per pin, a range in `Circuit::taps`.
+    pub taps: Vec<(usize, usize)>,
+    pub pins: Vec<u32>,
+    pub nets: Vec<Net>,
+    pub first_state: usize,
+    pub first_terminal: usize,
+    pub states: Vec<Option<Read>>,
+    pub thermal: Thermal,
+    pub ratings: Vec<Rating>,
+    pub shorts: Vec<(u8, u8, f64)>,
+    /// What an audio output port reads.
+    pub port_out: Option<Read>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Key {
+    Net(Net),
+    Local(String, u32),
+}
+
+/// A netlist compiled for the solver. Immutable; everything that changes while
+/// running lives in [`State`].
+pub struct Circuit {
+    pub(crate) netlist: Netlist,
+    pub(crate) n: usize,
+    pub(crate) keys: Vec<Key>,
+    /// Which unknowns are voltages (the others are currents or fluxes).
+    pub(crate) is_node: Vec<bool>,
+    pub(crate) net_unknown: BTreeMap<Net, u32>,
+    pub(crate) devices: Vec<DeviceInfo>,
+    pub(crate) index: HashMap<String, usize>,
+    pub(crate) conductors: Vec<Conductor>,
+    pub(crate) variable: Vec<(usize, Read)>,
+    pub(crate) capacitors: Vec<Capacitor>,
+    pub(crate) inductors: Vec<Inductor>,
+    pub(crate) vsources: Vec<VoltageSource>,
+    pub(crate) isources: Vec<CurrentSource>,
+    pub(crate) gains: Vec<Gain>,
+    pub(crate) nonlinear: Vec<Box<dyn Nonlinear>>,
+    pub(crate) latches: Vec<Latch>,
+    pub(crate) taps: Vec<Tap>,
+    /// Parameters that glide when changed.
+    pub(crate) smooth: Vec<usize>,
+    pub(crate) defaults: Vec<f64>,
+    pub(crate) entries: Vec<(u32, u32)>,
+    /// Entries before this one belong to linear elements.
+    pub(crate) linear_entries: usize,
+    /// Absolute error allowed per stored charge or flux and step.
+    pub(crate) q_tolerance: Vec<f64>,
+    /// Capacitance or inductance, to carry stored energy into a changed part.
+    pub(crate) q_scale: Vec<f64>,
+    pub(crate) nq: usize,
+    pub(crate) nlim: usize,
+    pub(crate) naux: usize,
+    pub(crate) npar: usize,
+    pub(crate) ncur: usize,
+    pub(crate) state_count: usize,
+    pub(crate) terminal_count: usize,
+    pub(crate) warnings: Vec<Warning>,
+    pub(crate) failed: Vec<bool>,
+    pub(crate) generation: u64,
+}
+
+/// Handle to an inductor-like branch.
+#[derive(Clone, Copy)]
+pub struct Coil {
+    index: usize,
+    pub current: Nd,
+    pub q: usize,
+}
+/// Handle to a nonlinear device's data.
+#[derive(Clone, Copy)]
+pub struct Unit {
+    pub cur: usize,
+}
+
+/// What a model's `build` function uses to describe itself.
+pub struct Builder<'n> {
+    c: Circuit,
+    parent: Vec<u32>,
+    params: Vec<f64>,
+    dev: DeviceInfoDraft,
+    locals: u32,
+    port_index: &'n mut dyn FnMut(&str) -> usize,
+    reference: Vec<u32>,
+    pin_taps: Vec<Vec<Tap>>,
+}
+#[derive(Default)]
+struct DeviceInfoDraft {
+    index: usize,
+}
+
+pub(crate) struct Failed {
+    pub shorts: Vec<(u8, u8, f64)>,
+}
+
+impl Circuit {
+    /// Compiles `netlist`. Devices in `failed` are replaced by what is left of
+    /// them. `port_index` gives each audio input a stable number.
+    pub(crate) fn compile(
+        netlist: &Netlist,
+        failed: &HashMap<String, Failed>,
+        port_index: &mut dyn FnMut(&str) -> usize,
+    ) -> Result<Circuit, EngineError> {
+        let mut seen = HashSet::new();
+        let mut nets = BTreeMap::new();
+        let mut resolved = Vec::new();
+        for d in &netlist.devices {
+            if !seen.insert(&d.id) {
+                return Err(EngineError::DuplicateDevice { device: d.id.clone() });
+            }
+            resolved.push(resolve(d)?);
+            for &n in &d.nets {
+                nets.insert(n, 0u32);
+            }
+        }
+        nets.remove(&0);
+        let mut keys = vec![Key::Net(0)];
+        for (i, (n, u)) in nets.iter_mut().enumerate() {
+            *u = i as u32 + 1;
+            keys.push(Key::Net(*n));
+        }
+        nets.insert(0, 0);
+        let n = keys.len() - 1;
+        let mut b = Builder {
+            parent: (0..=n as u32).collect(),
+            c: Circuit {
+                netlist: netlist.clone(),
+                n,
+                keys,
+                is_node: vec![true; n + 1],
+                net_unknown: nets,
+                devices: Vec::new(),
+                index: HashMap::new(),
+                conductors: Vec::new(),
+                variable: Vec::new(),
+                capacitors: Vec::new(),
+                inductors: Vec::new(),
+                vsources: Vec::new(),
+                isources: Vec::new(),
+                gains: Vec::new(),
+                nonlinear: Vec::new(),
+                latches: Vec::new(),
+                taps: Vec::new(),
+                smooth: Vec::new(),
+                defaults: Vec::new(),
+                entries: Vec::new(),
+                linear_entries: 0,
+                q_tolerance: Vec::new(),
+                q_scale: Vec::new(),
+                nq: 0,
+                nlim: 0,
+                naux: 0,
+                npar: 0,
+                ncur: 0,
+                state_count: 0,
+                terminal_count: 0,
+                warnings: Vec::new(),
+                failed: Vec::new(),
+                generation: 0,
+            },
+            params: Vec::new(),
+            dev: DeviceInfoDraft::default(),
+            locals: 0,
+            port_index,
+            reference: Vec::new(),
+            pin_taps: Vec::new(),
+        };
+        for (d, (spec, params)) in netlist.devices.iter().zip(resolved) {
+            b.device(d, spec, params, failed.get(&d.id));
+        }
+        Ok(b.finish())
+    }
+
+    pub(crate) fn view<'a>(&'a self, s: &'a State) -> View<'a> {
+        View { s, c: self }
+    }
+
+    /// Nets and devices around an unknown, for error messages.
+    pub(crate) fn locate(&self, unknown: u32) -> (Vec<Net>, Vec<String>) {
+        match &self.keys[unknown as usize] {
+            Key::Net(n) => {
+                let devices = self
+                    .devices
+                    .iter()
+                    .filter(|d| d.nets.contains(n))
+                    .map(|d| d.id.clone())
+                    .collect();
+                (vec![*n], devices)
+            }
+            Key::Local(id, _) => {
+                let nets = self.netlist.device(id).map(|d| d.nets.clone()).unwrap_or_default();
+                (nets, vec![id.clone()])
+            }
+        }
+    }
+}
+
+fn resolve(d: &crate::netlist::Device) -> Result<(&'static ModelSpec, Vec<f64>), EngineError> {
+    let device = || d.id.clone();
+    let spec = crate::models::find(&d.model)
+        .ok_or_else(|| EngineError::UnknownModel { device: device(), model: d.model.clone() })?;
+    if d.nets.len() != spec.terminals.len() {
+        return Err(EngineError::WrongTerminalCount {
+            device: device(),
+            expected: spec.terminals.len(),
+            given: d.nets.len(),
+        });
+    }
+    let mut values: Vec<f64> = spec.params.iter().map(|p| p.default).collect();
+    if let Some(name) = &d.preset {
+        let preset = spec.preset(name).ok_or_else(|| EngineError::UnknownPreset {
+            device: device(),
+            model: d.model.clone(),
+            preset: name.clone(),
+        })?;
+        for (k, v) in preset.params {
+            let i = spec.param_index(k).expect("presets are tested against their model");
+            values[i] = *v;
+        }
+    }
+    for (k, v) in &d.params {
+        let i = check_param(&d.id, spec, k, v.number())?;
+        values[i] = v.number();
+    }
+    Ok((spec, values))
+}
+
+pub(crate) fn check_param(
+    id: &str,
+    spec: &ModelSpec,
+    name: &str,
+    value: f64,
+) -> Result<usize, EngineError> {
+    let i = spec.param_index(name).ok_or_else(|| EngineError::UnknownParameter {
+        device: id.into(),
+        parameter: name.into(),
+    })?;
+    let p = &spec.params[i];
+    if !(p.min..=p.max).contains(&value) {
+        return Err(EngineError::ParameterOutOfRange {
+            device: id.into(),
+            parameter: name.into(),
+            value,
+            min: p.min,
+            max: p.max,
+        });
+    }
+    Ok(i)
+}
+
+impl Builder<'_> {
+    fn device(
+        &mut self,
+        d: &crate::netlist::Device,
+        spec: &'static ModelSpec,
+        params: Vec<f64>,
+        failed: Option<&Failed>,
+    ) {
+        let index = self.c.devices.len();
+        self.dev.index = index;
+        self.locals = 0;
+        let ctl = self.c.defaults.len();
+        self.c.defaults.extend(&params);
+        for (i, p) in spec.params.iter().enumerate() {
+            if p.change == Change::Smooth {
+                self.c.smooth.push(ctl + i);
+            }
+        }
+        self.params = params;
+        let pins: Vec<u32> = d.nets.iter().map(|n| self.c.net_unknown[n]).collect();
+        self.pin_taps = vec![Vec::new(); pins.len()];
+        let c = &mut self.c;
+        c.index.insert(d.id.clone(), index);
+        c.failed.push(failed.is_some());
+        c.devices.push(DeviceInfo {
+            id: d.id.clone(),
+            spec,
+            ctl,
+            aux: (c.naux, 0),
+            q: (c.nq, 0),
+            lim: (c.nlim, 0),
+            cur: (c.ncur, 0),
+            taps: Vec::new(),
+            pins,
+            nets: d.nets.clone(),
+            first_state: c.state_count,
+            first_terminal: c.terminal_count,
+            states: spec.states.iter().map(|_| None).collect(),
+            thermal: Thermal::Body { r_jc: 1.0, tau_j: 0.01, r_ca: 50.0, tau_c: 10.0 },
+            ratings: Vec::new(),
+            shorts: Vec::new(),
+            port_out: None,
+        });
+        c.state_count += spec.state_count();
+        c.terminal_count += spec.terminals.len();
+        if let Some(f) = failed {
+            self.info().shorts.clone_from(&f.shorts);
+            for &(a, b, r) in &f.shorts {
+                let (a, b) = (self.pin(a as usize), self.pin(b as usize));
+                self.r(a, b, r);
+            }
+        } else {
+            (spec.build)(self);
+        }
+        let c = &mut self.c;
+        for taps in self.pin_taps.drain(..) {
+            let start = c.taps.len();
+            c.taps.extend(taps);
+            c.devices[index].taps.push((start, c.taps.len()));
+        }
+        let (naux, nq, nlim, ncur) = (c.naux, c.nq, c.nlim, c.ncur);
+        let d = &mut c.devices[index];
+        d.aux.1 = naux;
+        d.q.1 = nq;
+        d.lim.1 = nlim;
+        d.cur.1 = ncur;
+    }
+
+    fn root(&mut self, mut u: u32) -> u32 {
+        while self.parent[u as usize] != u {
+            self.parent[u as usize] = self.parent[self.parent[u as usize] as usize];
+            u = self.parent[u as usize];
+        }
+        u
+    }
+    fn join(&mut self, a: u32, b: u32) {
+        if !(self.c.is_node[a as usize] && self.c.is_node[b as usize]) {
+            return;
+        }
+        let (a, b) = (self.root(a), self.root(b));
+        // Keep ground as the root of whatever it belongs to.
+        if a < b {
+            self.parent[b as usize] = a;
+        } else {
+            self.parent[a as usize] = b;
+        }
+    }
+    fn element(&mut self, a: Nd, b: Nd, flow: Flow) {
+        self.join(a.u, b.u);
+        if a.pin != NO_PIN {
+            self.pin_taps[a.pin as usize].push(Tap { flow, sign: 1.0 });
+        }
+        if b.pin != NO_PIN {
+            self.pin_taps[b.pin as usize].push(Tap { flow, sign: -1.0 });
+        }
+    }
+    fn new_unknown(&mut self, node: bool) -> u32 {
+        self.c.n += 1;
+        self.locals += 1;
+        let id = self.c.devices[self.dev.index].id.clone();
+        self.c.keys.push(Key::Local(id, self.locals));
+        self.c.is_node.push(node);
+        self.parent.push(self.c.n as u32);
+        self.c.n as u32
+    }
+    fn info(&mut self) -> &mut DeviceInfo {
+        let i = self.dev.index;
+        &mut self.c.devices[i]
+    }
+
+    // --- What models use ---
+
+    /// The value of a parameter.
+    pub fn p(&self, name: &str) -> f64 {
+        self.params[self.local(name)]
+    }
+    fn local(&self, name: &str) -> usize {
+        let spec = self.c.devices[self.dev.index].spec;
+        spec.param_index(name).unwrap_or_else(|| panic!("{} has no parameter {name}", spec.name))
+    }
+    /// Position of a parameter among the device's own parameters.
+    pub fn slot(&self, name: &str) -> usize {
+        self.local(name)
+    }
+    /// Position of a parameter in the live parameter array.
+    pub fn live(&self, name: &str) -> usize {
+        self.c.devices[self.dev.index].ctl + self.local(name)
+    }
+    pub fn device_index(&self) -> usize {
+        self.dev.index
+    }
+    pub fn pin(&mut self, i: usize) -> Nd {
+        let u = self.info().pins[i];
+        Nd { u, pin: i as u8 }
+    }
+    /// An internal node.
+    pub fn node(&mut self) -> Nd {
+        Nd::unknown(self.new_unknown(true))
+    }
+    /// An internal unknown that is not a voltage.
+    pub fn quantity(&mut self) -> Nd {
+        Nd::unknown(self.new_unknown(false))
+    }
+    /// An internal node behind a series resistor, or `a` itself if it is zero.
+    pub fn behind(&mut self, a: Nd, r: f64) -> Nd {
+        if r <= 0.0 {
+            return a;
+        }
+        let n = self.node();
+        self.r(a, n, r);
+        n
+    }
+    pub fn r(&mut self, a: Nd, b: Nd, ohms: f64) {
+        let i = self.c.conductors.len();
+        let device = self.dev.index;
+        self.c.conductors.push(Conductor { a: a.u, b: b.u, g: 1.0 / ohms.max(1e-6), device });
+        self.element(a, b, Flow::Conductor(i));
+    }
+    /// Runs `f`; resistors it adds stand for something other than heat.
+    pub fn unheated(&mut self, f: impl FnOnce(&mut Self)) {
+        let first = self.c.conductors.len();
+        f(self);
+        for g in &mut self.c.conductors[first..] {
+            g.device = usize::MAX;
+        }
+    }
+    /// A conductance that depends on parameters, latched states or temperature.
+    pub fn g_var(&mut self, a: Nd, b: Nd, g: impl Fn(&View) -> f64 + Send + Sync + 'static) {
+        self.r(a, b, 1.0);
+        let i = self.c.conductors.len() - 1;
+        self.c.variable.push((i, Box::new(g)));
+    }
+    pub fn c(&mut self, a: Nd, b: Nd, farads: f64) {
+        if farads > 0.0 {
+            self.capacitance(a, b, farads);
+        }
+    }
+    /// Like [`Builder::c`], returning the position of its stored charge.
+    pub fn capacitance(&mut self, a: Nd, b: Nd, farads: f64) -> usize {
+        let q = self.store(farads * 1e-5, farads);
+        let i = self.c.capacitors.len();
+        self.c.capacitors.push(Capacitor { a: a.u, b: b.u, c: farads, q });
+        self.element(a, b, Flow::Capacitor(i));
+        q
+    }
+    fn store(&mut self, tolerance: f64, scale: f64) -> usize {
+        self.c.q_tolerance.push(tolerance);
+        self.c.q_scale.push(scale);
+        self.c.nq += 1;
+        self.c.nq - 1
+    }
+    /// An inductor with series resistance.
+    pub fn l(&mut self, a: Nd, b: Nd, henries: f64, r: f64) -> Coil {
+        let current = self.quantity();
+        let q = self.store(henries.max(1e-9) * 1e-7 + 1e-10, henries.max(1e-15));
+        let index = self.c.inductors.len();
+        let device = self.dev.index;
+        self.c.inductors.push(Inductor {
+            a: a.u,
+            b: b.u,
+            branch: current.u,
+            r,
+            q,
+            device,
+            flux: vec![(current.u, henries)],
+        });
+        self.element(a, b, Flow::Branch(current.u));
+        Coil { index, current, q }
+    }
+    /// Adds `coefficient × unknown` to a coil's flux.
+    pub fn link(&mut self, coil: Coil, unknown: Nd, coefficient: f64) {
+        self.c.inductors[coil.index].flux.push((unknown.u, coefficient));
+        // Shared flux is part of the energy that a part swap has to keep as is.
+        self.c.q_scale[coil.q] = 1.0;
+    }
+    /// A voltage source from `a` (positive) to `b`, returning its current
+    /// (into `a`) as an unknown.
+    pub fn v(&mut self, a: Nd, b: Nd, r: f64, wave: Wave) -> Nd {
+        let i = self.quantity();
+        let device = self.dev.index;
+        let r = r.max(1e-6);
+        self.c.vsources.push(VoltageSource { a: a.u, b: b.u, branch: i.u, r, wave, device });
+        self.element(a, b, Flow::Branch(i.u));
+        self.reference.push(b.u);
+        i
+    }
+    /// A current source driving current from `a` through itself to `b`.
+    pub fn i(&mut self, a: Nd, b: Nd, wave: Wave) {
+        let i = self.c.isources.len();
+        self.c.isources.push(CurrentSource { a: a.u, b: b.u, wave });
+        self.element(a, b, Flow::Source(i));
+    }
+    /// Current `g × (p - m)` from `a` to `b`.
+    pub fn gain(&mut self, a: Nd, b: Nd, p: Nd, m: Nd, g: f64) {
+        let i = self.c.gains.len();
+        self.c.gains.push(Gain { a: a.u, b: b.u, p: p.u, m: m.u, g });
+        self.element(a, b, Flow::Gain(i));
+    }
+    /// Wires up a set of nonlinear equations.
+    pub fn nonlinear<E: Equations<K, M>, const K: usize, const M: usize>(
+        &mut self,
+        eq: E,
+        sign: f64,
+        controls: [(Nd, Nd); K],
+        branches: [(Nd, Nd); M],
+        heats: [bool; M],
+    ) -> Unit {
+        let q = self.c.nq;
+        for m in 0..M {
+            // Charges of junctions and the like are picofarads at volts.
+            let is_flux = !self.c.is_node[branches[m].0.u as usize];
+            self.store(if is_flux { 1e-7 } else { 1e-15 }, 1.0);
+        }
+        let info = &self.c.devices[self.dev.index];
+        let bases = Bases {
+            entry: 0,
+            q,
+            lim: self.c.nlim,
+            par: self.c.npar,
+            cur: self.c.ncur,
+            ctl: info.ctl,
+            aux: info.aux.0,
+            device: self.dev.index,
+        };
+        self.c.nlim += K;
+        self.c.npar += E::DERIVED;
+        self.c.ncur += M;
+        for (m, (a, b)) in branches.iter().enumerate() {
+            self.element(*a, *b, Flow::Device(bases.cur + m));
+        }
+        let ends = |p: (Nd, Nd)| (p.0.u, p.1.u);
+        self.c.nonlinear.push(Box::new(Instance {
+            eq,
+            bases,
+            sign,
+            controls: controls.map(ends),
+            branches: branches.map(ends),
+            heats,
+        }));
+        Unit { cur: bases.cur }
+    }
+    /// Reserves latched states and returns the index of the first.
+    pub fn aux(&mut self, count: usize) -> usize {
+        self.c.naux += count;
+        self.c.naux - count
+    }
+    /// Checked after every step with unknowns, live parameters and latched
+    /// states.
+    pub fn latch(
+        &mut self,
+        f: impl Fn(&[f64], &[f64], &mut [f64]) -> bool + Send + Sync + 'static,
+    ) {
+        self.c.latches.push(Box::new(f));
+    }
+    /// Number of the audio input this device reads.
+    pub fn input_port(&mut self) -> usize {
+        let id = self.info().id.clone();
+        (self.port_index)(&id)
+    }
+    pub fn output_port(&mut self, f: impl Fn(&View) -> f64 + Send + Sync + 'static) {
+        self.info().port_out = Some(Box::new(f));
+    }
+    pub fn state(&mut self, name: &str, f: impl Fn(&View) -> f64 + Send + Sync + 'static) {
+        let d = self.info();
+        let i = d
+            .spec
+            .states
+            .iter()
+            .position(|s| s.name == name)
+            .unwrap_or_else(|| panic!("{} has no state {name}", d.spec.name));
+        d.states[i] = Some(Box::new(f));
+    }
+    /// Junction-to-ambient heat path with typical time constants, and the
+    /// temperature the part survives.
+    pub fn heat_path(&mut self, r_jc: f64, tau_j: f64, r_ca: f64, tau_c: f64, t_max: f64) {
+        self.info().thermal = Thermal::Body { r_jc, tau_j, r_ca, tau_c };
+        self.heat_rating(t_max);
+    }
+    pub(crate) fn filament(&mut self, p_hot: f64, t_hot: f64, capacity: f64, t_max: f64) {
+        self.info().thermal = Thermal::Filament { p_hot, t_hot, capacity };
+        self.heat_rating(t_max);
+    }
+    /// A limit of 0 means heat does not matter to this part.
+    fn heat_rating(&mut self, limit: f64) {
+        if limit <= 0.0 {
+            return;
+        }
+        let d = self.dev.index;
+        let measure: Read = Box::new(move |v| v.s.tj[d]);
+        self.info().ratings.push(Rating {
+            cause: Cause::Overheated,
+            limit,
+            measure,
+            law: Law::Heat,
+        });
+    }
+    /// A rating on some measured quantity. A limit of 0 means unlimited.
+    pub fn rating(
+        &mut self,
+        cause: Cause,
+        limit: f64,
+        measure: impl Fn(&View) -> f64 + Send + Sync + 'static,
+    ) {
+        if limit > 0.0 {
+            let law = Law::Level { margin: 1.15, tau: 0.5 };
+            self.info().ratings.push(Rating { cause, limit, measure: Box::new(measure), law });
+        }
+    }
+    pub fn fuse_rating(
+        &mut self,
+        limit: f64,
+        tau: f64,
+        measure: impl Fn(&View) -> f64 + Send + Sync + 'static,
+    ) {
+        if limit > 0.0 {
+            self.info().ratings.push(Rating {
+                cause: Cause::Blown,
+                limit,
+                measure: Box::new(measure),
+                law: Law::Fuse { tau },
+            });
+        }
+    }
+    /// Which terminals end up joined when this part dies. Without a call to
+    /// this, it fails open.
+    pub fn fails_short(&mut self, a: usize, b: usize, ohms: f64) {
+        self.info().shorts.push((a as u8, b as u8, ohms));
+    }
+
+    fn finish(mut self) -> Circuit {
+        // Unknowns read or driven by the same device share a reference.
+        let links: Vec<_> = self.c.nonlinear.iter().flat_map(|d| d.links()).collect();
+        for (a, b) in links {
+            self.join(a, b);
+        }
+        self.tie_islands();
+        let c = &mut self.c;
+        let mut e = Vec::new();
+        for g in &c.conductors {
+            e.extend([(g.a, g.a), (g.b, g.b), (g.a, g.b), (g.b, g.a)]);
+        }
+        for g in &c.capacitors {
+            e.extend([(g.a, g.a), (g.b, g.b), (g.a, g.b), (g.b, g.a)]);
+        }
+        for l in &c.inductors {
+            let k = l.branch;
+            e.extend([(l.a, k), (l.b, k), (k, l.a), (k, l.b), (k, k)]);
+            e.extend(l.flux.iter().map(|&(u, _)| (k, u)));
+        }
+        for v in &c.vsources {
+            let k = v.branch;
+            e.extend([(v.a, k), (v.b, k), (k, v.a), (k, v.b), (k, k)]);
+        }
+        for g in &c.gains {
+            e.extend([(g.a, g.p), (g.a, g.m), (g.b, g.p), (g.b, g.m)]);
+        }
+        e.extend((1..=c.n as u32).map(|u| (u, u)));
+        c.linear_entries = e.len();
+        for d in &mut c.nonlinear {
+            d.set_entry(e.len() - c.linear_entries);
+            e.extend(d.pattern());
+        }
+        c.entries = e;
+        self.c
+    }
+
+    /// Gives every part of the circuit without a path to ground a reference.
+    fn tie_islands(&mut self) {
+        let n = self.c.n as u32;
+        let mut islands: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+        for u in 1..=n {
+            if self.c.is_node[u as usize] {
+                let r = self.root(u);
+                if r != 0 {
+                    islands.entry(r).or_default().push(u);
+                }
+            }
+        }
+        for members in islands.into_values() {
+            let net_of = |u: u32| match self.c.keys[u as usize] {
+                Key::Net(n) => Some(n),
+                Key::Local(..) => None,
+            };
+            let nets: Vec<Net> = members.iter().filter_map(|&u| net_of(u)).collect();
+            // Prefer the negative side of a source, as one would on the bench.
+            let tie = self
+                .reference
+                .iter()
+                .copied()
+                .find(|&u| members.contains(&u) && net_of(u).is_some())
+                .unwrap_or(members[0]);
+            self.c.conductors.push(Conductor { a: tie, b: 0, g: TIE, device: usize::MAX });
+            // A lone net with one terminal is just an unconnected leg.
+            if let (true, Some(reference)) = (nets.len() > 1, net_of(tie)) {
+                self.c.warnings.push(Warning::NoGround { nets, reference });
+            }
+        }
+    }
+}
+
+/// Descriptions of one device's place in the reading arrays.
+#[derive(Clone, Debug, Serialize)]
+pub struct DeviceLayout {
+    pub id: String,
+    pub model: &'static str,
+    /// Position of terminal 0 in the terminal currents.
+    pub first_terminal: usize,
+    pub terminals: usize,
+    /// Position of the first state in the device states.
+    pub first_state: usize,
+    /// Names of the states, in order.
+    pub states: Vec<&'static str>,
+}
+
+/// The order of values in every bulk reading.
+#[derive(Clone, Debug, Serialize)]
+pub struct Layout {
+    pub nets: Vec<Net>,
+    pub devices: Vec<DeviceLayout>,
+    pub terminal_count: usize,
+    pub state_count: usize,
+}
+
+impl Circuit {
+    pub fn layout(&self) -> Layout {
+        Layout {
+            nets: self.net_unknown.keys().copied().collect(),
+            devices: self
+                .devices
+                .iter()
+                .map(|d| DeviceLayout {
+                    id: d.id.clone(),
+                    model: d.spec.name,
+                    first_terminal: d.first_terminal,
+                    terminals: d.spec.terminals.len(),
+                    first_state: d.first_state,
+                    states: COMMON_STATES.iter().chain(d.spec.states).map(|s| s.name).collect(),
+                })
+                .collect(),
+            terminal_count: self.terminal_count,
+            state_count: self.state_count,
+        }
+    }
+}
+
+impl Builder<'_> {
+    /// Marks a node as a natural 0 V point, should the circuit lack a ground.
+    pub fn prefer_reference(&mut self, n: Nd) {
+        self.reference.push(n.u);
+    }
+}

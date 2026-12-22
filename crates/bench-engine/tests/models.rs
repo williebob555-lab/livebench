@@ -1,0 +1,90 @@
+//! Every model and preset compiles, settles and runs.
+
+use bench_engine::*;
+
+/// Terminals on separate nets, loosely tied to ground, with a little stimulus.
+fn harness(model: &ModelSpec, preset: Option<&str>) -> Netlist {
+    let nets: Vec<Net> = (1..=model.terminals.len() as Net).collect();
+    let mut n = Netlist::new();
+    for &k in &nets {
+        n = n.with(
+            &format!("R{k}"),
+            "resistor",
+            &[k, 0],
+            &[("resistance", 1e4 * f64::from(k)), ("power_rating", 100.0)],
+        );
+    }
+    n = n.with("G", "function_generator", &[99, 0], &[("amplitude", 3.0), ("offset", 1.0)]).with(
+        "RG",
+        "resistor",
+        &[99, 1],
+        &[("resistance", 1e3)],
+    );
+    match preset {
+        Some(p) => n.with_part("X", model.name, p, &nets, &[]),
+        None => n.with("X", model.name, &nets, &[]),
+    }
+}
+
+fn all() -> Vec<(&'static ModelSpec, Option<&'static str>)> {
+    models()
+        .flat_map(|m| {
+            std::iter::once((m, None)).chain(m.presets.iter().map(move |p| (m, Some(p.name))))
+        })
+        .collect()
+}
+
+#[test]
+fn every_model_runs_and_its_terminal_currents_sum_to_zero() {
+    let mut problems = Vec::new();
+    for (m, p) in all() {
+        for start in [Start::PowerOn, Start::Settled] {
+            let config = Config { start, fragile: false, ..Config::default() };
+            let mut sim = match Simulation::new(&harness(m, p), config) {
+                Ok(s) => s,
+                Err(e) => {
+                    problems.push(format!("{} {p:?} {start:?}: {e}", m.name));
+                    continue;
+                }
+            };
+            if let Err(e) = sim.advance(2e-3) {
+                problems.push(format!("{} {p:?} {start:?}: {e}", m.name));
+                continue;
+            }
+            // The ground part is the one place where current may leave.
+            if m.name == "ground" {
+                continue;
+            }
+            let i: Vec<f64> =
+                (0..m.terminals.len()).map(|k| sim.current("X", k).unwrap()).collect();
+            let (sum, size) = (i.iter().sum::<f64>(), i.iter().map(|x| x.abs()).sum::<f64>());
+            if sum.abs() > 1e-6 * size + 1e-11 || sum.is_nan() {
+                problems.push(format!("{} {p:?}: currents {i:?} sum to {sum}", m.name));
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn descriptions_are_consistent() {
+    for m in models() {
+        for p in m.params {
+            assert!((p.min..=p.max).contains(&p.default), "{} {}", m.name, p.name);
+        }
+        for preset in m.presets {
+            for (k, v) in preset.params {
+                let p = m.params.iter().find(|p| p.name == *k);
+                let p = p.unwrap_or_else(|| panic!("{} {}: {k}", m.name, preset.name));
+                assert!((p.min..=p.max).contains(v), "{} {} {k}", m.name, preset.name);
+            }
+        }
+        assert_eq!(models().filter(|o| o.name == m.name).count(), 1);
+        let config = Config::default();
+        let sim = Simulation::new(&harness(m, None), config).unwrap();
+        let layout = sim.layout();
+        let mut states = vec![f32::NAN; layout.state_count];
+        sim.read_states(&mut states);
+        assert!(states.iter().all(|s| s.is_finite()), "{}", m.name);
+    }
+}
