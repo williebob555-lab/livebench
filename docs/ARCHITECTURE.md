@@ -100,7 +100,7 @@ interface Part {
   at: Point;
   rotation: 0 | 90 | 180 | 270;
   mirrored: boolean;
-  preset?: string;             // a real part, for example '2N3904'
+  preset?: string; // a real part, for example '2N3904'
   params: Record<string, number | string | boolean>; // SI base units
 }
 interface Wire {

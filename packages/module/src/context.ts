@@ -1,4 +1,5 @@
-import type { DocumentStore } from '@livebench/document';
+import type { CircuitDocument, CompiledCircuit, DocumentStore } from '@livebench/document';
+import type { CoreError } from '@livebench/protocol';
 import type { Readable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
 import type { CoreClient } from './core-client.ts';
@@ -11,11 +12,26 @@ export interface Notice {
   action?: { label: string; run(): void };
 }
 
+/**
+ * The circuit as the core is simulating it. It can be older than the open document for a moment,
+ * so frames must always be read against this one.
+ */
+export interface LiveCircuit {
+  document: CircuitDocument;
+  compiled: CompiledCircuit;
+  /** Names of each device's readings, in frame order. Devices are in netlist order. */
+  readings: string[][];
+}
+
 /** What the shell offers to every feature. */
 export interface BenchContext {
   /** The open circuit, or null on the start screen. Watch it: opening a file replaces it. */
   circuit: Readable<DocumentStore | null>;
   core: CoreClient;
+  /** What the core has accepted and is simulating. Null while nothing is loaded. */
+  live: Readable<LiveCircuit | null>;
+  /** Why the newest version of the circuit cannot be simulated, or null if it can. */
+  circuitError: Readable<CoreError | null>;
   settings: SettingsStore;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;

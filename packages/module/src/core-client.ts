@@ -99,7 +99,7 @@ export class CoreClient {
   #receive(message: FromCore): void {
     if (message.kind === 'frame') {
       this.#framePending = false;
-      this.frame.set(decodeFrame(message.data));
+      this.frame.set(message.data && decodeFrame(message.data));
       return;
     }
     const pending = this.#pending.get(message.id);

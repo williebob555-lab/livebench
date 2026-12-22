@@ -1,0 +1,61 @@
+import { contextBridge, type IpcRendererEvent, ipcRenderer } from 'electron';
+import { CORE_PORT_MESSAGE, type DesktopApi } from '../shared/api.ts';
+
+function listen<T extends unknown[]>(channel: string, listener: (...args: T) => void): () => void {
+  const wrapped = (_event: IpcRendererEvent, ...args: unknown[]) => listener(...(args as T));
+  ipcRenderer.on(channel, wrapped);
+  return () => ipcRenderer.off(channel, wrapped);
+}
+
+const api: DesktopApi = {
+  platform: process.platform as DesktopApi['platform'],
+  appVersion: __APP_VERSION__,
+  initialSettings: ipcRenderer.sendSync('app:initial-settings'),
+
+  setSetting: (key, value) => ipcRenderer.send('app:set-setting', key, value),
+  setTheme: (theme, bar) => ipcRenderer.send('app:set-theme', theme, bar),
+  openExternal: (link) => ipcRenderer.send('app:open-external', link),
+
+  files: {
+    open: () => ipcRenderer.invoke('files:open'),
+    openPath: (path) => ipcRenderer.invoke('files:open-path', path),
+    save: (request) => ipcRenderer.invoke('files:save', request),
+    recent: () => ipcRenderer.invoke('files:recent'),
+    forgetRecent: (path) => ipcRenderer.invoke('files:forget-recent', path),
+    keepRecovery: (copy) => ipcRenderer.invoke('files:keep-recovery', copy),
+    discardRecovery: (id) => ipcRenderer.invoke('files:discard-recovery', id),
+    recoverable: () => ipcRenderer.invoke('files:recoverable'),
+    onOpenRequest: (listener) => {
+      const stop = listen('files:open-request', listener);
+      ipcRenderer.send('files:ready');
+      return stop;
+    },
+  },
+
+  updates: {
+    state: () => ipcRenderer.invoke('updates:state'),
+    onState: (listener) => listen('updates:state', listener),
+    check: () => ipcRenderer.send('updates:check'),
+    download: () => ipcRenderer.send('updates:download'),
+    install: () => ipcRenderer.send('updates:install'),
+  },
+
+  core: {
+    connect: () => ipcRenderer.send('core:connect'),
+    onStopped: (listener) => listen('core:stopped', listener),
+  },
+
+  window: {
+    onCloseRequest: (listener) => listen('window:close-request', listener),
+    close: () => ipcRenderer.send('window:close'),
+    toggleFullScreen: () => ipcRenderer.send('window:toggle-full-screen'),
+    zoom: (change) => ipcRenderer.send('window:zoom', change),
+    toggleDevTools: () => ipcRenderer.send('window:toggle-dev-tools'),
+  },
+};
+
+contextBridge.exposeInMainWorld('desktop', api);
+
+ipcRenderer.on('core:port', (event) => {
+  window.postMessage(CORE_PORT_MESSAGE, '*', [...event.ports]);
+});

@@ -1,0 +1,120 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { FILE_EXTENSION, PRODUCT_NAME, REPOSITORY_URL } from '@livebench/protocol';
+import { type BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import type { ExternalLink, RecoveryCopy, SaveRequest, TitleBarColors } from '../shared/api.ts';
+import { type CircuitFiles, withCircuitExtension } from './circuit-files.ts';
+import type { CoreHost } from './core-host.ts';
+import type { Settings } from './settings.ts';
+import type { Updates } from './updates.ts';
+import { applyTheme, isThemeChoice } from './window.ts';
+
+interface Services {
+  window: BrowserWindow;
+  settings: Settings;
+  files: CircuitFiles;
+  updates: Updates;
+  core: CoreHost;
+  /** The file that the app was started with, once. */
+  takeOpenRequest(): string | null;
+}
+
+const LINKS: Record<ExternalLink, string> = {
+  releases: `${REPOSITORY_URL}/releases`,
+  issues: `${REPOSITORY_URL}/issues`,
+};
+
+const FILTERS = [{ name: `${PRODUCT_NAME} circuit`, extensions: [FILE_EXTENSION] }];
+
+/** The main process side of src/shared/api.ts. */
+export function registerApi(services: Services): void {
+  const { window, settings, files, updates, core } = services;
+  const contents = window.webContents;
+
+  ipcMain.on('app:initial-settings', (event) => {
+    event.returnValue = settings.all();
+  });
+  ipcMain.on('app:set-setting', (_event, key: string, value: unknown) => settings.set(key, value));
+  ipcMain.on('app:set-theme', (_event, theme: unknown, bar: TitleBarColors) => {
+    if (isThemeChoice(theme)) applyTheme(window, theme, bar);
+  });
+  ipcMain.on('app:open-external', (_event, link: ExternalLink) => {
+    if (Object.hasOwn(LINKS, link)) shell.openExternal(LINKS[link]);
+  });
+
+  ipcMain.handle('files:open', async () => {
+    const { filePaths } = await dialog.showOpenDialog(window, {
+      title: 'Open circuit',
+      filters: FILTERS,
+      properties: ['openFile'],
+    });
+    return filePaths[0] ? files.open(filePaths[0]) : null;
+  });
+  ipcMain.handle('files:open-path', (_event, path: string) => files.open(path));
+  ipcMain.handle('files:save', async (_event, request: SaveRequest) => {
+    let path = request.path;
+    if (!path) {
+      const name = request.suggestedName.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Circuit';
+      const { filePath, canceled } = await dialog.showSaveDialog(window, {
+        title: 'Save circuit',
+        filters: FILTERS,
+        defaultPath: join(homedir(), withCircuitExtension(name)),
+      });
+      if (canceled || !filePath) return null;
+      path = withCircuitExtension(filePath);
+    }
+    return files.save(path, request.text);
+  });
+  ipcMain.handle('files:recent', () => files.recent());
+  ipcMain.handle('files:forget-recent', (_event, path: string) => files.forget(path));
+  ipcMain.handle('files:keep-recovery', (_event, copy: RecoveryCopy) => files.keepRecovery(copy));
+  ipcMain.handle('files:discard-recovery', (_event, id: string) => files.discardRecovery(id));
+  ipcMain.handle('files:recoverable', () => files.recoverable());
+  ipcMain.on('files:ready', () => {
+    const path = services.takeOpenRequest();
+    if (path) contents.send('files:open-request', path);
+  });
+
+  ipcMain.handle('updates:state', () => updates.state);
+  updates.onState((state) => {
+    if (!contents.isDestroyed()) contents.send('updates:state', state);
+  });
+  ipcMain.on('updates:check', () => updates.check());
+  ipcMain.on('updates:download', () => updates.download());
+  ipcMain.on('updates:install', () => {
+    mayClose = true;
+    updates.install();
+  });
+
+  ipcMain.on('core:connect', () => core.connect(contents));
+
+  // The window asks about unsaved work before it closes. If its page has crashed or hangs, there
+  // is nobody to ask, and the recovery copy keeps the work.
+  let mayClose = false;
+  let responsive = true;
+  window.on('unresponsive', () => {
+    responsive = false;
+  });
+  window.on('responsive', () => {
+    responsive = true;
+  });
+  contents.on('render-process-gone', (_event, details) => {
+    console.error('The window stopped', details.reason);
+    if (!mayClose) contents.reload();
+  });
+  window.on('close', (event) => {
+    if (mayClose || !responsive || contents.isCrashed()) return;
+    event.preventDefault();
+    contents.send('window:close-request');
+  });
+  ipcMain.on('window:close', () => {
+    mayClose = true;
+    window.close();
+  });
+  ipcMain.on('window:toggle-full-screen', () => window.setFullScreen(!window.isFullScreen()));
+  ipcMain.on('window:zoom', (_event, change: 'in' | 'out' | 'reset') => {
+    const step = { in: 0.5, out: -0.5, reset: -contents.zoomLevel }[change];
+    contents.zoomLevel = Math.min(4, Math.max(-3, contents.zoomLevel + step));
+  });
+  ipcMain.on('window:toggle-dev-tools', () => contents.toggleDevTools());
+}

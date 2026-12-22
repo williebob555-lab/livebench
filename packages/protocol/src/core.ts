@@ -57,4 +57,5 @@ export type ToCore =
 export type FromCore =
   | { kind: 'result'; id: number; value: unknown }
   | { kind: 'error'; id: number; error: CoreError }
-  | { kind: 'frame'; data: ArrayBuffer };
+  /** `data` is null while no circuit is loaded. */
+  | { kind: 'frame'; data: ArrayBuffer | null };

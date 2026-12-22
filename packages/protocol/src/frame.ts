@@ -12,7 +12,12 @@
  *  52  u32  net count N
  *  56  u32  device reading count R
  *  60  u32  tap column count C, all taps together
- *  64  f32  N net voltages, R device readings, then C (min, max) pairs
+ *  64  f32  N net voltages, their N means, their N RMS values,
+ *           R device readings, their R means, their R RMS values,
+ *           then C (min, max) pairs
+ *
+ * Means and RMS values cover the simulated time since the previous frame, or the instant itself if
+ * no time has passed. Audio is much faster than the display, so animations need them.
  */
 export const FRAME_MAGIC = 0x3146424c;
 export const FRAME_HEADER_BYTES = 64;
@@ -27,7 +32,11 @@ export interface Frame {
   playing: boolean;
   backward: boolean;
   netVoltages: Float32Array;
+  netMeans: Float32Array;
+  netRms: Float32Array;
   deviceReadings: Float32Array;
+  deviceMeans: Float32Array;
+  deviceRms: Float32Array;
   /** Interleaved (min, max) columns of every tap, in the order the taps were set. */
   tapColumns: Float32Array;
 }
@@ -39,7 +48,7 @@ export function decodeFrame(data: ArrayBuffer): Frame {
   const nets = view.getUint32(52, true);
   const readings = view.getUint32(56, true);
   const columns = view.getUint32(60, true);
-  const expected = FRAME_HEADER_BYTES + 4 * (nets + readings + 2 * columns);
+  const expected = FRAME_HEADER_BYTES + 4 * (3 * nets + 3 * readings + 2 * columns);
   if (data.byteLength !== expected) {
     throw new Error(`Frame has ${data.byteLength} bytes, expected ${expected}`);
   }
@@ -60,7 +69,11 @@ export function decodeFrame(data: ArrayBuffer): Frame {
     playing: (flags & 1) !== 0,
     backward: (flags & 2) !== 0,
     netVoltages: floats(nets),
+    netMeans: floats(nets),
+    netRms: floats(nets),
     deviceReadings: floats(readings),
+    deviceMeans: floats(readings),
+    deviceRms: floats(readings),
     tapColumns: floats(2 * columns),
   };
 }
