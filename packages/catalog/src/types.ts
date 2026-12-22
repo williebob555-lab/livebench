@@ -1,3 +1,5 @@
+import type { Sound } from '@livebench/protocol';
+
 /** Grid units; one unit is 2.54 mm. Integer for everything that connects. */
 export interface Point {
   x: number;
@@ -116,7 +118,12 @@ export interface PartDefinition {
    * which is net 0, inside the part. 'none' is for parts that only annotate or measure.
    */
   simulation:
-    | { kind: 'model'; model: string }
+    | {
+        kind: 'model';
+        model: string;
+        /** What a sound part is joined to. Pure. */
+        sound?(params: Record<string, ParamValue>): Sound;
+      }
     | {
         kind: 'devices';
         earthed: string[];

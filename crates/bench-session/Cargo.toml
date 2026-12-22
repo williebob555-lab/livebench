@@ -1,0 +1,19 @@
+[package]
+name = "bench-session"
+description = "Runs the simulation against the clock and joins it to sound, taps and scopes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bench-audio = { path = "../bench-audio" }
+bench-engine = { path = "../bench-engine" }
+bench-scope = { path = "../bench-scope" }
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

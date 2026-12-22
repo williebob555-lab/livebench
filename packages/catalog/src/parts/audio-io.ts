@@ -1,3 +1,4 @@
+import type { SoundSide } from '@livebench/protocol';
 import type { NumberParam, PartDefinition, TerminalDefinition } from '../types.ts';
 
 // The parts that join a circuit to this computer's sound.
@@ -65,7 +66,11 @@ export const audioInput: PartDefinition = {
     inDepth:
       'The part is an ideal voltage source behind a resistance. A dynamic microphone gives about 1 to 5 mV in normal speech from 150 to 600 Ω, an electret capsule 5 to 20 mV from about 2 kΩ, and a line output around 1 V from 100 to 1000 Ω. Set level and resistance to imitate each. An input impedance of ten times the source loses only 0.8 dB. Samples arrive at 48 kHz, so nothing above 24 kHz enters the circuit.',
   },
-  simulation: { kind: 'model', model: 'audio_input' },
+  simulation: {
+    kind: 'model',
+    model: 'audio_input',
+    sound: (params) => ({ kind: 'input', side: params.channel as SoundSide }),
+  },
 };
 
 export const audioFile: PartDefinition = {
@@ -118,7 +123,16 @@ export const audioFile: PartDefinition = {
     inDepth:
       'Consumer line level is −10 dBV, which is 0.316 V RMS. Professional line level is +4 dBu, or 1.23 V RMS with peaks above 10 V. A player has a low output resistance, about 100 Ω, so an ordinary cable of a few hundred pF does not dull the treble. The file is converted to 48 kHz once, and every rewind replays exactly the same samples.',
   },
-  simulation: { kind: 'model', model: 'audio_input' },
+  simulation: {
+    kind: 'model',
+    model: 'audio_input',
+    sound: (params) => ({
+      kind: 'file',
+      path: params.file as string,
+      side: params.channel as SoundSide,
+      repeat: params.repeat as boolean,
+    }),
+  },
 };
 
 export const audioOutput: PartDefinition = {
@@ -186,5 +200,13 @@ export const audioOutput: PartDefinition = {
     inDepth:
       'The voltage is limited to 24 kHz, sampled at 48 kHz, scaled so that the chosen voltage is full scale, and sent through a high-pass at 8 Hz, a loudness limit and a peak limiter. The bench still shows the true voltage, so clipping and DC stay visible even when you cannot hear them. A real 8 Ω loudspeaker is not a plain resistor: use the loudspeaker part to see its impedance rise at resonance.',
   },
-  simulation: { kind: 'model', model: 'audio_output' },
+  simulation: {
+    kind: 'model',
+    model: 'audio_output',
+    sound: (params) => ({
+      kind: 'output',
+      side: params.side as SoundSide,
+      muted: params.muted as boolean,
+    }),
+  },
 };

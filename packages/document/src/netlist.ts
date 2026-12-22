@@ -104,6 +104,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
         preset: part.preset ?? null,
         nets: partNets,
         params: engineParams(part, definition),
+        sound: simulation.sound?.({ ...defaultParams(definition), ...part.params }),
       });
     }
   }

@@ -5,17 +5,17 @@ audio devices or UI. The API documentation starts in `src/lib.rs`.
 
 ## How it works
 
-* **Models** (`src/models`) describe parts as data (terminals, parameters,
+- **Models** (`src/models`) describe parts as data (terminals, parameters,
   states, presets of real parts) and build them from primitives in
   `src/circuit.rs`. `cargo run --example models_json` prints them all.
-* **Device equations** (`src/devices`) are written once, on dual numbers
+- **Device equations** (`src/devices`) are written once, on dual numbers
   (`src/dual.rs`), so their derivatives are exact.
-* **Solver** (`src/solver.rs`): modified nodal analysis, Newton's method and
+- **Solver** (`src/solver.rs`): modified nodal analysis, Newton's method and
   TR-BDF2 steps. Steps lie on a grid of `max_step` and halve wherever accuracy,
   a waveform's corner or a switching part needs it.
-* **Matrix** (`src/lu.rs`): the elimination order is chosen once and replayed.
+- **Matrix** (`src/lu.rs`): the elimination order is chosen once and replayed.
   Unknowns no nonlinear part touches are eliminated in advance.
-* **Time** (`src/sim.rs`): a step is a pure function of `State`. Snapshots thin
+- **Time** (`src/sim.rs`): a step is a pure function of `State`. Snapshots thin
   out with age; going back restores one and replays, bit for bit, including
   recorded parameter changes and input samples.
 
@@ -41,8 +41,8 @@ moving through time. Run them with `--release`.
 
 ## Limits
 
-* No noise from the parts themselves, and no tolerance between parts.
-* Op-amps and regulators are behavioural: right in gain, bandwidth, slew rate,
+- No noise from the parts themselves, and no tolerance between parts.
+- Op-amps and regulators are behavioural: right in gain, bandwidth, slew rate,
   clipping, current limits and supply current, but without internal transistors.
-* A capacitor that fails becomes a plain resistor; parts do not affect their
+- A capacitor that fails becomes a plain resistor; parts do not affect their
   neighbours by heat.
