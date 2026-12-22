@@ -24,6 +24,8 @@ export function formatQuantity(value: number, unit: string, digits = 3): string 
 
   // Round first, so that 999.96 becomes 1 k and not 1000.
   const rounded = Number(size.toPrecision(digits));
+  // A ratio reads better as 0.25 than as 250 m.
+  if (!unit && rounded >= 1e-3 && rounded < 1e6) return `${sign}${rounded}`;
   const prefix =
     PREFIXES.find(([, exponent]) => rounded >= 10 ** exponent * (1 - 1e-12)) ??
     (PREFIXES.at(-1) as [string, number]);

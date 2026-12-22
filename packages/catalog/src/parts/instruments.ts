@@ -126,7 +126,15 @@ function scopeChannel(key: 'ch1' | 'ch2', name: string, position: number): Param
   ];
 }
 
+const power = toggle({
+  id: 'power',
+  label: 'Power',
+  help: 'The main switch of the instrument.',
+  default: true,
+});
+
 const scopeParams: ParamDefinition[] = [
+  power,
   ...scopeChannel('ch1', 'CH1', 0),
   ...scopeChannel('ch2', 'CH2', -2),
   number({
@@ -427,14 +435,28 @@ function scopeDevices(params: Record<string, ParamValue>): ModelDevice[] {
       model: 'function_generator',
       terminals: ['generator', 'generatorGround'],
       params: {
-        shape: { sine: 0, square: 1, triangle: 2, ramp: 3, noise: 5 }[shape] ?? 0,
+        shape: { sine: 0, square: 4, triangle: 2, ramp: 3, noise: 5 }[shape] ?? 0,
         frequency: amount(params.generatorFrequency),
         // The panel shows peak to peak, as the Hantek does.
         amplitude: flat ? 0 : amount(params.generatorAmplitude) / 2,
         offset: amount(params.generatorOffset),
         duty: amount(params.generatorDuty) / 100,
-        on: params.generatorOn === true,
+        on: params.power === true && params.generatorOn === true,
         output_resistance: 50,
+      },
+    },
+    {
+      id: 'calibrator',
+      model: 'function_generator',
+      terminals: ['calibrator', 'generatorGround'],
+      params: {
+        shape: 1,
+        frequency: 1000,
+        // From 0 to 5 V.
+        amplitude: 2.5,
+        offset: 2.5,
+        on: params.power === true,
+        output_resistance: 1000,
       },
     },
   ];
@@ -447,6 +469,17 @@ const socket = (
   optional = true,
   y = 5,
 ): TerminalDefinition => ({ id, label, at: { x, y }, leaves: 'down', optional });
+
+/** Sizes of the front panels, in the units that their drawings use. */
+const SCOPE = { width: 1590, height: 750 };
+const SUPPLY = { width: 950, height: 1680 };
+const METER = { width: 760, height: 1500 };
+
+const onFace = (size: { width: number; height: number }) => (x: number, y: number) => ({
+  x: x / size.width,
+  y: y / size.height,
+});
+const [onScope, onSupply, onMeter] = [onFace(SCOPE), onFace(SUPPLY), onFace(METER)];
 
 export const oscilloscope: PartDefinition = {
   type: 'hantek-dso2d15',
@@ -470,9 +503,23 @@ export const oscilloscope: PartDefinition = {
     socket('ch2Ground', 'CH2 ground clip', 0),
     socket('generator', 'GEN OUT', 4),
     socket('generatorGround', 'GEN OUT ground', 6),
+    socket('calibrator', 'Probe adjustment signal', 8),
   ],
   params: scopeParams,
   symbol: { bounds: { x: -9, y: -5, width: 18, height: 10 }, strokes: [] },
+  face: {
+    aspect: SCOPE.width / SCOPE.height,
+    width: { default: 30, min: 16, max: 80 },
+    sockets: {
+      ch1: { at: onScope(1041, 660), lead: 'probe', color: '#f2d21b' },
+      ch1Ground: { at: onScope(1041, 660), lead: 'clip', color: '#1c1d1f' },
+      ch2: { at: onScope(1210, 660), lead: 'probe', color: '#8fd42c' },
+      ch2Ground: { at: onScope(1210, 660), lead: 'clip', color: '#1c1d1f' },
+      generator: { at: onScope(1387, 660), lead: 'clip', color: '#d3202c' },
+      generatorGround: { at: onScope(1387, 660), lead: 'clip', color: '#1c1d1f' },
+      calibrator: { at: onScope(1508, 640) },
+    },
+  },
   explanation: {
     summary: 'Draws voltage over time, so you can see what a signal looks like.',
     howItWorks:
@@ -499,6 +546,7 @@ export const powerSupply: PartDefinition = {
     socket('earth', 'GND (mains earth)', 3),
   ],
   params: [
+    power,
     number({
       id: 'voltage',
       label: 'Voltage',
@@ -533,6 +581,15 @@ export const powerSupply: PartDefinition = {
     }),
   ],
   symbol: { bounds: { x: -4, y: -7, width: 8, height: 12 }, strokes: [] },
+  face: {
+    aspect: SUPPLY.width / SUPPLY.height,
+    width: { default: 12, min: 7, max: 30 },
+    sockets: {
+      plus: { at: onSupply(425, 1562), lead: 'plug', color: '#d3202c' },
+      minus: { at: onSupply(620, 1562), lead: 'plug', color: '#1c1d1f' },
+      earth: { at: onSupply(815, 1562), lead: 'plug', color: '#16b96b' },
+    },
+  },
   explanation: {
     summary: 'Gives a circuit a steady voltage and limits the current it can take.',
     howItWorks:
@@ -552,7 +609,7 @@ export const powerSupply: PartDefinition = {
           voltage: amount(params.voltage),
           current_limit: amount(params.currentLimit),
           ocp: params.ocp === true,
-          on: params.on === true,
+          on: params.power === true && params.on === true,
         },
       },
     ],
@@ -571,6 +628,7 @@ export const multimeter: PartDefinition = {
     socket('volts', 'V socket', 2, true, 6),
   ],
   params: [
+    power,
     choice({
       id: 'mode',
       label: 'Mode',
@@ -580,6 +638,15 @@ export const multimeter: PartDefinition = {
     }),
   ],
   symbol: { bounds: { x: -3, y: -6, width: 6, height: 12 }, strokes: [] },
+  face: {
+    aspect: METER.width / METER.height,
+    width: { default: 8, min: 5, max: 24 },
+    sockets: {
+      amps: { at: onMeter(180, 1290), lead: 'probe', color: '#e2672a' },
+      common: { at: onMeter(380, 1290), lead: 'probe', color: '#1c1d1f' },
+      volts: { at: onMeter(580, 1290), lead: 'probe', color: '#d3202c' },
+    },
+  },
   explanation: {
     summary: 'Reads one voltage or current as a number.',
     howItWorks:

@@ -17,6 +17,10 @@ export function formatParam(param: ParamDefinition, value: ParamValue | undefine
   return value ? 'On' : 'Off';
 }
 
+/** For use inside a sentence. Abbreviations such as 'NPN' keep their capitals. */
+export const inSentence = (name: string): string =>
+  /^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;
+
 /** The name, then the real part's name or the values that matter most. */
 export function labelLines(part: Part, definition: PartDefinition): string[] {
   const values = effectiveParams(definition, part);

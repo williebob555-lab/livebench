@@ -1,4 +1,4 @@
-import { defaultParams, oscilloscope } from '@livebench/catalog';
+import { defaultParams, oscilloscope, type ScopeLimits } from '@livebench/catalog';
 import { deviceId, type Part } from '@livebench/document';
 import type {
   Polarity,
@@ -9,7 +9,8 @@ import type {
   TimeCondition,
 } from '@livebench/protocol';
 
-export const COLUMNS_ACROSS = 14;
+/** The wave area is 770 by 400 pixels with 50 to a division, so the outer columns are partial. */
+export const COLUMNS_ACROSS = 15.4;
 export const ROWS = 8;
 /** Index of the maths trace in a screen's channels. */
 export const MATH = 2;
@@ -32,6 +33,7 @@ export interface ChannelParams {
 }
 
 export interface ScopeParams {
+  power: boolean;
   secondsPerDiv: number;
   timeOffset: number;
   triggerType: 'edge' | 'pulse' | 'transition' | 'timeout' | 'window' | 'interval' | 'runt';
@@ -101,6 +103,9 @@ export const usesTwoLevels = (type: ScopeParams['triggerType']): boolean =>
 
 export const screenWidth = (p: ScopeParams): number => p.secondsPerDiv * COLUMNS_ACROSS;
 
+/** The converter reaches a little past the 8 divisions of the screen, so 8 bits give 25 steps each. */
+const CONVERTER_DIVISIONS = 10.24;
+
 function trigger(p: ScopeParams): ScopeTrigger {
   const time: TimeCondition =
     p.triggerWhen === 'equal'
@@ -129,6 +134,7 @@ function trigger(p: ScopeParams): ScopeTrigger {
 export function scopeRequest(
   partId: string,
   p: ScopeParams,
+  limits: ScopeLimits,
   run: RunState,
   columns: number,
 ): ScopeRequest {
@@ -140,8 +146,16 @@ export function scopeRequest(
       state: 'measured',
     })),
     channels: CHANNELS.map((key) => {
-      const { on, probe, invert } = p.channels[key];
-      return { on, gain: invert ? -probe : probe };
+      const { on, probe, invert, voltsPerDiv } = p.channels[key];
+      return {
+        on,
+        gain: invert ? -probe : probe,
+        frontEnd: {
+          bandwidth: limits.bandwidth,
+          noise: limits.noise * probe,
+          step: (voltsPerDiv * CONVERTER_DIVISIONS) / 2 ** limits.bits,
+        },
+      };
     }),
     math: p.math === 'off' || p.math === 'fft' ? null : { op: p.math, a: 0, b: 1 },
     spectrum:

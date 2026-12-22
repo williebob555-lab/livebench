@@ -41,11 +41,25 @@ export interface ScopeSettings {
 
 export type SpectrumWindow = 'hann' | 'flatTop' | 'blackmanHarris' | 'rectangular';
 
+export interface ScopeChannel {
+  on: boolean;
+  /** The probe factor the channel is set to, negative when inverted. */
+  gain: number;
+  /** What a real input does to the signal, in volts after `gain`. Leave it out for an ideal one. */
+  frontEnd?: {
+    /** The -3 dB frequency in hertz. */
+    bandwidth: number;
+    /** RMS noise. */
+    noise: number;
+    /** Between two steps of the converter. */
+    step: number;
+  };
+}
+
 export interface ScopeRequest {
   /** One per channel, or null if there is nothing to read. */
   inputs: (TapSource | null)[];
-  /** `gain` is the probe factor the channel is set to, negative when inverted. */
-  channels: { on: boolean; gain: number }[];
+  channels: ScopeChannel[];
   /** Adds one channel after the inputs. */
   math: { op: 'add' | 'subtract' | 'multiply'; a: number; b: number } | null;
   spectrum: {

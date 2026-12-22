@@ -38,7 +38,7 @@ fn events(record: &Record, kind: TriggerKind, hysteresis: f64) -> Vec<f64> {
 fn settings() -> ScopeSettings {
     ScopeSettings {
         time_per_div: 0.2e-3,
-        divisions: 10,
+        divisions: 10.0,
         trigger_position: 0.5,
         trigger_channel: 0,
         trigger: TriggerKind::Edge { slope: Slope::Rising, level: 0.0 },
@@ -391,8 +391,8 @@ fn request() -> ScopeRequest {
     ScopeRequest {
         settings: settings(),
         channels: vec![
-            ChannelInput { on: true, gain: 10.0 },
-            ChannelInput { on: false, gain: 1.0 },
+            ChannelInput { on: true, gain: 10.0, front_end: None },
+            ChannelInput { on: false, gain: 1.0, front_end: None },
         ],
         math: Some(MathInput { op: MathOp::Subtract, a: 0, b: 1 }),
         spectrum: None,
@@ -501,4 +501,45 @@ fn layout_matches_the_file_the_user_interface_is_tested_with() {
         std::fs::write(path, &bytes).unwrap();
     }
     assert!(std::fs::read(path).unwrap() == bytes, "the layout changed");
+}
+
+fn limited(source: &Record, front_end: FrontEnd) -> Limited<Record> {
+    Limited { source: source.clone(), front_end, channel: 0 }
+}
+
+#[test]
+fn bandwidth_attenuates_and_slows_edges() {
+    let at_corner = Record::sampled(0.0, 1e-3, 1e-8, |t| (TAU * 100e3 * t).sin());
+    let front_end = FrontEnd { bandwidth: 100e3, ..FrontEnd::IDEAL };
+    let m = measure(&limited(&at_corner, front_end), 0.5e-3, 1e-3).unwrap();
+    close(m.ac_rms, 0.5, 2e-3);
+    // Rise time is 0.35 / bandwidth, however few steps the solver took.
+    let mut edge = Record::new();
+    for (t, v) in [(0.0, 0.0), (100e-6, 0.0), (100.001e-6, 1.0), (300e-6, 1.0)] {
+        edge.push(t, v);
+    }
+    let m = measure(&limited(&edge, front_end), 0.0, 300e-6).unwrap();
+    close(m.rise_time.unwrap(), 3.5e-6, 0.35e-6);
+}
+
+#[test]
+fn a_window_reads_the_same_wherever_it_starts() {
+    let r = Record::sampled(0.0, 1e-3, 1e-7, |t| (TAU * 50e3 * t).sin());
+    let l = limited(&r, FrontEnd { bandwidth: 100e3, noise: 0.01, step: 0.0 });
+    let (a, b) = (columns(&l, 0.4e-3, 0.6e-3, 200), columns(&l, 0.5e-3, 0.6e-3, 100));
+    for i in 0..100 {
+        close(f64::from(a.max[100 + i]), f64::from(b.max[i]), 2e-3);
+    }
+}
+
+#[test]
+fn resolution_and_noise_have_the_stated_size() {
+    let flat = Record::sampled(0.0, 1.0, 1e-5, |_| 1.234);
+    let step = FrontEnd { step: 0.05, ..FrontEnd::IDEAL };
+    close(measure(&limited(&flat, step), 0.0, 1.0).unwrap().mean, 1.25, 1e-6);
+    let mut noise = Vec::new();
+    limited(&flat, FrontEnd { noise: 0.02, ..FrontEnd::IDEAL })
+        .visit(0.0, 1.0, &mut |_, v| noise.extend(v.iter().map(|v| f64::from(*v) - 1.234)));
+    let rms = (noise.iter().map(|v| v * v).sum::<f64>() / noise.len() as f64).sqrt();
+    close(rms, 0.02, 3e-4);
 }

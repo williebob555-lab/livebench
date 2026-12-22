@@ -24,6 +24,62 @@
         "generatorShape": "square",
         "generatorFrequency": 500,
         "generatorAmplitude": 6
+      },
+      "leads": {
+        "generator": {
+          "at": {
+            "x": 5,
+            "y": 9
+          },
+          "on": {
+            "junction": "source"
+          }
+        },
+        "generatorGround": {
+          "at": {
+            "x": 5,
+            "y": 18
+          },
+          "on": {
+            "junction": "return"
+          }
+        },
+        "ch1": {
+          "at": {
+            "x": 10,
+            "y": 9
+          },
+          "on": {
+            "wire": "in"
+          }
+        },
+        "ch1Ground": {
+          "at": {
+            "x": 12,
+            "y": 18
+          },
+          "on": {
+            "wire": "rail"
+          }
+        },
+        "ch2": {
+          "at": {
+            "x": 21,
+            "y": 9
+          },
+          "on": {
+            "wire": "out"
+          }
+        },
+        "ch2Ground": {
+          "at": {
+            "x": 19,
+            "y": 18
+          },
+          "on": {
+            "wire": "rail"
+          }
+        }
       }
     },
     "r1": {
@@ -31,8 +87,8 @@
       "type": "resistor",
       "name": "R1",
       "at": {
-        "x": 4,
-        "y": 8
+        "x": 16,
+        "y": 9
       },
       "rotation": 0,
       "mirrored": false,
@@ -45,8 +101,8 @@
       "type": "capacitor",
       "name": "C1",
       "at": {
-        "x": 12,
-        "y": 12
+        "x": 25,
+        "y": 13
       },
       "rotation": 90,
       "mirrored": false,
@@ -59,7 +115,7 @@
       "type": "ground",
       "name": "GND1",
       "at": {
-        "x": 8,
+        "x": 25,
         "y": 18
       },
       "rotation": 0,
@@ -67,13 +123,27 @@
       "params": {}
     }
   },
-  "junctions": {},
+  "junctions": {
+    "source": {
+      "id": "source",
+      "at": {
+        "x": 5,
+        "y": 9
+      }
+    },
+    "return": {
+      "id": "return",
+      "at": {
+        "x": 5,
+        "y": 18
+      }
+    }
+  },
   "wires": {
-    "w1": {
-      "id": "w1",
+    "in": {
+      "id": "in",
       "from": {
-        "part": "scope",
-        "terminal": "generator"
+        "junction": "source"
       },
       "to": {
         "part": "r1",
@@ -81,8 +151,8 @@
       },
       "via": []
     },
-    "w2": {
-      "id": "w2",
+    "out": {
+      "id": "out",
       "from": {
         "part": "r1",
         "terminal": "b"
@@ -91,10 +161,15 @@
         "part": "c1",
         "terminal": "a"
       },
-      "via": []
+      "via": [
+        {
+          "x": 25,
+          "y": 9
+        }
+      ]
     },
-    "w3": {
-      "id": "w3",
+    "low": {
+      "id": "low",
       "from": {
         "part": "c1",
         "terminal": "b"
@@ -105,35 +180,10 @@
       },
       "via": []
     },
-    "w4": {
-      "id": "w4",
+    "rail": {
+      "id": "rail",
       "from": {
-        "part": "scope",
-        "terminal": "ch1"
-      },
-      "to": {
-        "part": "r1",
-        "terminal": "a"
-      },
-      "via": []
-    },
-    "w5": {
-      "id": "w5",
-      "from": {
-        "part": "scope",
-        "terminal": "ch2"
-      },
-      "to": {
-        "part": "c1",
-        "terminal": "a"
-      },
-      "via": []
-    },
-    "w6": {
-      "id": "w6",
-      "from": {
-        "part": "scope",
-        "terminal": "ch1Ground"
+        "junction": "return"
       },
       "to": {
         "part": "gnd",

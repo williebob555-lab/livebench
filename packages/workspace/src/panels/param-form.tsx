@@ -9,6 +9,7 @@ import { type Part, setParam } from '@livebench/document';
 import { useBench } from '@livebench/module';
 import { Button, formatQuantity, NumberField, Switch, Tooltip } from '@livebench/ui';
 import { useRef } from 'react';
+import { inSentence } from '../labels.ts';
 import { useEditor } from './hooks.ts';
 
 /** Editors for a part's parameters, made from its definition. */
@@ -69,7 +70,7 @@ export function ParamForm({
               className="ws-reset"
               title={`Back to the value of the ${part.preset}`}
               onClick={() =>
-                editor.store?.edit(`Reset ${part.name} ${param.label.toLowerCase()}`, (draft) => {
+                editor.store?.edit(`Reset ${part.name} ${inSentence(param.label)}`, (draft) => {
                   delete draft.parts[part.id]?.params[param.id];
                 })
               }
