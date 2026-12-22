@@ -1,0 +1,115 @@
+import type { ParamValue } from '@livebench/catalog';
+import type { ScopeScreen } from '@livebench/protocol';
+import { formatQuantity } from '@livebench/ui';
+import {
+  CHANNELS,
+  channelIndex,
+  ROWS,
+  type RunState,
+  type ScopeParams,
+  usesTwoLevels,
+} from './params.ts';
+
+export interface Advice {
+  tone: 'fine' | 'hint' | 'problem';
+  text: string;
+  /** A change that would help. */
+  fix?: { label: string; changes: Record<string, ParamValue> };
+}
+
+const volts = (value: number) => formatQuantity(value, 'V');
+
+/** Says in words what the scope is doing and, if the picture misleads, why and what to do. */
+export function advise(p: ScopeParams, run: RunState, screen: ScopeScreen | null): Advice {
+  if (!screen) return { tone: 'fine', text: 'Waiting for the simulation.' };
+
+  for (const key of CHANNELS) {
+    const { on, probe, probeSwitch } = p.channels[key];
+    if (!on || probe === probeSwitch) continue;
+    const factor = probe / probeSwitch;
+    const wrong = factor > 1 ? `${factor} times too high` : `${1 / factor} times too low`;
+    return {
+      tone: 'problem',
+      text: `The ${key.toUpperCase()} probe is switched to ${probeSwitch}X but the scope is set to ${probe}X, so its voltages read ${wrong}.`,
+      fix: { label: `Set to ${probeSwitch}X`, changes: { [`${key}Probe`]: String(probeSwitch) } },
+    };
+  }
+
+  for (const key of CHANNELS) {
+    const { on, voltsPerDiv, position } = p.channels[key];
+    const m = screen.measurements[channelIndex(key)];
+    if (!on || !m) continue;
+    const top = m.max / voltsPerDiv + position;
+    const bottom = m.min / voltsPerDiv + position;
+    if (bottom > ROWS / 2 || top < -ROWS / 2) {
+      return {
+        tone: 'hint',
+        text: `${key.toUpperCase()} is ${bottom > 0 ? 'above' : 'below'} the screen: it is between ${volts(m.min)} and ${volts(m.max)}.`,
+        fix: { label: 'Bring it into view', changes: centred(key, m.min, m.max, voltsPerDiv) },
+      };
+    }
+  }
+
+  const name = p.triggerSource.toUpperCase();
+  const m = screen.measurements[channelIndex(p.triggerSource)];
+  if (screen.status === 'stopped') {
+    return run.armedAt !== null && run.stoppedAt === null
+      ? { tone: 'fine', text: 'Caught one event. Press Single for the next, or Run to continue.' }
+      : { tone: 'fine', text: 'Stopped. The simulation may still be running.' };
+  }
+  if (screen.status === 'triggered') {
+    const at = usesTwoLevels(p.triggerType)
+      ? `${volts(p.triggerLowerLevel)} and ${volts(p.triggerLevel)}`
+      : volts(p.triggerLevel);
+    return {
+      tone: 'fine',
+      text:
+        p.triggerType === 'edge'
+          ? `Each drawing starts where ${name} ${SLOPE_WORDS[p.triggerSlope]} ${at}, so the wave stands still.`
+          : `Triggered on ${name}.`,
+    };
+  }
+
+  if (m && !usesTwoLevels(p.triggerType)) {
+    const swing = m.max - m.min;
+    const middle = Number(((m.max + m.min) / 2).toPrecision(3));
+    if (swing < 0.2 * p.channels[p.triggerSource].voltsPerDiv) {
+      return {
+        tone: 'hint',
+        text: `${name} is steady at ${volts(m.mean)}, so there is nothing to trigger on.`,
+      };
+    }
+    if (p.triggerLevel >= m.max || p.triggerLevel <= m.min) {
+      return {
+        tone: 'hint',
+        text: `${name} stays between ${volts(m.min)} and ${volts(m.max)} and never crosses the trigger level of ${volts(p.triggerLevel)}, so the trace cannot stand still.`,
+        fix: { label: `Set level to ${volts(middle)}`, changes: { triggerLevel: middle } },
+      };
+    }
+  }
+  if (screen.status === 'roll') {
+    return {
+      tone: 'fine',
+      text: 'Slow time base: the trace scrolls while it waits for a trigger.',
+    };
+  }
+  return {
+    tone: 'fine',
+    text:
+      screen.status === 'armed'
+        ? `Waiting for a trigger on ${name}.`
+        : `No trigger on ${name} yet. Auto mode draws anyway.`,
+  };
+}
+
+const SLOPE_WORDS = { rising: 'rises through', falling: 'falls through', either: 'crosses' };
+
+function centred(key: string, min: number, max: number, scale: number): Record<string, ParamValue> {
+  const position = -(min + max) / 2 / scale;
+  // Beyond the knob's range, a larger scale is needed as well.
+  const factor = Math.max(1, Math.abs(position) / 4);
+  let larger = scale;
+  while (larger < scale * factor) larger *= 10;
+  const place = Number((-(min + max) / 2 / larger).toFixed(1));
+  return { [`${key}Position`]: place, [`${key}VoltsPerDiv`]: larger };
+}

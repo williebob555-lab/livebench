@@ -30,7 +30,8 @@ export interface ScopeSettings {
   trigger: ScopeTrigger;
   hysteresis: number;
   holdoff: number;
-  mode: { mode: 'auto' } | { mode: 'normal' } | { mode: 'single'; armedAt: number };
+  /** 'roll' always shows the most recent stretch, without triggering. */
+  mode: { mode: 'auto' | 'normal' | 'roll' } | { mode: 'single'; armedAt: number };
   /** Simulated time at which the scope was stopped. */
   stoppedAt: number | null;
   /** Finished sweeps to return, for persistence. */

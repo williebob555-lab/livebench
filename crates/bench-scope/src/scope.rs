@@ -23,6 +23,8 @@ pub enum Mode {
     /// Draws the first trigger after `armed_at`, then keeps it.
     #[serde(rename_all = "camelCase")]
     Single { armed_at: f64 },
+    /// Always the most recent stretch, without triggering. Meters read this way.
+    Roll,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -322,6 +324,16 @@ impl Scope {
             };
         }
 
+        let newest = Acquisition {
+            from: now - s.width(),
+            to: now,
+            trigger: None,
+            complete: true,
+        };
+        if s.mode == Mode::Roll {
+            return (status(Status::Roll), vec![newest]);
+        }
+
         let seen = self.accepted.partition_point(|&t| t <= now);
         let mut triggered = Vec::new();
         for &t in self.accepted.range(..seen).rev() {
@@ -357,13 +369,7 @@ impl Scope {
 
         let width = s.width();
         if width >= ROLL_FROM {
-            let sweep = Acquisition {
-                from: now - width,
-                to: now,
-                trigger: None,
-                complete: true,
-            };
-            return (status(Status::Roll), vec![sweep]);
+            return (status(Status::Roll), vec![newest]);
         }
         // Untriggered sweeps follow each other from the start of time, so that
         // the same moment always shows the same screen.

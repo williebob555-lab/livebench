@@ -302,6 +302,18 @@ fn auto_draws_without_a_trigger_and_normal_waits() {
 }
 
 #[test]
+fn roll_mode_always_shows_the_latest_stretch() {
+    let r = sine(1000.0, 1.0, 50e-3);
+    let mut scope = Scope::new(ScopeSettings {
+        mode: Mode::Roll,
+        ..settings()
+    });
+    let frame = scope.frame(&[Some(&r)], Some(&r), 31.3e-3);
+    assert_eq!((frame.status, frame.sweeps.len()), (Status::Roll, 1));
+    close(frame.sweeps[0].acquisition.to, 31.3e-3, 1e-12);
+}
+
+#[test]
 fn holdoff_spaces_triggers() {
     let r = sine(1000.0, 1.0, 50e-3);
     let s = ScopeSettings {
