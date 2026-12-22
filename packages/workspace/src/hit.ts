@@ -17,7 +17,9 @@ export type Hit =
   | { kind: 'control'; id: string }
   | { kind: 'part'; id: string }
   | { kind: 'wire'; id: string; at: Point }
-  | { kind: 'note'; id: string };
+  | { kind: 'note'; id: string }
+  /** The tip of an instrument's cable. Found by the layer that draws it. */
+  | { kind: 'lead'; id: string; terminal: string };
 
 /** Finds the topmost thing at a bench position. `reach` is a comfortable distance in grid units. */
 export function hitTest(
@@ -90,8 +92,9 @@ export function slideHandle(part: PlacedPart, definition: Definition): Point | u
   if (control?.kind !== 'slide') return undefined;
   const param = definition.params.find((candidate) => candidate.id === control.param);
   if (param?.kind !== 'number') return undefined;
+  const [low, high] = param.range ?? [param.min, param.max];
   const value = Number(part.params[control.param] ?? param.default);
-  const t = (value - param.min) / (param.max - param.min);
+  const t = (value - low) / (high - low);
   return partToBench(part, {
     x: control.from.x + (control.to.x - control.from.x) * t,
     y: control.from.y + (control.to.y - control.from.y) * t,
@@ -113,7 +116,8 @@ export function slideValue(
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const t = ((to.x - a.x) * dx + (to.y - a.y) * dy) / (dx * dx + dy * dy);
-  const value = param.min + (param.max - param.min) * Math.min(1, Math.max(0, t));
+  const [low, high] = param.range ?? [param.min, param.max];
+  const value = low + (high - low) * Math.min(1, Math.max(0, t));
   return Number(value.toPrecision(3));
 }
 

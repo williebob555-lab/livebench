@@ -1,14 +1,16 @@
-import type {
-  Catalog,
-  PartDefinition,
-  Point,
-  SymbolDefinition,
-  TerminalDefinition,
+import {
+  type Catalog,
+  effectiveParams,
+  type PartDefinition,
+  type Point,
+  type SymbolDefinition,
+  type TerminalDefinition,
 } from '@livebench/catalog';
 import {
   type CircuitDocument,
   type Endpoint,
   endpointPosition,
+  faceSize,
   type Part,
   partToBench,
   type Wire,
@@ -28,13 +30,16 @@ export const pointKey = (point: Point): string => `${point.x},${point.y}`;
 /** The symbol as it looks with the part's current settings. */
 export function symbolOf(
   definition: PartDefinition,
-  { params, preset }: Pick<Part, 'params' | 'preset'>,
+  part: Pick<Part, 'params' | 'preset'>,
 ): SymbolDefinition {
-  return definition.symbolFor?.(params, preset) ?? definition.symbol;
+  return (
+    definition.symbolFor?.(effectiveParams(definition, part), part.preset) ?? definition.symbol
+  );
 }
 
 /** The part's selection box on the bench. */
 export function partBox(part: Part, definition: PartDefinition): Box {
+  if (definition.face) return { ...part.at, ...faceSize(part, definition.face) };
   const { x, y, width, height } = symbolOf(definition, part).bounds;
   const a = partToBench(part, { x, y });
   const b = partToBench(part, { x: x + width, y: y + height });
@@ -163,7 +168,9 @@ export const LEAVES: Record<TerminalDefinition['leaves'], Point> = {
   down: { x: 0, y: 1 },
 };
 
+/** Where wires can be attached. Parts with a front panel are connected with their leads. */
 export function placedTerminals(part: Part, definition: PartDefinition): PlacedTerminal[] {
+  if (definition.face) return [];
   return definition.terminals.map((terminal) => ({
     end: { part: part.id, terminal: terminal.id },
     at: partToBench(part, terminal.at),

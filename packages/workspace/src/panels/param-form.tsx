@@ -1,4 +1,9 @@
-import type { NumberParam, ParamDefinition, PartDefinition } from '@livebench/catalog';
+import {
+  effectiveParams,
+  type NumberParam,
+  type ParamDefinition,
+  type PartDefinition,
+} from '@livebench/catalog';
 import { type Part, setParam } from '@livebench/document';
 import { formatQuantity, NumberField, Switch, Tooltip } from '@livebench/ui';
 import { useRef } from 'react';
@@ -55,62 +60,86 @@ export function ParamForm({
           <Tooltip title={param.label} description={param.help} side="left">
             <span>{param.label}</span>
           </Tooltip>
-          <ParamEditor part={part} param={param} />
+          <ParamEditor part={part} definition={definition} param={param} />
+          {part.preset !== undefined && param.id in part.params && (
+            <button
+              type="button"
+              className="ws-reset"
+              title={`Back to the value of the ${part.preset}`}
+              onClick={() =>
+                editor.store?.edit(`Reset ${part.name} ${param.label.toLowerCase()}`, (draft) => {
+                  delete draft.parts[part.id]?.params[param.id];
+                })
+              }
+            >
+              Reset
+            </button>
+          )}
         </div>
       ))}
     </div>
   );
 }
 
-function ParamEditor({ part, param }: { part: Part; param: ParamDefinition }) {
+function ParamEditor({
+  part,
+  definition,
+  param,
+}: {
+  part: Part;
+  definition: PartDefinition;
+  param: ParamDefinition;
+}) {
   const editor = useEditor();
-  const value = part.params[param.id];
+  const value = effectiveParams(definition, part)[param.id] ?? param.default;
   const set = (next: number | string | boolean) => editor.setPartParam(part.id, param.id, next);
-  if (value === undefined && part.preset) {
-    return (
-      <button
-        type="button"
-        className="ws-inherited"
-        title="Click to use a value of your own"
-        onClick={() => set(param.default)}
-      >
-        from {part.preset}
-      </button>
-    );
-  }
   if (param.kind === 'switch') {
-    return <Switch label={param.label} checked={value === true} onChange={set} />;
+    return <Switch label={param.label} checked={value === true || value === 1} onChange={set} />;
   }
   if (param.kind === 'choice') {
     return (
       <select
         aria-label={param.label}
-        value={String(value ?? param.default)}
-        onChange={(event) => set(event.target.value)}
+        value={String(value)}
+        onChange={(event) => {
+          const chosen = param.options.find(
+            (option) => String(option.value) === event.target.value,
+          );
+          if (chosen) set(chosen.value);
+        }}
       >
         {param.options.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option key={option.value} value={String(option.value)}>
             {option.label}
           </option>
         ))}
       </select>
     );
   }
-  return <NumberEditor part={part} param={param} value={Number(value ?? param.default)} />;
+  const slider = param.range ?? (param.advanced ? undefined : ([param.min, param.max] as const));
+  return <NumberEditor part={part} param={param} value={Number(value)} slider={slider} />;
 }
 
-function NumberEditor({ part, param, value }: { part: Part; param: NumberParam; value: number }) {
+function NumberEditor({
+  part,
+  param,
+  value,
+  slider,
+}: {
+  part: Part;
+  param: NumberParam;
+  value: number;
+  /** The span of the slider. A value outside of it can still be typed. */
+  slider: readonly [number, number] | undefined;
+}) {
   const editor = useEditor();
   const gesture = useRef<ReturnType<NonNullable<typeof editor.store>['gesture']> | null>(null);
-  const isLog = param.scale === 'log';
+  const [low, high] = slider ?? [param.min, param.max];
+  const isLog = param.scale === 'log' && low > 0;
   const toSlider = (v: number) =>
-    isLog
-      ? Math.log(Math.max(v, param.min) / param.min) / Math.log(param.max / param.min)
-      : (v - param.min) / (param.max - param.min);
+    isLog ? Math.log(Math.max(v, low) / low) / Math.log(high / low) : (v - low) / (high - low);
   const fromSlider = (t: number) => {
-    const raw = isLog
-      ? param.min * (param.max / param.min) ** t
-      : param.min + (param.max - param.min) * t;
+    const raw = isLog ? low * (high / low) ** t : low + (high - low) * t;
     const steps = param.series ? standardValues(param.series) : null;
     return steps ? nearestStandard(raw, steps) : Number(raw.toPrecision(2));
   };
@@ -120,24 +149,26 @@ function NumberEditor({ part, param, value }: { part: Part; param: NumberParam; 
   };
   return (
     <span className="ws-number">
-      <input
-        type="range"
-        aria-label={`${param.label} slider`}
-        aria-valuetext={formatQuantity(value, param.unit)}
-        min={0}
-        max={1}
-        step={0.002}
-        value={toSlider(value)}
-        onChange={(event) => {
-          const next = Math.min(param.max, Math.max(param.min, fromSlider(+event.target.value)));
-          // The simulation follows while the slider moves, and undo takes it back in one step.
-          gesture.current ??= editor.store?.gesture(`Change ${part.name}`) ?? null;
-          gesture.current?.update((draft) => setParam(draft, part.id, param.id, next));
-        }}
-        onPointerUp={finish}
-        onKeyUp={finish}
-        onBlur={finish}
-      />
+      {slider && (
+        <input
+          type="range"
+          aria-label={`${param.label} slider`}
+          aria-valuetext={formatQuantity(value, param.unit)}
+          min={0}
+          max={1}
+          step={0.002}
+          value={toSlider(value)}
+          onChange={(event) => {
+            const next = Math.min(high, Math.max(low, fromSlider(+event.target.value)));
+            // The simulation follows while the slider moves, and undo takes it back in one step.
+            gesture.current ??= editor.store?.gesture(`Change ${part.name}`) ?? null;
+            gesture.current?.update((draft) => setParam(draft, part.id, param.id, next));
+          }}
+          onPointerUp={finish}
+          onKeyUp={finish}
+          onBlur={finish}
+        />
+      )}
       <NumberField
         label={param.label}
         value={value}

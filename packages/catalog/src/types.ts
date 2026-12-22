@@ -113,14 +113,31 @@ export interface PartPreset {
   params: Record<string, number>;
 }
 
-/** One line on the bench face of an instrument. */
-export interface Readout {
-  label: string;
-  unit: string;
-  /** Engine reading, prefixed with the device key if the part has several: 'ch1:measured'. */
-  reading?: string;
-  /** Or the value of one of the part's own parameters. */
-  param?: string;
+/** A connector on the front of an instrument. */
+export interface FaceSocket {
+  /** Centre of the connector, as fractions of the face's width and height. */
+  at: Point;
+  /**
+   * What is at the loose end of its cable. Without it there is no cable, only a place where a
+   * probe can be put. A clip at the same place as a probe is that probe's ground clip.
+   */
+  lead?: 'probe' | 'clip' | 'plug';
+  /** Any CSS colour. */
+  color?: string;
+}
+
+/**
+ * For parts that show a live front panel on the bench instead of a symbol. The panel itself is a
+ * component that a BenchModule registers in `faces`. Such a part is connected with its leads, not
+ * with wires, and never turns.
+ */
+export interface FaceDefinition {
+  /** Width divided by height. */
+  aspect: number;
+  /** In grid units. The user can resize the part between these. */
+  width: { default: number; min: number; max: number };
+  /** By terminal id. */
+  sockets: Record<string, FaceSocket>;
 }
 
 /** Explanations in layers, from a glance to the physics. Markdown. */
@@ -159,8 +176,7 @@ export interface PartDefinition {
   /** The real part a new one starts as. */
   defaultPreset?: string;
   control?: PartControl;
-  /** Readouts on the bench face of an instrument. */
-  face?: Readout[];
+  face?: FaceDefinition;
   /** Panel that opens when the part is double-clicked. */
   panel?: string;
   explanation: Explanation;

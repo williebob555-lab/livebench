@@ -43,7 +43,8 @@ export function wireShares(document: CircuitDocument, catalog: Catalog): WireSha
     to.edges.push(edge);
   }
 
-  const sources = new Set<string>();
+  /** The terminals whose current enters the wires at each node. */
+  const sources = new Map<Node, string[]>();
   for (const part of Object.values(document.parts)) {
     const definition = catalog.get(part.type);
     if (!definition) continue;
@@ -55,10 +56,15 @@ export function wireShares(document: CircuitDocument, catalog: Catalog): WireSha
           ? simulation.earthed
           : [];
     for (const terminal of definition.terminals) {
-      const id = `${part.id}/${terminal.id}`;
-      if (simulation.kind !== 'ground') sources.add(id);
-      const node = nodes.get(id);
-      if (node && earthed.includes(terminal.id)) node.grounded = true;
+      const own = `${part.id}/${terminal.id}`;
+      // A probe resting on the middle of a wire takes far too little current to be worth showing.
+      const on = part.leads?.[terminal.id]?.on;
+      for (const id of [own, ...(on && !('wire' in on) ? [endpointId(on)] : [])]) {
+        const node = nodes.get(id);
+        if (!node) continue;
+        if (simulation.kind !== 'ground') sources.set(node, [...(sources.get(node) ?? []), own]);
+        if (earthed.includes(terminal.id)) node.grounded = true;
+      }
     }
   }
 
@@ -101,14 +107,18 @@ interface Edge {
  * there. Grounded nodes are held at zero; without any, the last node is, and the terminal currents
  * then sum to zero by themselves.
  */
-function solveComponent(nodes: Node[], edges: Edge[], sources: ReadonlySet<string>): WireShare[] {
+function solveComponent(
+  nodes: Node[],
+  edges: Edge[],
+  sources: ReadonlyMap<Node, string[]>,
+): WireShare[] {
   const held = nodes.some((node) => node.grounded)
     ? (node: Node) => node.grounded
     : (node: Node) => node === nodes.at(-1);
   const free = nodes.filter((node) => !held(node));
   const index = new Map(free.map((node, position) => [node, position]));
   const size = free.length;
-  const inputs = free.filter((node) => sources.has(node.id));
+  const inputs = free.filter((node) => sources.has(node));
 
   const matrix = free.map(() => new Float64Array(size + inputs.length));
   for (const edge of edges) {
@@ -135,7 +145,8 @@ function solveComponent(nodes: Node[], edges: Edge[], sources: ReadonlySet<strin
     terminals: inputs.flatMap((node, column) => {
       const share = (potential(edge.from, column) - potential(edge.to, column)) * edge.conductance;
       const rounded = Math.round(share * 1e9) / 1e9;
-      return rounded === 0 ? [] : [{ key: node.id, share: rounded }];
+      if (rounded === 0) return [];
+      return (sources.get(node) ?? []).map((key) => ({ key, share: rounded }));
     }),
   }));
 }

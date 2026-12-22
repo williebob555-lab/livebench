@@ -8,9 +8,17 @@ export interface BenchModule {
   commands?: CommandContribution[];
   settings?: SettingsContribution[];
   status?: StatusContribution[];
+  /**
+   * Live front panels, by part type. The bench shows one for every such part, in a box with the
+   * size and aspect ratio of the part's `face` in the catalog. The panel fills that box. A press
+   * that it leaves alone moves the part; a wheel event it leaves alone zooms the bench.
+   */
+  faces?: Record<string, FaceComponent>;
   /** Runs once after the window has opened. The returned function runs before it closes. */
   start?(context: BenchContext): (() => void) | undefined;
 }
+
+export type FaceComponent = ComponentType<{ partId: string }>;
 
 export interface PanelContribution {
   id: string;

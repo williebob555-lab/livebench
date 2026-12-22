@@ -3,7 +3,7 @@ import type { Catalog, Point } from '@livebench/catalog';
 import type { CircuitDocument, Endpoint } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
-import { type CanvasPalette, formatQuantity, readCanvasPalette } from '@livebench/ui';
+import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
 import { Application, Container, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
@@ -46,6 +46,8 @@ export interface Overlay {
   wire?: { points: Point[]; joins: boolean } | undefined;
   /** Terminals that will connect if the parts are dropped here. */
   landings?: readonly Landing[] | undefined;
+  /** Where a held probe makes contact. */
+  contact?: Point | undefined;
   /** Selection rectangle. */
   box?: Box | undefined;
 }
@@ -77,6 +79,8 @@ export class BenchView {
   readonly #outlines = new Shapes();
   readonly #overlayMarks = new Shapes();
   readonly #parts = new Map<string, PartView>();
+  /** Parts such as relays that are in their second position. */
+  readonly #switchedOn = new Set<string>();
   readonly #motions = new Map<string, Motion>();
   readonly #tagTexts = new Map<number, Text>();
   readonly #clock = new FlowClock();
@@ -115,6 +119,8 @@ export class BenchView {
   #dirty = true;
   #cameraMoved = true;
 
+  /** Called when the view has moved, so that other layers can follow. */
+  onCamera: (camera: Camera) => void = () => {};
   /** Called when the display scales change, for the legend. */
   onScales: (scales: Scales) => void = () => {};
   scales: Scales = { voltage: 1, current: 1e-3 };
@@ -258,7 +264,6 @@ export class BenchView {
   setDocument(document: CircuitDocument): void {
     if (document === this.#document) return;
     this.#document = document;
-    const resolution = this.#textResolution();
     for (const [id, view] of this.#parts) {
       if (document.parts[id] === view.part) continue;
       view.destroy();
@@ -266,14 +271,9 @@ export class BenchView {
     }
     for (const part of Object.values(document.parts)) {
       const definition = this.#catalog.get(part.type);
-      if (!definition || this.#parts.has(part.id)) continue;
-      const view = new PartView(part, definition, this.#palette);
-      view.setResolution(resolution);
-      this.#parts.set(part.id, view);
-      this.#bodies.addChild(view.body);
-      this.#heat.addChild(view.heat);
-      this.#lights.addChild(view.light);
-      this.#texts.addChild(view.text);
+      // Instruments are drawn by their own front panel, in a layer above this one.
+      if (!definition || definition.face || this.#parts.has(part.id)) continue;
+      this.#addPart(new PartView(part, definition, this.#palette, this.#switchedOn.has(part.id)));
     }
     this.#buildRibbons(document);
     this.#drawNotes(document);
@@ -281,6 +281,15 @@ export class BenchView {
     this.#clearTags();
     this.cameraChanged();
     this.#applyFrame(0);
+  }
+
+  #addPart(view: PartView): void {
+    view.setResolution(this.#textResolution());
+    this.#parts.set(view.part.id, view);
+    this.#bodies.addChild(view.body);
+    this.#heat.addChild(view.heat);
+    this.#lights.addChild(view.light);
+    this.#texts.addChild(view.text);
   }
 
   #buildRibbons(document: CircuitDocument): void {
@@ -388,6 +397,7 @@ export class BenchView {
     for (const text of this.#notes.children) (text as Text).resolution = resolution;
     this.#drawOutlines();
     this.#drawOverlay();
+    this.onCamera(camera);
   }
 
   // Simulation
@@ -505,6 +515,7 @@ export class BenchView {
   }
 
   #updateParts(frame: Frame | null): void {
+    const switched: PartView[] = [];
     for (const [id, view] of this.#parts) {
       const readings = this.#readings;
       if (!frame || !readings) {
@@ -512,22 +523,30 @@ export class BenchView {
         continue;
       }
       const value = (name: string) => readings.part(frame, id, name);
-      const { light } = symbolOf(view.definition, view.part);
+      const { light, states } = symbolOf(view.definition, view.part);
+      if (states && (value(states.reading)?.now ?? 0) > 0.5 !== view.isOn) switched.push(view);
       view.setCondition(
         {
           temperature: value('temperature')?.now ?? 0,
           damage: value('damage')?.now ?? 0,
           light: light ? (value(light.reading)?.mean ?? 0) : 0,
-          readouts: (view.definition.face ?? []).map(({ label, unit, reading, param }) => {
-            const shown =
-              reading !== undefined ? value(reading)?.mean : Number(view.part.params[param ?? '']);
-            const text = shown === undefined ? '–' : formatQuantity(shown, unit);
-            return label ? `${label} ${text}` : text;
-          }),
         },
         this.#options.heat,
       );
     }
+    this.#switch(switched);
+  }
+
+  /** Draws parts such as relays in their other position. */
+  #switch(views: PartView[]): void {
+    if (views.length === 0 || !this.#document) return;
+    for (const { part, definition, isOn } of views) {
+      this.#parts.get(part.id)?.destroy();
+      if (isOn) this.#switchedOn.delete(part.id);
+      else this.#switchedOn.add(part.id);
+      this.#addPart(new PartView(part, definition, this.#palette, !isOn));
+    }
+    this.#buildRibbons(this.#document);
   }
 
   // Voltage tags: one per net, on its longest piece of wire.
@@ -705,7 +724,7 @@ export class BenchView {
     this.#dirty = true;
     const shapes = this.#overlayMarks.clear();
     const palette = this.#palette;
-    const { wire, landings, box } = this.#overlay;
+    const { wire, landings, contact, box } = this.#overlay;
     const line = 1.5 / this.camera.scale;
     if (wire && wire.points.length > 1) {
       shapes.line(roundCorners(simplifyPath(wire.points), CORNER)).stroke({
@@ -724,6 +743,7 @@ export class BenchView {
     const end = wire?.points.at(-1);
     if (wire?.joins && end) target(end);
     for (const landing of landings ?? []) target(landing.target.at);
+    if (contact) target(contact);
     if (box) {
       shapes
         .box(box)

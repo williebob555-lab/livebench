@@ -45,6 +45,7 @@ export class App implements BenchContext {
   readonly update = new Observable<UpdateState>({ kind: 'idle', checkedAt: null });
   readonly panels: PanelContribution[];
   readonly modules: BenchModule[];
+  readonly faces: BenchContext['faces'];
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
@@ -56,6 +57,7 @@ export class App implements BenchContext {
     this.desktop = desktop;
     this.modules = modules;
     this.panels = modules.flatMap((module) => module.panels ?? []);
+    this.faces = Object.assign({}, ...modules.map((module) => module.faces));
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
     this.#theme = new ThemeController(this.settings, desktop);
     this.theme = this.#theme.effective;

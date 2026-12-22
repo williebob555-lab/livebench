@@ -66,10 +66,28 @@ function describe(
       hint: selected ? 'Drag to move this piece' : 'Drag to branch off. Click to select',
     };
   }
+  if (hit.kind === 'lead') {
+    const part = document.parts[hit.id];
+    const terminal = part && editor.catalog.terminal(part.type, hit.terminal);
+    if (!part || !terminal) return null;
+    const isPlaced = part.leads?.[hit.terminal] !== undefined;
+    const voltage = live?.readings.voltage(
+      live.frame,
+      live.readings.terminalNet(part.id, terminal.id),
+    );
+    const touches = part.leads?.[hit.terminal]?.on !== undefined;
+    return {
+      title: `${part.name}: ${terminal.label}`,
+      rows: voltage && touches ? [['Voltage', describeReading(voltage, 'V')]] : [],
+      hint: isPlaced
+        ? 'Drag it from point to point. Double-click takes it back'
+        : 'Drag it onto a wire or a terminal',
+    };
+  }
   if (hit.kind === 'part' || hit.kind === 'control') {
     const part = document.parts[hit.id];
     const definition = part && editor.catalog.get(part.type);
-    if (!part || !definition) return null;
+    if (!part || !definition || definition.face) return null;
     const [name, value] = labelLines(part, definition);
     const rows: [string, string][] = [];
     const drop = voltageAcross(editor, hit.id, live);

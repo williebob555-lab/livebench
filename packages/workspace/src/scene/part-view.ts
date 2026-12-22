@@ -16,6 +16,7 @@ const CORNER = 0.32;
 const TEXT_PIXELS = 16;
 const TEXT_UNITS = 0.62;
 
+/** In °C. */
 const HOT_FROM = 45;
 const HOT_FULL = 150;
 
@@ -30,7 +31,6 @@ export interface PartCondition {
   temperature: number;
   damage: number;
   light: number;
-  readouts: string[];
 }
 
 /** One part on the bench. Made again whenever the part changes in the document. */
@@ -47,19 +47,23 @@ export class PartView {
   /** Upright text and marks, drawn on top. */
   readonly text = new Container();
   readonly #texts: Text[] = [];
-  readonly #readouts: Text[] = [];
   readonly #warning = new Graphics();
   readonly #temperature: Text;
   readonly #palette: CanvasPalette;
 
-  constructor(part: Part, definition: PartDefinition, palette: CanvasPalette) {
+  /** For symbols with moving parts: whether they are shown in their second position. */
+  readonly isOn: boolean;
+
+  constructor(part: Part, definition: PartDefinition, palette: CanvasPalette, isOn = false) {
     this.part = part;
+    this.isOn = isOn;
     this.definition = definition;
     this.#palette = palette;
     this.box = partBox(part, definition);
     const symbol = symbolOf(definition, part);
 
-    this.conductors = (symbol.conductors ?? []).map((conductor) => ({
+    const moving = (isOn ? symbol.states?.on : symbol.states?.off) ?? [];
+    this.conductors = [...(symbol.conductors ?? []), ...moving].map((conductor) => ({
       ribbon: {
         points: roundCorners(flattenPath(conductor.d), 0.09).map((point) =>
           partToBench(part, point),
@@ -75,8 +79,7 @@ export class PartView {
     for (const mark of symbol.marks ?? []) {
       this.#addText(mark.text, partToBench(part, mark.at), { color: palette['bench-ink'] });
     }
-    if (definition.face) this.#addFace();
-    else if (definition.simulation.kind !== 'ground') this.#addLabel();
+    if (definition.simulation.kind !== 'ground') this.#addLabel();
     this.#temperature = this.#addText(
       '',
       { x: this.box.x + this.box.width / 2, y: this.box.y },
@@ -197,32 +200,6 @@ export class PartView {
     });
   }
 
-  #addFace(): void {
-    const { box, part, definition } = this;
-    const palette = this.#palette;
-    this.#addText(
-      part.name,
-      { x: box.x + 0.7, y: box.y + 0.8 },
-      {
-        color: palette['ink-2'],
-        weight: '650',
-        anchor: { x: 0, y: 0.5 },
-      },
-    );
-    definition.face?.forEach((_, index) => {
-      this.#readouts.push(
-        this.#addText(
-          '–',
-          { x: box.x + 0.7, y: box.y + 1.9 + index * 1 },
-          {
-            color: palette.ink,
-            anchor: { x: 0, y: 0.5 },
-          },
-        ),
-      );
-    });
-  }
-
   #addText(
     text: string,
     at: Point,
@@ -288,11 +265,6 @@ export class PartView {
     this.light.visible = light > 0.003;
     // Eyes respond roughly to the cube root of light, so a dim LED is clearly visible.
     this.light.alpha = Math.cbrt(light);
-
-    this.#readouts.forEach((view, index) => {
-      const text = condition?.readouts[index] ?? '–';
-      if (view.text !== text) view.text = text;
-    });
   }
 
   destroy(): void {

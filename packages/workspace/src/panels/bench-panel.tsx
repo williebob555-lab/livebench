@@ -9,6 +9,7 @@ import { flowDirection, showCurrent, showHeat, showValues, showVoltage } from '.
 import { useDocument, useEditor } from './hooks.ts';
 import { HoverCard } from './hover-card.tsx';
 import { WireIcon } from './icons.tsx';
+import { Instruments } from './instruments.tsx';
 import { Legend } from './legend.tsx';
 import { Popups } from './popups.tsx';
 
@@ -18,18 +19,21 @@ const PULSE = 0.125;
 export function BenchPanel() {
   const editor = useEditor();
   const context = useBench();
+  const surface = useRef<HTMLDivElement>(null);
   const host = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     const element = host.current;
-    if (!element) return;
+    if (!element || !surface.current || !layer.current) return;
+    const parts = { host: element, surface: surface.current, layer: layer.current };
     let stop: (() => void) | null = null;
     let ended = false;
     BenchView.create(element, editor.catalog).then(
       (view) => {
         if (ended) view.destroy();
-        else stop = run(editor, view, element);
+        else stop = run(editor, view, parts);
       },
       (error) => {
         console.error('The bench cannot be drawn', error);
@@ -47,7 +51,10 @@ export function BenchPanel() {
   const mode = useObservable(editor.mode);
   return (
     <div className="ws-bench">
-      <div ref={host} className="ws-surface" />
+      <div ref={surface} className="ws-surface">
+        <div ref={host} className="ws-canvas" />
+        <Instruments ref={layer} />
+      </div>
       {problem && <p className="ws-start">{problem}</p>}
       {isEmpty && mode.kind === 'select' && !problem && (
         <div className="ws-start">
@@ -83,7 +90,18 @@ export function BenchPanel() {
   );
 }
 
-function run(editor: ReturnType<typeof useEditor>, view: BenchView, host: HTMLElement) {
+interface Elements {
+  host: HTMLElement;
+  /** Receives all pointer events of the bench. */
+  surface: HTMLElement;
+  layer: HTMLElement;
+}
+
+function run(
+  editor: ReturnType<typeof useEditor>,
+  view: BenchView,
+  { host, surface, layer }: Elements,
+) {
   const { context } = editor;
   const cleanups: (() => void)[] = [];
   const follow = (source: { subscribe(listener: () => void): () => void }, update: () => void) => {
@@ -95,6 +113,11 @@ function run(editor: ReturnType<typeof useEditor>, view: BenchView, host: HTMLEl
   view.canvas.tabIndex = 0;
   view.canvas.setAttribute('aria-label', 'Bench');
   view.onScales = (scales) => editor.scales.set(scales);
+  view.onCamera = (camera) => {
+    const origin = camera.toScreen({ x: 0, y: 0 });
+    layer.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
+    layer.style.setProperty('--ws-scale', String(camera.scale));
+  };
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const applyOptions = () =>
@@ -144,7 +167,7 @@ function run(editor: ReturnType<typeof useEditor>, view: BenchView, host: HTMLEl
   const observer = new ResizeObserver(() => view.resize(host.clientWidth, host.clientHeight));
   observer.observe(host);
   cleanups.push(() => observer.disconnect());
-  cleanups.push(attachPointer(editor, view));
+  cleanups.push(attachPointer(editor, view, surface));
 
   let last = performance.now();
   let sincePulse = 0;

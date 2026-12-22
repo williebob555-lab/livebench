@@ -1,5 +1,5 @@
 import type { Point } from '@livebench/catalog';
-import { type Gesture, type Recipe, setParam } from '@livebench/document';
+import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
 import type { Editor } from './editor.ts';
 import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
@@ -32,7 +32,7 @@ interface Drag {
  * There are no tools to switch between: pressing a terminal starts a wire, pressing a part moves
  * it, pressing the mat selects. The modes that exist (placing, wiring) end by themselves.
  */
-export function attachPointer(editor: Editor, view: BenchView): () => void {
+export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElement): () => void {
   const { canvas, camera } = view;
   const controller = new AbortController();
   const { signal } = controller;
@@ -47,6 +47,16 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
   const hitAt = (at: Point): Hit | undefined => {
     const document = editor.document;
     return document ? hitTest(document, editor.catalog, at, reach()) : undefined;
+  };
+
+  /** Front panels and leads lie above the canvas and know what they are. */
+  const hitOf = (event: MouseEvent, at: Point): Hit | undefined => {
+    const target = event.target instanceof Element ? event.target : null;
+    const { part, lead } = target?.closest<HTMLElement>('[data-part]')?.dataset ?? {};
+    if (part === undefined) return hitAt(at);
+    return lead === undefined
+      ? { kind: 'part', id: part }
+      : { kind: 'lead', id: part, terminal: lead };
   };
 
   /** What a wire would connect to here. */
@@ -113,6 +123,34 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
         editor.previewMove(ids, by, !event.altKey);
       },
       end: (at, event) => editor.commitMove(ids, offset(at), !event.altKey),
+      cancel: () => editor.clearPreview(),
+    };
+  };
+
+  const moveLead = (id: string, terminal: string, grabbed: Point): Drag => {
+    const hold = editor.holdLead(id, terminal);
+    const tip = (at: Point) => ({ x: at.x - grabbed.x, y: at.y - grabbed.y });
+    const tell = (event: PointerEvent) =>
+      editor.hover.set({ hit: { kind: 'lead', id, terminal }, screen: screenOf(event) });
+    return {
+      move: (at, event) => {
+        hold.move(tip(at), reach());
+        tell(event);
+      },
+      end: (at) => hold.end(tip(at), reach()),
+      cancel: hold.cancel,
+    };
+  };
+
+  const resizeFace = (id: string, start: Point): Drag | null => {
+    const part = editor.document?.parts[id];
+    const face = part && editor.catalog.get(part.type)?.face;
+    if (!part || !face) return null;
+    const { width } = faceSize(part, face);
+    const widthAt = (at: Point) => width + Math.max(at.x - start.x, (at.y - start.y) * face.aspect);
+    return {
+      move: (at) => editor.previewResize(id, widthAt(at)),
+      end: (at) => editor.commitResize(id, widthAt(at)),
       cancel: () => editor.clearPreview(),
     };
   };
@@ -205,7 +243,7 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
 
   const pan = (): Drag => {
     let last = pressed?.screen ?? { x: 0, y: 0 };
-    canvas.style.cursor = 'grabbing';
+    surface.style.cursor = 'grabbing';
     view.stopFlight();
     return {
       move: (_, event) => {
@@ -228,6 +266,14 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
     if (editor.mode.get().kind !== 'select') return null;
     if (!hit) return selectBox(start, pressed.event.shiftKey);
     if (hit.kind === 'terminal') return null;
+    if (pressed.event.target instanceof Element && pressed.event.target.closest('[data-resize]')) {
+      return resizeFace(hit.id, start);
+    }
+    if (hit.kind === 'lead') {
+      const tip = editor.leadTip(hit.id, hit.terminal);
+      if (!tip) return null;
+      return moveLead(hit.id, hit.terminal, { x: start.x - tip.x, y: start.y - tip.y });
+    }
     if (hit.kind === 'control') {
       const sliding = slideControl(hit.id);
       if (sliding) return sliding;
@@ -290,14 +336,21 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
     editor.popup.set({ kind: 'menu', screen, at });
   };
 
+  /** Controls on a front panel do their own thing. */
+  const isForControl = (event: Event) =>
+    event.defaultPrevented ||
+    (event.target instanceof Element &&
+      event.target.closest('button, input, select, textarea, a, [role="slider"]') !== null);
+
   const down = (event: PointerEvent) => {
+    if (isForControl(event)) return;
     canvas.focus({ preventScroll: true });
     if (editor.popup.get()) editor.popup.set(null);
     if (drag) return;
-    canvas.setPointerCapture(event.pointerId);
+    surface.setPointerCapture(event.pointerId);
     const screen = screenOf(event);
     const at = camera.toBench(screen);
-    const hit = hitAt(at);
+    const hit = hitOf(event, at);
     pressed = { screen, hit, event };
     if (event.button !== 0 || editor.mode.get().kind !== 'select') return;
     if (hit?.kind === 'terminal') {
@@ -323,9 +376,9 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
     const mode = editor.mode.get();
     if (mode.kind === 'place') editor.previewPlacing(at);
     if (mode.kind === 'wire') editor.previewWire(wireTarget(at) ?? snap(at));
-    const hit = mode.kind === 'place' ? undefined : hitAt(at);
+    const hit = mode.kind === 'place' ? undefined : hitOf(event, at);
     setHover(hit, screen);
-    canvas.style.cursor = cursorFor(hit);
+    surface.style.cursor = cursorFor(hit);
   };
 
   const up = (event: PointerEvent) => {
@@ -336,7 +389,7 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
       const finished = drag;
       drag = null;
       finished.end(at, event);
-      canvas.style.cursor = cursorFor(hitAt(at));
+      surface.style.cursor = cursorFor(hitAt(at));
       return;
     }
     if (event.button === 2) {
@@ -364,8 +417,11 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
       return;
     }
     if (mode.kind !== 'select') return;
-    const hit = hitAt(at);
-    if (!hit) {
+    if (isForControl(event)) return;
+    const hit = hitOf(event, at);
+    if (hit?.kind === 'lead') {
+      editor.parkLead(hit.id, hit.terminal);
+    } else if (!hit) {
       editor.popup.set({ kind: 'add', screen, at });
     } else if (hit.kind === 'note') {
       const note = editor.document?.notes[hit.id];
@@ -375,13 +431,14 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
       const definition = part && editor.catalog.get(part.type);
       editor.select([hit.id]);
       if (definition?.panel) editor.context.showPanel(definition.panel);
-      else if (definition?.params.length) {
+      else if (definition?.params.length && !definition.face) {
         editor.popup.set({ kind: 'value', screen, part: hit.id });
       }
     }
   };
 
   const wheel = (event: WheelEvent) => {
+    if (event.defaultPrevented) return;
     event.preventDefault();
     view.stopFlight();
     // Touchpads report small steps in both directions; pinching arrives as Ctrl and wheel.
@@ -397,14 +454,14 @@ export function attachPointer(editor: Editor, view: BenchView): () => void {
     editor.hover.set(null);
   };
 
-  canvas.addEventListener('pointerdown', down, { signal });
-  canvas.addEventListener('pointermove', move, { signal });
-  canvas.addEventListener('pointerup', up, { signal });
-  canvas.addEventListener('pointercancel', abandon, { signal });
-  canvas.addEventListener('dblclick', doubleClick, { signal });
-  canvas.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
-  canvas.addEventListener('wheel', wheel, { signal, passive: false });
-  canvas.addEventListener(
+  surface.addEventListener('pointerdown', down, { signal });
+  surface.addEventListener('pointermove', move, { signal });
+  surface.addEventListener('pointerup', up, { signal });
+  surface.addEventListener('pointercancel', abandon, { signal });
+  surface.addEventListener('dblclick', doubleClick, { signal });
+  surface.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
+  surface.addEventListener('wheel', wheel, { signal, passive: false });
+  surface.addEventListener(
     'pointerleave',
     () => {
       if (drag) return;

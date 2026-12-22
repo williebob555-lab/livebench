@@ -3,6 +3,8 @@ import {
   addWire,
   type CircuitDocument,
   type Endpoint,
+  faceSize,
+  type LeadTarget,
   newId,
   nextName,
   type Part,
@@ -211,6 +213,7 @@ export function rotateItems(
   const pivot = pivotOf(draft, ids);
   if (!pivot) return;
   changeKeepingWires(draft, catalog, ids, (item, part) => {
+    if (part && catalog.get(part.type)?.face) return;
     item.at = around(item.at, pivot, (point) => rotatePoint(point, turn));
     if (part) part.rotation = ((part.rotation + turn) % 360) as Rotation;
   });
@@ -225,6 +228,7 @@ export function mirrorItems(
   const pivot = pivotOf(draft, ids);
   if (!pivot) return;
   changeKeepingWires(draft, catalog, ids, (item, part) => {
+    if (part && catalog.get(part.type)?.face) return;
     item.at = around(item.at, pivot, ({ x, y }) => ({ x: -x || 0, y }));
     if (!part) return;
     part.mirrored = !part.mirrored;
@@ -439,7 +443,25 @@ export function pasteFragment(
       via: wire.via.map(moved),
     };
   }
+  for (const { id, leads } of fragment.parts) {
+    const copy = draft.parts[ids.get(id) as string];
+    if (!copy || !leads) continue;
+    // Leads come along if what they touch does. The others hang at the new instrument.
+    copy.leads = Object.fromEntries(
+      Object.entries(leads).flatMap(([terminal, { at, on }]) => {
+        const target = on && movedTarget(on, ids);
+        return target ? [[terminal, { at: moved(at), on: target }]] : [];
+      }),
+    );
+  }
   return new Set(ids.values());
+}
+
+function movedTarget(on: LeadTarget, ids: ReadonlyMap<string, string>): LeadTarget | undefined {
+  const id = ids.get('wire' in on ? on.wire : 'junction' in on ? on.junction : on.part);
+  if (id === undefined) return undefined;
+  if ('wire' in on) return { wire: id };
+  return 'junction' in on ? { junction: id } : { part: id, terminal: on.terminal };
 }
 
 /** A free spot near the wanted one, so that a new part does not land on top of another. */
@@ -453,7 +475,9 @@ export function freeSpot(
     const known = catalog.get(part.type);
     return known ? [partBox(part, known)] : [];
   });
-  const { bounds } = definition.symbol;
+  const bounds = definition.face
+    ? { x: 0, y: 0, ...faceSize({}, definition.face) }
+    : definition.symbol.bounds;
   const isFree = (at: Point) => {
     const box = {
       x: at.x + bounds.x - 1,

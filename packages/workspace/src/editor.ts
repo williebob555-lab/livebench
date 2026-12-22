@@ -5,6 +5,7 @@ import {
   type CircuitDocument,
   type DocumentStore,
   type Endpoint,
+  faceSize,
   newId,
   previewEdit,
   type Recipe,
@@ -37,6 +38,7 @@ import {
   type WireTarget,
 } from './wiring/edits.ts';
 import { documentBox, LEAVES, partBox, samePoint, simplifyPath, snap } from './wiring/geometry.ts';
+import { contactAt, parkLead, placedLeads, putLead } from './wiring/leads.ts';
 import { Router } from './wiring/routing.ts';
 
 /** What is about to be put on the bench: a new part, or a copied piece of a circuit. */
@@ -56,6 +58,12 @@ export type Mode =
   | { kind: 'wire-start' }
   | { kind: 'wire'; from: WireTarget; corners: Point[] }
   | { kind: 'place'; cargo: Cargo };
+
+export interface HeldLead {
+  part: string;
+  terminal: string;
+  at: Point;
+}
 
 export type HoverInfo = { hit: Hit; screen: Point } | null;
 
@@ -83,6 +91,10 @@ export class Editor {
   /** Counts up a few times a second while readings change, for text that shows them. */
   readonly pulse = new Observable(0);
   readonly canPaste = new Observable(false);
+  /** The circuit as it is drawn: the document, or what an edit in progress would make of it. */
+  readonly shown = new Observable<CircuitDocument | null>(null);
+  /** The probe or clip that is being moved. */
+  readonly heldLead = new Observable<HeldLead | null>(null);
 
   view: BenchView | null = null;
   /** Last pointer position on the bench, for actions that need a place. */
@@ -148,6 +160,7 @@ export class Editor {
     if (!document) return null;
     this.#preview = previewEdit(document, recipe);
     this.view?.setDocument(this.#preview);
+    this.shown.set(this.#preview);
     this.view?.setOverlay(overlay);
     return this.#preview;
   }
@@ -155,6 +168,7 @@ export class Editor {
   clearPreview(): void {
     this.#preview = null;
     if (this.document) this.view?.setDocument(this.document);
+    this.shown.set(this.document);
     this.view?.setOverlay({});
   }
 
@@ -219,7 +233,7 @@ export class Editor {
   #put(draft: CircuitDocument, cargo: Cargo, pointer: Point): Set<string> {
     if (cargo.kind === 'part') {
       const { definition, rotation, mirrored, preset } = cargo;
-      const at = snap(pointer);
+      const at = originFor(definition, pointer);
       const options = { rotation, mirrored, ...(preset === undefined ? {} : { preset }) };
       return new Set([addPart(draft, definition, at, options).id]);
     }
@@ -238,7 +252,7 @@ export class Editor {
   }
 
   addAt(definition: PartDefinition, at: Point, preset?: string): void {
-    this.#addAt(definition, snap(at), preset);
+    this.#addAt(definition, originFor(definition, at), preset);
   }
 
   #addAt(definition: PartDefinition, at: Point, preset?: string): void {
@@ -449,6 +463,85 @@ export class Editor {
     this.beginPlacing({ kind: 'fragment', fragment: copyItems(document, this.selection) });
   }
 
+  // Instruments
+
+  /**
+   * Takes hold of a probe or clip. It connects to whatever it touches on the way, while the
+   * simulation runs, just like a real one. Undo takes the whole move back.
+   */
+  holdLead(part: string, terminal: string) {
+    const lead = { part, terminal };
+    const name = this.document?.parts[part]?.name ?? '';
+    const type = this.document?.parts[part]?.type ?? '';
+    const label = this.catalog.terminal(type, terminal)?.label ?? terminal;
+    const gesture = this.store?.gesture(`Move ${name} ${label}`);
+    // Contacts are looked for in the circuit as it was, without what this move did to it.
+    const before = this.document;
+    let touched = '';
+    return {
+      move: (at: Point, reach: number) => {
+        if (!before) return;
+        const contact = contactAt(before, this.catalog, at, reach, lead);
+        const key = JSON.stringify(contact?.on ?? null);
+        this.heldLead.set({ ...lead, at: contact?.at ?? at });
+        if (key !== touched) {
+          touched = key;
+          gesture?.update((draft) => putLead(draft, this.catalog, lead, at, contact));
+        }
+        this.view?.setOverlay({ contact: contact?.at });
+      },
+      end: (at: Point, reach: number) => {
+        const contact = before && contactAt(before, this.catalog, at, reach, lead);
+        gesture?.update((draft) =>
+          putLead(draft, this.catalog, lead, contact?.at ?? at, contact ?? undefined),
+        );
+        gesture?.commit();
+        this.heldLead.set(null);
+        this.view?.setOverlay({});
+      },
+      cancel: () => {
+        gesture?.cancel();
+        this.heldLead.set(null);
+        this.view?.setOverlay({});
+      },
+    };
+  }
+
+  leadTip(partId: string, terminal: string): Point | undefined {
+    const document = this.document;
+    const part = document?.parts[partId];
+    if (!document || !part) return undefined;
+    return placedLeads(document, this.catalog, part).find((lead) => lead.terminal === terminal)
+      ?.tip;
+  }
+
+  /** Hangs a probe or clip back at its instrument. */
+  parkLead(part: string, terminal: string): void {
+    const document = this.document;
+    if (!document?.parts[part]?.leads?.[terminal]) return;
+    this.store?.edit(`Take off ${document.parts[part].name} lead`, (draft) =>
+      parkLead(draft, { part, terminal }),
+    );
+  }
+
+  #resize(draft: CircuitDocument, id: string, width: number): void {
+    const part = draft.parts[id];
+    const face = part && this.catalog.get(part.type)?.face;
+    if (!part || !face) return;
+    const { min, max } = face.width;
+    part.width = Math.min(max, Math.max(min, Math.round(width * 2) / 2));
+  }
+
+  previewResize(id: string, width: number): void {
+    this.preview((draft) => this.#resize(draft, id, width));
+  }
+
+  commitResize(id: string, width: number): void {
+    this.clearPreview();
+    const name = this.document?.parts[id]?.name ?? '';
+    this.store?.edit(`Resize ${name}`, (draft) => this.#resize(draft, id, width));
+  }
+
   // Parts
 
   setPartParam(part: string, param: string, value: number | string | boolean): void {
@@ -539,6 +632,13 @@ export class Editor {
     if (document.wires[only]) return 'wire';
     return document.notes[only] ? 'note' : 'junction';
   }
+}
+
+/** Where a part is put so that it comes out in the middle of a position. */
+function originFor({ face }: PartDefinition, centre: Point): Point {
+  if (!face) return snap(centre);
+  const { width, height } = faceSize({}, face);
+  return snap({ x: centre.x - width / 2, y: centre.y - height / 2 });
 }
 
 const editors = new WeakMap<BenchContext, Editor>();
