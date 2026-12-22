@@ -1,7 +1,7 @@
 //! Transducers and the ports that connect a circuit to real sound.
 
 use crate::circuit::{Builder, Cause, Nd};
-use crate::devices::semiconductors::Jfet;
+use crate::devices::semiconductors::{Graded, Jfet};
 use crate::spec::*;
 use crate::wave::Wave;
 use std::f64::consts::TAU;
@@ -279,9 +279,8 @@ fn electret(b: &mut Builder) {
         beta: i / (VTO * VTO),
         lambda: 5e-3,
         is: 1e-14,
-        cgs: 3e-12,
-        cgd: 1e-12,
-        pb: 0.8,
+        gs: Graded::new(3e-12, 0.8, 0.5),
+        gd: Graded::new(1e-12, 0.8, 0.5),
     };
     let gate = b.node();
     let scale = b.p("sensitivity");

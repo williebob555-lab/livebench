@@ -1,4 +1,7 @@
 //! Measures how fast typical audio circuits run, as a multiple of real time.
+//! The fastest of several equal stretches counts, since anything else running on
+//! the machine only ever makes one slower. An argument picks the circuits whose
+//! name contains it.
 
 use bench_engine::*;
 use std::time::Instant;
@@ -118,41 +121,50 @@ fn circuits() -> Vec<(&'static str, Netlist)> {
 }
 
 fn main() {
-    let seconds = 2.0;
-    let input = guitar(48_000 * 3);
+    const STRETCH: f64 = 0.5;
+    const STRETCHES: usize = 6;
+    let input = guitar(48_000 * 4);
     println!(
         "{:24} {:>8} {:>8} {:>8} {:>10} {:>8}",
         "circuit", "x2", "x4", "study", "iter/step", "us/step"
     );
-    for (name, n) in circuits() {
+    let wanted = std::env::args().nth(1).unwrap_or_default();
+    for (name, n) in circuits().into_iter().filter(|(name, _)| name.contains(&wanted)) {
         let mut cells = Vec::new();
-        let mut detail = (0.0, 0.0);
+        let mut details = Vec::new();
         for config in [Config::live(48e3, 2), Config::live(48e3, 4), Config::default()] {
             let mut sim = Simulation::new(&n, Config { start: Start::Settled, ..config }).unwrap();
             sim.push_input("IN", &input).unwrap();
             let device = if n.device("OUT").is_some() { "OUT" } else { "LS" };
             sim.record_signal(Signal::Output { device: device.into() }).unwrap();
-            let (i0, t0) = (sim.iterations(), Instant::now());
-            match sim.advance(seconds) {
-                Ok(p) => {
+            // The input repeats every half second, so stretches are alike.
+            let mut best = f64::INFINITY;
+            let mut detail = (0.0, 0.0);
+            let mut run = || -> Result<(), EngineError> {
+                for _ in 0..STRETCHES {
+                    let (i0, t0) = (sim.iterations(), Instant::now());
+                    let p = sim.advance(STRETCH)?;
                     let wall = t0.elapsed().as_secs_f64();
-                    cells.push(format!("{:.1}x", seconds / wall));
-                    if cells.len() == 2 {
-                        detail = (
-                            (sim.iterations() - i0) as f64 / p.steps as f64,
-                            wall * 1e6 / p.steps as f64,
-                        );
+                    if wall < best {
+                        best = wall;
+                        let steps = p.steps as f64;
+                        detail = ((sim.iterations() - i0) as f64 / steps, wall * 1e6 / steps);
                     }
                 }
-                Err(e) => cells.push(format!("{e}")),
-            }
+                Ok(())
+            };
+            cells.push(match run() {
+                Ok(()) => format!("{:.1}x", STRETCH / best),
+                Err(e) => e.to_string(),
+            });
+            details.push(detail);
             if !sim.failures().is_empty() {
                 println!("  {:?}", sim.failures());
             }
         }
         println!(
             "{name:24} {:>8} {:>8} {:>8} {:>10.2} {:>8.2}",
-            cells[0], cells[1], cells[2], detail.0, detail.1
+            cells[0], cells[1], cells[2], details[1].0, details[1].1
         );
     }
 }

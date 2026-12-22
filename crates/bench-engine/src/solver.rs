@@ -247,9 +247,7 @@ pub(crate) fn make_plan(
         limited: false,
         tangent: &mut vec![0.0; c.tangents],
     };
-    for d in &c.nonlinear {
-        d.eval(&mut ctx);
-    }
+    c.evaluate(&mut ctx);
     // A currently inactive nonlinear entry still needs its place in the
     // pattern, which `analyze` takes from `entries`, not from the values.
     Plan::analyze(c.n, &c.entries, &values[1..], &nonlinear)
@@ -395,9 +393,7 @@ fn solve_stage(
             limited: false,
             tangent: &mut ws.tangent,
         };
-        for d in &c.nonlinear {
-            d.eval(&mut ctx);
-        }
+        c.evaluate(&mut ctx);
         let limited = ctx.limited;
         if let Err(e) = plan.factor_core(&mut ws.vals) {
             if replanned {
@@ -477,9 +473,7 @@ fn commit(ws: &mut Workspace, s: &State, a: f64, h: Option<f64>) {
     let e = &mut ws.energy;
     e.fill(0.0);
     let weight = h.unwrap_or(0.0);
-    for d in &c.nonlinear {
-        e[d.bases().device] += d.commit(&mut ctx) * weight;
-    }
+    c.commit(&mut ctx, weight, e);
     if let Some(h) = h {
         for (k, g) in c.conductors.iter().zip(&ws.g) {
             if k.device != usize::MAX {
@@ -494,6 +488,12 @@ fn commit(ws: &mut Workspace, s: &State, a: f64, h: Option<f64>) {
             e[v.device] += h * v.r * x[v.branch as usize].powi(2);
         }
     }
+}
+
+/// Maximum of two numbers that are not NaN, in a single instruction.
+#[inline(always)]
+fn larger(a: f64, b: f64) -> f64 {
+    if a > b { a } else { b }
 }
 
 /// Tries one step of length `h` ending at `t1`. Returns the error estimate as
@@ -535,8 +535,8 @@ fn attempt(
         let mut error = 0.0f64;
         for k in 0..c.nq {
             let e = 0.2 * D * h * (ws.i1[k] - ws.mid[k]).abs();
-            let allowed = c.q_tolerance[k] + tol.relative * ws.q1[k].abs().max(s.q[k].abs());
-            error = error.max(e / allowed);
+            let allowed = c.q_tolerance[k] + tol.relative * larger(ws.q1[k].abs(), s.q[k].abs());
+            error = larger(error, e / allowed);
         }
         return Ok(error);
     }
@@ -565,8 +565,8 @@ fn attempt(
     let mut error = 0.0f64;
     for k in 0..c.nq {
         let e = 2.0 * LTE * h * (s.iq[k] / GAMMA - m * ws.mid[k] + ws.i1[k] / (1.0 - GAMMA)).abs();
-        let allowed = c.q_tolerance[k] + tol.relative * ws.q1[k].abs().max(s.q[k].abs());
-        error = error.max(e / allowed);
+        let allowed = c.q_tolerance[k] + tol.relative * larger(ws.q1[k].abs(), s.q[k].abs());
+        error = larger(error, e / allowed);
     }
     Ok(error)
 }

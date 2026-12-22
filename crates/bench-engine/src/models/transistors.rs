@@ -1,7 +1,7 @@
 //! Bipolar transistors, JFETs and MOSFETs.
 
 use crate::circuit::{Builder, Cause, Nd};
-use crate::devices::semiconductors::{Bjt, Diode, Jfet, Mosfet};
+use crate::devices::semiconductors::{Bjt, Diode, Graded, Jfet, Mosfet};
 use crate::spec::*;
 
 const POS: (f64, f64) = (0.0, 1e12);
@@ -781,29 +781,25 @@ fn bjt(b: &mut Builder, sign: f64) {
         is: b.p("is"),
         bf: b.p("bf"),
         nf: b.p("nf"),
-        vaf: b.p("vaf"),
-        ikf: b.p("ikf"),
+        per_vaf: 1.0 / b.p("vaf"),
+        per_ikf: 1.0 / b.p("ikf"),
         ise: b.p("ise"),
         ne: b.p("ne"),
         br: b.p("br"),
         nr: 1.0,
-        var: b.p("var"),
-        ikr: b.p("ikr"),
+        per_var: 1.0 / b.p("var"),
+        per_ikr: 1.0 / b.p("ikr"),
         isc: b.p("isc"),
         nc: b.p("nc"),
-        cje: b.p("cje"),
-        vje: b.p("vje"),
-        mje: b.p("mje"),
-        cjc: b.p("cjc"),
-        vjc: b.p("vjc"),
-        mjc: b.p("mjc"),
+        be: Graded::new(b.p("cje"), b.p("vje"), b.p("mje")),
+        bc: Graded::new(b.p("cjc"), b.p("vjc"), b.p("mjc")),
         tf: b.p("tf"),
         tr: b.p("tr"),
         eg: b.p("eg"),
         xti: b.p("xti"),
         xtb: b.p("xtb"),
     };
-    b.nonlinear(q, sign, [(bi, ei), (bi, ci)], [(ci, ei), (bi, ei), (bi, ci)], [true; 3]);
+    b.transistor(q, sign, ci, bi, ei);
     let d = b.device_index();
     b.state("region", move |v| {
         let ic = (sign * v.terminal_current(d, 0)).abs();
@@ -857,9 +853,8 @@ fn jfet(b: &mut Builder, sign: f64) {
         beta: b.p("beta"),
         lambda: b.p("lambda"),
         is: b.p("is"),
-        cgs: b.p("cgs"),
-        cgd: b.p("cgd"),
-        pb: b.p("pb"),
+        gs: Graded::new(b.p("cgs"), b.p("pb"), 0.5),
+        gd: Graded::new(b.p("cgd"), b.p("pb"), 0.5),
     };
     b.nonlinear(j, sign, [(g, si), (g, di)], [(di, si), (g, si), (g, di)], [true; 3]);
     b.state("region", move |v| channel_region(sign * v.v(g, si) - vto, sign * v.v(di, si)));
@@ -905,9 +900,7 @@ fn mosfet(b: &mut Builder, sign: f64) {
         bv: f64::INFINITY,
         ibv: 1e-6,
         nbv: 1.0,
-        cj: b.p("body_cj"),
-        vj: 0.8,
-        m: 0.45,
+        junction: Graded::new(b.p("body_cj"), 0.8, 0.45),
         tt: 100e-9,
         eg: 1.11,
         xti: 3.0,

@@ -2,7 +2,7 @@
 
 use crate::circuit::{Builder, Cause, Nd};
 use crate::devices::blocks::{OpAmp, Regulator};
-use crate::devices::semiconductors::Bjt;
+use crate::devices::semiconductors::{Bjt, Graded};
 use crate::spec::*;
 use crate::wave::Wave;
 use std::f64::consts::TAU;
@@ -470,29 +470,25 @@ fn lm386(b: &mut Builder) {
             is: 1e-14 * area,
             bf,
             nf: 1.0,
-            vaf: 100.0,
-            ikf: 0.05 * area,
+            per_vaf: 1.0 / 100.0,
+            per_ikf: 1.0 / (0.05 * area),
             ise: 0.0,
             ne: 1.5,
             br: 4.0,
             nr: 1.0,
-            var: 1e9,
-            ikr: 1e9,
+            per_var: 1.0 / 1e9,
+            per_ikr: 1.0 / 1e9,
             isc: 0.0,
             nc: 2.0,
-            cje: 1e-12 * area.sqrt(),
-            vje: 0.75,
-            mje: 0.33,
-            cjc: 1e-12 * area.sqrt(),
-            vjc: 0.75,
-            mjc: 0.33,
+            be: Graded::new(1e-12 * area.sqrt(), 0.75, 0.33),
+            bc: Graded::new(1e-12 * area.sqrt(), 0.75, 0.33),
             tf: if sign > 0.0 { 0.4e-9 } else { 20e-9 },
             tr: 10e-9,
             eg: 1.11,
             xti: 3.0,
             xtb: 1.5,
         };
-        b.nonlinear(q, sign, [(base, e), (base, c)], [(c, e), (base, e), (base, c)], [true; 3]);
+        b.transistor(q, sign, c, base, e);
     };
     let (npn, pnp) = (400.0, 200.0);
     let (n1, n2, n3, n4, n5) = (b.node(), b.node(), b.node(), b.node(), b.node());

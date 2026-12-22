@@ -32,6 +32,7 @@ mod dual;
 mod error;
 mod explain;
 mod history;
+mod lanes;
 mod lu;
 mod models;
 mod netlist;

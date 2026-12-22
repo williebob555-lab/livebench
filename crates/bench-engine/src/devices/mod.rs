@@ -6,6 +6,7 @@
 
 use crate::dual::Dual;
 
+pub mod bank;
 pub mod blocks;
 pub mod semiconductors;
 pub mod tubes;
@@ -134,6 +135,20 @@ pub struct Instance<E, const K: usize, const M: usize> {
 }
 
 impl<E: Equations<K, M>, const K: usize, const M: usize> Instance<E, K, M> {
+    /// Collector, base and emitter (or drain, gate and source) if this is wired
+    /// like a transistor, with controls be and bc and branches ce, be and bc.
+    /// Its matrix entries can then be summed into nine before they are placed.
+    #[inline(always)]
+    fn transistor(&self) -> Option<[u32; 3]> {
+        if K != 2 || M != 3 {
+            return None;
+        }
+        let ((c, e), (b, _)) = (self.branches[0], self.controls[0]);
+        let wired =
+            self.controls[..] == [(b, e), (b, c)] && self.branches[..] == [(c, e), (b, e), (b, c)];
+        wired.then_some([c, b, e])
+    }
+
     #[inline(always)]
     fn controls_at(&self, x: &[f64]) -> [f64; K] {
         let mut u = [0.0; K];
@@ -171,6 +186,9 @@ impl<E: Equations<K, M>, const K: usize, const M: usize> Nonlinear for Instance<
 
     fn pattern(&self) -> Vec<(u32, u32)> {
         let mut out = Vec::new();
+        if let Some(t) = self.transistor() {
+            return t.iter().flat_map(|&r| t.map(|c| (r, c))).collect();
+        }
         for m in 0..M {
             for k in 0..K {
                 if self.eq.depends(m, k) {
@@ -208,8 +226,11 @@ impl<E: Equations<K, M>, const K: usize, const M: usize> Nonlinear for Instance<
             last[k] = u[k];
         }
         let out = self.evaluate(&u, env);
-        let mut e = bs.entry;
+        // Per branch, the constant and the slopes of its linearised current.
+        let mut offset = [0.0; M];
+        let mut slope = [[0.0; K]; M];
         let tangent = &mut c.tangent[bs.tangent..bs.tangent + M * (2 + 2 * K)];
+        let hist = &c.hist[bs.q..bs.q + M];
         for m in 0..M {
             let br = &out[m];
             let line = &mut tangent[m * (2 + 2 * K)..(m + 1) * (2 + 2 * K)];
@@ -219,16 +240,38 @@ impl<E: Equations<K, M>, const K: usize, const M: usize> Nonlinear for Instance<
                 q0 -= br.q.d[k] * u[k];
                 line[2 + k] = br.i.d[k];
                 line[2 + K + k] = br.q.d[k];
+                slope[m][k] = c.static_weight * br.i.d[k] + c.a * br.q.d[k];
             }
             line[0] = i0;
             line[1] = q0;
-            let mut offset = c.static_weight * br.i.v + c.a * (br.q.v - c.hist[bs.q + m]);
+            offset[m] = self.sign * (c.static_weight * i0 + c.a * (q0 - hist[m]));
+        }
+        if let Some(t) = self.transistor() {
+            // Currents into collector and base; the emitter takes the rest.
+            let into = [offset[0] - offset[2], offset[1] + offset[2]];
+            let by = |k: usize| [slope[0][k] - slope[2][k], slope[1][k] + slope[2][k]];
+            let (be, bc) = (by(0), by(1));
+            let slots: &[u32; 9] = c.slots[bs.entry..bs.entry + 9].try_into().expect("nine slots");
+            let rows = [
+                [-bc[0], be[0] + bc[0], -be[0]],
+                [-bc[1], be[1] + bc[1], -be[1]],
+                [bc[0] + bc[1], -(be[0] + bc[0] + be[1] + bc[1]), be[0] + be[1]],
+            ];
+            for (s, g) in slots.iter().zip(rows.as_flattened()) {
+                c.vals[*s as usize] += g;
+            }
+            for (t, i) in t.iter().zip([into[0], into[1], -(into[0] + into[1])]) {
+                c.b[c.row_pos[*t as usize] as usize] -= i;
+            }
+            return;
+        }
+        let mut e = bs.entry;
+        for m in 0..M {
             for k in 0..K {
                 if !self.eq.depends(m, k) {
                     continue;
                 }
-                let g = c.static_weight * br.i.d[k] + c.a * br.q.d[k];
-                offset -= g * u[k];
+                let g = slope[m][k];
                 let s: &[u32; 4] = c.slots[e..e + 4].try_into().expect("four slots");
                 c.vals[s[0] as usize] += g;
                 c.vals[s[1] as usize] -= g;
@@ -237,8 +280,8 @@ impl<E: Equations<K, M>, const K: usize, const M: usize> Nonlinear for Instance<
                 e += 4;
             }
             let (ra, rb) = self.branches[m];
-            c.b[c.row_pos[ra as usize] as usize] -= self.sign * offset;
-            c.b[c.row_pos[rb as usize] as usize] += self.sign * offset;
+            c.b[c.row_pos[ra as usize] as usize] -= offset[m];
+            c.b[c.row_pos[rb as usize] as usize] += offset[m];
         }
     }
 
@@ -363,31 +406,26 @@ mod tests {
             beta: 1e-3,
             lambda: 5e-3,
             is: 1e-14,
-            cgs: 4e-12,
-            cgd: 3e-12,
-            pb: 0.8,
+            gs: Graded::new(4e-12, 0.8, 0.5),
+            gd: Graded::new(3e-12, 0.8, 0.5),
         };
         check("jfet", &jfet, &[[-1.0, -9.0], [-0.5, -0.7], [-3.0, -1.0], [0.5, 0.3]]);
         let bjt = Bjt {
             is: 1e-14,
             bf: 200.0,
             nf: 1.0,
-            vaf: 70.0,
-            ikf: 0.05,
+            per_vaf: 1.0 / 70.0,
+            per_ikf: 1.0 / 0.05,
             ise: 1e-14,
             ne: 1.5,
             br: 4.0,
             nr: 1.0,
-            var: 30.0,
-            ikr: 0.1,
+            per_var: 1.0 / 30.0,
+            per_ikr: 1.0 / 0.1,
             isc: 1e-13,
             nc: 1.3,
-            cje: 5e-12,
-            vje: 0.7,
-            mje: 0.3,
-            cjc: 4e-12,
-            vjc: 0.6,
-            mjc: 0.35,
+            be: Graded::new(5e-12, 0.7, 0.3),
+            bc: Graded::new(4e-12, 0.6, 0.35),
             tf: 4e-10,
             tr: 1e-8,
             eg: 1.11,
@@ -401,9 +439,7 @@ mod tests {
             bv: 10.0,
             ibv: 1e-3,
             nbv: 2.0,
-            cj: 4e-12,
-            vj: 0.7,
-            m: 0.4,
+            junction: Graded::new(4e-12, 0.7, 0.4),
             tt: 1e-8,
             eg: 1.11,
             xti: 3.0,

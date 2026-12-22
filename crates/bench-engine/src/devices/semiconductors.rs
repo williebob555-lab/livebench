@@ -1,28 +1,97 @@
 //! Junction devices: diode, Gummel-Poon BJT, JFET and power MOSFET.
 
 use super::*;
+use crate::lanes::Lanes;
 
-/// Depletion charge of a graded junction, continued smoothly past `0.5 * vj`.
+/// Depletion charge of a graded junction, continued smoothly past half its
+/// built-in potential. The model's constants are worked out once.
+#[derive(Clone, Debug)]
+pub struct Graded {
+    cj: f64,
+    m: f64,
+    per_vj: f64,
+    /// `cj · vj / (1 - m)`.
+    scale: f64,
+    /// Beyond this voltage the charge is `q0 + v · (q1 + v · q2)`.
+    knee: f64,
+    q0: f64,
+    q1: f64,
+    q2: f64,
+}
+
+impl Graded {
+    pub fn new(cj: f64, vj: f64, m: f64) -> Self {
+        const FC: f64 = 0.5;
+        let scale = cj * vj / (1.0 - m);
+        let knee = FC * vj;
+        let slope = cj / (1.0 - FC).powf(1.0 + m);
+        let q1 = slope * (1.0 - FC * (1.0 + m));
+        let q2 = slope * m / (2.0 * vj);
+        let q0 = scale * (1.0 - (1.0 - FC).powf(1.0 - m)) - knee * (q1 + knee * q2);
+        Self { cj, m, per_vj: 1.0 / vj, scale, knee, q0, q1, q2 }
+    }
+
+    #[inline(always)]
+    fn at<const K: usize>(&self, v: Dual<K>) -> Dual<K> {
+        if self.cj == 0.0 {
+            return Dual::c(0.0);
+        }
+        let (q, c) = GradedLanes::gather([self]).charge(Lanes([v.v]));
+        v.chain(q.0[0], c.0[0])
+    }
+}
+
+/// Several graded junctions side by side.
+#[derive(Clone, Copy)]
+pub(super) struct GradedLanes<const N: usize> {
+    cj: Lanes<N>,
+    m: Lanes<N>,
+    per_vj: Lanes<N>,
+    scale: Lanes<N>,
+    knee: Lanes<N>,
+    q0: Lanes<N>,
+    q1: Lanes<N>,
+    q2: Lanes<N>,
+}
+
+impl<const N: usize> GradedLanes<N> {
+    #[inline(always)]
+    fn gather(j: [&Graded; N]) -> Self {
+        let take = |f: fn(&Graded) -> f64| Lanes::from_fn(|i| f(j[i]));
+        Self {
+            cj: take(|j| j.cj),
+            m: take(|j| j.m),
+            per_vj: take(|j| j.per_vj),
+            scale: take(|j| j.scale),
+            knee: take(|j| j.knee),
+            q0: take(|j| j.q0),
+            q1: take(|j| j.q1),
+            q2: take(|j| j.q2),
+        }
+    }
+
+    /// Charge and capacitance at `v`.
+    #[inline(always)]
+    fn charge(&self, v: Lanes<N>) -> (Lanes<N>, Lanes<N>) {
+        // Below the knee `s` is above one half; elsewhere it is not used.
+        let s = (-(v * self.per_vj) + 1.0).max(Lanes::all(0.25));
+        let p = (-(self.m * s.ln())).exp();
+        let graded = self.scale * (-(s * p) + 1.0);
+        let straight = self.q0 + v * (self.q1 + v * self.q2);
+        (
+            v.below(self.knee, graded, straight),
+            v.below(self.knee, self.cj * p, self.q1 + v * self.q2 * 2.0),
+        )
+    }
+}
+
+/// `exp(v · k) - 1` and its derivative. Grows linearly beyond an exponent of 80
+/// so that no iterate can overflow.
 #[inline(always)]
-fn depletion<const K: usize>(v: Dual<K>, cj: f64, vj: f64, m: f64) -> Dual<K> {
-    const FC: f64 = 0.5;
-    if cj == 0.0 {
-        return Dual::c(0.0);
-    }
-    if v.v < FC * vj {
-        let s = Dual::c(1.0) - v * (1.0 / vj);
-        // (1 - (1 - v/vj)^(1-m)) * cj * vj / (1 - m), with one `powf`.
-        let p = s.v.powf(-m);
-        let q = cj * vj / (1.0 - m) * (1.0 - s.v * p);
-        v.chain(q, cj * p)
-    } else {
-        let f1 = cj * vj / (1.0 - m) * (1.0 - (1.0 - FC).powf(1.0 - m));
-        let f2 = (1.0 - FC).powf(1.0 + m);
-        let f3 = 1.0 - FC * (1.0 + m);
-        let x0 = FC * vj;
-        let q = f1 + cj / f2 * (f3 * (v.v - x0) + m / (2.0 * vj) * (v.v * v.v - x0 * x0));
-        v.chain(q, cj / f2 * (f3 + m * v.v / vj))
-    }
+fn growth<const N: usize>(v: Lanes<N>, k: Lanes<N>) -> (Lanes<N>, Lanes<N>) {
+    let x = v * k;
+    let e = x.min(Lanes::all(80.0)).max(Lanes::all(-700.0)).exp();
+    (e * ((x - 80.0).max(Lanes::ZERO) + 1.0) - 1.0, e * k)
 }
 
 /// Saturation current at temperature `t`.
@@ -45,17 +114,15 @@ pub struct Diode {
     pub ibv: f64,
     /// Breakdown sharpness.
     pub nbv: f64,
-    pub cj: f64,
-    pub vj: f64,
-    pub m: f64,
+    pub junction: Graded,
     pub tt: f64,
     pub eg: f64,
     pub xti: f64,
 }
 
 impl Equations<1, 1> for Diode {
-    // is, n·Vt, critical voltage, nbv·Vt
-    const DERIVED: usize = 4;
+    // is, n·Vt, critical voltage, nbv·Vt, 1/(n·Vt)
+    const DERIVED: usize = 5;
 
     fn derive(&self, t: f64, par: &mut [f64]) {
         let vt = BOLTZMANN_OVER_Q * t;
@@ -63,18 +130,19 @@ impl Equations<1, 1> for Diode {
         par[1] = self.n * vt;
         par[2] = critical(par[1], par[0]);
         par[3] = self.nbv * vt;
+        par[4] = 1.0 / par[1];
     }
 
     #[inline]
     fn eval(&self, [v]: [Dual<1>; 1], env: Env, out: &mut [Branch<1>; 1]) {
         let p = env.par;
-        let mut i = ((v * (1.0 / p[1])).exp() - 1.0) * p[0];
+        let mut i = ((v * p[4]).exp() - 1.0) * p[0];
         let forward = i;
         if self.bv.is_finite() && v.v < -0.5 * self.bv {
             i = i - ((-v - self.bv) * (1.0 / p[3])).exp() * self.ibv;
         }
         out[0].i = i;
-        out[0].q = depletion(v, self.cj, self.vj, self.m) + forward * self.tt;
+        out[0].q = self.junction.at(v) + forward * self.tt;
     }
 
     #[inline]
@@ -97,22 +165,20 @@ pub struct Bjt {
     pub is: f64,
     pub bf: f64,
     pub nf: f64,
-    pub vaf: f64,
-    pub ikf: f64,
+    /// Reciprocals of the Early voltages and of the currents at which the gain
+    /// falls, forward (`f`) and reverse (`r`).
+    pub per_vaf: f64,
+    pub per_ikf: f64,
     pub ise: f64,
     pub ne: f64,
     pub br: f64,
     pub nr: f64,
-    pub var: f64,
-    pub ikr: f64,
+    pub per_var: f64,
+    pub per_ikr: f64,
     pub isc: f64,
     pub nc: f64,
-    pub cje: f64,
-    pub vje: f64,
-    pub mje: f64,
-    pub cjc: f64,
-    pub vjc: f64,
-    pub mjc: f64,
+    pub be: Graded,
+    pub bc: Graded,
     pub tf: f64,
     pub tr: f64,
     pub eg: f64,
@@ -121,60 +187,157 @@ pub struct Bjt {
 }
 
 impl Equations<2, 3> for Bjt {
-    // vt, is, bf, br, ise, isc, critical
-    const DERIVED: usize = 7;
+    // vt, critical voltage, is, is/bf, is/br, ise, isc,
+    // then 1/(n·vt) for nf, nr, ne and nc
+    const DERIVED: usize = 11;
 
     fn derive(&self, t: f64, par: &mut [f64]) {
         let r = t / T_NOMINAL;
         let vt = BOLTZMANN_OVER_Q * t;
         let gain = r.powf(self.xtb);
+        let is = scale_is(self.is, t, 1.0, self.eg, self.xti);
         par[0] = vt;
-        par[1] = scale_is(self.is, t, 1.0, self.eg, self.xti);
-        par[2] = self.bf * gain;
-        par[3] = self.br * gain;
-        par[4] = scale_is(self.ise, t, self.ne, self.eg, self.xti) / gain;
-        par[5] = scale_is(self.isc, t, self.nc, self.eg, self.xti) / gain;
-        par[6] = critical(vt, par[1]);
+        par[1] = critical(vt, is);
+        par[2] = is;
+        par[3] = is / (self.bf * gain);
+        par[4] = is / (self.br * gain);
+        par[5] = scale_is(self.ise, t, self.ne, self.eg, self.xti) / gain;
+        par[6] = scale_is(self.isc, t, self.nc, self.eg, self.xti) / gain;
+        for (p, n) in par[7..].iter_mut().zip([self.nf, self.nr, self.ne, self.nc]) {
+            *p = 1.0 / (n * vt);
+        }
     }
 
     #[inline]
     fn eval(&self, [vbe, vbc]: [Dual<2>; 2], env: Env, out: &mut [Branch<2>; 3]) {
-        let p = env.par;
-        let ivt = 1.0 / p[0];
-        let ibf = ((vbe * (ivt / self.nf)).exp() - 1.0) * p[1];
-        let ibr = ((vbc * (ivt / self.nr)).exp() - 1.0) * p[1];
-        // Base-width modulation, kept positive for wild Newton iterates.
-        let early = Dual::c(1.0) - vbc * (1.0 / self.vaf) - vbe * (1.0 / self.var);
-        let q1 = if early.v > 0.05 { early.recip() } else { Dual::c(20.0) };
-        let q2 = ibf * (1.0 / self.ikf) + ibr * (1.0 / self.ikr);
-        let root = (q2 * 4.0 + 1.0).v.max(1e-9);
-        let root = (q2 * 4.0).chain(root, 1.0).sqrt();
-        let qb = q1 * (root + 1.0) * 0.5;
-        let iqb = qb.recip();
-        out[0].i = (ibf - ibr) * iqb;
-        let mut ibe = ibf * (1.0 / p[2]);
-        if self.ise > 0.0 {
-            ibe += ((vbe * (ivt / self.ne)).exp() - 1.0) * p[4];
+        let p: [f64; 11] = env.par.try_into().expect("eleven derived values");
+        let l =
+            BjtLanes::gather([self]).eval(&p.map(|p| Lanes([p])), Lanes([vbe.v]), Lanes([vbc.v]));
+        for (out, l) in out.iter_mut().zip(l) {
+            out.i = Dual { v: l.i.0[0], d: [l.gu.0[0], l.gw.0[0]] };
+            out.q = Dual { v: l.q.0[0], d: [l.cu.0[0], l.cw.0[0]] };
         }
-        let mut ibc = ibr * (1.0 / p[3]);
-        if self.isc > 0.0 {
-            ibc += ((vbc * (ivt / self.nc)).exp() - 1.0) * p[5];
-        }
-        out[1].i = ibe;
-        out[1].q = depletion(vbe, self.cje, self.vje, self.mje) + ibf * iqb * self.tf;
-        out[2].i = ibc;
-        out[2].q = depletion(vbc, self.cjc, self.vjc, self.mjc) + ibr * self.tr;
     }
 
     #[inline]
     fn limit(&self, u: &mut [f64; 2], last: &[f64], env: Env) {
         for k in 0..2 {
-            u[k] = limit_junction(u[k], last[k], env.par[0], env.par[6]);
+            u[k] = limit_junction(u[k], last[k], env.par[0], env.par[1]);
         }
     }
 
     fn depends(&self, _m: usize, _k: usize) -> bool {
         true
+    }
+}
+
+/// Constants of several transistors side by side.
+#[derive(Clone, Copy)]
+pub(super) struct BjtLanes<const N: usize> {
+    per_vaf: Lanes<N>,
+    per_ikf: Lanes<N>,
+    per_var: Lanes<N>,
+    per_ikr: Lanes<N>,
+    be: GradedLanes<N>,
+    bc: GradedLanes<N>,
+    tf: Lanes<N>,
+    tr: Lanes<N>,
+    /// Whether any of them has non-ideal base leakage.
+    leaky: bool,
+}
+
+/// Current and charge of a branch with their slopes along vbe (`u`) and vbc (`w`).
+#[derive(Clone, Copy)]
+pub(super) struct BranchLanes<const N: usize> {
+    pub i: Lanes<N>,
+    pub gu: Lanes<N>,
+    pub gw: Lanes<N>,
+    pub q: Lanes<N>,
+    pub cu: Lanes<N>,
+    pub cw: Lanes<N>,
+}
+
+impl<const N: usize> BjtLanes<N> {
+    #[inline(always)]
+    pub fn gather(t: [&Bjt; N]) -> Self {
+        let take = |f: fn(&Bjt) -> f64| Lanes::from_fn(|i| f(t[i]));
+        Self {
+            per_vaf: take(|t| t.per_vaf),
+            per_ikf: take(|t| t.per_ikf),
+            per_var: take(|t| t.per_var),
+            per_ikr: take(|t| t.per_ikr),
+            be: GradedLanes::gather(t.map(|t| &t.be)),
+            bc: GradedLanes::gather(t.map(|t| &t.bc)),
+            tf: take(|t| t.tf),
+            tr: take(|t| t.tr),
+            leaky: t.iter().any(|t| t.ise > 0.0 || t.isc > 0.0),
+        }
+    }
+
+    /// The model's equations. `p` holds what [`Bjt::derive`] produces.
+    ///
+    /// Differentiated by hand rather than with `Dual`: most partial derivatives
+    /// are zero, and this is the hottest code of the engine.
+    #[inline(always)]
+    pub fn eval(&self, p: &[Lanes<N>; 11], u: Lanes<N>, w: Lanes<N>) -> [BranchLanes<N>; 3] {
+        let (forward, d_forward) = growth(u, p[7]);
+        let (reverse, d_reverse) = growth(w, p[8]);
+        let (ibf, g_f) = (forward * p[2], d_forward * p[2]);
+        let (ibr, g_r) = (reverse * p[2], d_reverse * p[2]);
+        // Base-width modulation, kept positive for wild Newton iterates.
+        let least = Lanes::all(0.05);
+        let early = -(w * self.per_vaf) - u * self.per_var + 1.0;
+        let early_u = early.below(least, Lanes::ZERO, -self.per_var);
+        let early_w = early.below(least, Lanes::ZERO, -self.per_vaf);
+        let early = early.max(least);
+        // High injection. `t` is 2 / (1 + root).
+        let root = ((ibf * self.per_ikf + ibr * self.per_ikr) * 4.0 + 1.0).max(Lanes::all(1e-9));
+        let root = root.sqrt();
+        let inv = Lanes::all(1.0) / (root * (root + 1.0));
+        let t = root * inv * 2.0;
+        let dt = -(t * t * (root + 1.0) * inv);
+        // Reciprocal of the normalised base charge.
+        let iqb = early * t;
+        let iqb_u = early_u * t + early * dt * self.per_ikf * g_f;
+        let iqb_w = early_w * t + early * dt * self.per_ikr * g_r;
+        let net = ibf - ibr;
+
+        let (mut ibe, mut g_be) = (forward * p[3], d_forward * p[3]);
+        let (mut ibc, mut g_bc) = (reverse * p[4], d_reverse * p[4]);
+        if self.leaky {
+            let (leak, slope) = growth(u, p[9]);
+            (ibe, g_be) = (ibe + leak * p[5], g_be + slope * p[5]);
+            let (leak, slope) = growth(w, p[10]);
+            (ibc, g_bc) = (ibc + leak * p[6], g_bc + slope * p[6]);
+        }
+        let (q_be, c_be) = self.be.charge(u);
+        let (q_bc, c_bc) = self.bc.charge(w);
+        [
+            BranchLanes {
+                i: net * iqb,
+                gu: g_f * iqb + net * iqb_u,
+                gw: net * iqb_w - g_r * iqb,
+                q: Lanes::ZERO,
+                cu: Lanes::ZERO,
+                cw: Lanes::ZERO,
+            },
+            BranchLanes {
+                i: ibe,
+                gu: g_be,
+                gw: Lanes::ZERO,
+                q: q_be + self.tf * ibf * iqb,
+                cu: c_be + self.tf * (g_f * iqb + ibf * iqb_u),
+                cw: self.tf * ibf * iqb_w,
+            },
+            BranchLanes {
+                i: ibc,
+                gu: Lanes::ZERO,
+                gw: g_bc,
+                q: q_bc + self.tr * ibr,
+                cu: Lanes::ZERO,
+                cw: c_bc + self.tr * g_r,
+            },
+        ]
     }
 }
 
@@ -186,9 +349,8 @@ pub struct Jfet {
     pub beta: f64,
     pub lambda: f64,
     pub is: f64,
-    pub cgs: f64,
-    pub cgd: f64,
-    pub pb: f64,
+    pub gs: Graded,
+    pub gd: Graded,
 }
 
 impl Equations<2, 3> for Jfet {
@@ -214,9 +376,9 @@ impl Equations<2, 3> for Jfet {
         }
         let ivt = 1.0 / p[0];
         out[1].i = ((vgs * ivt).exp() - 1.0) * p[1];
-        out[1].q = depletion(vgs, self.cgs, self.pb, 0.5);
+        out[1].q = self.gs.at(vgs);
         out[2].i = ((vgd * ivt).exp() - 1.0) * p[1];
-        out[2].q = depletion(vgd, self.cgd, self.pb, 0.5);
+        out[2].q = self.gd.at(vgd);
     }
 
     #[inline]

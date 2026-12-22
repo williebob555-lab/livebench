@@ -1,6 +1,8 @@
 //! Turns a netlist into the flat arrays the solver works on.
 
-use crate::devices::{Bases, Equations, Instance, Nonlinear};
+use crate::devices::bank::{self, Bank, Seat};
+use crate::devices::semiconductors::Bjt;
+use crate::devices::{Bases, CommitCtx, Equations, EvalCtx, Instance, Nonlinear};
 use crate::error::{EngineError, Warning};
 use crate::netlist::{Net, Netlist};
 use crate::spec::{COMMON_STATES, Change, ModelSpec};
@@ -215,6 +217,10 @@ pub struct Circuit {
     pub(crate) isources: Vec<CurrentSource>,
     pub(crate) gains: Vec<Gain>,
     pub(crate) nonlinear: Vec<Box<dyn Nonlinear>>,
+    /// Bipolar transistors that are evaluated together, and the positions of
+    /// all other nonlinear parts.
+    banks: Vec<Bank>,
+    singles: Vec<usize>,
     pub(crate) latches: Vec<Latch>,
     pub(crate) taps: Vec<Tap>,
     /// Parameters that glide when changed.
@@ -263,6 +269,8 @@ pub struct Builder<'n> {
     port_index: &'n mut dyn FnMut(&str) -> usize,
     reference: Vec<u32>,
     pin_taps: Vec<Vec<Tap>>,
+    /// Bipolar transistors: position in `nonlinear`, and what a bank needs.
+    transistors: Vec<(usize, Seat)>,
 }
 #[derive(Default)]
 struct DeviceInfoDraft {
@@ -319,6 +327,8 @@ impl Circuit {
                 isources: Vec::new(),
                 gains: Vec::new(),
                 nonlinear: Vec::new(),
+                banks: Vec::new(),
+                singles: Vec::new(),
                 latches: Vec::new(),
                 taps: Vec::new(),
                 smooth: Vec::new(),
@@ -345,11 +355,34 @@ impl Circuit {
             port_index,
             reference: Vec::new(),
             pin_taps: Vec::new(),
+            transistors: Vec::new(),
         };
         for (d, (spec, params)) in netlist.devices.iter().zip(resolved) {
             b.device(d, spec, params, failed.get(&d.id));
         }
         Ok(b.finish())
+    }
+
+    /// Adds the linearised currents of all nonlinear parts to the matrix.
+    pub(crate) fn evaluate(&self, ctx: &mut EvalCtx) {
+        for b in &self.banks {
+            b.eval(ctx);
+        }
+        for &i in &self.singles {
+            self.nonlinear[i].eval(ctx);
+        }
+    }
+
+    /// Records charges and currents of all nonlinear parts at an accepted
+    /// solution, and adds the heat they produce, times `weight`, to `energy`.
+    pub(crate) fn commit(&self, ctx: &mut CommitCtx, weight: f64, energy: &mut [f64]) {
+        for b in &self.banks {
+            b.commit(ctx, weight, energy);
+        }
+        for &i in &self.singles {
+            let d = &self.nonlinear[i];
+            energy[d.bases().device] += d.commit(ctx) * weight;
+        }
     }
 
     pub(crate) fn view<'a>(&'a self, s: &'a State) -> View<'a> {
@@ -712,6 +745,13 @@ impl Builder<'_> {
         }));
         Unit { cur: bases.cur }
     }
+    /// A bipolar transistor: collector, base, emitter.
+    pub fn transistor(&mut self, model: Bjt, sign: f64, c: Nd, b: Nd, e: Nd) {
+        let seat =
+            Seat { bases: Bases::default(), sign, nodes: [c.u, b.u, e.u], model: model.clone() };
+        self.transistors.push((self.c.nonlinear.len(), seat));
+        self.nonlinear(model, sign, [(b, e), (b, c)], [(c, e), (b, e), (b, c)], [true; 3]);
+    }
     /// Reserves latched states and returns the index of the first.
     pub fn aux(&mut self, count: usize) -> usize {
         self.c.naux += count;
@@ -834,6 +874,19 @@ impl Builder<'_> {
             e.extend(d.pattern());
         }
         c.entries = e;
+        let mut alone = vec![true; c.nonlinear.len()];
+        for group in self.transistors.chunks(bank::WIDTH).filter(|g| g.len() > 1) {
+            let seats: Vec<Seat> = group
+                .iter()
+                .map(|(i, s)| Seat { bases: *c.nonlinear[*i].bases(), ..s.clone() })
+                .collect();
+            c.banks.push(Bank::new(&seats, c.tangents));
+            c.tangents += bank::TANGENTS;
+            for (i, _) in group {
+                alone[*i] = false;
+            }
+        }
+        c.singles = (0..alone.len()).filter(|&i| alone[i]).collect();
         self.c
     }
 

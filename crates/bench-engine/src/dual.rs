@@ -4,7 +4,14 @@
 //! exact derivatives Newton's method needs, so a model can never disagree with
 //! its own Jacobian.
 
+use crate::lanes::Lanes;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub};
+
+/// `e^x` for `x` up to 700. Zero below -700.
+#[inline(always)]
+pub fn exp(x: f64) -> f64 {
+    if x < -700.0 { 0.0 } else { Lanes([x]).exp().0[0] }
+}
 
 /// A value together with its derivative with respect to `K` control quantities.
 #[derive(Clone, Copy, Debug)]
@@ -48,10 +55,10 @@ impl<const K: usize> Dual<K> {
     pub fn exp(self) -> Self {
         const MAX: f64 = 80.0;
         if self.v > MAX {
-            let e = MAX.exp();
+            let e = exp(MAX);
             self.chain(e * (1.0 + self.v - MAX), e)
         } else {
-            let e = self.v.exp();
+            let e = exp(self.v);
             self.chain(e, e)
         }
     }
@@ -62,10 +69,10 @@ impl<const K: usize> Dual<K> {
         if self.v > 40.0 {
             self
         } else if self.v < -40.0 {
-            let e = self.v.exp();
+            let e = exp(self.v);
             self.chain(e, e)
         } else {
-            let e = self.v.exp();
+            let e = exp(self.v);
             self.chain(e.ln_1p(), e / (1.0 + e))
         }
     }

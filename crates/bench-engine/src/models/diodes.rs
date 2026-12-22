@@ -1,7 +1,7 @@
 //! Diodes of all kinds.
 
 use crate::circuit::{Builder, Cause, Nd, Unit};
-use crate::devices::semiconductors::Diode;
+use crate::devices::semiconductors::{Diode, Graded};
 use crate::spec::*;
 
 const POS: (f64, f64) = (0.0, 1e12);
@@ -283,9 +283,7 @@ fn diode(b: &mut Builder) {
         bv: if bv > 0.0 { bv } else { f64::INFINITY },
         ibv: 1e-6,
         nbv: 1.0,
-        cj: b.p("cj"),
-        vj: b.p("vj"),
-        m: b.p("m"),
+        junction: Graded::new(b.p("cj"), b.p("vj"), b.p("m")),
         tt: b.p("tt"),
         eg: b.p("eg"),
         xti: b.p("xti"),
@@ -314,9 +312,7 @@ fn zener(b: &mut Builder) {
         bv: v - rs * i,
         ibv: i,
         nbv,
-        cj: b.p("cj"),
-        vj: b.p("vj"),
-        m: b.p("m"),
+        junction: Graded::new(b.p("cj"), b.p("vj"), b.p("m")),
         tt: 0.0,
         eg: 1.11,
         xti: 3.0,
@@ -338,9 +334,7 @@ fn led(b: &mut Builder) {
         bv: f64::INFINITY,
         ibv: 1e-6,
         nbv: 1.0,
-        cj: 30e-12,
-        vj: 0.8 * vf,
-        m: 0.4,
+        junction: Graded::new(30e-12, 0.8 * vf, 0.4),
         tt: 50e-9,
         eg: 1.0 + 0.5 * vf,
         xti: 3.0,
