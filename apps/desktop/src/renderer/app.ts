@@ -1,0 +1,152 @@
+import type { DocumentStore } from '@livebench/document';
+import {
+  type BenchContext,
+  type BenchModule,
+  type CommandContribution,
+  CoreClient,
+  type Notice,
+  type PanelContribution,
+  SettingsStore,
+} from '@livebench/module';
+import { Observable } from '@livebench/ui';
+import { CORE_PORT_MESSAGE, type DesktopApi, type UpdateState } from '../shared/api.ts';
+import { CircuitSession } from './circuit-session.ts';
+import { CircuitSync } from './circuit-sync.ts';
+import { appCommands } from './commands/app-commands.ts';
+import { CommandRegistry } from './commands/registry.ts';
+import { transportCommands } from './commands/transport-commands.ts';
+import { ThemeController } from './theme.ts';
+import { Transport } from './transport.ts';
+
+export type Overlay = 'none' | 'commands' | 'settings';
+
+export interface PostedNotice extends Notice {
+  id: number;
+}
+
+/** Shows and arranges panels. Provided by the layout while a circuit is open. */
+export interface PanelHost {
+  show(id: string): void;
+  reset(): void;
+}
+
+/** Everything behind the window that is not a React component. Lives as long as the window. */
+export class App implements BenchContext {
+  readonly core = new CoreClient();
+  readonly settings: SettingsStore;
+  readonly theme: ThemeController['effective'];
+  readonly circuit = new Observable<DocumentStore | null>(null);
+  readonly selection = new Observable<ReadonlySet<string>>(new Set());
+  readonly commands: CommandRegistry;
+  readonly session: CircuitSession;
+  readonly transport: Transport;
+  readonly overlay = new Observable<Overlay>('none');
+  readonly notices = new Observable<PostedNotice[]>([]);
+  readonly update = new Observable<UpdateState>({ kind: 'idle', checkedAt: null });
+  readonly panels: PanelContribution[];
+  readonly modules: BenchModule[];
+  readonly desktop: DesktopApi;
+  panelHost: PanelHost | null = null;
+
+  readonly #sync: CircuitSync;
+  readonly #theme: ThemeController;
+  #nextNotice = 1;
+
+  constructor(desktop: DesktopApi, modules: BenchModule[]) {
+    this.desktop = desktop;
+    this.modules = modules;
+    this.panels = modules.flatMap((module) => module.panels ?? []);
+    this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
+    this.#theme = new ThemeController(this.settings, desktop);
+    this.theme = this.#theme.effective;
+    this.session = new CircuitSession(desktop, this.circuit, (notice) => this.notify(notice));
+    this.#sync = new CircuitSync(this.core, this.circuit);
+    this.transport = new Transport(this.core, this.live, (notice) => this.notify(notice));
+    this.commands = new CommandRegistry(this, [
+      ...appCommands(this),
+      ...transportCommands(this.transport),
+      ...this.panels.map((panel) => this.#panelCommand(panel)),
+      ...modules.flatMap((module) => module.commands ?? []),
+    ]);
+  }
+
+  get live() {
+    return this.#sync.live;
+  }
+
+  get circuitError() {
+    return this.#sync.error;
+  }
+
+  start(): void {
+    this.#theme.start();
+    this.commands.listen(window);
+    this.#connectCore();
+    this.#sync.start();
+    this.transport.start();
+    this.session.start();
+    this.desktop.updates.state().then((state) => this.update.set(state));
+    this.desktop.updates.onState((state) => this.update.set(state));
+    for (const module of this.modules) {
+      const stop = module.start?.(this);
+      if (stop) window.addEventListener('pagehide', stop);
+    }
+  }
+
+  readonly runCommand = (id: string): void => this.commands.run(id);
+
+  readonly showPanel = (id: string): void => this.panelHost?.show(id);
+
+  readonly notify = (notice: Notice): void => {
+    const id = this.#nextNotice++;
+    // Repeating a message replaces it, so that the same problem never piles up.
+    const others = this.notices.get().filter((other) => other.title !== notice.title);
+    this.notices.set([...others, { ...notice, id }].slice(-4));
+    if (notice.tone === 'info') setTimeout(() => this.dismissNotice(id), 6000);
+  };
+
+  readonly dismissNotice = (id: number): void =>
+    this.notices.set(this.notices.get().filter((notice) => notice.id !== id));
+
+  /** Restarts into the downloaded version, after offering to save. */
+  async installUpdate(): Promise<void> {
+    if (await this.session.leave()) this.desktop.updates.install();
+  }
+
+  #connectCore(): void {
+    window.addEventListener('message', (event) => {
+      const [port] = event.ports;
+      if (event.source === window && event.data === CORE_PORT_MESSAGE && port) {
+        this.core.connect(port);
+      }
+    });
+    this.desktop.core.onStopped((final) => {
+      this.core.disconnect(final ? 'failed' : 'restarting');
+      this.notify(
+        final
+          ? {
+              tone: 'problem',
+              title: 'The simulation keeps stopping',
+              detail: 'Your circuit is safe. Save it, then restart the app.',
+            }
+          : {
+              tone: 'info',
+              title: 'The simulation was restarted',
+              detail: 'It stopped unexpectedly. Your circuit is unchanged.',
+            },
+      );
+    });
+    this.desktop.core.connect();
+  }
+
+  #panelCommand(panel: PanelContribution): CommandContribution {
+    return {
+      id: `panel.${panel.id}`,
+      title: `Show ${panel.title}`,
+      description: `Opens the ${panel.title} panel, or brings it to the front.`,
+      menu: { name: 'View', group: 1 },
+      enabled: () => this.circuit.get() !== null,
+      run: () => this.showPanel(panel.id),
+    };
+  }
+}

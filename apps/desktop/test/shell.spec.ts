@@ -1,0 +1,105 @@
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, test } from './app.ts';
+
+test('starts on the start screen, connected to the native core', async ({ launch }) => {
+  const { page } = await launch();
+  await expect(page.getByRole('heading', { name: 'Your bench is clear.' })).toBeVisible();
+  await page.keyboard.press('Control+,');
+  await expect(page.getByText(/Version \d+\.\d+\.\d+, running/)).toBeVisible();
+});
+
+test('saves a circuit, lists it as recent and opens it again', async ({ launch, folder }) => {
+  const path = join(folder, 'Preamp.livebench');
+  const { page, chooseFile } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  await expect(page.getByRole('heading', { name: 'Untitled circuit' })).toBeVisible();
+  await chooseFile(path);
+  await page.keyboard.press('Control+s');
+  await expect.poll(() => readFile(path, 'utf8').catch(() => '')).toContain('"livebench"');
+  await page.keyboard.press('Control+w');
+  await page.getByRole('button', { name: /Preamp/ }).click();
+  await expect(page.getByRole('heading', { name: 'Preamp' })).toBeVisible();
+});
+
+test('opens a file given on the command line', async ({ launch, folder }) => {
+  const path = join(folder, 'From desktop.livebench');
+  await writeFile(path, circuit());
+  const { page } = await launch([path]);
+  await expect(page.getByRole('heading', { name: 'From desktop' })).toBeVisible();
+});
+
+test('explains why a damaged file does not open', async ({ launch, folder }) => {
+  const path = join(folder, 'Broken.livebench');
+  await writeFile(path, '{');
+  const { page } = await launch([path]);
+  await expect(page.getByText('This file is damaged or is not a circuit file.')).toBeVisible();
+});
+
+test('offers unsaved work again after a crash', async ({ launch, folder }) => {
+  const crashed = await launch();
+  await crashed.page.evaluate(
+    (text) =>
+      window.desktop.files.keepRecovery({
+        documentId: 'lost',
+        title: 'Lost amplifier',
+        path: null,
+        text,
+        savedAt: Date.now(),
+      }),
+    circuit('lost'),
+  );
+  await crashed.crash();
+  expect(await readdir(join(folder, 'data/recovery'))).toEqual(['lost.json']);
+  const { page } = await launch();
+  await page.getByRole('button', { name: /Lost amplifier/ }).click();
+  await expect(page.getByText('not saved')).toBeVisible();
+
+  // Closing now has to ask first.
+  await page.keyboard.press('Control+w');
+  await expect(page.getByRole('dialog', { name: /Save changes/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Do not save' }).click();
+  await expect(page.getByRole('heading', { name: 'Your bench is clear.' })).toBeVisible();
+  await expect.poll(() => readdir(join(folder, 'data/recovery'))).toEqual([]);
+});
+
+test('finds actions by related words and remembers the theme', async ({ launch }) => {
+  const first = await launch();
+  await first.command('preferences');
+  await first.page.getByRole('radio', { name: 'Light' }).click();
+  await expect(first.page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await first.electron.close();
+  const second = await launch();
+  await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'light');
+});
+
+test('restarts the core when it stops', async ({ launch }) => {
+  const { electron, page } = await launch();
+  await page.keyboard.press('Control+,');
+  await expect(page.getByText(/running \(/)).toBeVisible();
+  await electron.evaluate(({ app }) => {
+    const core = app.getAppMetrics().find((process) => process.name === 'LiveBench core');
+    if (core) process.kill(core.pid, 'SIGKILL');
+  });
+  await expect(page.getByText('The simulation was restarted')).toBeVisible();
+  await expect(page.getByText(/running \(/)).toBeVisible();
+});
+
+test('gives the page no access to Node', async ({ launch }) => {
+  const { page } = await launch();
+  expect(await page.evaluate(() => [typeof globalThis.process, typeof globalThis.require])).toEqual(
+    ['undefined', 'undefined'],
+  );
+});
+
+const circuit = (id = 'test') =>
+  JSON.stringify({
+    format: 'livebench',
+    version: 1,
+    id,
+    title: 'Test',
+    parts: {},
+    junctions: {},
+    wires: {},
+    notes: {},
+  });

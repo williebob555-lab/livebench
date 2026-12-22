@@ -27,7 +27,15 @@ export interface CoreInfo {
 /** Everything the UI can ask of the core: argument type and result type per command. */
 export interface CoreCommands {
   'core.info': { args: Record<string, never>; result: CoreInfo };
-  'circuit.load': { args: { netlist: Netlist }; result: { deviceReadings: string[][] } };
+  /**
+   * Replaces the circuit. With `keepState`, devices that exist before and after keep their charge,
+   * current and temperature, so a running circuit can be edited.
+   */
+  'circuit.load': {
+    args: { netlist: Netlist; keepState: boolean };
+    result: { deviceReadings: string[][] };
+  };
+  'circuit.unload': { args: Record<string, never>; result: null };
   'circuit.setParam': {
     args: { device: string; param: string; value: number | string | boolean };
     result: null;

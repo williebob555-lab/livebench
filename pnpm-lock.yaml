@@ -26,6 +26,9 @@ importers:
 
   apps/desktop:
     devDependencies:
+      '@livebench/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
       '@livebench/document':
         specifier: workspace:*
         version: link:../../packages/document

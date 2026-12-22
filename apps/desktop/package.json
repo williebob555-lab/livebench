@@ -16,6 +16,7 @@
     "package": "electron-builder --publish never"
   },
   "devDependencies": {
+    "@livebench/catalog": "workspace:*",
     "@livebench/document": "workspace:*",
     "@livebench/module": "workspace:*",
     "@livebench/protocol": "workspace:*",

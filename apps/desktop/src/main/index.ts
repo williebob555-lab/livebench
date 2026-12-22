@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { APP_ID, PRODUCT_NAME } from '@livebench/protocol';
-import { app, Menu } from 'electron';
+import { app, Menu, session } from 'electron';
 import { CircuitFiles, isCircuitPath } from './circuit-files.ts';
 import { CoreHost } from './core-host.ts';
 import { registerApi } from './ipc.ts';
@@ -21,6 +21,9 @@ const circuitArgument = (argv: string[]): string | null =>
 async function start(): Promise<void> {
   // The menu lives inside the window. Without this, Electron adds its own default menu bar.
   Menu.setApplicationMenu(null);
+
+  // Otherwise Chromium downloads a dictionary from Google at the first start.
+  session.defaultSession.setSpellCheckerEnabled(false);
 
   const dataFolder = app.getPath('userData');
   const settings = new Settings(join(dataFolder, 'settings.json'));

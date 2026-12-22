@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, FunctionComponent } from 'react';
 import type { BenchContext } from './context.ts';
 
 /** What a feature package adds to the app. See docs/ARCHITECTURE.md, section 8. */
@@ -15,7 +15,7 @@ export interface BenchModule {
 export interface PanelContribution {
   id: string;
   title: string;
-  component: ComponentType;
+  component: FunctionComponent;
   /** Where it appears in the default layout. The user can move it anywhere afterwards. */
   placement: 'centre' | 'left' | 'right' | 'below' | 'closed';
   /** Preferred width at the sides, or height below, in pixels. */

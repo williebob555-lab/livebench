@@ -1,0 +1,203 @@
+import {
+  createDocument,
+  DocumentStore,
+  parseDocument,
+  serializeDocument,
+} from '@livebench/document';
+import type { Notice } from '@livebench/module';
+import { Observable } from '@livebench/ui';
+import type { DesktopApi, RecentFile, RecoveryCopy } from '../shared/api.ts';
+
+const RECOVERY_DELAY_MS = 2000;
+
+export type LeaveAnswer = 'save' | 'discard' | 'cancel';
+
+/** The open circuit and its file: new, open, save, close and recovery after a crash. */
+export class CircuitSession {
+  /** Where the open circuit is saved, or null if it has never been saved. */
+  readonly path = new Observable<string | null>(null);
+  readonly recent = new Observable<RecentFile[]>([]);
+  readonly recoverable = new Observable<RecoveryCopy[]>([]);
+  /** Set while the user is being asked what to do with unsaved changes. */
+  readonly question = new Observable<{ title: string; answer(choice: LeaveAnswer): void } | null>(
+    null,
+  );
+
+  readonly #desktop: DesktopApi;
+  readonly #circuit: Observable<DocumentStore | null>;
+  readonly #notify: (notice: Notice) => void;
+  #stopWatching: () => void = () => {};
+  #recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(
+    desktop: DesktopApi,
+    circuit: Observable<DocumentStore | null>,
+    notify: (notice: Notice) => void,
+  ) {
+    this.#desktop = desktop;
+    this.#circuit = circuit;
+    this.#notify = notify;
+  }
+
+  start(): void {
+    this.#desktop.files.recent().then((files) => this.recent.set(files));
+    this.#desktop.files.recoverable().then((copies) => this.recoverable.set(copies));
+    this.#desktop.files.onOpenRequest((path) => this.openPath(path));
+    this.#desktop.window.onCloseRequest(async () => {
+      if (await this.leave()) this.#desktop.window.close();
+    });
+  }
+
+  async create(): Promise<void> {
+    if (!(await this.leave())) return;
+    this.#show(new DocumentStore(createDocument('Untitled circuit')), null);
+  }
+
+  async open(): Promise<void> {
+    if (!(await this.leave())) return;
+    await this.#load(() => this.#desktop.files.open());
+  }
+
+  async openPath(path: string): Promise<void> {
+    if (!(await this.leave())) return;
+    await this.#load(() => this.#desktop.files.openPath(path), path);
+  }
+
+  /** Returns false if the user cancelled or the file could not be written. */
+  async save(options: { as?: boolean } = {}): Promise<boolean> {
+    const store = this.#circuit.get();
+    if (!store) return false;
+    const document = store.get();
+    try {
+      const saved = await this.#desktop.files.save({
+        path: options.as ? null : this.path.get(),
+        suggestedName: document.title,
+        text: serializeDocument(document),
+      });
+      if (!saved) return false;
+      store.markSaved(document);
+      this.path.set(saved.path);
+      clearTimeout(this.#recoveryTimer);
+      if (store.isModified()) this.#scheduleRecovery(store);
+      else await this.#desktop.files.discardRecovery(document.id);
+      this.recent.set(await this.#desktop.files.recent());
+      return true;
+    } catch (error) {
+      this.#notify({
+        tone: 'problem',
+        title: 'The circuit was not saved',
+        detail: explainFileError(error),
+        action: { label: 'Save as…', run: () => this.save({ as: true }) },
+      });
+      return false;
+    }
+  }
+
+  /** Back to the start screen. */
+  async close(): Promise<void> {
+    if (await this.leave()) this.#show(null, null);
+  }
+
+  /** Asks about unsaved changes. Returns true if the open circuit may be replaced. */
+  async leave(): Promise<boolean> {
+    const store = this.#circuit.get();
+    if (!store?.isModified()) return true;
+    // Asked again, for example by closing the window twice: the earlier question is void.
+    this.question.get()?.answer('cancel');
+    const choice = await new Promise<LeaveAnswer>((resolve) => {
+      this.question.set({
+        title: store.get().title,
+        answer: (answer) => {
+          this.question.set(null);
+          resolve(answer);
+        },
+      });
+    });
+    if (choice === 'cancel') return false;
+    if (choice === 'save') return this.save();
+    clearTimeout(this.#recoveryTimer);
+    await this.#desktop.files.discardRecovery(store.get().id);
+    return true;
+  }
+
+  async recover(copy: RecoveryCopy): Promise<void> {
+    if (!(await this.leave())) return;
+    try {
+      const store = new DocumentStore(parseDocument(copy.text), { saved: false });
+      this.recoverable.set(this.recoverable.get().filter((other) => other !== copy));
+      this.#show(store, copy.path);
+    } catch (error) {
+      this.#notify({
+        tone: 'problem',
+        title: `"${copy.title}" could not be recovered`,
+        detail: explainFileError(error),
+      });
+    }
+  }
+
+  async discardRecovery(copy: RecoveryCopy): Promise<void> {
+    this.recoverable.set(this.recoverable.get().filter((other) => other !== copy));
+    await this.#desktop.files.discardRecovery(copy.documentId);
+  }
+
+  async #load(
+    read: () => Promise<{ path: string; text: string; name: string } | null>,
+    path?: string,
+  ): Promise<void> {
+    try {
+      const file = await read();
+      if (!file) return;
+      // The file's name is the title people see in their folders, so it wins.
+      const document = { ...parseDocument(file.text), title: file.name };
+      this.#show(new DocumentStore(document), file.path);
+      this.recent.set(await this.#desktop.files.recent());
+    } catch (error) {
+      this.#notify({
+        tone: 'problem',
+        title: 'The circuit could not be opened',
+        detail: explainFileError(error),
+      });
+      if (path && isMissing(error)) this.recent.set(await this.#desktop.files.forgetRecent(path));
+    }
+  }
+
+  #show(store: DocumentStore | null, path: string | null): void {
+    this.#stopWatching();
+    clearTimeout(this.#recoveryTimer);
+    this.path.set(path);
+    if (store) {
+      this.#stopWatching = store.subscribe(() => this.#scheduleRecovery(store));
+    }
+    this.#circuit.set(store);
+  }
+
+  #scheduleRecovery(store: DocumentStore): void {
+    clearTimeout(this.#recoveryTimer);
+    this.#recoveryTimer = setTimeout(() => {
+      const document = store.get();
+      const keeping = store.isModified()
+        ? this.#desktop.files.keepRecovery({
+            documentId: document.id,
+            title: document.title,
+            path: this.path.get(),
+            text: serializeDocument(document),
+            savedAt: Date.now(),
+          })
+        : this.#desktop.files.discardRecovery(document.id);
+      keeping.catch((error) => console.error('Recovery copy not written', error));
+    }, RECOVERY_DELAY_MS);
+  }
+}
+
+const isMissing = (error: unknown): boolean => String(error).includes('ENOENT');
+
+function explainFileError(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  if (text.includes('ENOENT'))
+    return 'The file no longer exists. It may have been moved or deleted.';
+  if (/EACCES|EPERM|EROFS/.test(text))
+    return 'This folder does not allow it. Choose another place.';
+  if (text.includes('ENOSPC')) return 'The disk is full.';
+  // Errors from the main process arrive with a technical prefix.
+  return text.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '');
+}

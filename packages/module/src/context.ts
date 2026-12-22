@@ -1,6 +1,6 @@
 import type { CircuitDocument, CompiledCircuit, DocumentStore } from '@livebench/document';
 import type { CoreError } from '@livebench/protocol';
-import type { Readable } from '@livebench/ui';
+import type { Observable, Readable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
 import type { CoreClient } from './core-client.ts';
 import type { SettingsStore } from './settings.ts';
@@ -32,6 +32,8 @@ export interface BenchContext {
   live: Readable<LiveCircuit | null>;
   /** Why the newest version of the circuit cannot be simulated, or null if it can. */
   circuitError: Readable<CoreError | null>;
+  /** Ids of the selected parts, wires, junctions and notes. Set by the workspace. */
+  selection: Observable<ReadonlySet<string>>;
   settings: SettingsStore;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;

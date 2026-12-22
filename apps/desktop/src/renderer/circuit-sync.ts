@@ -1,0 +1,134 @@
+import { catalog } from '@livebench/catalog';
+import { compileNetlist, type DocumentStore } from '@livebench/document';
+import { type CoreClient, CoreCommandError, type LiveCircuit } from '@livebench/module';
+import type { CoreError, Netlist, NetlistDevice } from '@livebench/protocol';
+import { Observable, type Readable } from '@livebench/ui';
+
+/** Keeps the core simulating the newest version of the open circuit that can be simulated. */
+export class CircuitSync {
+  readonly live = new Observable<LiveCircuit | null>(null);
+  readonly error = new Observable<CoreError | null>(null);
+
+  readonly #core: CoreClient;
+  readonly #circuit: Readable<DocumentStore | null>;
+  #store: DocumentStore | null = null;
+  #stopWatching: () => void = () => {};
+  #busy = false;
+  #stale = false;
+  /** The circuit in the core belongs to `#store`, so its state is worth keeping. */
+  #sameCircuit = false;
+
+  constructor(core: CoreClient, circuit: Readable<DocumentStore | null>) {
+    this.#core = core;
+    this.#circuit = circuit;
+  }
+
+  start(): void {
+    this.#circuit.subscribe(() => this.#watch());
+    this.#core.status.subscribe(() => {
+      this.#forget();
+      this.#update();
+    });
+    this.#watch();
+  }
+
+  #watch(): void {
+    this.#stopWatching();
+    this.#store = this.#circuit.get();
+    this.#sameCircuit = false;
+    this.#stopWatching = this.#store?.subscribe(() => this.#update()) ?? (() => {});
+    this.#update();
+  }
+
+  #forget(): void {
+    this.#sameCircuit = false;
+    this.live.set(null);
+  }
+
+  /** One update runs at a time. Edits made meanwhile are combined into the next one. */
+  async #update(): Promise<void> {
+    if (this.#busy) {
+      this.#stale = true;
+      return;
+    }
+    this.#busy = true;
+    try {
+      do {
+        this.#stale = false;
+        await this.#send();
+      } while (this.#stale);
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  async #send(): Promise<void> {
+    if (this.#core.status.get() !== 'ready') return;
+    const store = this.#store;
+    const document = store?.get();
+    const live = this.live.get();
+    if (document && live?.document === document) return;
+    try {
+      const compiled = document && compileNetlist(document, catalog);
+      if (!document || !compiled || compiled.netlist.devices.length === 0) {
+        this.#forget();
+        this.error.set(null);
+        await this.#core.request('circuit.unload', {});
+        return;
+      }
+
+      const changes =
+        this.#sameCircuit && live ? changedParams(live.compiled.netlist, compiled.netlist) : null;
+      let readings = live?.readings ?? [];
+      if (changes) {
+        for (const change of changes) await this.#core.request('circuit.setParam', change);
+      } else {
+        const loaded = await this.#core.request('circuit.load', {
+          netlist: compiled.netlist,
+          keepState: this.#sameCircuit,
+        });
+        readings = loaded.deviceReadings;
+      }
+      // Another file may have been opened while waiting. Then this result is about the old one.
+      if (store !== this.#store) return;
+      this.#sameCircuit = true;
+      this.error.set(null);
+      this.live.set({ document, compiled, readings });
+    } catch (error) {
+      if (!(error instanceof CoreCommandError)) throw error;
+      if (store === this.#store) this.error.set(error.info);
+    }
+  }
+}
+
+export interface ParamChange {
+  device: string;
+  param: string;
+  value: number | string | boolean;
+}
+
+/** The parameters that differ, or null if the circuits differ in more than parameter values. */
+export function changedParams(before: Netlist, after: Netlist): ParamChange[] | null {
+  if (before.devices.length !== after.devices.length) return null;
+  const changes: ParamChange[] = [];
+  for (const [index, device] of after.devices.entries()) {
+    const old = before.devices[index];
+    if (!old || !sameStructure(old, device)) return null;
+    for (const [param, value] of Object.entries(device.params)) {
+      if (old.params[param] !== value) changes.push({ device: device.id, param, value });
+    }
+  }
+  return changes;
+}
+
+function sameStructure(a: NetlistDevice, b: NetlistDevice): boolean {
+  return (
+    a.id === b.id &&
+    a.model === b.model &&
+    a.preset === b.preset &&
+    a.nets.length === b.nets.length &&
+    a.nets.every((net, index) => net === b.nets[index]) &&
+    // A value that was removed falls back to the preset or default, which needs a reload.
+    Object.keys(a.params).every((param) => param in b.params)
+  );
+}
