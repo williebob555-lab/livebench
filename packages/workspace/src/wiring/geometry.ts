@@ -81,7 +81,9 @@ export function documentBox(document: CircuitDocument, catalog: Catalog): Box | 
     const definition = catalog.get(part.type);
     if (!definition) continue;
     const box = partBox(part, definition);
-    points.push(box, { x: box.x + box.width, y: box.y + box.height });
+    // The cables of an instrument hang below it.
+    const below = definition.face ? 3.5 : 0;
+    points.push(box, { x: box.x + box.width, y: box.y + box.height + below });
   }
   for (const wire of Object.values(document.wires)) points.push(...wire.via);
   for (const junction of Object.values(document.junctions)) points.push(junction.at);
