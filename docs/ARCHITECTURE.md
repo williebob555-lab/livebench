@@ -1,0 +1,225 @@
+# LiveBench architecture
+
+LiveBench is a virtual electronics test bench specialised in audio, for people
+who are learning. This document fixes the structure and the boundaries between
+its parts, so that each part can be built independently. If code and document
+disagree, fix one of them in the same change.
+
+"LiveBench" is the working name. It is used in user-visible text through
+`packages/protocol/src/product.ts` and `apps/desktop/electron-builder.yml` only.
+
+## 1. Decisions
+
+| Decision | Choice | Why |
+| --- | --- | --- |
+| Shell | Electron | The same Chromium renders on Windows and Fedora, so WebGL animation behaves the same on both. The main alternative, Tauri, uses WebKitGTK on Linux, whose own documentation lists blank windows and silent slow WebGL fallbacks on NVIDIA. Cost: about 100 MB per installer. |
+| Simulation and audio | Rust, in a separate process | No garbage collector near real-time audio. A fault in the core cannot take the window or unsaved work with it. |
+| UI | React + TypeScript | Panels, forms, inspectors. |
+| Bench surface | PixiJS (WebGL2) | Hundreds of parts and wires with per-frame animated current. React never renders per-frame data. |
+| Instrument displays | WebGL2 or Canvas 2D in the instrument's own panel | Phosphor persistence needs shaders. |
+| Audio I/O | `cpal` in Rust (WASAPI on Windows, PipeWire/ALSA on Fedora) | Samples never pass through JavaScript. |
+| Windows package | NSIS, per user | No administrator prompt to install or update. |
+| Fedora package | `.rpm` | Desktop entry, hicolor icons, MIME type, AppStream metadata. |
+| Updates | `electron-updater` from GitHub Releases | One mechanism for both systems. The rpm is installed by dnf after a polkit prompt. |
+
+## 2. Processes
+
+```
+┌ main (Node) ──────────┐  typed IPC   ┌ renderer (Chromium, sandboxed) ─────┐
+│ windows, files,       │◄────────────►│ shell, workspace, instruments, UI   │
+│ dialogs, settings,    │              │ document store (source of truth)    │
+│ updates, OS           │              └──────────────▲──────────────────────┘
+└──────────┬────────────┘                             │ MessagePort (direct):
+           │ starts, restarts                         │ commands ▼  frames ▲
+           ▼                                          │
+┌ core (Electron utility process) ─────────────────────▼─────────────────────┐
+│ bench-node ─► bench-session ─► bench-engine                                │
+│                    └────────► bench-audio ─► speakers, microphone          │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+* The renderer has no Node access. All privileged work goes through the API in
+  `apps/desktop/src/preload`.
+* Main introduces the renderer to the core, then steps out. Simulation traffic
+  does not go through main.
+* If the core exits unexpectedly, main restarts it and the renderer reloads the
+  current circuit into it. The document is never lost because it lives in the
+  renderer and is autosaved by main.
+
+## 3. Repository
+
+```
+crates/
+  bench-engine/     circuit solver, device models, history. No I/O, audio or UI.
+  bench-audio/      audio devices, streams, resampling, clock drift.
+  bench-session/    runs the engine against the clock; time control; taps; joins engine and audio.
+  bench-node/       N-API binding. Translation only, no logic.
+packages/
+  protocol/         message and frame types shared by UI and core. No behaviour.
+  document/         circuit document, edits, undo, file format, netlist extraction.
+  catalog/          part definitions: terminals, parameters, symbols, explanations.
+  ui/               design tokens and controls.
+  workspace/        bench surface: camera, placing, wiring, selection, animation.
+  instruments/      oscilloscope, power supply, generator, meter panels.
+  audio/            audio routing UI, device choice, level meters, audio parts' panels.
+apps/desktop/       main, preload, renderer shell, packaging.
+```
+
+Dependencies point one way only:
+
+```
+apps/desktop ─► workspace, instruments, audio ─► ui, catalog, document ─► protocol
+bench-node ─► bench-session ─► bench-engine, bench-audio
+```
+
+`workspace`, `instruments` and `audio` never import each other. They meet
+through the document, the protocol and the contribution API (section 8).
+
+## 4. Circuit document (`packages/document`)
+
+The document is the only description of a circuit. Everything the user can
+change and expects to save is in it. Nothing measured or simulated is.
+
+```ts
+interface CircuitDocument {
+  format: 'livebench'; version: 1; id: string; title: string;
+  parts: Record<PartId, Part>;
+  junctions: Record<JunctionId, { id; at: Point }>;
+  wires: Record<WireId, Wire>;
+  notes: Record<NoteId, Note>;
+}
+interface Part {
+  id; type: string;            // catalog type, for example 'resistor'
+  name: string;                // 'R1', unique
+  at: Point; rotation: 0|90|180|270; mirrored: boolean;
+  params: Record<string, number | string | boolean>;   // SI base units
+}
+interface Wire { id; from: Endpoint; to: Endpoint; via: Point[]; color?: string }
+type Endpoint = { part: PartId; terminal: string } | { junction: JunctionId };
+```
+
+Rules:
+
+1. **Positions are integers on the bench grid.** One unit is 2.54 mm (0.1 in),
+   the pitch of real breadboards and pin headers.
+2. **Connections are explicit.** A wire connects because its endpoint names a
+   terminal, never because two things overlap on screen. Moving a part cannot
+   silently break or make a connection.
+3. **Instruments are parts.** The oscilloscope and power supply have terminals
+   and are wired like everything else. Their knob positions are `params`, so
+   they are saved, undone and replayed like any other value.
+4. **All edits go through `store.edit(label, recipe)`.** This gives undo and
+   redo with readable labels. A drag or knob turn uses `store.gesture(label)`,
+   which becomes one undo step.
+5. **Values are SI base units** (ohms, farads, volts). Formatting such as
+   `4.7 kΩ` happens in `packages/ui`.
+6. Older file versions are upgraded in `migrations.ts`. Newer ones are refused
+   with an explanation, never partly loaded.
+
+`compileNetlist(document, catalog)` turns connected endpoints into nets and
+returns the netlist, a map from every terminal and wire to its net, and
+problems for the user, such as a missing ground.
+
+## 5. Catalog (`packages/catalog`)
+
+One `PartDefinition` per part type: category, terminals with grid positions,
+parameter descriptions (unit, range, default, scale), ratings, the engine model
+it compiles to, and layered explanations (`summary`, `howItWorks`, `inDepth`).
+Parameter forms are generated from the definition, so a new part needs no new
+inspector code. A test in `bench-node` checks that every model and parameter
+named here exists in the engine.
+
+## 6. Engine (`crates/bench-engine`)
+
+The engine thread owns the internals and the exact Rust API. The rest of the
+system relies on these properties:
+
+1. Pure library: no threads, clocks, files, audio or globals. It advances only
+   when called. `Send`, so the session can own it on its thread.
+2. Built from a serde-deserialisable netlist: devices with an id, a model name,
+   net ids in the model's terminal order, and SI parameters. Net `0` is ground.
+3. Errors are data, naming the devices or nets involved, never panics or strings
+   alone. The UI must be able to point at the cause.
+4. Advances by a requested duration and by a single accepted solver step.
+5. Goes **backwards** to any time in retained history, by duration and by single
+   step, and gives bit-identical results when it runs forward again.
+6. Parameters change while running. Changes and external input samples are
+   recorded with their time, so replay after rewinding includes them. Changing
+   something in the past discards the future after it.
+7. Reads without allocation, into caller-supplied slices: net voltages, terminal
+   currents, device power, and named device states such as temperature,
+   saturation or damage.
+8. External ports: an input a caller feeds with samples (microphone, line in)
+   and an output a caller reads as samples (speaker), at a caller-given rate.
+9. Reports its list of models with their terminals and parameters.
+
+## 7. Session, audio and protocol
+
+`bench-session` owns one simulation thread and the clock policy:
+
+* **Transport**: `playing | paused`, direction, and speed as simulated seconds
+  per real second, from 1e-9 to 1. Steps are one solver step, a duration, or the
+  next event. Seeking works across retained history.
+* **Audio is the clock at 1x.** With a live audio output, the audio callback
+  consumes from a lock-free ring and the simulation keeps the ring filled.
+  Without audio, the monotonic clock paces it.
+* If the circuit cannot be solved in real time, the session reports the speed it
+  achieves. It never drops simulated time silently.
+* Audio follows the transport like tape: slower is lower in pitch, reverse plays
+  backwards, and pausing fades out.
+* Audio callbacks never lock, allocate or wait.
+* The output stage has a limiter and starts at a safe level. A simulated fault
+  must not hurt ears or speakers.
+
+`packages/protocol` defines the messages. Commands are JSON with a request id
+and receive a result or a structured error. Per-frame data is binary:
+
+* The renderer asks for the next frame, and the core answers with the newest
+  state. A slow UI skips frames instead of queuing them.
+* A frame has a fixed header (sequence, simulated time, history range,
+  transport, achieved speed), then `Float32` arrays for net voltages and device
+  readings in the order given when the circuit was loaded, then tap data.
+* A **tap** is a subscription to a waveform: a net pair or terminal current, a
+  time window, and a column count. The core returns min and max per column from
+  full-resolution data, so narrow glitches stay visible. Scopes, meters and
+  probes all use taps.
+
+## 8. How features plug into the shell
+
+Each feature package exports one `BenchModule`:
+
+```ts
+interface BenchModule {
+  id: string;
+  panels?: PanelContribution[];        // dockable panels
+  commands?: CommandContribution[];    // menus, shortcuts and the command palette
+  settings?: SettingsContribution[];   // a section on the settings page
+  status?: StatusContribution[];       // items in the status bar
+}
+```
+
+The shell composes the modules in `apps/desktop/src/renderer/modules.ts`. That
+file is the only place that knows all of them. Every action is a command with a
+title and a plain-language description, so menus, shortcuts and search always
+agree and everything can be found by name.
+
+## 9. Design language
+
+* **Colour belongs to the electricity.** Chrome is neutral. Saturated colour is
+  reserved for physical quantities, signal identity and warnings.
+  Voltage runs from blue (negative) through grey (zero) to amber (positive).
+  Current is shown by motion. Scope channels are yellow, cyan, magenta, green.
+* **Colour is never the only cue.** Polarity also has a sign, and state a shape.
+* **Motion explains.** Movement shows current, time or cause. Chrome transitions
+  are short, and `prefers-reduced-motion` is respected.
+* **Depth is layered, not hidden.** First the reading, then its explanation, then
+  the equations and full parameters. No separate "beginner mode".
+* Light and dark themes are equal. Tokens are in `packages/ui/src/tokens.css`,
+  and components never use raw colour values.
+
+## 10. Quality gates
+
+`pnpm check` runs formatting, lint, types and unit tests. `cargo test` and
+`cargo clippy -D warnings` cover Rust. `pnpm test:app` starts the real app.
+CI runs all of them on Windows and Linux, and checks the rpm in a Fedora
+container. Releases are built only from tags.
