@@ -1,0 +1,21 @@
+{
+  "name": "@livebench/audio",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@livebench/catalog": "workspace:*",
+    "@livebench/document": "workspace:*",
+    "@livebench/module": "workspace:*",
+    "@livebench/protocol": "workspace:*",
+    "@livebench/ui": "workspace:*",
+    "lucide-react": "^1.95.0",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4"
+  }
+}
