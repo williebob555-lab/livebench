@@ -11,6 +11,8 @@ export interface DesktopApi {
 
   files: {
     open(): Promise<OpenedFile | null>;
+    /** Asks for a file that a circuit uses, such as a recording, and returns only its path. */
+    choose(request: ChooseRequest): Promise<string | null>;
     openPath(path: string): Promise<OpenedFile>;
     /** With no path, asks where to save. Returns null if the user cancelled. */
     save(request: SaveRequest): Promise<SavedFile | null>;
@@ -59,6 +61,12 @@ export interface OpenedFile {
   path: string;
   name: string;
   text: string;
+}
+
+export interface ChooseRequest {
+  title: string;
+  fileType: string;
+  extensions: string[];
 }
 
 export interface SaveRequest {

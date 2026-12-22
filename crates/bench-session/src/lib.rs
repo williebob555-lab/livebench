@@ -1,0 +1,78 @@
+//! Runs a circuit against the clock and joins it to sound, taps and scopes.
+//!
+//! [`Bench`] is everything about the running circuit and has no thread, so tests can drive its
+//! clock. [`Session`] owns the simulation thread that a `Bench` lives on.
+
+mod bench;
+mod frame;
+mod probes;
+mod readings;
+mod sound;
+mod transport;
+
+pub use bench::{Bench, Broken, Circuit, CircuitDevice, Problem, Status};
+pub use probes::{ScopeRequest, Tap, TapSource};
+pub use sound::Sound;
+pub use transport::{Direction, StepUnit};
+
+use bench_audio::AudioSystem;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel, sync_channel};
+use std::thread::JoinHandle;
+use std::time::Instant;
+
+type Job = Box<dyn FnOnce(&mut Bench) + Send>;
+
+/// Handle to the simulation thread.
+pub struct Session {
+    jobs: Option<Sender<Job>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Session {
+    pub fn start(audio: Arc<AudioSystem>) -> std::io::Result<Self> {
+        let (jobs, inbox) = channel();
+        let thread = std::thread::Builder::new()
+            .name("simulation".into())
+            .spawn(move || run(Bench::new(audio), &inbox))?;
+        Ok(Self { jobs: Some(jobs), thread: Some(thread) })
+    }
+
+    /// Runs `job` on the simulation thread, between two slices of simulated time, and waits for
+    /// its result. `None` means that the thread has died.
+    pub fn run<R: Send + 'static>(
+        &self,
+        job: impl FnOnce(&mut Bench) -> R + Send + 'static,
+    ) -> Option<R> {
+        let (answer, result) = sync_channel(1);
+        let job: Job = Box::new(move |bench| {
+            // Nobody listens any more if the session is being dropped.
+            let _ = answer.send(job(bench));
+        });
+        self.jobs.as_ref()?.send(job).ok()?;
+        result.recv().ok()
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.jobs = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn run(mut bench: Bench, inbox: &Receiver<Job>) {
+    loop {
+        let job = match bench.tick(Instant::now()) {
+            Some(wait) => inbox.recv_timeout(wait),
+            None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        };
+        match job {
+            Ok(job) => job(&mut bench),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+    }
+}

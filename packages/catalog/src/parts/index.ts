@@ -3,6 +3,7 @@ import { opamp, pentode, triode } from './amplifiers.ts';
 import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from './audio.ts';
 import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
 import { diode, led, schottky, zener } from './diodes.ts';
+import { audioFile, audioInput, audioOutput } from './audio-io.ts';
 import { ground } from './ground.ts';
 import { multimeter, oscilloscope, powerSupply } from './instruments.ts';
 import { lm386, negativeRegulator, regulator, timer555 } from './integrated.ts';
@@ -55,4 +56,7 @@ export const catalog = new Catalog([
   powerSupply,
   oscilloscope,
   multimeter,
+  audioInput,
+  audioFile,
+  audioOutput,
 ]);

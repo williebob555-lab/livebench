@@ -105,7 +105,10 @@ export interface AudioLevels {
     reduction: number;
     /** DC that was removed, before volume. */
     dc: Stereo;
-    /** Peak voltage of each output part, in the order the session assigned them. */
+    /**
+     * Peak of each output part before volume, 1 being its full-scale voltage. In the order of the
+     * parts' devices in the netlist, at most eight.
+     */
     sourcePeak: number[];
   };
   input: { peak: Stereo; rms: Stereo; clipped: boolean };

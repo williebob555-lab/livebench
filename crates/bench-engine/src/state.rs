@@ -20,6 +20,8 @@ pub struct Failure {
     /// The measured quantity and its limit, in the unit of the rating.
     pub value: f64,
     pub limit: f64,
+    /// Heat it was producing, in watts.
+    pub power: f64,
 }
 
 #[derive(Clone)]
@@ -247,6 +249,14 @@ impl State {
         for (u, key) in new.keys.iter().enumerate() {
             if let Some(&o) = places.get(key) {
                 s.x[u] = self.x[o];
+            }
+        }
+        // Net numbers can mean something else in the new circuit, so voltages follow the
+        // terminals of the devices that remain.
+        for device in &new.netlist.devices {
+            let Some(before) = old.netlist.device(&device.id) else { continue };
+            for (net, old_net) in device.nets.iter().zip(&before.nets) {
+                s.x[new.net_unknown[net] as usize] = self.x[old.net_unknown[old_net] as usize];
             }
         }
         for (d, info) in new.devices.iter().enumerate() {

@@ -11,6 +11,8 @@ crate-type = ["cdylib"]
 
 [dependencies]
 bench-audio = { path = "../bench-audio" }
+bench-engine = { path = "../bench-engine" }
+bench-session = { path = "../bench-session" }
 napi = { version = "3", default-features = false, features = ["napi8", "dyn-symbols"] }
 napi-derive = "3"
 serde.workspace = true
