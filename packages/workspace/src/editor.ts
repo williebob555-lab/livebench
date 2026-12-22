@@ -17,6 +17,7 @@ import {
 import type { BenchContext } from '@livebench/module';
 import { Observable } from '@livebench/ui';
 import type { Hit } from './hit.ts';
+import { inSentence } from './labels.ts';
 import type { Scales } from './live/flow.ts';
 import type { BenchView, Overlay } from './scene/bench-view.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
@@ -220,7 +221,7 @@ export class Editor {
     this.clearPreview();
     let ids: ReadonlySet<string> = new Set();
     const { cargo } = mode;
-    const label = cargo.kind === 'part' ? `Add ${cargo.definition.name.toLowerCase()}` : 'Paste';
+    const label = cargo.kind === 'part' ? `Add ${inSentence(cargo.definition.name)}` : 'Paste';
     this.store?.edit(label, (draft) => {
       ids = this.#put(draft, cargo, pointer);
       connectLandings(draft, this.catalog, this.#landings(draft, ids));
@@ -261,7 +262,7 @@ export class Editor {
 
   #addAt(definition: PartDefinition, at: Point, preset?: string): void {
     let id = '';
-    this.store?.edit(`Add ${definition.name.toLowerCase()}`, (draft) => {
+    this.store?.edit(`Add ${inSentence(definition.name)}`, (draft) => {
       id = addPart(draft, definition, at, preset === undefined ? {} : { preset }).id;
       connectLandings(draft, this.catalog, this.#landings(draft, new Set([id])));
     });
@@ -357,7 +358,7 @@ export class Editor {
     const offset = rotatePoint(terminal.at, rotation ?? 0);
     const at = { x: end.at.x - offset.x, y: end.at.y - offset.y };
     let id = '';
-    this.store?.edit(`Add ${definition.name.toLowerCase()}`, (draft) => {
+    this.store?.edit(`Add ${inSentence(definition.name)}`, (draft) => {
       const options = { rotation: rotation ?? 0, ...(preset === undefined ? {} : { preset }) };
       id = addPart(draft, definition, at, options).id;
       addWire(draft, { part: id, terminal: terminal.id }, { junction: loose.junction });
@@ -554,7 +555,7 @@ export class Editor {
     const label = this.catalog
       .get(target.type)
       ?.params.find((candidate) => candidate.id === param)?.label;
-    this.store?.edit(`Change ${target.name} ${(label ?? param).toLowerCase()}`, (draft) => {
+    this.store?.edit(`Change ${target.name} ${inSentence(label ?? param)}`, (draft) => {
       const changed = draft.parts[part];
       if (changed) changed.params[param] = value;
     });

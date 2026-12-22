@@ -356,6 +356,10 @@
   min-width: 18rem;
   padding: var(--space-3);
 }
+.ws-value {
+  margin: 0;
+  border: 0;
+}
 .ws-value strong {
   font-weight: 600;
 }
