@@ -3,7 +3,7 @@ import type { Netlist } from '@livebench/protocol';
 import { describe, expect, test } from 'vitest';
 import { changedParams } from './circuit-sync.ts';
 import { CommandRegistry } from './commands/registry.ts';
-import { formatShortcut, matchesShortcut } from './commands/shortcuts.ts';
+import { editsText, formatShortcut, matchesShortcut } from './commands/shortcuts.ts';
 import { formatTime, tickSpacing } from './shell/timeline-scale.ts';
 
 const press = (key: string, modifiers: Partial<Record<'ctrl' | 'shift' | 'alt', true>> = {}) => ({
@@ -27,6 +27,13 @@ describe('shortcuts', () => {
   test('accept symbols with or without Shift, since keyboards differ', () => {
     expect(matchesShortcut('Mod+Plus', press('+', { ctrl: true, shift: true }))).toBe(true);
     expect(matchesShortcut('Mod+Plus', press('+', { ctrl: true }))).toBe(true);
+  });
+
+  test('leave text fields the keys they need', () => {
+    for (const shortcut of ['Mod+C', 'Mod+V', 'Mod+A', 'Mod+Z', 'Mod+Shift+Z']) {
+      expect(editsText(shortcut)).toBe(true);
+    }
+    expect(editsText('Mod+S')).toBe(false);
   });
 
   test('are written for people', () => {
