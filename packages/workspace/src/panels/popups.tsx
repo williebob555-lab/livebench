@@ -1,5 +1,6 @@
 import { type CommandContribution, useBench } from '@livebench/module';
 import { Kbd, useObservable } from '@livebench/ui';
+import { Lock } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { commands } from '../commands.ts';
 import type { Popup } from '../editor.ts';
@@ -67,6 +68,7 @@ function AddPopup({ popup }: { popup: Open<'add'> }) {
   const [active, setActive] = useState(0);
   const found = useMemo(() => searchParts(editor.catalog, query), [editor, query]);
   const list = useRef<HTMLDivElement>(null);
+  const access = useObservable(useBench().access);
 
   useEffect(() => {
     list.current?.children[active]?.scrollIntoView({ block: 'nearest' });
@@ -103,22 +105,27 @@ function AddPopup({ popup }: { popup: Open<'add'> }) {
         }}
       />
       <div ref={list} id="ws-add-list" role="listbox" className="ws-add-list">
-        {found.map((item, index) => (
-          <button
-            type="button"
-            role="option"
-            aria-selected={index === active}
-            key={`${item.definition.type}/${item.preset ?? ''}`}
-            onPointerMove={() => setActive(index)}
-            onClick={() => add(item)}
-          >
-            <PartSymbol definition={item.definition} />
-            <span>
-              <strong>{item.preset ?? item.definition.name}</strong>
-              <small>{item.description}</small>
-            </span>
-          </button>
-        ))}
+        {found.map((item, index) => {
+          const availability = access.part(item.definition.type);
+          return (
+            <button
+              type="button"
+              role="option"
+              aria-selected={index === active}
+              key={`${item.definition.type}/${item.preset ?? ''}`}
+              data-locked={availability.available ? undefined : ''}
+              onPointerMove={() => setActive(index)}
+              onClick={() => add(item)}
+            >
+              <PartSymbol definition={item.definition} />
+              <span>
+                <strong>{item.preset ?? item.definition.name}</strong>
+                <small>{availability.available ? item.description : availability.reason}</small>
+              </span>
+              {!availability.available && <Lock className="ws-lock" aria-label="Locked" />}
+            </button>
+          );
+        })}
         {found.length === 0 && <p className="ws-hint">No part matches “{query}”.</p>}
       </div>
     </div>

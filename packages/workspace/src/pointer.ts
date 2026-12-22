@@ -3,7 +3,7 @@ import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/docume
 import type { Editor } from './editor.ts';
 import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
-import { moveSegment, targetAt, targetOnWire, type WireTarget } from './wiring/edits.ts';
+import { bendWire, moveSegment, targetAt, targetOnWire, type WireTarget } from './wiring/edits.ts';
 import {
   type Box,
   boxesOverlap,
@@ -63,7 +63,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   const wireTarget = (at: Point): WireTarget | undefined => {
     const document = editor.document;
     const hit = hitAt(at);
-    if (!document || !hit) return undefined;
+    if (!document) return undefined;
+    if (!hit) return targetAt(document, editor.catalog, snap(at));
     if (hit.kind === 'terminal') return { kind: 'end', end: hit.end, at: hit.at };
     if (hit.kind === 'junction') return { kind: 'end', end: { junction: hit.id }, at: hit.at };
     if (hit.kind === 'wire') return targetOnWire(document, editor.catalog, hit.id, at);
@@ -163,7 +164,9 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const recipe =
       (at: Point): Recipe =>
       (draft) =>
-        moveSegment(draft, editor.catalog, id, segment, snap(at));
+        wire?.direct
+          ? bendWire(draft, editor.catalog, id, start, snap(at))
+          : moveSegment(draft, editor.catalog, id, segment, snap(at));
     return {
       move: (at) => void editor.preview(recipe(at)),
       end: (at) => {
@@ -430,8 +433,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       const part = editor.document?.parts[hit.id];
       const definition = part && editor.catalog.get(part.type);
       editor.select([hit.id]);
-      if (definition?.panel) editor.context.showPanel(definition.panel);
-      else if (definition?.params.length && !definition.face) {
+      if (definition?.params.length && !definition.face) {
         editor.popup.set({ kind: 'value', screen, part: hit.id });
       }
     }
