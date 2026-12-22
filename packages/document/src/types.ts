@@ -21,6 +21,21 @@ export interface Part {
   preset?: string;
   /** Values the user set, in SI base units. */
   params: Record<string, ParamValue>;
+  /** Width on the bench in grid units, for parts with a front panel. Their `at` is the top left. */
+  width?: number;
+  /** Where the ends of an instrument's cables are, by terminal. Missing ones hang at the socket. */
+  leads?: Record<string, Lead>;
+}
+
+/** What a probe or clip touches. */
+export type LeadTarget = Endpoint | { wire: WireId };
+
+/** The free end of an instrument's cable. Unlike a wire it can be moved while everything runs. */
+export interface Lead {
+  /** Position of the tip on the bench. It need not be on the grid. */
+  at: Point;
+  /** Missing while the tip lies on the bench without touching anything. */
+  on?: LeadTarget;
 }
 
 /** A point where wires join without a part. */
@@ -37,6 +52,8 @@ export interface Wire {
   to: Endpoint;
   /** Corners between the ends, in order. */
   via: Point[];
+  /** Set once the user shaped the path. Other wires find a new path when their ends move. */
+  shaped?: boolean;
   /** Insulation colour token chosen by the user. */
   color?: string;
 }

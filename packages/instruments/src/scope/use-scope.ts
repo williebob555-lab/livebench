@@ -1,0 +1,132 @@
+import { defaultParams, oscilloscope, type ParamValue, type ScopeLimits } from '@livebench/catalog';
+import { useBench } from '@livebench/module';
+import type { Frame, ScopeScreen } from '@livebench/protocol';
+import { Observable, useObservable } from '@livebench/ui';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { averagesRequest } from '../shared/averages.ts';
+import { useLimits } from '../shared/limits.ts';
+import { ScopeFeed } from '../shared/scope-feed.ts';
+import { type Instrument, useReading } from '../shared/use-instrument.ts';
+import { autoset } from './autoset.ts';
+import { type RunState, readScope, type ScopeParams, scopeRequest } from './params.ts';
+
+/** Run state survives closing the scope's panel, but not the app. */
+const runStates = new Map<string, Observable<RunState>>();
+const RUNNING: RunState = { stoppedAt: null, armedAt: null };
+
+function runState(partId: string): Observable<RunState> {
+  let state = runStates.get(partId);
+  if (!state) {
+    state = new Observable(RUNNING);
+    runStates.set(partId, state);
+  }
+  return state;
+}
+
+/** Long enough to find the rhythm of anything from 5 Hz up. */
+const AUTOSET_WINDOW = 0.5;
+
+export interface Scope {
+  params: ScopeParams;
+  limits: ScopeLimits;
+  /** Every parameter by its id, for the menus. */
+  values: Record<string, ParamValue>;
+  run: RunState;
+  /** What is on the screen, a few times a second. */
+  screen: ScopeScreen | null;
+  /** The same from any frame, for drawing. */
+  readScreen(frame: Frame | null): ScopeScreen | null;
+  /** Tells the core how many columns of pixels the screen has. */
+  setColumns(columns: number): void;
+  /** One undo step. */
+  change(label: string, changes: Record<string, ParamValue>): void;
+  /** For knobs: `next` gets the settings as they are now. */
+  turn(label: string, next: (params: ScopeParams) => Record<string, ParamValue>): void;
+  runStop(): void;
+  single(): void;
+  findSignal(): Promise<void>;
+  reset(): void;
+}
+
+/** Everything a scope does, without its looks. */
+export function useScope({ part, set, turn }: Instrument): Scope {
+  const { core, notify } = useBench();
+  const feed = ScopeFeed.of(core);
+  const key = `scope:${part.id}:${useId()}`;
+  const values = useMemo(() => ({ ...defaultParams(oscilloscope), ...part.params }), [part]);
+  const params = useMemo(() => readScope(part), [part]);
+  const limits = useLimits('hantek-dso2d15');
+  const state = runState(part.id);
+  const run = useObservable(state);
+  const [columns, setColumns] = useState(0);
+
+  useEffect(() => {
+    const shown = params.power && columns > 0;
+    feed.set(key, shown ? scopeRequest(part.id, params, limits, run, columns) : null);
+  }, [feed, key, part.id, params, limits, run, columns]);
+  useEffect(() => () => feed.set(key, null), [feed, key]);
+
+  const readScreen = useCallback((frame: Frame | null) => feed.screen(key, frame), [feed, key]);
+  const screen = useReading(readScreen);
+  const now = () => core.frame.get()?.time ?? 0;
+
+  return {
+    params,
+    limits,
+    values,
+    run,
+    screen,
+    readScreen,
+    setColumns,
+    change: set,
+    turn: (label, next) => turn(label, (current) => next(readScope(current))),
+    runStop: () =>
+      state.set(screen?.status === 'stopped' ? RUNNING : { ...RUNNING, stoppedAt: now() }),
+    single: () => state.set({ stoppedAt: null, armedAt: now() }),
+    findSignal: async () => {
+      const probe = `${key}:autoset`;
+      const { inputs, channels } = scopeRequest(part.id, params, limits, RUNNING, 1);
+      const gains = channels.map(({ gain }) => gain);
+      feed.set(probe, averagesRequest(inputs, gains, AUTOSET_WINDOW));
+      const answer = await nextScreen(feed, core.frame, probe);
+      feed.set(probe, null);
+      const changes = answer && autoset(params, answer.measurements);
+      if (changes) {
+        state.set(RUNNING);
+        set('Auto set', changes);
+      } else {
+        notify({
+          tone: 'info',
+          title: 'Auto set found no signal',
+          detail: 'Connect a probe tip to a point in the circuit, and let the simulation run.',
+        });
+      }
+    },
+    reset: () => {
+      state.set(RUNNING);
+      // Which probe switch is set is a fact about the probe, not the scope.
+      const { ch1ProbeSwitch, ch2ProbeSwitch, ...rest } = defaultParams(oscilloscope);
+      set('Reset settings', rest);
+    },
+  };
+}
+
+/** Waits for the first frame that holds a newly requested screen. */
+function nextScreen(
+  feed: ScopeFeed,
+  frames: { get(): Frame | null; subscribe(listener: () => void): () => void },
+  key: string,
+): Promise<ScopeScreen | null> {
+  return new Promise((resolve) => {
+    const finish = (screen: ScopeScreen | null) => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(screen);
+    };
+    const timer = setTimeout(() => finish(null), 1000);
+    const unsubscribe = frames.subscribe(() => {
+      const screen = feed.screen(key, frames.get());
+      if (screen) finish(screen);
+    });
+  });
+}

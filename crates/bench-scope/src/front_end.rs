@@ -66,8 +66,10 @@ impl<S: Source> Source for Limited<S> {
                 let y = match last {
                     Some((t0, v0, y0)) if filtered => {
                         let s = Segment { t0, v0, t1: t, v1: v };
-                        // The output is a curve, so a long piece needs points in the bend.
-                        if t - t0 > 4.0 * tau {
+                        // The output is a curve. Where it bends visibly, it needs more points.
+                        let bend = (y0 - v0 + (v - v0) / (t - t0) * tau).abs();
+                        let visible = (0.25 * self.front_end.step).max(1e-3 * (v0.abs() + v.abs()));
+                        if t - t0 > 4.0 * tau && bend > visible {
                             for part in [0.5, 1.0, 2.0, 4.0] {
                                 let at = t0 + part * tau;
                                 push(at, response(s, y0, at, tau));

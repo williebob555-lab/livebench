@@ -31,7 +31,7 @@ pub enum Mode {
 #[serde(rename_all = "camelCase")]
 pub struct ScopeSettings {
     pub time_per_div: f64,
-    pub divisions: u32,
+    pub divisions: f64,
     /// Where the trigger sits on the screen: 0 is the left edge, 1 the right.
     /// Values outside show what happened long before or after the trigger.
     pub trigger_position: f64,
@@ -52,7 +52,7 @@ pub struct ScopeSettings {
 
 impl ScopeSettings {
     fn width(&self) -> f64 {
-        self.time_per_div * f64::from(self.divisions)
+        self.time_per_div * self.divisions
     }
 
     fn before(&self) -> f64 {

@@ -25,6 +25,20 @@ export class Catalog {
   }
 }
 
-export function defaultParams(definition: PartDefinition): Record<string, ParamValue> {
-  return Object.fromEntries(definition.params.map((param) => [param.id, param.default]));
+/** What a new part stores. The engine fills in advanced values of its own models by itself. */
+export function defaultParams({ params, simulation }: PartDefinition): Record<string, ParamValue> {
+  const stored = params.filter((param) => simulation.kind !== 'model' || !param.advanced);
+  return Object.fromEntries(stored.map((param) => [param.id, param.default]));
+}
+
+/** Every value a part works with: its own, then those of the real part it is, then the defaults. */
+export function effectiveParams(
+  definition: PartDefinition,
+  { params, preset }: { params: Record<string, ParamValue>; preset?: string },
+): Record<string, ParamValue> {
+  return {
+    ...Object.fromEntries(definition.params.map((param) => [param.id, param.default])),
+    ...definition.presets?.find((candidate) => candidate.id === preset)?.params,
+    ...params,
+  };
 }

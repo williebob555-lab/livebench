@@ -141,10 +141,11 @@ const RULES: {
     currentLimit: clamp(Number(p.currentLimit), limits.minCurrentLimit, limits.maxCurrent),
     ocp: limits.overCurrentProtection && p.ocp === true,
   }),
-  multimeter: (p, limits) => ({
-    ...p,
-    mode: limits.modes.includes(String(p.mode)) ? p.mode : (limits.modes[0] ?? 'dcVolts'),
-  }) as Record<string, ParamValue>,
+  multimeter: (p, limits) =>
+    ({
+      ...p,
+      mode: limits.modes.includes(String(p.mode)) ? p.mode : (limits.modes[0] ?? 'dcVolts'),
+    }) as Record<string, ParamValue>,
 };
 
 /**

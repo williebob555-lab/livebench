@@ -38,7 +38,7 @@ fn events(record: &Record, kind: TriggerKind, hysteresis: f64) -> Vec<f64> {
 fn settings() -> ScopeSettings {
     ScopeSettings {
         time_per_div: 0.2e-3,
-        divisions: 10,
+        divisions: 10.0,
         trigger_position: 0.5,
         trigger_channel: 0,
         trigger: TriggerKind::Edge { slope: Slope::Rising, level: 0.0 },
