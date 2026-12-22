@@ -1,0 +1,16 @@
+[package]
+name = "bench-scope"
+description = "Oscilloscope mathematics: triggering, sweeps, measurements and spectra."
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

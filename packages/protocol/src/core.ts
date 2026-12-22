@@ -1,15 +1,20 @@
 import type { AudioCommands } from './audio.ts';
 import type { Netlist } from './netlist.ts';
+import type { ScopeRequest } from './scope.ts';
 
 export type Direction = 'forward' | 'backward';
 
 export type StepUnit =
   { kind: 'solver' } | { kind: 'duration'; seconds: number } | { kind: 'event' };
 
-/** What a tap measures: the voltage between two nets, or the current into a device terminal. */
+/**
+ * What a tap measures: the voltage between two nets, the current into a device terminal, or a named
+ * state of a device, such as the voltage behind a scope's probe.
+ */
 export type TapSource =
   | { kind: 'voltage'; positive: number; negative: number }
-  | { kind: 'current'; device: string; terminal: number };
+  | { kind: 'current'; device: string; terminal: number }
+  | { kind: 'state'; device: string; state: string };
 
 export interface Tap {
   id: string;
@@ -46,6 +51,8 @@ export interface CoreCommands extends AudioCommands {
   'transport.step': { args: { direction: Direction; unit: StepUnit }; result: null };
   'transport.seek': { args: { time: number }; result: null };
   'taps.set': { args: { taps: Tap[] }; result: null };
+  /** Replaces all scope screens. Frames after the result hold them in this order. */
+  'scopes.set': { args: { scopes: ScopeRequest[] }; result: null };
 }
 
 export type CoreCommandName = keyof CoreCommands;

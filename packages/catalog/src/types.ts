@@ -24,6 +24,8 @@ export interface TerminalDefinition {
   at: Point;
   /** Direction in which a wire naturally leaves the terminal. */
   leaves: 'left' | 'right' | 'up' | 'down';
+  /** Normal to leave open, such as an unused input. Never reported as unconnected. */
+  optional?: boolean;
 }
 
 interface ParamBase {
@@ -75,6 +77,16 @@ export interface Explanation {
   inDepth: string;
 }
 
+/** One of the engine devices that a part such as an instrument consists of. */
+export interface ModelDevice {
+  /** Unique within the part. The engine knows the device as `deviceId(part, id)`. */
+  id: string;
+  model: string;
+  /** The part's terminal for each terminal of the model, in the model's order. */
+  terminals: string[];
+  params: Record<string, ParamValue>;
+}
+
 export interface PartDefinition {
   type: string;
   name: string;
@@ -89,7 +101,17 @@ export interface PartDefinition {
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.
-   * 'none' is for parts that only annotate or measure.
+   * 'devices' is for a part made of several models. `earthed` terminals are joined to mains earth,
+   * which is net 0, inside the part. 'none' is for parts that only annotate or measure.
    */
-  simulation: { kind: 'model'; model: string } | { kind: 'ground' } | { kind: 'none' };
+  simulation:
+    | { kind: 'model'; model: string }
+    | {
+        kind: 'devices';
+        earthed: string[];
+        /** Pure. Runs again whenever a parameter changes. */
+        devices(params: Record<string, ParamValue>): ModelDevice[];
+      }
+    | { kind: 'ground' }
+    | { kind: 'none' };
 }
