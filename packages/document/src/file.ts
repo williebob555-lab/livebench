@@ -93,7 +93,12 @@ function validate(file: Record<string, unknown>): void {
   for (const wire of collection('wires')) {
     if (!connects(wire.from) || !connects(wire.to)) damaged('a wire leads to a missing part');
     if (!Array.isArray(wire.via) || !wire.via.every(isPoint)) damaged('a wire has no path');
-    if (wire.color !== undefined && typeof wire.color !== 'string') damaged('a wire is unreadable');
+    if (
+      (wire.color !== undefined && typeof wire.color !== 'string') ||
+      (wire.shaped !== undefined && typeof wire.shaped !== 'boolean')
+    ) {
+      damaged('a wire is unreadable');
+    }
   }
   for (const note of collection('notes')) {
     if (!isPoint(note.at) || typeof note.text !== 'string') damaged('a note is unreadable');

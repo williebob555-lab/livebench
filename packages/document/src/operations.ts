@@ -80,13 +80,14 @@ export function splitWire(
   if (!wire) return undefined;
   const junction = { id: newId(), at };
   const end: Endpoint = { junction: junction.id };
-  const color = wire.color === undefined ? {} : { color: wire.color };
+  const { color, shaped } = wire;
   const second: Wire = {
     id: newId(),
     from: end,
     to: wire.to,
     via: wire.via.slice(segment),
-    ...color,
+    ...(color === undefined ? {} : { color }),
+    ...(shaped === undefined ? {} : { shaped }),
   };
   draft.junctions[junction.id] = junction;
   draft.wires[second.id] = second;
@@ -137,6 +138,7 @@ export function tidyJunctions(draft: CircuitDocument): void {
     first.from = a.far;
     first.to = b.far;
     first.via = [...a.via.reverse(), { ...junction.at }, ...b.via];
+    if (second.shaped) first.shaped = true;
   }
 }
 

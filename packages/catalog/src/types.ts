@@ -61,11 +61,56 @@ export interface SwitchParam extends ParamBase {
 
 export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam;
 
+/** A path inside a part along which current visibly flows. One continuous SVG path. */
+export interface Conductor {
+  d: string;
+  /** The terminal at the start of the path. Its current is the one shown. */
+  from: string;
+  /** The terminal at the end. The colour then shows the voltage falling along the path. */
+  to?: string;
+}
+
+export interface Stroke {
+  d: string;
+  fill?: 'solid' | 'body';
+  weight?: 'normal' | 'heavy' | 'fine';
+}
+
 /** Vector symbol in grid units, drawn by the workspace. */
 export interface SymbolDefinition {
   /** Selection and collision box. */
   bounds: { x: number; y: number; width: number; height: number };
-  strokes: { d: string; fill?: 'solid' | 'body'; weight?: 'normal' | 'heavy' }[];
+  conductors?: Conductor[];
+  strokes?: Stroke[];
+  /** Short text inside the symbol. It stays upright when the part turns. */
+  marks?: { text: string; at: Point }[];
+  /** Light given off, driven by an engine reading from 0 to 1. */
+  light?: { at: Point; radius: number; reading: string; color: string };
+}
+
+/** How a part is operated directly on the bench. */
+export type PartControl =
+  | { kind: 'toggle'; param: string }
+  /** On only while it is held down. */
+  | { kind: 'push'; param: string }
+  /** A handle that moves between two points as a number parameter goes from min to max. */
+  | { kind: 'slide'; param: string; from: Point; to: Point };
+
+/** A real part whose values the engine knows by this name. */
+export interface PartPreset {
+  id: string;
+  /** What sets it apart from the others, in one line. */
+  description: string;
+}
+
+/** One line on the bench face of an instrument. */
+export interface Readout {
+  label: string;
+  unit: string;
+  /** Engine reading, prefixed with the device key if the part has several: 'ch1:measured'. */
+  reading?: string;
+  /** Or the value of one of the part's own parameters. */
+  param?: string;
 }
 
 /** Explanations in layers, from a glance to the physics. Markdown. */
@@ -86,6 +131,16 @@ export interface PartDefinition {
   terminals: TerminalDefinition[];
   params: ParamDefinition[];
   symbol: SymbolDefinition;
+  /** For parts that look different depending on their settings, such as a switch. */
+  symbolFor?(params: Record<string, ParamValue>): SymbolDefinition;
+  /** Parameters written next to the part on the bench. */
+  label?: string[];
+  presets?: PartPreset[];
+  control?: PartControl;
+  /** Readouts on the bench face of an instrument. */
+  face?: Readout[];
+  /** Panel that opens when the part is double-clicked. */
+  panel?: string;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.

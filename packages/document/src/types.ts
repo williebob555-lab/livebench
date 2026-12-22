@@ -37,6 +37,8 @@ export interface Wire {
   to: Endpoint;
   /** Corners between the ends, in order. */
   via: Point[];
+  /** Set once the user shaped the path. Other wires find a new path when their ends move. */
+  shaped?: boolean;
   /** Insulation colour token chosen by the user. */
   color?: string;
 }
