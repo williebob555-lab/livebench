@@ -1,0 +1,69 @@
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { catalog } from '@livebench/catalog';
+import type { TrialReport } from '@livebench/protocol';
+import { describe, expect, test } from 'vitest';
+import { applySolution, gradeReport, prepareCheck, startingCircuit } from '../model/check.ts';
+import type { Challenge, Skill, Solution } from '../model/types.ts';
+import { skillById, skills } from './index.ts';
+
+/** The real simulation core. Build it with `pnpm core` first. */
+const core: { runTrial(args: string): Promise<{ ok: boolean; json: string }> } = createRequire(
+  import.meta.url,
+)(
+  join(
+    import.meta.dirname,
+    '../../../../apps/desktop/build/core',
+    process.platform === 'win32' ? 'win' : 'linux',
+    'bench_core.node',
+  ),
+);
+
+async function attempt(skill: Skill, challenge: Challenge, solution?: Solution) {
+  const document = startingCircuit(skill, challenge, catalog);
+  if (solution) applySolution(document, solution, catalog);
+  const prepared = prepareCheck(document, challenge, catalog, () => true);
+  if ('kind' in prepared) throw new Error(`Cannot be checked: ${prepared.kind}`);
+  const reply = await core.runTrial(JSON.stringify(prepared.trial));
+  if (!reply.ok) throw new Error(reply.json);
+  return gradeReport(JSON.parse(reply.json) as TrialReport, challenge, document);
+}
+
+test('an LED without a resistor burns out', async () => {
+  const skill = skillById.get('set-the-current') as Skill;
+  const result = await attempt(skill, skill.challenge as Challenge, {
+    parts: {},
+    wires: [['battery.plus', 'led.anode']],
+  });
+  expect(result.passed).toBe(false);
+  expect(result.destroyed).toMatchObject([{ part: 'led', given: true }]);
+});
+
+const written = skills.flatMap((skill) =>
+  skill.challenge ? [{ ...skill, c: skill.challenge }] : [],
+);
+
+describe.concurrent.for(written)('$id', (skill) => {
+  const challenge = skill.c;
+
+  test('is not solved by the starting circuit', async () => {
+    expect((await attempt(skill, challenge)).passed).toBe(false);
+  });
+
+  test('can be solved', async () => {
+    const result = await attempt(skill, challenge, challenge.solutions.goals);
+    expect(result).toMatchObject({ passed: true, error: null, destroyed: [] });
+  });
+
+  test.runIf(challenge.bonuses.length > 0)('can earn every bonus', async () => {
+    const result = await attempt(
+      skill,
+      challenge,
+      challenge.solutions.bonuses ?? challenge.solutions.goals,
+    );
+    expect(result.passed, JSON.stringify(result)).toBe(true);
+    for (const [id, bonus] of Object.entries(result.bonuses)) {
+      expect(bonus.met, `${id}: ${JSON.stringify(bonus.goals)}`).toBe(true);
+    }
+  });
+});

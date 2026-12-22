@@ -54,6 +54,8 @@ export interface Wire {
   via: Point[];
   /** Set once the user shaped the path. Other wires find a new path when their ends move. */
   shaped?: boolean;
+  /** Set if its pieces may be slanted. Other wires only turn in right angles. */
+  direct?: boolean;
   /** Insulation colour token chosen by the user. */
   color?: string;
 }
@@ -73,6 +75,8 @@ export interface CircuitDocument {
   junctions: Record<JunctionId, Junction>;
   wires: Record<WireId, Wire>;
   notes: Record<NoteId, Note>;
+  /** Present if the circuit belongs to the campaign, with the skill that it was started for. */
+  campaign?: { skill: string };
 }
 
 export function createDocument(title: string): CircuitDocument {

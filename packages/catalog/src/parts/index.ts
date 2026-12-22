@@ -9,7 +9,7 @@ import { multimeter, oscilloscope, powerSupply } from './instruments.ts';
 import { lm386, negativeRegulator, regulator, timer555 } from './integrated.ts';
 import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
 import { dynamicMicrophone, electretMicrophone, guitarPickup } from './pickups.ts';
-import { battery, currentSource, voltageSource } from './sources.ts';
+import { battery, currentSource, signalSource, voltageSource } from './sources.ts';
 import { njfet, nmos, npn, pjfet, pmos, pnp } from './transistors.ts';
 
 /** In the order they are listed to the user, most used first within each category. */
@@ -46,6 +46,7 @@ export const catalog = new Catalog([
   relay,
   fuse,
   lamp,
+  signalSource,
   loudspeaker,
   electretMicrophone,
   dynamicMicrophone,

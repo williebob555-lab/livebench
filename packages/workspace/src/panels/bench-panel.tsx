@@ -1,11 +1,18 @@
 import { useBench, useSetting } from '@livebench/module';
 import { IconButton, useObservable } from '@livebench/ui';
-import { Flame, Hash, Maximize, Minus, Palette, Plus, Waves } from 'lucide-react';
+import { CornerDownRight, Flame, Hash, Maximize, Minus, Palette, Plus, Waves } from 'lucide-react';
 import { type ComponentType, useEffect, useRef, useState } from 'react';
 import { attachPointer } from '../pointer.ts';
 import { BenchView } from '../scene/bench-view.ts';
 import { DEFAULT_SCALE } from '../scene/camera.ts';
-import { flowDirection, showCurrent, showHeat, showValues, showVoltage } from '../settings.ts';
+import {
+  flowDirection,
+  rightAngles,
+  showCurrent,
+  showHeat,
+  showValues,
+  showVoltage,
+} from '../settings.ts';
 import { useDocument, useEditor } from './hooks.ts';
 import { HoverCard } from './hover-card.tsx';
 import { WireIcon } from './icons.tsx';
@@ -49,6 +56,7 @@ export function BenchPanel() {
   const document = useDocument();
   const isEmpty = document !== null && Object.keys(document.parts).length === 0;
   const mode = useObservable(editor.mode);
+  const [square] = useSetting(context.settings, rightAngles);
   return (
     <div className="ws-bench">
       <div ref={surface} className="ws-surface">
@@ -74,6 +82,16 @@ export function BenchPanel() {
           onClick={() => context.runCommand('workspace.wire')}
         >
           <WireIcon />
+        </IconButton>
+        <IconButton
+          title="Right angles only"
+          description="Off, wires go straight from point to point. On, slanted wires are redrawn too."
+          shortcut="Shift W"
+          side="top"
+          aria-pressed={square}
+          onClick={() => context.runCommand('workspace.rightAngles')}
+        >
+          <CornerDownRight />
         </IconButton>
         <span className="ws-divider" />
         <LayerButton id="showVoltage" setting={showVoltage} icon={Palette} />

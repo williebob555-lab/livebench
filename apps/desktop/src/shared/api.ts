@@ -1,3 +1,5 @@
+import type { DeviceLogs } from '@livebench/module';
+
 /** The complete surface between the sandboxed window and the main process. */
 export interface DesktopApi {
   platform: 'win32' | 'linux' | 'darwin';
@@ -14,6 +16,8 @@ export interface DesktopApi {
     /** Asks for a file that a circuit uses, such as a recording, and returns only its path. */
     choose(request: ChooseRequest): Promise<string | null>;
     openPath(path: string): Promise<OpenedFile>;
+    /** `path` is relative to the LiveBench folder. `text` is written if there is no such file. */
+    openOrCreate(path: string, text: string): Promise<OpenedFile>;
     /** With no path, asks where to save. Returns null if the user cancelled. */
     save(request: SaveRequest): Promise<SavedFile | null>;
     recent(): Promise<RecentFile[]>;
@@ -33,6 +37,8 @@ export interface DesktopApi {
     download(): void;
     install(): void;
   };
+
+  logs: DeviceLogs;
 
   core: {
     /** The port itself arrives as a window message, because ports cannot cross the bridge. */

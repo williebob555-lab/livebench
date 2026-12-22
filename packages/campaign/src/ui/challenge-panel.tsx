@@ -1,0 +1,262 @@
+import { Button, Dialog, formatQuantity, useObservable } from '@livebench/ui';
+import { Check, Circle, Flame, GraduationCap, Play, Star, X } from 'lucide-react';
+import { useState } from 'react';
+import type { CheckState, Winnings } from '../campaign.ts';
+import type { DestroyedPart, GoalResult, Obstacle } from '../model/check.ts';
+import { bonusKey } from '../model/progress.ts';
+import type { Challenge, Skill } from '../model/types.ts';
+import { useCampaign } from './context.ts';
+import { formatMoney } from './money.tsx';
+import { formatMeasured, keepUnits, Prose, partName } from './text.tsx';
+
+/** Beside the bench: what to build, whether it works, and help on the way. */
+export function ChallengePanel() {
+  const campaign = useCampaign();
+  const skill = useObservable(campaign.current);
+  if (!skill?.challenge) {
+    return (
+      <div className="challenge">
+        <div className="challenge-empty">
+          <p>This circuit is free of rules. Challenges are part of the campaign.</p>
+          <Button onClick={() => campaign.show('tree')}>
+            <GraduationCap aria-hidden /> Skill tree
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return <OpenChallenge key={skill.id} skill={skill} challenge={skill.challenge} />;
+}
+
+function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
+  const campaign = useCampaign();
+  const check = useObservable(campaign.check);
+  const progress = useObservable(campaign.progress);
+  const [celebrated, setCelebrated] = useState<Winnings | null>(null);
+  const result = check.kind === 'done' ? check.result : null;
+  const outdated = check.kind === 'done' && check.outdated;
+  const winnings = check.kind === 'done' ? check.winnings : null;
+  return (
+    <div className="challenge">
+      <div className="challenge-scroll">
+        <h2>{skill.title}</h2>
+        <Prose text={challenge.brief} />
+
+        <section data-outdated={outdated || undefined}>
+          <h3 className="lb-section-title">Goals</h3>
+          <ul className="goals">
+            {challenge.goals.map((goal) => (
+              <GoalRow
+                key={goal.id}
+                text={goal.text}
+                results={result ? [[result.goals[goal.id], goal.unit]] : []}
+                met={result?.goals[goal.id]?.met ?? null}
+              />
+            ))}
+            {challenge.bonuses.map((bonus) => (
+              <GoalRow
+                key={bonus.id}
+                text={bonus.text}
+                bonus={
+                  progress.bonuses.has(bonusKey(skill.id, bonus.id))
+                    ? 'bonus earned'
+                    : `bonus, ${formatMoney(bonus.reward)}`
+                }
+                results={
+                  result
+                    ? bonus.goals.map((goal) => [
+                        result.bonuses[bonus.id]?.goals[goal.id],
+                        goal.unit,
+                      ])
+                    : []
+                }
+                met={result ? (result.bonuses[bonus.id]?.met ?? null) : null}
+              />
+            ))}
+          </ul>
+        </section>
+
+        <Outcome check={check} />
+        <Hints key={skill.id} hints={challenge.hints} />
+        <details className="challenge-lesson">
+          <summary>The idea behind it</summary>
+          <Prose text={challenge.lesson} />
+        </details>
+      </div>
+      <footer>
+        <Button
+          variant="primary"
+          disabled={check.kind === 'running'}
+          onClick={() => campaign.runCheck()}
+        >
+          <Play aria-hidden /> {check.kind === 'running' ? 'Testing…' : 'Test my circuit'}
+        </Button>
+        <Button onClick={() => campaign.show('tree', skill.id)}>
+          <GraduationCap aria-hidden /> Skill tree
+        </Button>
+      </footer>
+      {winnings && winnings !== celebrated && (
+        <Celebration winnings={winnings} onClose={() => setCelebrated(winnings)} />
+      )}
+    </div>
+  );
+}
+
+interface GoalRowProps {
+  text: string;
+  bonus?: string;
+  results: [GoalResult | undefined, unit: string][];
+  /** Null before the circuit has been tested. */
+  met: boolean | null;
+}
+
+function GoalRow({ text, bonus, results, met }: GoalRowProps) {
+  const Icon = met === null ? (bonus ? Star : Circle) : met ? Check : X;
+  return (
+    <li data-met={met ?? undefined} data-bonus={bonus ? true : undefined}>
+      <Icon aria-label={met === null ? 'Not tested' : met ? 'Met' : 'Not met'} />
+      <div>
+        <span>{keepUnits(text)}</span>
+        {bonus && <em> {bonus}</em>}
+        {results.map(([result, unit]) =>
+          result ? (
+            <p key={unit} className="lb-reading">
+              Measured: {formatMeasured(result.value, unit)}
+            </p>
+          ) : null,
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Outcome({ check }: { check: CheckState }) {
+  const campaign = useCampaign();
+  if (check.kind === 'obstacle') {
+    return (
+      <div className="outcome" data-tone="problem">
+        <p>{explainObstacle(check.obstacle)}</p>
+        {check.obstacle.kind === 'missing-given' && (
+          <Button onClick={() => campaign.restoreGivenParts()}>Put them back</Button>
+        )}
+      </div>
+    );
+  }
+  if (check.kind === 'failed') {
+    return (
+      <div className="outcome" data-tone="problem">
+        <p>{check.message}</p>
+      </div>
+    );
+  }
+  if (check.kind !== 'done') return null;
+  const { result, outdated, cost } = check;
+  if (outdated) {
+    return <p className="outcome">You have changed the circuit since this test.</p>;
+  }
+  if (result.error) {
+    return (
+      <div className="outcome" data-tone="problem">
+        <p>{result.error.message}</p>
+      </div>
+    );
+  }
+  if (result.destroyed.length > 0) {
+    return (
+      <div className="outcome" data-tone="danger">
+        {result.destroyed.map((part) => (
+          <p key={part.part}>
+            <Flame aria-hidden /> {explainFailure(part)}
+          </p>
+        ))}
+        {cost > 0 && <p>New parts cost {formatMoney(cost)}.</p>}
+      </div>
+    );
+  }
+  return result.passed ? (
+    <p className="outcome" data-tone="good">
+      It works. Every goal is met.
+    </p>
+  ) : null;
+}
+
+const list = new Intl.ListFormat('en', { type: 'conjunction' });
+
+function explainObstacle(obstacle: Obstacle): string {
+  switch (obstacle.kind) {
+    case 'missing-given':
+      return `The test needs parts that are gone from the bench: ${list.format(obstacle.roles)}.`;
+    case 'locked-parts':
+      return `You have not unlocked every part in this circuit yet: ${list.format(obstacle.types.map(partName))}.`;
+    case 'no-ground':
+      return 'Add a ground. Every voltage is measured from it.';
+  }
+}
+
+const causes: Record<DestroyedPart['failure']['cause'], [text: string, unit: string]> = {
+  overheated: ['overheated', '°C'],
+  over_voltage: ['got too much voltage', 'V'],
+  reverse_voltage: ['got voltage the wrong way round', 'V'],
+  over_current: ['got too much current', 'A'],
+  over_travel: ['was pushed too far', 'm'],
+  blown: ['blew', 'A'],
+};
+
+function explainFailure({ name, failure }: DestroyedPart): string {
+  const [text, unit] = causes[failure.cause];
+  const value = formatQuantity(failure.value, unit);
+  const limit = formatQuantity(failure.limit, unit);
+  const time = formatQuantity(failure.time, 's', 2);
+  return `${name} ${text} after ${time}: ${value}, and it can take ${limit}.`;
+}
+
+function Hints({ hints }: { hints: string[] }) {
+  const [shown, setShown] = useState(0);
+  return (
+    <section className="hints">
+      {hints.slice(0, shown).map((hint) => (
+        <p key={hint}>{keepUnits(hint)}</p>
+      ))}
+      {shown < hints.length && (
+        <Button variant="quiet" onClick={() => setShown(shown + 1)}>
+          {shown === 0 ? 'Give me a hint' : 'Another hint'} ({hints.length - shown} left)
+        </Button>
+      )}
+    </section>
+  );
+}
+
+function Celebration({ winnings, onClose }: { winnings: Winnings; onClose(): void }) {
+  const campaign = useCampaign();
+  const { skill, money, parts, gift, opened } = winnings;
+  return (
+    <Dialog
+      title={`Passed: ${skill.title}`}
+      description={skill.summary}
+      onClose={onClose}
+      actions={
+        <>
+          <Button onClick={onClose}>Stay at the bench</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              onClose();
+              campaign.show('tree', opened[0]?.id ?? skill.id);
+            }}
+          >
+            {opened.length > 0 ? 'See what opened' : 'Skill tree'}
+          </Button>
+        </>
+      }
+    >
+      <ul className="winnings">
+        <li>
+          <strong className="lb-reading">+{formatMoney(money)}</strong>
+        </li>
+        {parts.length > 0 && <li>Yours to keep: {list.format(parts.map(partName))}</li>}
+        {gift && <li>New equipment: {gift.name}</li>}
+        {opened.length > 0 && <li>Now open: {list.format(opened.map(({ title }) => title))}</li>}
+      </ul>
+    </Dialog>
+  );
+}

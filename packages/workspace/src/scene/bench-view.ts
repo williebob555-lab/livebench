@@ -491,7 +491,7 @@ export class BenchView {
 
   #updateScales(frame: Frame, readings: LiveReadings, seconds: number): void {
     let voltage = 0;
-    for (const value of frame.netRms) voltage = Math.max(voltage, value);
+    for (const value of frame.netRms) if (value > voltage) voltage = value;
     let current = 0;
     for (const row of this.#rows) {
       if (row.source.kind !== 'conductor') continue;
@@ -528,7 +528,7 @@ export class BenchView {
       view.setCondition(
         {
           temperature: value('temperature')?.now ?? 0,
-          damage: value('damage')?.now ?? 0,
+          damage: Math.max(value('damage')?.now ?? 0, value('failed')?.now ?? 0),
           light: light ? (value(light.reading)?.mean ?? 0) : 0,
         },
         this.#options.heat,

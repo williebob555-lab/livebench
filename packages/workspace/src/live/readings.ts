@@ -24,6 +24,10 @@ export const swingOf = ({ mean, rms }: Reading): number =>
 
 const NOTHING: Reading = { now: 0, mean: 0, rms: 0 };
 
+/** After going back past an edit, what did not exist yet reads as NaN. */
+const known = (reading: Reading): Reading | undefined =>
+  Number.isNaN(reading.now) ? undefined : reading;
+
 interface CurrentTerm {
   index: number;
   share: number;
@@ -84,23 +88,23 @@ export class LiveReadings {
 
   voltage(frame: Frame, net: number | undefined): Reading | undefined {
     if (net === undefined || net >= frame.netVoltages.length) return undefined;
-    return {
+    return known({
       now: frame.netVoltages[net] as number,
       mean: frame.netMeans[net] as number,
       rms: frame.netRms[net] as number,
-    };
+    });
   }
 
   /** In the wire's own direction, from its `from` end to its `to` end. */
   wireCurrent(frame: Frame, wire: string): Reading | undefined {
     const terms = this.#wires.get(wire);
-    return terms && sum(frame, terms);
+    return terms && known(sum(frame, terms));
   }
 
   /** Positive when it flows into the part. */
   terminalCurrent(frame: Frame, part: string, terminal: string): Reading | undefined {
     const terms = this.#terminals.get(terminalKey(part, terminal));
-    return terms && sum(frame, terms);
+    return terms && known(sum(frame, terms));
   }
 
   /** A reading such as 'power', or '<device>:<reading>' in a part with several devices. */
@@ -110,11 +114,11 @@ export class LiveReadings {
       split < 0 ? `${part}/${name}` : `${part}:${name.slice(0, split)}/${name.slice(split + 1)}`;
     const at = this.#positions.get(key);
     if (at === undefined) return undefined;
-    return {
+    return known({
       now: frame.deviceReadings[at] as number,
       mean: frame.deviceMeans[at] as number,
       rms: frame.deviceRms[at] as number,
-    };
+    });
   }
 }
 

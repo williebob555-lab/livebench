@@ -1,0 +1,31 @@
+import { Button, useObservable } from '@livebench/ui';
+import { GraduationCap } from 'lucide-react';
+import { skills } from '../content/index.ts';
+import { useCampaign } from './context.ts';
+import { formatMoney } from './money.tsx';
+
+/** The way into the campaign from the start screen. */
+export function HomeSection() {
+  const campaign = useCampaign();
+  const progress = useObservable(campaign.progress);
+  const next = campaign.next();
+  const started = progress.passed.size > 0;
+  return (
+    <section>
+      <h2 className="lb-section-title">Campaign</h2>
+      <div className="campaign-home">
+        <div>
+          <strong>{started ? `Next: ${next.title}` : 'Learn by building'}</strong>
+          <p>
+            {started
+              ? `${progress.passed.size} of ${skills.length} skills, ${formatMoney(progress.money)} to spend`
+              : 'Solve challenges to unlock parts and earn better equipment. After four short steps, you choose the path.'}
+          </p>
+        </div>
+        <Button onClick={() => campaign.show('tree')}>
+          <GraduationCap aria-hidden /> {started ? 'Continue' : 'Start'}
+        </Button>
+      </div>
+    </section>
+  );
+}

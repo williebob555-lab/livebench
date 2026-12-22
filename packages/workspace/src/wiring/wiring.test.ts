@@ -12,6 +12,8 @@ import {
 import { beforeEach, describe, expect, test } from 'vitest';
 import { wireShares } from './currents.ts';
 import {
+  addJunction,
+  bendWire,
   connect,
   connectLandings,
   copyItems,
@@ -22,6 +24,7 @@ import {
   moveSegment,
   pasteFragment,
   rotateItems,
+  setDirect,
   targetAt,
   targetOnWire,
 } from './edits.ts';
@@ -363,5 +366,82 @@ describe('current in each wire', () => {
     expect(result.get(short)).toBeCloseTo(2);
     expect(result.get(first)).toBeCloseTo(1);
     expect(result.get(second)).toBeCloseTo(1);
+  });
+});
+
+describe('loose ends', () => {
+  const loose = (from: Endpoint, to: Point): string => {
+    const end = addJunction(circuit, to);
+    wire(from, end);
+    return 'junction' in end ? end.junction : '';
+  };
+  const drop = (id: string) =>
+    connectLandings(circuit, catalog, findLandings(circuit, catalog, new Set([id])));
+
+  test('one that is dropped on a terminal connects to it and disappears', () => {
+    const a = place('resistor', 0, 0);
+    const b = place('resistor', 10, 0);
+    const end = loose(at(a, 'b'), { x: 5, y: 3 });
+    moveItems(circuit, catalog, new Set([end]), { x: 3, y: -3 });
+    drop(end);
+    expect(circuit.junctions).toEqual({});
+    expect(netOf(a, 'b')).toBe(netOf(b, 'a'));
+  });
+
+  test('one that is dropped on a wire branches off it', () => {
+    const a = place('resistor', 0, 0);
+    const b = place('resistor', 10, 0);
+    const c = place('resistor', 0, 6);
+    wire(at(a, 'b'), at(b, 'a'));
+    const end = loose(at(c, 'b'), { x: 5, y: 6 });
+    moveItems(circuit, catalog, new Set([end]), { x: 0, y: -6 });
+    drop(end);
+    expect(Object.keys(circuit.junctions)).toHaveLength(1);
+    expect(netOf(c, 'b')).toBe(netOf(a, 'b'));
+  });
+
+  test('one that returns to where its wire began removes the wire', () => {
+    const a = place('resistor', 0, 0);
+    const end = loose(at(a, 'b'), { x: 5, y: 0 });
+    moveItems(circuit, catalog, new Set([end]), { x: -3, y: 0 });
+    drop(end);
+    expect(circuit.wires).toEqual({});
+    expect(circuit.junctions).toEqual({});
+  });
+});
+
+describe('slanted wires', () => {
+  const slanted = () => {
+    const a = place('resistor', 0, 0);
+    const b = place('resistor', 12, 5);
+    const id = wire(at(a, 'b'), at(b, 'a'));
+    setDirect(circuit, catalog, new Set([id]), true);
+    return { a, b, id };
+  };
+
+  test('go straight, follow their ends, and turn square again', () => {
+    const { b, id } = slanted();
+    expect(pathOf(id)).toHaveLength(2);
+    moveItems(circuit, catalog, new Set([b]), { x: 1, y: 2 });
+    expect(pathOf(id)).toEqual([
+      { x: 2, y: 0 },
+      { x: 11, y: 7 },
+    ]);
+    setDirect(circuit, catalog, new Set([id]), false);
+    expect(isSquare(pathOf(id))).toBe(true);
+    expect(circuit.wires[id]?.direct).toBeUndefined();
+  });
+
+  test('bend where they are pulled, and the same corner can be moved again', () => {
+    const { id } = slanted();
+    bendWire(circuit, catalog, id, { x: 6, y: 2.5 }, { x: 6, y: 6 });
+    bendWire(circuit, catalog, id, { x: 6.2, y: 6 }, { x: 7, y: 7 });
+    expect(circuit.wires[id]?.via).toEqual([{ x: 7, y: 7 }]);
+  });
+
+  test('can be branched at any place, on the grid', () => {
+    const { id } = slanted();
+    const target = targetOnWire(circuit, catalog, id, { x: 5.4, y: 2.1 });
+    expect(target).toMatchObject({ kind: 'wire', wire: id, segment: 0, at: { x: 5, y: 2 } });
   });
 });
