@@ -1,6 +1,107 @@
-import type { Skill } from '../model/types.ts';
+import type { Skill, Solution } from '../model/types.ts';
+import { ground, resistor, signalSource, supply, voltage } from './bench.ts';
 
-const output = { kind: 'voltage', plus: 'input.a', minus: 'input.b' } as const;
+const output = voltage('input.a', 'input.b');
+
+const softClipper = (feedback: number, bassCut?: number): Solution => ({
+  parts: {
+    u: { type: 'opamp', preset: 'RC4558' },
+    r1: { type: 'resistor', params: { resistance: 2200 } },
+    r2: { type: 'resistor', params: { resistance: feedback } },
+    d1: { type: 'diode', preset: '1N4148' },
+    d2: { type: 'diode', preset: '1N4148' },
+    ...(bassCut && { c: { type: 'capacitor', params: { capacitance: bassCut } } }),
+  },
+  wires: [
+    ['guitar.out', 'u.in+'],
+    ['positive.plus', 'u.v+'],
+    ['negative.minus', 'u.v-'],
+    ['u.out', 'input.a'],
+    ['u.out', 'r2.a'],
+    ['r2.b', 'u.in-'],
+    ['d1.anode', 'u.out'],
+    ['d1.cathode', 'u.in-'],
+    ['d2.anode', 'u.in-'],
+    ['d2.cathode', 'u.out'],
+    ['r1.a', 'u.in-'],
+    ...((bassCut
+      ? [
+          ['r1.b', 'c.a'],
+          ['c.b', 'ground.gnd'],
+        ]
+      : [['r1.b', 'ground.gnd']]) as Solution['wires']),
+  ],
+});
+
+const triodeStage = (bypassed: boolean): Solution => ({
+  parts: {
+    v: { type: 'triode', preset: '12AX7' },
+    plate: { type: 'resistor', params: { resistance: 100_000, power_rating: 0.5 } },
+    cathode: { type: 'resistor', params: { resistance: 1500 } },
+    leak: { type: 'resistor', params: { resistance: 1e6 } },
+    out: { type: 'capacitor', params: { capacitance: 2.2e-8, max_voltage: 400 } },
+    ...(bypassed && { bypass: { type: 'capacitor', params: { capacitance: 2.2e-5 } } }),
+  },
+  wires: [
+    ['guitar.out', 'v.grid'],
+    ['leak.a', 'v.grid'],
+    ['leak.b', 'ground.gnd'],
+    ['high.plus', 'plate.a'],
+    ['plate.b', 'v.plate'],
+    ['v.cathode', 'cathode.a'],
+    ['cathode.b', 'ground.gnd'],
+    ['v.plate', 'out.a'],
+    ['out.b', 'input.a'],
+    ...((bypassed
+      ? [
+          ['bypass.a', 'v.cathode'],
+          ['bypass.b', 'ground.gnd'],
+        ]
+      : []) as Solution['wires']),
+  ],
+});
+
+const overdrive = (opamp: string, divider: number): Solution => ({
+  parts: {
+    u: { type: 'opamp', preset: opamp },
+    top: { type: 'resistor', params: { resistance: divider } },
+    bottom: { type: 'resistor', params: { resistance: divider } },
+    half: { type: 'capacitor', params: { capacitance: 4.7e-5 } },
+    in: { type: 'capacitor', params: { capacitance: 1e-7 } },
+    bias: { type: 'resistor', params: { resistance: 1e6 } },
+    r1: { type: 'resistor', params: { resistance: 4700 } },
+    c1: { type: 'capacitor', params: { capacitance: 1e-6 } },
+    d1: { type: 'diode', preset: '1N4148' },
+    d2: { type: 'diode', preset: '1N4148' },
+    out: { type: 'capacitor', params: { capacitance: 1e-6 } },
+  },
+  wires: [
+    ['battery.plus', 'top.a'],
+    ['top.b', 'bottom.a'],
+    ['bottom.b', 'ground.gnd'],
+    ['half.a', 'top.b'],
+    ['half.b', 'ground.gnd'],
+    ['bias.a', 'top.b'],
+    ['bias.b', 'u.in+'],
+    ['guitar.out', 'in.a'],
+    ['in.b', 'u.in+'],
+    ['battery.plus', 'u.v+'],
+    ['u.v-', 'ground.gnd'],
+    ['drive.a', 'u.out'],
+    ['drive.wiper', 'u.in-'],
+    ['d1.anode', 'u.out'],
+    ['d1.cathode', 'u.in-'],
+    ['d2.anode', 'u.in-'],
+    ['d2.cathode', 'u.out'],
+    ['r1.a', 'u.in-'],
+    ['r1.b', 'c1.a'],
+    ['c1.b', 'ground.gnd'],
+    ['u.out', 'out.a'],
+    ['out.b', 'level.b'],
+    ['level.a', 'ground.gnd'],
+    ['level.wiper', 'input.a'],
+  ],
+});
 
 export const distortion: Skill[] = [
   {
@@ -131,7 +232,129 @@ export const distortion: Skill[] = [
     after: ['clip-the-tops'],
     at: { x: 1, y: 0 },
     glyph: 'M2 12l2-4h5l3 4c2 9 5 9 8 0h2M2 4h20',
-    parts: [],
+    parts: ['diode', 'led'],
+    challenge: {
+      brief:
+        'Equal clipping on both sides sounds hollow and buzzy. **Cut one side at about 0.6 V, but let the other side go past 1 V.** That adds the octave above each note.',
+      lesson:
+        'A wave that is cut equally on both sides only gains **odd harmonics**: three, five and seven times the note. Cut the sides differently, and **even harmonics** join in. Two times the note is the same note an octave higher, so the result sounds fuller and closer to a tube amplifier.\n\nTo raise the limit on one side, put diodes in a row, because their voltages add up. An LED does the same with a single part: a red one only conducts at 1.6 to 1.8 V. Many famous pedals clip with LEDs, and yes, they light up while you play.\n\nThere is a side effect. An uneven wave has an average that is not zero, and it shifts with how loud you play. That is why a coupling capacitor usually follows.',
+      hints: [
+        'Begin with the circuit from "Clip the tops": a resistor, then diodes to ground in both directions.',
+        'Put a second diode in a row with the one that limits the lower side.',
+        'For the bonus, replace that pair with something that lights up.',
+      ],
+      given: [
+        signalSource(
+          'guitar',
+          'Boosted guitar',
+          { x: 0, y: 0 },
+          {
+            frequency: 440,
+            amplitude: 3,
+            output_resistance: 1000,
+          },
+        ),
+        resistor('input', 'Amplifier input', { x: 22, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['guitar.ref', 'ground.gnd'],
+        ['input.b', 'guitar.ref'],
+      ],
+      tests: [
+        {
+          id: 'loud',
+          set: [{ part: 'guitar', param: 'amplitude', value: 3 }],
+          settle: 0.05,
+          window: 10 / 440,
+        },
+        {
+          id: 'quiet',
+          set: [{ part: 'guitar', param: 'amplitude', value: 0.1 }],
+          settle: 0.05,
+          window: 10 / 440,
+        },
+      ],
+      goals: [
+        {
+          id: 'top',
+          text: 'Loud notes stop between +0.4 and +0.8 V',
+          test: 'loud',
+          measure: { quantity: 'max', signal: output },
+          min: 0.4,
+          max: 0.8,
+          unit: 'V',
+        },
+        {
+          id: 'bottom',
+          text: 'On the lower side, between −2.2 and −1 V',
+          test: 'loud',
+          measure: { quantity: 'min', signal: output },
+          min: -2.2,
+          max: -1,
+          unit: 'V',
+        },
+        {
+          id: 'quiet',
+          text: 'Quiet notes stay below 2 % distortion',
+          test: 'quiet',
+          measure: { quantity: 'distortion', signal: output, frequency: 440 },
+          max: 0.02,
+          unit: '%',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'further',
+          text: 'Let the lower side go past −1.5 V',
+          reward: 5,
+          goals: [
+            {
+              id: 'bottom',
+              test: 'loud',
+              measure: { quantity: 'min', signal: output },
+              max: -1.5,
+              unit: 'V',
+            },
+          ],
+        },
+      ],
+      reward: 25,
+      solutions: {
+        goals: {
+          parts: {
+            r: { type: 'resistor', params: { resistance: 4700 } },
+            d1: { type: 'diode', preset: '1N4148' },
+            d2: { type: 'diode', preset: '1N4148' },
+            d3: { type: 'diode', preset: '1N4148' },
+          },
+          wires: [
+            ['guitar.out', 'r.a'],
+            ['r.b', 'input.a'],
+            ['input.a', 'd1.anode'],
+            ['d1.cathode', 'ground.gnd'],
+            ['input.a', 'd2.cathode'],
+            ['d2.anode', 'd3.cathode'],
+            ['d3.anode', 'ground.gnd'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            r: { type: 'resistor', params: { resistance: 1000 } },
+            d1: { type: 'diode', preset: '1N4148' },
+            d2: { type: 'led', preset: 'red' },
+          },
+          wires: [
+            ['guitar.out', 'r.a'],
+            ['r.b', 'input.a'],
+            ['input.a', 'd1.anode'],
+            ['d1.cathode', 'ground.gnd'],
+            ['input.a', 'd2.cathode'],
+            ['d2.anode', 'ground.gnd'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'bend-it-softly',
@@ -141,7 +364,119 @@ export const distortion: Skill[] = [
     after: ['clip-the-tops'],
     at: { x: 1, y: 1 },
     glyph: 'M2 12c1-6 8-6 10 0s9 6 10 0',
-    parts: ['opamp'],
+    parts: ['opamp', 'diode', 'voltage-source'],
+    challenge: {
+      brief:
+        'Diodes to ground cut hard. A tube amplifier rounds the peaks instead. **Boost quiet notes at least twenty times, and let loud ones run softly into a limit.**',
+      lesson:
+        "Put the diodes into the **feedback** of an op-amp, across the resistor that sets the gain. While a note is quiet they do nothing, and the gain is 1 + R2 ÷ R1. As it gets louder the diodes slowly start to conduct, bypass R2, and the gain falls towards one. The wave is squeezed at the top and not chopped off. This is **soft clipping**, the heart of the green overdrive pedals.\n\nThe original wave always gets through on top of the limited part, so you still hear how hard the string was hit.\n\nThese pedals have one more trick: a small capacitor in line with R1. Low notes meet a larger resistance there and get less gain, so chords stay clear and don't turn to mud.",
+      hints: [
+        'Build the amplifier from "Gain you can trust": guitar to the + input, two resistors for the gain.',
+        '47 kΩ and 2.2 kΩ give a gain of 22.',
+        'Two diodes, one each way round, straight across the 47 kΩ.',
+        'For the bonus, put about 100 nF between the 2.2 kΩ and ground, and raise the other resistor a little.',
+      ],
+      given: [
+        signalSource(
+          'guitar',
+          'Guitar',
+          { x: 0, y: 0 },
+          {
+            frequency: 1000,
+            amplitude: 0.1,
+            output_resistance: 1000,
+          },
+        ),
+        supply('positive', '+9 V supply', { x: 8, y: 0 }, { voltage: 9 }),
+        supply('negative', '−9 V supply', { x: 8, y: 8 }, { voltage: 9 }),
+        resistor('input', 'Amplifier input', { x: 28, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['guitar.ref', 'ground.gnd'],
+        ['positive.minus', 'guitar.ref'],
+        ['negative.plus', 'positive.minus'],
+        ['input.b', 'positive.minus'],
+      ],
+      tests: [
+        {
+          id: 'quiet',
+          set: [
+            { part: 'guitar', param: 'amplitude', value: 0.005 },
+            { part: 'guitar', param: 'frequency', value: 1000 },
+          ],
+          settle: 0.05,
+          window: 0.01,
+        },
+        {
+          id: 'loud',
+          set: [
+            { part: 'guitar', param: 'amplitude', value: 0.1 },
+            { part: 'guitar', param: 'frequency', value: 1000 },
+          ],
+          settle: 0.05,
+          window: 0.01,
+        },
+        {
+          id: 'low',
+          set: [
+            { part: 'guitar', param: 'amplitude', value: 0.005 },
+            { part: 'guitar', param: 'frequency', value: 80 },
+          ],
+          settle: 0.1,
+          window: 0.05,
+        },
+      ],
+      goals: [
+        {
+          id: 'boost',
+          text: 'A quiet 10 mV note comes out with at least 0.2 V',
+          test: 'quiet',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          min: 0.2,
+          unit: 'V',
+        },
+        {
+          id: 'limit',
+          text: 'A note twenty times louder stays below 2 V',
+          test: 'loud',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          max: 2,
+          unit: 'V',
+        },
+        {
+          id: 'soft',
+          text: 'With soft edges: 5 to 30 % distortion',
+          test: 'loud',
+          measure: { quantity: 'distortion', signal: output, frequency: 1000 },
+          min: 0.05,
+          max: 0.3,
+          unit: '%',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'tight',
+          text: 'Keep the bass tight: a quiet 80 Hz note gets less than 0.05 V',
+          reward: 10,
+          goals: [
+            {
+              id: 'low',
+              test: 'low',
+              measure: { quantity: 'peak_to_peak', signal: output },
+              min: 0.005,
+              max: 0.05,
+              unit: 'V',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: {
+        goals: softClipper(47_000),
+        bonuses: softClipper(68_000, 1e-7),
+      },
+    },
   },
   {
     id: 'glow',
@@ -151,7 +486,109 @@ export const distortion: Skill[] = [
     after: ['clip-one-side', 'bend-it-softly'],
     at: { x: 2, y: 0 },
     glyph: 'M7 20V9a5 5 0 0 1 10 0v11zM9 9h6M9 13h2M13 13h2M10 17h4',
-    parts: ['triode'],
+    parts: ['triode', 'voltage-source'],
+    challenge: {
+      brief:
+        'Guitar amplifiers still use tubes, a hundred years after their invention. This one is a 12AX7, the most common of all. **Build a stage that makes quiet notes 25 times bigger and bends loud ones.** On the real bench 250 V can kill. Here you can touch everything.',
+      lesson:
+        'In a **triode**, a glowing cathode gives off electrons and a plate at high voltage pulls them in. The **grid** between them holds them back when it is negative. It takes no current, so it hardly loads the guitar.\n\nThe grid has to sit about a volt below the cathode. Rather than make a negative voltage, lift the cathode with a resistor, and tie the grid to ground through a large one. The plate resistor turns the changing current into a changing voltage, just like the collector resistor of a transistor.\n\nPush it hard and the two sides differ. One ends where the grid turns positive and draws current. The other fades out slowly as the tube shuts off. That uneven, gradual bend is the sound that pedals try to copy.',
+      hints: [
+        'Plate resistor of 100 kΩ to the 250 V, cathode resistor of 1.5 kΩ to ground, 1 MΩ from the grid to ground.',
+        'The plate rests at well over 100 V. Only a capacitor may connect it to the next stage.',
+        'A capacitor has a voltage rating, 63 V unless you change it. Choose one for 400 V.',
+        'For the bonus, put a large capacitor across the cathode resistor.',
+      ],
+      given: [
+        signalSource(
+          'guitar',
+          'Guitar',
+          { x: 0, y: 0 },
+          {
+            frequency: 440,
+            amplitude: 0.05,
+            output_resistance: 10_000,
+          },
+        ),
+        supply('high', '250 V supply', { x: 8, y: 0 }, { voltage: 250 }),
+        resistor('input', 'Next stage', { x: 28, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['guitar.ref', 'ground.gnd'],
+        ['high.minus', 'guitar.ref'],
+        ['input.b', 'high.minus'],
+      ],
+      tests: [
+        {
+          id: 'quiet',
+          set: [{ part: 'guitar', param: 'amplitude', value: 0.05 }],
+          settle: 0.2,
+          window: 10 / 440,
+        },
+        {
+          id: 'loud',
+          set: [{ part: 'guitar', param: 'amplitude', value: 4 }],
+          settle: 0.5,
+          window: 10 / 440,
+        },
+      ],
+      goals: [
+        {
+          id: 'gain',
+          text: 'A quiet 0.1 V note comes out with at least 2.5 V',
+          test: 'quiet',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          min: 2.5,
+          unit: 'V',
+        },
+        {
+          id: 'clean',
+          text: 'It stays below 2 % distortion',
+          test: 'quiet',
+          measure: { quantity: 'distortion', signal: output, frequency: 440 },
+          max: 0.02,
+          unit: '%',
+        },
+        {
+          id: 'bent',
+          text: 'A very loud one bends: at least 8 % distortion',
+          test: 'loud',
+          measure: { quantity: 'distortion', signal: output, frequency: 440 },
+          min: 0.08,
+          unit: '%',
+        },
+        {
+          id: 'safe',
+          text: 'The high voltage stays away from the next stage',
+          test: 'quiet',
+          measure: { quantity: 'mean', signal: output },
+          min: -1,
+          max: 1,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'gain',
+          text: 'Get at least 5 V from the quiet note',
+          reward: 10,
+          goals: [
+            {
+              id: 'gain',
+              test: 'quiet',
+              measure: { quantity: 'peak_to_peak', signal: output },
+              min: 5,
+              unit: 'V',
+            },
+          ],
+        },
+      ],
+      reward: 35,
+      solutions: {
+        goals: triodeStage(false),
+        bonuses: triodeStage(true),
+      },
+    },
   },
   {
     id: 'build-overdrive',
@@ -161,6 +598,160 @@ export const distortion: Skill[] = [
     after: ['clip-one-side', 'bend-it-softly'],
     at: { x: 2, y: 1 },
     glyph: 'M6 2h12v20H6zM9 6h1M14 6h1M12 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
-    parts: [],
+    parts: ['opamp', 'diode', 'potentiometer'],
+    challenge: {
+      brief:
+        'A real pedal: one 9 V battery, a Drive knob, a Level knob, and a sound of its own. **With Drive down it stays clean, with Drive up it sings, and Level sets how loud it is.** Then connect your own guitar and play.',
+      lesson:
+        'You know every block already. What is new is making them share one battery.\n\n**Half the battery** serves as zero for the signal, made by two equal resistors and a capacitor. The guitar comes in through a capacitor and is held at that level by a large resistor, 1 MΩ, because a pickup loses its treble if you load it more.\n\n**Drive** is the feedback resistor, made adjustable. With the diodes across it, more resistance means more gain and an earlier limit. **Level** is a voltage divider at the end, after another capacitor.\n\nMost of the character comes from small capacitors: one that thins the bass before the clipping, one that softens the treble after it. Change them and listen.',
+      hints: [
+        'Two 10 kΩ resistors and a capacitor make half the battery voltage. 1 MΩ from there to the + input.',
+        'Drive goes between the output and the − input: use end A and the wiper, so that turning it up adds resistance.',
+        'From the − input, 4.7 kΩ and then a capacitor to ground. With Drive at zero, the gain is one.',
+        'Diodes across Drive, both ways round. Then a capacitor, then Level with end A at ground and the wiper to the amplifier.',
+      ],
+      given: [
+        signalSource(
+          'guitar',
+          'Guitar',
+          { x: 0, y: 0 },
+          {
+            frequency: 440,
+            amplitude: 0.1,
+            output_resistance: 10_000,
+          },
+        ),
+        {
+          id: 'battery',
+          type: 'battery',
+          role: 'Battery',
+          at: { x: 8, y: 0 },
+          rotation: 90,
+          preset: '9 V block',
+        },
+        {
+          id: 'drive',
+          type: 'potentiometer',
+          role: 'Drive',
+          at: { x: 20, y: -10 },
+          params: { resistance: 500_000, position: 0.5 },
+        },
+        {
+          id: 'level',
+          type: 'potentiometer',
+          role: 'Level',
+          at: { x: 30, y: -10 },
+          params: { resistance: 100_000, position: 0.5 },
+        },
+        resistor('input', 'Amplifier input', { x: 38, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['guitar.ref', 'ground.gnd'],
+        ['battery.minus', 'guitar.ref'],
+        ['input.b', 'battery.minus'],
+      ],
+      tests: [
+        {
+          id: 'clean',
+          set: [
+            { part: 'drive', param: 'position', value: 0 },
+            { part: 'level', param: 'position', value: 1 },
+          ],
+          settle: 0.2,
+          window: 10 / 440,
+        },
+        {
+          id: 'driven',
+          set: [
+            { part: 'drive', param: 'position', value: 1 },
+            { part: 'level', param: 'position', value: 1 },
+          ],
+          settle: 0.2,
+          window: 10 / 440,
+        },
+        {
+          id: 'off',
+          set: [
+            { part: 'drive', param: 'position', value: 1 },
+            { part: 'level', param: 'position', value: 0 },
+          ],
+          settle: 0.2,
+          window: 10 / 440,
+        },
+      ],
+      goals: [
+        {
+          id: 'clean',
+          text: 'Drive down: less than 2 % distortion',
+          test: 'clean',
+          measure: { quantity: 'distortion', signal: output, frequency: 440 },
+          max: 0.02,
+          unit: '%',
+        },
+        {
+          id: 'alive',
+          text: 'And at least 0.15 V from peak to peak',
+          test: 'clean',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          min: 0.15,
+          unit: 'V',
+        },
+        {
+          id: 'driven',
+          text: 'Drive up: at least 15 % distortion',
+          test: 'driven',
+          measure: { quantity: 'distortion', signal: output, frequency: 440 },
+          min: 0.15,
+          unit: '%',
+        },
+        {
+          id: 'loud',
+          text: 'And at least 0.8 V from peak to peak',
+          test: 'driven',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          min: 0.8,
+          unit: 'V',
+        },
+        {
+          id: 'silent',
+          text: 'Level down: less than 5 mV',
+          test: 'off',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          max: 0.005,
+          unit: 'V',
+        },
+        {
+          id: 'centred',
+          text: 'No steady voltage at the output, at most 20 mV',
+          test: 'driven',
+          measure: { quantity: 'mean', signal: output },
+          min: -0.02,
+          max: 0.02,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'battery',
+          text: 'Make the battery last: less than 1 mA',
+          reward: 10,
+          goals: [
+            {
+              id: 'current',
+              test: 'driven',
+              measure: { quantity: 'mean', signal: { kind: 'current', into: 'battery.minus' } },
+              max: 0.001,
+              unit: 'A',
+            },
+          ],
+        },
+      ],
+      reward: 50,
+      solutions: {
+        goals: overdrive('TL072', 10_000),
+        bonuses: overdrive('LM358', 100_000),
+      },
+    },
   },
 ];
