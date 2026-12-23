@@ -169,7 +169,7 @@ export const potentiometer: PartDefinition = {
   name: 'Potentiometer',
   prefix: 'RV',
   category: 'electromechanical',
-  keywords: ['pot', 'volume', 'knob', 'variable resistor', 'tone', 'trimmer', 'divider'],
+  keywords: ['pot', 'volume', 'knob', 'variable resistor', 'tone', 'divider'],
   terminals: [
     { id: 'a', label: 'End A', at: { x: -2, y: 0 }, leaves: 'left' },
     { id: 'wiper', label: 'Wiper', at: { x: 0, y: -2 }, leaves: 'up' },
@@ -197,20 +197,46 @@ export const potentiometer: PartDefinition = {
   symbol: potentiometerSymbol(0.5),
   symbolFor: ({ position }) => potentiometerSymbol(Number(position ?? 0.5)),
   label: ['resistance'],
-  controls: [
-    {
-      kind: 'slide',
-      param: 'position',
-      from: { x: -1.2, y: -1.45 },
-      to: { x: 1.2, y: -1.45 },
-    },
-  ],
+  controls: [{ kind: 'turn', param: 'position', at: { x: 0, y: -0.22 }, radius: 0.72 }],
   explanation: {
     summary: 'A resistor with a movable contact. It is what you turn when you turn a volume knob.',
     howItWorks:
-      'The wiper divides the track in two. With a signal across the whole track, the wiper picks off a part of it, from nothing to everything. Drag the handle on the bench to turn it.',
+      'The wiper divides the track in two. With a signal across the whole track, the wiper picks off a part of it, from nothing to everything. Drag the pointer of the knob on the bench to turn it.',
     inDepth:
       'Hearing is logarithmic, so volume controls use a track whose resistance grows exponentially. With a linear one, most of the change happens in the first quarter turn. Whatever is connected to the wiper lies parallel to the lower part of the track and bends the curve.',
+  },
+};
+
+export const trimmer: PartDefinition = {
+  type: 'trimmer',
+  name: 'Trimmer',
+  prefix: 'RV',
+  category: 'electromechanical',
+  keywords: ['pot', 'preset', 'trimpot', 'potentiometer', 'variable resistor', 'calibrate', 'bias'],
+  terminals: potentiometer.terminals,
+  ...fromModel('potentiometer', {
+    resistance: {
+      label: 'Resistance',
+      help: 'The resistance of the whole track, from end to end.',
+      range: [100, 1e6],
+      series: 'E12',
+    },
+    position: {
+      label: 'Position',
+      help: 'Where the wiper touches the track: 0 is end A, 1 is end B.',
+      range: [0, 1],
+    },
+  }),
+  symbol: potentiometer.symbol,
+  symbolFor: potentiometer.symbolFor,
+  label: ['resistance'],
+  controls: [{ kind: 'turn', param: 'position', at: { x: 0, y: -0.4 }, radius: 0.5 }],
+  explanation: {
+    summary: 'A small potentiometer that is set once with a screwdriver and then left alone.',
+    howItWorks:
+      'It works like a volume control: the wiper divides the track in two. The three digits on it give the resistance: 103 is 10 followed by three zeros, so 10 kΩ.',
+    inDepth:
+      'Trimmers correct what the tolerances of other parts add up to, such as the bias of a power amplifier or the exact output of a supply. Their track is made for perhaps two hundred turns, not for daily use. A fixed resistor in series limits how far a wrong setting can go.',
   },
 };
 

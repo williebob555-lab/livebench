@@ -6,13 +6,14 @@ import {
   type Endpoint,
   endpointPosition,
   type Part,
+  packageOf,
   partToBench,
 } from '@livebench/document';
 import type { LiveCircuit, LivePicture } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
 import { Application, Container, Sprite, Text } from 'pixi.js';
-import { noteBox, slideHandle } from '../hit.ts';
+import { handlePosition, noteBox } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { type Level, levelsOf } from '../live/logic.ts';
 import { LiveReadings, type Reading, swingOf } from '../live/readings.ts';
@@ -22,6 +23,7 @@ import type { Landing } from '../wiring/edits.ts';
 import {
   type Box,
   boxAround,
+  controlsOf,
   endpointId,
   placedTerminals,
   simplifyPath,
@@ -209,6 +211,7 @@ export class BenchView {
   #selection: ReadonlySet<string> = new Set();
   #hovered: string | null = null;
   #hoveredEnd: string | null = null;
+  #isOnKnob = false;
   #rested = 0;
   #shake = 0;
   /** Seconds since the camera moved, until every part is painted for the new zoom. */
@@ -386,7 +389,9 @@ export class BenchView {
   }
 
   /** `end` is set while the pointer is on a terminal or junction. */
-  setHover(id: string | null, end: Endpoint | null): void {
+  setHover(id: string | null, end: Endpoint | null, isOnKnob = false): void {
+    if (isOnKnob !== this.#isOnKnob) this.#rested = 0;
+    this.#isOnKnob = isOnKnob;
     const endKey = end && endpointId(end);
     if (id !== this.#hovered) this.#rested = 0;
     if (id === this.#hovered && endKey === this.#hoveredEnd) return;
@@ -1058,6 +1063,8 @@ export class BenchView {
         (id === this.#hovered &&
           !view.definition.readFromOutside &&
           !this.#hoveredEnd &&
+          // A knob can only be turned while it can be seen.
+          !this.#isOnKnob &&
           this.#rested >= REST &&
           this.#hold === NOBODY)
           ? 1
@@ -1401,12 +1408,19 @@ export class BenchView {
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(drawn(terminal.at), hovered);
         else if (plugged.has(key)) {
-          // The leg disappears in the hole.
+          // A bare leg disappears in the hole. A case that stands on its legs covers them.
+          if (packageOf(view.part, view.definition)) continue;
           shapes.circle(drawn(terminal.at), 0.13).fill({ color: 0x050607, alpha: 0.7 });
         } else solder(drawn(terminal.at), wires > 1 ? 0.52 : 0.38, terminal.at);
       }
-      const handle = slideHandle(view.part, view.definition);
-      if (handle) {
+      const handle = handlePosition(view.part, view.definition);
+      const isKnob = controlsOf(view.part, view.definition).some(({ kind }) => kind === 'turn');
+      // A knob shows its own pointer, which is only marked as a handle when the pointer comes near.
+      if (handle && isKnob) {
+        if (id === this.#hovered) {
+          shapes.circle(drawn(handle), 0.3).stroke({ width: 0.09, color: palette['bench-ink'] });
+        }
+      } else if (handle) {
         shapes
           .circle(drawn(handle), id === this.#hovered ? 0.4 : 0.32)
           .fill(palette['panel-raised'])

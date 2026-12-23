@@ -172,8 +172,8 @@ void main() {
   float shine = pow(max(0.0, 2.0 * light * facing.z - 0.776), 26.0);
 
   // Darkened a little while it is live, so that the bright marks stand out.
-  vec3 wire = mix(lit, mix(uEdge, lit, mix(0.9, 0.78, uDark)), b.w);
-  wire = wire * (0.2 + 0.95 * light * light) + 0.4 * shine;
+  vec3 wire = mix(lit, mix(uEdge, lit, mix(0.92, 0.9, uDark)), b.w);
+  wire = wire * mix(0.2 + 0.95 * light * light, 0.3 + 1.1 * light * light, uDark) + 0.35 * shine;
   vec3 markColor = mix(uEdge, mix(lit, uCore, 0.8), uDark);
   vec3 color = mix(wire, markColor, mark);
 

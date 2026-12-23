@@ -32,12 +32,15 @@ export const regulator: PartDefinition = {
   name: 'Voltage regulator',
   prefix: 'U',
   category: 'integrated',
-  keywords: ['7805', '7812', 'lm317', 'supply', 'stabilizer', 'linear'],
+  keywords: ['7805', '7809', '7812', '78l05', '78l09', 'lm317', 'supply', 'stabilizer', 'linear'],
   terminals: regulatorTerminals('Common / adjust'),
   ...fromModel('regulator', regulatorMain),
   symbol: regulatorSymbol,
-  packageFor: (_, preset) =>
-    inLine('TO-220', preset === 'LM317' ? ['common', 'out', 'in'] : ['in', 'common', 'out']),
+  packageFor: (_, preset = '') => {
+    // The small ones have their legs the other way around.
+    if (preset.startsWith('78L')) return inLine('TO-92', ['out', 'common', 'in']);
+    return inLine('TO-220', preset === 'LM317' ? ['common', 'out', 'in'] : ['in', 'common', 'out']);
+  },
   explanation: {
     summary: 'Turns a higher, uneven voltage into a steady one.',
     howItWorks:

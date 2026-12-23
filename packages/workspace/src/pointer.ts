@@ -3,7 +3,7 @@ import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/docume
 import { gestureOf } from '@livebench/module';
 import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
-import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
+import { type Hit, handleValue, hitTest, noteBox } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
 import { Wheel } from './wheel.ts';
 import { isBoard } from './wiring/boards.ts';
@@ -127,7 +127,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
     const end =
       hit?.kind === 'terminal' ? hit.end : hit?.kind === 'junction' ? { junction: hit.id } : null;
-    view.setHover(id ?? null, end);
+    const isOnKnob = hit?.kind === 'control' && hit.control.kind === 'turn';
+    view.setHover(id ?? null, end, isOnKnob);
     editor.hover.set(hit ? { hit, screen } : null);
   };
 
@@ -270,12 +271,16 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   const slideControl = (id: string, control: PartControl): Drag | null => {
     const part = editor.document?.parts[id];
     const definition = part && editor.catalog.get(part.type);
-    if (!part || !definition || control.kind !== 'slide') return null;
+    if (!part || !definition || (control.kind !== 'slide' && control.kind !== 'turn')) {
+      return null;
+    }
     // The simulation follows while the handle moves, and undo takes it back in one step.
     const gesture = editor.store?.gesture(`Turn ${part.name}`);
+    let params = part.params;
     const turn = (at: Point) => {
-      const value = slideValue(part, definition, at);
+      const value = handleValue({ ...part, params }, definition, at);
       if (value !== undefined) {
+        params = { ...params, [control.param]: value };
         gesture?.update((draft) => setParam(draft, id, control.param, value));
       }
     };
