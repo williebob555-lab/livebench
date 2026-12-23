@@ -294,10 +294,15 @@ campaign if its document has `campaign`. All others are free of rules.
 
 ## 9. Design language
 
-- **A workbench, not a form.** Everything is made of something: walnut around a
-  green cutting mat, felt trays with the parts, paper for all that is read, ivory
+- **A workbench, not a form.** Everything is made of something: a frame around
+  the mat with the circuit, felt trays with the parts, pages for all that is read,
   keys for time, lamps behind dark glass for readings. No plain gray boxes, and
   no part shown as a box with an icon.
+- **The materials are the user's choice.** Frame, mat, pages and highlight are
+  picked in Settings, one by one or as a theme (`packages/ui/src/themes.ts` and
+  `themes.css`), and each works in light and dark. Components use the tokens, never
+  the look of one material. Put text that is read at length in `.lb-paper`. A
+  canvas reads its colours again when `BenchContext.theme` or `.materials` changes.
 - **Real things look real.** A part, cable or device is a model in
   `packages/looks`: `build(model)` gives it heights and materials, and the
   renderer lights it. Its shadow follows from its height. Print stays flat. Parts
@@ -309,8 +314,8 @@ campaign if its document has `campaign`. All others are free of rules.
   glass and shows its symbol and current, and a setting shows symbols always.
   Joined wires have solder. Crossing wires arch over each other. Cables keep
   clear of parts, labels and wires.
-- **Colour has a job.** Blue marks what is focused or set, and orange the one key
-  that matters most. In the circuit, saturated colour is a physical quantity, a
+- **Colour has a job.** Blue marks what is focused or set, and the highlight the one
+  key that matters most. In the circuit, saturated colour is a physical quantity, a
   signal, a warning, or what the real thing looks like. Voltage runs
   from violet (negative) through grey (zero) to amber (positive). Current is
   shown by motion. Scope channels are yellow, cyan, pink, green.
@@ -328,4 +333,5 @@ campaign if its document has `campaign`. All others are free of rules.
 `cargo clippy -D warnings` cover Rust. `pnpm test:app` starts the real app, and
 `pnpm test:engine` solves every challenge in the real engine.
 CI runs all of them on Windows and Linux, and checks the rpm in a Fedora
-container. Releases are built only from tags.
+container. Raising the version in `apps/desktop/package.json` on main, with its section
+in `CHANGELOG.md`, publishes it if all of that passes. Only the foundation thread does this.

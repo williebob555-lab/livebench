@@ -106,6 +106,31 @@ impl Waveform {
         f64::INFINITY
     }
 
+    /// How often per second the signal rises through a level. NaN if it does so less than twice.
+    pub fn frequency(&self, level: f64) -> f64 {
+        // Noise around the level must not count as many crossings.
+        let margin = 0.05 * (self.max() - self.min());
+        let mut is_ready = false;
+        let mut previous: Option<(f64, f64)> = None;
+        let mut crossings: Option<(f64, f64, u32)> = None;
+        for (t, v) in self.points() {
+            let before = previous.replace((t, v));
+            if v < level - margin {
+                is_ready = true;
+            }
+            let Some((t0, v0)) = before else { continue };
+            if is_ready && v0 < level && v >= level {
+                is_ready = false;
+                let at = t0 + (t - t0) * (level - v0) / (v - v0);
+                crossings = Some(crossings.map_or((at, at, 0), |(first, _, n)| (first, at, n + 1)));
+            }
+        }
+        match crossings {
+            Some((first, last, periods)) if periods > 0 => f64::from(periods) / (last - first),
+            _ => f64::NAN,
+        }
+    }
+
     /// Amplitude of the sine at `frequency`, over the whole periods that fit.
     pub fn amplitude(&self, frequency: f64) -> f64 {
         let amplitude = self.harmonics(frequency, 1)[0];
@@ -173,5 +198,17 @@ mod tests {
         let w = Waveform::from_fn(1.0, 2.0, 0.01, |t| t);
         assert!((w.time_to_reach(1.255) - 0.255).abs() < 1e-9);
         assert!(w.time_to_reach(5.0).is_infinite());
+    }
+
+    #[test]
+    fn frequency_of_waves_with_and_without_noise() {
+        let sine = |t: f64| (TAU * 440.0 * t).sin();
+        let w = Waveform::from_fn(0.0, 0.1, 5e-6, |t| 2.5 + 2.5 * sine(t));
+        assert!((w.frequency(2.5) - 440.0).abs() < 0.01, "{}", w.frequency(2.5));
+        assert!(w.frequency(6.0).is_nan());
+        let noisy = Waveform::from_fn(0.0, 0.1, 5e-6, |t| sine(t) + 0.02 * (TAU * 40e3 * t).sin());
+        assert!((noisy.frequency(0.0) - 440.0).abs() < 1.0, "{}", noisy.frequency(0.0));
+        let once = Waveform::from_fn(0.0, 0.1, 5e-6, |t| t);
+        assert!(once.frequency(0.05).is_nan());
     }
 }

@@ -46,7 +46,9 @@ export function registerApi(services: Services): void {
   });
   ipcMain.on('app:set-setting', (_event, key: string, value: unknown) => settings.set(key, value));
   ipcMain.on('app:set-theme', (_event, theme: unknown, bar: TitleBarColors) => {
-    if (isThemeChoice(theme)) applyTheme(window, theme, bar);
+    if (!isThemeChoice(theme)) return;
+    applyTheme(window, theme, bar);
+    settings.set('window.colors', bar);
   });
   ipcMain.on('app:open-external', (_event, link: ExternalLink) => {
     if (Object.hasOwn(LINKS, link)) shell.openExternal(LINKS[link]);

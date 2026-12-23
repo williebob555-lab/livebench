@@ -1,6 +1,7 @@
 import type { ParamValue, ScopeLimits } from '@livebench/catalog';
 import type { ScopeScreen } from '@livebench/protocol';
 import { formatQuantity } from '@livebench/ui';
+import { busChannels, hasClock, usesBus } from './bus.ts';
 import {
   CHANNELS,
   channelIndex,
@@ -62,7 +63,16 @@ export function advise(
   const missed = tooFewSamples(p, limits, screen);
   if (missed) return missed;
 
-  if (p.triggerType === 'pattern' && screen.status !== 'stopped') return advisePattern(p, screen);
+  const misread = usesBus(p) ? adviseBus(p, screen) : null;
+  if (misread) return misread;
+  if (screen.status !== 'stopped') {
+    if (p.triggerType === 'pattern') return advisePattern(p, screen);
+    if (p.triggerType === 'serial') {
+      return screen.status === 'triggered'
+        ? { tone: 'fine', text: 'The middle of the screen is the moment that Decode found it.' }
+        : { tone: 'fine', text: 'Waiting for it to appear on the line that Decode reads.' };
+    }
+  }
 
   const name = p.triggerSource.toUpperCase();
   const m = screen.measurements[channelIndex(p.triggerSource)];
@@ -113,6 +123,30 @@ export function advise(
       screen.status === 'armed'
         ? `Waiting for a trigger on ${name}.`
         : `No trigger on ${name} yet. Auto mode draws anyway.`,
+  };
+}
+
+/** Says why a bus cannot be read, if so. */
+function adviseBus(p: ScopeParams, screen: ScopeScreen): Advice | null {
+  for (const key of busChannels(p)) {
+    const m = screen.measurements[channelIndex(key)];
+    const { logicLevel } = p.channels[key];
+    if (!m || m.max - m.min < 0.1 || (m.min < logicLevel && m.max > logicLevel)) continue;
+    const better = middle(m.min, m.max);
+    return {
+      tone: 'hint',
+      text: `${key.toUpperCase()} stays between ${volts(m.min)} and ${volts(m.max)}. Its logic level is ${volts(logicLevel)}, so it always counts as ${m.min >= logicLevel ? 'high' : 'low'} and there is nothing to read.`,
+      fix: { label: `Set level to ${volts(better)}`, changes: { [`${key}LogicLevel`]: better } },
+    };
+  }
+  const bytes = screen.symbols.filter(({ kind }) => kind === 'data' || kind === 'error');
+  const broken = bytes.filter(({ fault }) => fault === 'framing' || fault === 'stuffing');
+  if (hasClock(p.decodeProtocol) || broken.length < 2 || broken.length < bytes.length / 3) {
+    return null;
+  }
+  return {
+    tone: 'problem',
+    text: `Many values do not end as they should, so the baud rate of ${formatQuantity(p.decodeBaud, 'Bd', 4)} is probably not the one the sender uses. The shortest pulse is usually one bit, and the baud rate is 1 divided by its time.`,
   };
 }
 

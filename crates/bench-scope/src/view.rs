@@ -18,22 +18,28 @@
 //!  48  f64  fundamental, level, THD, THD+N, or NaN each
 //!  80  f64  sweeps in the average, 0 without averaging
 //!  88  f64  triggers per second, or NaN
-//!  96  f64  H harmonic levels
+//!  96  f64  symbols read from the bus within the newest finished sweep, Y
+//! 104  f64  H harmonic levels
 //!      f64  C x M measurements, NaN where absent
 //!           S times: f64 from, to, trigger or NaN; f64 1 if complete, else 0
+//!          Y times: f64 from, to; u32 kind, value, bits, flags
 //!      f32  B magnitudes
 //!      f32  S x C x N (min, max) pairs, NaN where there is no data
 //!           zero to seven bytes of padding
 //! ```
 
+use crate::bus::{Fault, Symbol};
 use crate::front_end::{FrontEnd, Limited, Sampling};
 use crate::measure::{Measurements, Span, measure, phase_degrees};
 use crate::scope::{Scope, ScopeSettings, Status};
 use crate::source::{MathOp, Record, Source};
 use crate::spectrum::{Spectrum, SpectrumSettings, spectrum};
+use crate::trigger::TriggerKind;
 use serde::{Deserialize, Serialize};
 
 const MEASUREMENT_FIELDS: usize = 22;
+/// More symbols than anyone can read on one screen are left out.
+const MAX_SYMBOLS: usize = 1000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -110,6 +116,9 @@ impl ScopeRequest {
     /// The inputs that the trigger listens to, by channel.
     fn trigger_inputs(&self) -> Vec<(usize, ChannelInput, Option<PatternInput>)> {
         let input = |i: usize| self.channels.get(i).map(ChannelInput::before_converter);
+        if matches!(self.settings.trigger, TriggerKind::Bus { .. }) {
+            return Vec::new();
+        }
         match &self.pattern {
             None => {
                 let i = self.settings.trigger_channel;
@@ -121,6 +130,16 @@ impl ScopeRequest {
                 .filter_map(|(i, p)| Some((i, input(i)?, Some((*p)?))))
                 .collect(),
         }
+    }
+
+    /// The input of each line of the bus.
+    fn bus_inputs(&self) -> [Option<(usize, ChannelInput)>; 2] {
+        self.settings.bus.map_or([None; 2], |bus| {
+            bus.lines.map(|line| {
+                let i = line?.channel;
+                Some((i, self.channels.get(i)?.before_converter()))
+            })
+        })
     }
 }
 
@@ -146,7 +165,9 @@ impl ScopeView {
     }
 
     pub fn set_request(&mut self, request: ScopeRequest) {
-        if self.request.trigger_inputs() == request.trigger_inputs() {
+        let same = self.request.trigger_inputs() == request.trigger_inputs()
+            && self.request.bus_inputs() == request.bus_inputs();
+        if same {
             self.scope.set_settings(request.settings);
         } else {
             // The trigger sees a different signal, so search again.
@@ -211,7 +232,13 @@ impl ScopeView {
             (None, one) => one.map(|t| t as &dyn Source),
         };
 
-        let frame = self.scope.frame(&channels, trigger, now);
+        let bus = request.bus_inputs().map(|line| {
+            let (i, input) = line?;
+            Some(input.read(inputs.get(i).copied().flatten()?, i, None))
+        });
+        let bus = [&bus[0], &bus[1]].map(|line| line.as_ref().map(|l| l as &dyn Source));
+
+        let frame = self.scope.frame(&channels, trigger, bus, now);
         let shown = frame.sweeps.iter().find(|s| s.acquisition.complete).or(frame.sweeps.first());
         // What an averaging scope measures is the average.
         let averaged = frame.averaged.as_ref();
@@ -265,6 +292,9 @@ impl ScopeView {
             self.spectrum = covers(&source, window).then(|| (end, fresh.clone()));
             fresh
         });
+        let symbols: Vec<Symbol> = window.map_or_else(Vec::new, |(from, to)| {
+            self.scope.symbols(from, to, end).take(MAX_SYMBOLS).copied().collect()
+        });
         let distortion = spectrum.as_ref().and_then(|s| s.distortion.as_ref());
 
         let start = out.len();
@@ -294,6 +324,7 @@ impl ScopeView {
         );
         f64s(&[averaged.map_or(0.0, |a| a.count as f64)]);
         f64s(&[self.scope.trigger_rate(end).unwrap_or(f64::NAN)]);
+        f64s(&[symbols.len() as f64]);
         f64s(distortion.map_or(&[], |d| &d.harmonics));
         for m in &measured {
             f64s(&m.as_ref().map_or([f64::NAN; MEASUREMENT_FIELDS], fields));
@@ -302,6 +333,11 @@ impl ScopeView {
             let a = sweep.acquisition;
             let complete = f64::from(u8::from(a.complete));
             f64s(&[a.from, a.to, a.trigger.unwrap_or(f64::NAN), complete]);
+        }
+        for s in &symbols {
+            out.extend([s.from, s.to].iter().flat_map(|v| v.to_le_bytes()));
+            let words = [s.kind as u32, s.value, s.bits, flags(s)];
+            out.extend(words.iter().flat_map(|v| v.to_le_bytes()));
         }
         let mut f32s = |v: f32| out.extend(v.to_le_bytes());
         spectrum.iter().flat_map(|s| &s.magnitude).for_each(|v| f32s(*v));
@@ -317,6 +353,19 @@ impl ScopeView {
         let length = (out.len() - start) as u32;
         out[start..start + 4].copy_from_slice(&length.to_le_bytes());
     }
+}
+
+/// The fault, counted from 1, and 8 for a CAN frame that asks for data.
+fn flags(s: &Symbol) -> u32 {
+    let fault = match s.fault {
+        None => 0,
+        Some(Fault::Parity) => 1,
+        Some(Fault::Framing) => 2,
+        Some(Fault::NoAcknowledge) => 3,
+        Some(Fault::Stuffing) => 4,
+        Some(Fault::Checksum) => 5,
+    };
+    fault + if s.remote { 8 } else { 0 }
 }
 
 /// The order is part of the format.

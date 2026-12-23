@@ -30,7 +30,11 @@ export function Timeline() {
     };
     const resize = new ResizeObserver(draw);
     resize.observe(element);
-    const stops = [app.core.frame.subscribe(draw), app.theme.subscribe(draw)];
+    const stops = [
+      app.core.frame.subscribe(draw),
+      app.theme.subscribe(draw),
+      app.materials.subscribe(draw),
+    ];
     return () => {
       resize.disconnect();
       for (const stop of stops) stop();

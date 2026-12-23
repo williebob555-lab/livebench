@@ -21,6 +21,7 @@ export function Face({ controls: { part }, title, subtitle, actions, body, child
     <div className="audio-device-frame">
       <article
         className="audio-face lb-paper"
+        data-fixed
         aria-label={part.name}
         style={{ '--hood': HOODS[part.type as DeviceType] } as React.CSSProperties}
       >

@@ -97,6 +97,7 @@ export const fullLimits: InstrumentLimits = {
       'interval',
       'runt',
       'pattern',
+      'serial',
     ],
     measurements: 4,
     cursors: true,

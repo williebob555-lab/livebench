@@ -35,7 +35,6 @@ const FUNCTION_KEYS = [
 const UNUSED_KEYS: Pick<FaceKeyProps, 'at' | 'name' | 'look' | 'children'>[] = [
   { at: [1178, 148, 63, 43], name: 'Utility', look: 'dark', children: 'UTILITY' },
   { at: [1281, 217, 42, 42], name: 'Save to USB', look: 'round' },
-  { at: [1393, 217, 42, 42], name: 'Decode', look: 'round' },
 ];
 
 /** A working model of the Hantek DSO2D15's front panel. */
@@ -133,6 +132,18 @@ export function Hantek({ instrument }: { instrument: Instrument }) {
       <LevelKnob panel={panel} at={[1526, 236, 66]} />
       <MenuKey panel={panel} id="trigger" at={[1529, 324, 63, 43]} look="dark" />
 
+      <FaceKey
+        at={[1393, 217, 42, 42]}
+        look="round"
+        name="Decode"
+        help="Reads the bytes in a digital signal and writes them below the traces. Press again to stop."
+        onPress={live(() => {
+          if (menu?.menu === 'decode' || !params.decodeOn) {
+            change('Switch decode', { decodeOn: !params.decodeOn });
+          }
+          open('decode');
+        })}
+      />
       <ForceKey panel={panel} at={[1529, 389, 63, 43]} look="dark" />
 
       {UNUSED_KEYS.map(({ name, ...key }) => (

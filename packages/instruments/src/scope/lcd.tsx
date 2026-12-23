@@ -110,7 +110,9 @@ function StatusBar({ scope, brand }: { scope: Scope; brand: string | undefined }
         description={
           params.triggerType === 'pattern'
             ? 'What CH1 and CH2 have to be at the same moment: high, low, or X for either.'
-            : 'The voltage at which each drawing starts.'
+            : params.triggerType === 'serial'
+              ? 'Each drawing starts when Decode finds what the Trigger menu says.'
+              : 'The voltage at which each drawing starts.'
         }
       >
         <span>
@@ -123,8 +125,8 @@ function StatusBar({ scope, brand }: { scope: Scope; brand: string | undefined }
             ))
           ) : (
             <b data-tint={TRACE_TOKENS[channelIndex(params.triggerSource)]}>
-              {TRIGGER_SIGNS[params.triggerType] ?? SLOPE_SIGNS[params.triggerSlope]}{' '}
-              {formatQuantity(params.triggerLevel, 'V')}
+              {TRIGGER_SIGNS[params.triggerType] ?? SLOPE_SIGNS[params.triggerSlope]}
+              {params.triggerType !== 'serial' && ` ${formatQuantity(params.triggerLevel, 'V')}`}
             </b>
           )}
         </span>
@@ -160,6 +162,7 @@ const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
   window: 'Win',
   interval: 'Intv',
   runt: 'Runt',
+  serial: 'Serial',
 };
 
 /** The channel and generator settings along the bottom. */

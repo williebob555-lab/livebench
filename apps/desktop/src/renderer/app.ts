@@ -45,6 +45,7 @@ export class App implements BenchContext {
   readonly settings: SettingsStore;
   readonly audio: AudioLink;
   readonly theme: ThemeController['effective'];
+  readonly materials: ThemeController['materials'];
   readonly circuit = new Observable<DocumentStore | null>(null);
   readonly selection = new Observable<ReadonlySet<string>>(new Set());
   readonly access = new Observable<BenchAccess>(fullAccess);
@@ -89,6 +90,7 @@ export class App implements BenchContext {
     this.audio = new AudioLink(this.core, this.settings);
     this.#theme = new ThemeController(this.settings, desktop);
     this.theme = this.#theme.effective;
+    this.materials = this.#theme.materials;
     this.session = new CircuitSession(desktop, this.circuit, (notice) => this.notify(notice));
     this.#sync = new CircuitSync(this.core, this.circuit);
     this.#status = new StatusWatch(

@@ -15,7 +15,7 @@ const commonEmitter = (collector: number, emitter: number): Solution => ({
     rc: { type: 'resistor', params: { resistance: collector } },
     re1: { type: 'resistor', params: { resistance: emitter } },
     re2: { type: 'resistor', params: { resistance: 680 } },
-    bypass: { type: 'capacitor', params: { capacitance: 1e-4 } },
+    bypass: { type: 'electrolytic-capacitor', params: { capacitance: 1e-4 } },
   },
   wires: [
     ['pickup.out', 'in.a'],
@@ -29,8 +29,8 @@ const commonEmitter = (collector: number, emitter: number): Solution => ({
     ['q.emitter', 're1.a'],
     ['re1.b', 're2.a'],
     ['re2.b', 'ground.gnd'],
-    ['bypass.a', 're2.a'],
-    ['bypass.b', 'ground.gnd'],
+    ['bypass.plus', 're2.a'],
+    ['bypass.minus', 'ground.gnd'],
     ['q.collector', 'out.a'],
     ['out.b', 'load.a'],
   ],
@@ -54,7 +54,7 @@ export const amplifiers: Skill[] = [
       hints: [
         'Lamp between 12 V and the collector, emitter to ground, control signal to the base.',
         'The base takes 0.7 V. For 3 mA, the resistor needs (3.3 V − 0.7 V) ÷ 3 mA.',
-        'The lamp takes far more than 100 mA for a moment while it is cold. A 2N2222 can handle that.',
+        'The lamp takes far more than 100 mA for a moment while it is cold. An S8050 can handle that.',
         'For the bonus, let one transistor feed the base of another.',
       ],
       given: [
@@ -157,7 +157,7 @@ export const amplifiers: Skill[] = [
       solutions: {
         goals: {
           parts: {
-            q: { type: 'npn', preset: '2N2222' },
+            q: { type: 'npn', preset: 'S8050' },
             r: { type: 'resistor', params: { resistance: 820 } },
           },
           wires: [
@@ -170,7 +170,7 @@ export const amplifiers: Skill[] = [
         bonuses: {
           parts: {
             q1: { type: 'npn', preset: '2N3904' },
-            q2: { type: 'npn', preset: '2N2222' },
+            q2: { type: 'npn', preset: 'S8050' },
             r: { type: 'resistor', params: { resistance: 12_000 } },
           },
           wires: [
@@ -192,7 +192,7 @@ export const amplifiers: Skill[] = [
     summary: 'An op-amp with feedback amplifies by exactly what two resistors say.',
     after: ['let-the-music-through'],
     at: { x: 10.2, y: -7 },
-    picture: { chip: 'TL072' },
+    picture: { chip: 'RC4558' },
     parts: ['opamp', 'voltage-source'],
     challenge: {
       brief:
@@ -289,7 +289,7 @@ export const amplifiers: Skill[] = [
       solutions: {
         goals: {
           parts: {
-            u: { type: 'opamp', preset: 'TL072' },
+            u: { type: 'opamp', preset: 'RC4558' },
             r1: { type: 'resistor', params: { resistance: 10_000 } },
             r2: { type: 'resistor', params: { resistance: 91_000 } },
           },
@@ -306,7 +306,7 @@ export const amplifiers: Skill[] = [
         },
         bonuses: {
           parts: {
-            u: { type: 'opamp', preset: 'TL072' },
+            u: { type: 'opamp', preset: 'RC4558' },
             r1: { type: 'resistor', params: { resistance: 10_000 } },
             r2: { type: 'resistor', params: { resistance: 82_000 } },
             r3: { type: 'resistor', params: { resistance: 8200 } },
@@ -334,7 +334,7 @@ export const amplifiers: Skill[] = [
     after: ['small-moves-big'],
     at: { x: 0.5, y: -13 },
     picture: [{ type: 'guitar-pickup' }],
-    parts: ['npn', 'pnp'],
+    parts: ['npn', 'pnp', 'electrolytic-capacitor'],
     challenge: {
       brief:
         'A guitar pickup gives waves of 20 mV, too small for the next stage. **Make them at least 25 times bigger with a single transistor**, and keep the shape of the wave.',
@@ -424,7 +424,7 @@ export const amplifiers: Skill[] = [
     summary: 'A follower adds no voltage, only the strength to drive a real load.',
     after: ['small-moves-big', 'gain-you-can-trust'],
     at: { x: 10.5, y: -13 },
-    picture: [{ type: 'npn', preset: 'BD139' }],
+    picture: [{ type: 'npn', preset: 'TIP41C' }],
     parts: ['npn', 'opamp', 'voltage-source'],
     challenge: {
       brief:
@@ -508,7 +508,7 @@ export const amplifiers: Skill[] = [
       solutions: {
         goals: {
           parts: {
-            q: { type: 'npn', preset: '2N2222' },
+            q: { type: 'npn', preset: 'S8050' },
             r: { type: 'resistor', params: { resistance: 470 } },
             c: { type: 'capacitor', params: { capacitance: 0.001 } },
           },
@@ -522,7 +522,7 @@ export const amplifiers: Skill[] = [
           ],
         },
         bonuses: {
-          parts: { u: { type: 'opamp', preset: 'TL072' } },
+          parts: { u: { type: 'opamp', preset: 'RC4558' } },
           wires: [
             ['preamp.out', 'u.in+'],
             ['u.out', 'u.in-'],
@@ -542,7 +542,7 @@ export const amplifiers: Skill[] = [
     after: ['make-it-bigger', 'push-harder'],
     at: { x: 3, y: -18.5 },
     picture: 'headphone-amp',
-    parts: ['npn', 'pnp', 'opamp', 'diode', 'loudspeaker'],
+    parts: ['npn', 'pnp', 'opamp', 'diode', 'loudspeaker', 'electrolytic-capacitor'],
     challenge: {
       brief:
         'Everything on this path, in one box. A phone gives 0.5 V peaks, and these 32 Ω headphones want nearly four times that, with 60 mA behind it. **Build an amplifier that runs from a single 9 V battery.**',
@@ -681,24 +681,24 @@ export const amplifiers: Skill[] = [
         goals: {
           parts: {
             u: { type: 'opamp', preset: 'NE5532' },
-            q1: { type: 'npn', preset: '2N2222' },
-            q2: { type: 'pnp', preset: '2N2907' },
+            q1: { type: 'npn', preset: 'S8050' },
+            q2: { type: 'pnp', preset: 'S8550' },
             top: { type: 'resistor', params: { resistance: 10_000 } },
             bottom: { type: 'resistor', params: { resistance: 10_000 } },
-            half: { type: 'capacitor', params: { capacitance: 1e-4 } },
+            half: { type: 'electrolytic-capacitor', params: { capacitance: 1e-4 } },
             bias: { type: 'resistor', params: { resistance: 100_000 } },
             in: { type: 'capacitor', params: { capacitance: 1e-6 } },
             r1: { type: 'resistor', params: { resistance: 10_000 } },
             r2: { type: 'resistor', params: { resistance: 30_000 } },
             c1: { type: 'capacitor', params: { capacitance: 1e-5 } },
-            out: { type: 'capacitor', params: { capacitance: 4.7e-4 } },
+            out: { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4 } },
           },
           wires: [
             ['battery.plus', 'top.a'],
             ['top.b', 'bottom.a'],
             ['bottom.b', 'ground.gnd'],
-            ['half.a', 'top.b'],
-            ['half.b', 'ground.gnd'],
+            ['half.plus', 'top.b'],
+            ['half.minus', 'ground.gnd'],
             ['bias.a', 'top.b'],
             ['bias.b', 'u.in+'],
             ['phone.out', 'in.a'],
@@ -715,8 +715,8 @@ export const amplifiers: Skill[] = [
             ['r1.a', 'u.in-'],
             ['r1.b', 'c1.a'],
             ['c1.b', 'ground.gnd'],
-            ['q1.emitter', 'out.a'],
-            ['out.b', 'headphone.plus'],
+            ['q1.emitter', 'out.plus'],
+            ['out.minus', 'headphone.plus'],
           ],
         },
       },

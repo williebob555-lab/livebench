@@ -1,12 +1,13 @@
 import { useSetting } from '@livebench/module';
 import type { CoreInfo } from '@livebench/protocol';
 import { PRODUCT_NAME } from '@livebench/protocol';
-import { Button, IconButton, Segmented, Switch, useObservable } from '@livebench/ui';
+import { Button, IconButton, Switch, useObservable } from '@livebench/ui';
 import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { UpdateState } from '../../shared/api.ts';
-import { automaticUpdatesSetting, realPartsSetting, themeSetting } from '../settings.ts';
+import { automaticUpdatesSetting, realPartsSetting } from '../settings.ts';
+import { Appearance } from './appearance.tsx';
 import { useApp } from './shell.tsx';
 
 export function SettingsDialog({ onClose }: { onClose(): void }) {
@@ -23,7 +24,9 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
             </IconButton>
           </header>
           <div className="settings-body">
-            <Appearance />
+            <SettingsSection title="Appearance">
+              <Appearance />
+            </SettingsSection>
             <Folder />
             <SettingsSection title="Controls">
               <div className="settings-row">
@@ -56,31 +59,6 @@ function SettingsSection({ title, children }: { title: string; children: ReactNo
       <h3 className="lb-section-title">{title}</h3>
       {children}
     </section>
-  );
-}
-
-function Appearance() {
-  const { settings } = useApp();
-  const [theme, setTheme] = useSetting(settings, themeSetting);
-  return (
-    <SettingsSection title="Appearance">
-      <div className="settings-row">
-        <div>
-          <span>Theme</span>
-          <p>Light is easier to read in a bright room, dark in a dim one.</p>
-        </div>
-        <Segmented
-          label="Theme"
-          value={theme}
-          onChange={setTheme}
-          options={[
-            { value: 'system', label: 'System' },
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
-          ]}
-        />
-      </div>
-    </SettingsSection>
   );
 }
 
