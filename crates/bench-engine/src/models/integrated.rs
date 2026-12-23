@@ -32,6 +32,314 @@ const REG_PINS: &[Terminal] = &[
     t("out", "Regulated output."),
 ];
 
+const OPAMP_PARAMS: &[Param] = &[
+    fixed("gain", "", 200e3, (1.0, 1e9), "Gain without feedback at low frequencies."),
+    fixed("gain_bandwidth", "Hz", 3e6, (1.0, 1e10), "Frequency at which the gain has fallen to 1."),
+    fixed("slew_rate", "V/s", 13e6, (1.0, 1e12), "Fastest change of the output."),
+    fixed("offset", "V", 0.0, (-0.1, 0.1), "Input offset voltage.")
+        .varies(Spread::Within("max_offset")),
+    fixed(
+        "max_offset",
+        "V",
+        5e-3,
+        (0.0, 0.1),
+        "Largest offset it leaves the factory with. Counts when tolerances are on.",
+    ),
+    fixed("input_resistance", "Ω", 1e12, (1.0, 1e15), "Resistance between the inputs."),
+    fixed("input_capacitance", "F", 3e-12, (0.0, 1e-9), "Capacitance between the inputs."),
+    fixed("bias_current", "A", 30e-12, (-1e-3, 1e-3), "Current into each input."),
+    fixed(
+        "headroom_high",
+        "V",
+        1.5,
+        (0.0, 10.0),
+        "How close the output gets to the positive supply.",
+    ),
+    fixed(
+        "headroom_low",
+        "V",
+        1.5,
+        (0.0, 10.0),
+        "How close the output gets to the negative supply.",
+    ),
+    fixed("output_resistance", "Ω", 100.0, (0.01, 1e5), "Output resistance without feedback."),
+    fixed(
+        "max_output_current",
+        "A",
+        0.03,
+        (1e-6, 100.0),
+        "Current at which the output protects itself.",
+    ),
+    fixed("supply_current", "A", 1.4e-3, (1e-9, 1.0), "Current it takes for itself."),
+    fixed(
+        "noise_voltage",
+        "V/√Hz",
+        18e-9,
+        (0.0, 1e-3),
+        "Noise at its input, as a voltage. Sets the hiss with low source resistances.",
+    ),
+    fixed(
+        "noise_current",
+        "A/√Hz",
+        0.01e-12,
+        (0.0, 1e-6),
+        "Noise current of each input. Sets the hiss with high source resistances.",
+    ),
+    fixed("noise_corner", "Hz", 100.0, (0.0, 1e7), "Below this frequency its noise rises as 1/f."),
+    fixed("min_supply", "V", 5.0, (0.5, 100.0), "Total supply voltage it needs."),
+    fixed("max_supply", "V", 36.0, POS, "Total supply voltage it survives. 0 for unlimited."),
+    fixed("thermal_resistance", "K/W", 110.0, (0.1, 1e4), "Junction to ambient."),
+];
+
+const TL072: Preset = preset(
+    "TL072",
+    "JFET inputs, low noise. A standard for audio.",
+    &[
+        ("gain", 200e3),
+        ("gain_bandwidth", 3e6),
+        ("slew_rate", 13e6),
+        ("bias_current", 65e-12),
+        ("input_resistance", 1e12),
+        ("max_output_current", 0.03),
+        ("supply_current", 1.4e-3),
+        ("noise_voltage", 1.8e-8),
+        ("noise_current", 1e-14),
+        ("noise_corner", 200.0),
+        ("max_offset", 10e-3),
+    ],
+);
+
+const NE5532: Preset = preset(
+    "NE5532",
+    "Low noise, drives 600 Ω. Found in mixing desks.",
+    &[
+        ("gain", 100e3),
+        ("gain_bandwidth", 10e6),
+        ("slew_rate", 9e6),
+        ("bias_current", 200e-9),
+        ("input_resistance", 300e3),
+        ("output_resistance", 30.0),
+        ("max_output_current", 0.038),
+        ("supply_current", 4e-3),
+        ("max_supply", 44.0),
+        ("noise_voltage", 5e-9),
+        ("noise_current", 7e-13),
+        ("noise_corner", 50.0),
+        ("max_offset", 4e-3),
+    ],
+);
+
+const LM741: Preset = preset(
+    "LM741",
+    "The classic. Slow and noisy by today's standards.",
+    &[
+        ("gain", 200e3),
+        ("gain_bandwidth", 1e6),
+        ("slew_rate", 0.5e6),
+        ("bias_current", 80e-9),
+        ("input_resistance", 2e6),
+        ("output_resistance", 75.0),
+        ("max_output_current", 0.025),
+        ("supply_current", 1.7e-3),
+        ("min_supply", 10.0),
+        ("noise_voltage", 2.2e-8),
+        ("noise_current", 5e-13),
+        ("noise_corner", 200.0),
+        ("max_offset", 6e-3),
+    ],
+);
+
+const LM358: Preset = preset(
+    "LM358",
+    "Works from a single supply, output reaches the negative rail.",
+    &[
+        ("gain", 100e3),
+        ("gain_bandwidth", 1e6),
+        ("slew_rate", 0.3e6),
+        ("bias_current", -45e-9),
+        ("input_resistance", 2e6),
+        ("headroom_low", 0.02),
+        ("output_resistance", 100.0),
+        ("max_output_current", 0.03),
+        ("supply_current", 0.35e-3),
+        ("min_supply", 3.0),
+        ("max_supply", 32.0),
+        ("noise_voltage", 4e-8),
+        ("noise_current", 2e-13),
+        ("noise_corner", 20.0),
+        ("max_offset", 7e-3),
+    ],
+);
+
+const RC4558: Preset = preset(
+    "RC4558",
+    "The op-amp of the Tube Screamer.",
+    &[
+        ("gain", 200e3),
+        ("gain_bandwidth", 3e6),
+        ("slew_rate", 1.7e6),
+        ("bias_current", 150e-9),
+        ("input_resistance", 5e6),
+        ("output_resistance", 75.0),
+        ("max_output_current", 0.03),
+        ("supply_current", 1.8e-3),
+        ("noise_voltage", 7e-9),
+        ("noise_current", 1.5e-13),
+        ("noise_corner", 30.0),
+        ("max_offset", 6e-3),
+    ],
+);
+
+const OPA2134: Preset = preset(
+    "OPA2134",
+    "Low distortion, for high-quality audio.",
+    &[
+        ("gain", 1e6),
+        ("gain_bandwidth", 8e6),
+        ("slew_rate", 20e6),
+        ("bias_current", 5e-12),
+        ("input_resistance", 1e13),
+        ("headroom_high", 1.0),
+        ("headroom_low", 1.0),
+        ("output_resistance", 10.0),
+        ("max_output_current", 0.04),
+        ("supply_current", 4e-3),
+        ("noise_voltage", 8e-9),
+        ("noise_current", 3e-15),
+        ("noise_corner", 50.0),
+        ("max_offset", 2e-3),
+    ],
+);
+
+const MCP6002: Preset = preset(
+    "MCP6002",
+    "Output reaches both rails. For 1.8 to 6 V.",
+    &[
+        ("gain", 400e3),
+        ("gain_bandwidth", 1e6),
+        ("slew_rate", 0.6e6),
+        ("bias_current", 1e-12),
+        ("input_resistance", 1e13),
+        ("headroom_high", 0.02),
+        ("headroom_low", 0.02),
+        ("max_output_current", 0.023),
+        ("supply_current", 0.1e-3),
+        ("min_supply", 1.8),
+        ("max_supply", 7.0),
+        ("noise_voltage", 2.8e-8),
+        ("noise_current", 6e-16),
+        ("noise_corner", 500.0),
+        ("max_offset", 4.5e-3),
+    ],
+);
+
+const LM3886: Preset = preset(
+    "LM3886",
+    "68 W power amplifier. Needs a heat sink and a gain of at least 10.",
+    &[
+        ("gain", 560e3),
+        ("gain_bandwidth", 8e6),
+        ("slew_rate", 19e6),
+        ("bias_current", 200e-9),
+        ("input_resistance", 1e6),
+        ("headroom_high", 1.6),
+        ("headroom_low", 2.5),
+        ("output_resistance", 0.5),
+        ("max_output_current", 11.5),
+        ("supply_current", 50e-3),
+        ("min_supply", 20.0),
+        ("max_supply", 94.0),
+        ("thermal_resistance", 4.0),
+        ("noise_voltage", 1.7e-8),
+        ("noise_current", 5e-13),
+        ("noise_corner", 50.0),
+        ("max_offset", 10e-3),
+    ],
+);
+
+const TDA2030: Preset = preset(
+    "TDA2030",
+    "14 W power amplifier. Needs a heat sink.",
+    &[
+        ("gain", 30e3),
+        ("gain_bandwidth", 5e6),
+        ("slew_rate", 8e6),
+        ("bias_current", 200e-9),
+        ("input_resistance", 5e6),
+        ("headroom_high", 2.0),
+        ("headroom_low", 2.0),
+        ("output_resistance", 0.8),
+        ("max_output_current", 3.5),
+        ("supply_current", 40e-3),
+        ("min_supply", 12.0),
+        ("max_supply", 36.0),
+        ("thermal_resistance", 8.0),
+        ("noise_voltage", 2e-8),
+        ("noise_current", 5.4e-13),
+        ("noise_corner", 50.0),
+        ("max_offset", 20e-3),
+    ],
+);
+
+const LM324: Preset = preset(
+    "LM324",
+    "Four in one chip. Works from a single supply, output reaches the negative rail.",
+    &[
+        ("gain", 100e3),
+        ("gain_bandwidth", 1.2e6),
+        ("slew_rate", 0.5e6),
+        ("bias_current", -20e-9),
+        ("input_resistance", 2e6),
+        ("headroom_low", 0.02),
+        ("output_resistance", 100.0),
+        ("max_output_current", 0.03),
+        ("supply_current", 0.175e-3),
+        ("min_supply", 3.0),
+        ("max_supply", 32.0),
+        ("noise_voltage", 3.5e-8),
+        ("noise_current", 2e-13),
+        ("noise_corner", 20.0),
+        ("max_offset", 7e-3),
+    ],
+);
+
+const TL074: Preset = preset(
+    "TL074",
+    "Four in one chip. JFET inputs, low noise.",
+    &[
+        ("gain", 200e3),
+        ("gain_bandwidth", 3e6),
+        ("slew_rate", 13e6),
+        ("bias_current", 65e-12),
+        ("input_resistance", 1e12),
+        ("max_output_current", 0.03),
+        ("supply_current", 1.4e-3),
+        ("noise_voltage", 1.8e-8),
+        ("noise_current", 1e-14),
+        ("noise_corner", 200.0),
+        ("max_offset", 10e-3),
+    ],
+);
+
+const JRC4558: Preset = preset(
+    "JRC4558",
+    "The Japanese 4558, as in the first Tube Screamers.",
+    &[
+        ("gain", 200e3),
+        ("gain_bandwidth", 3e6),
+        ("slew_rate", 1e6),
+        ("bias_current", 25e-9),
+        ("input_resistance", 5e6),
+        ("output_resistance", 75.0),
+        ("max_output_current", 0.03),
+        ("supply_current", 1.8e-3),
+        ("noise_voltage", 7e-9),
+        ("noise_current", 1.5e-13),
+        ("noise_corner", 30.0),
+        ("max_offset", 6e-3),
+    ],
+);
+
 pub const MODELS: &[ModelSpec] = &[
     ModelSpec {
         name: "opamp",
@@ -43,276 +351,72 @@ pub const MODELS: &[ModelSpec] = &[
             t("v+", "Positive supply."),
             t("v-", "Negative supply."),
         ],
-        params: &[
-            fixed("gain", "", 200e3, (1.0, 1e9), "Gain without feedback at low frequencies."),
-            fixed(
-                "gain_bandwidth",
-                "Hz",
-                3e6,
-                (1.0, 1e10),
-                "Frequency at which the gain has fallen to 1.",
-            ),
-            fixed("slew_rate", "V/s", 13e6, (1.0, 1e12), "Fastest change of the output."),
-            fixed("offset", "V", 0.0, (-0.1, 0.1), "Input offset voltage.")
-                .varies(Spread::Within("max_offset")),
-            fixed(
-                "max_offset",
-                "V",
-                5e-3,
-                (0.0, 0.1),
-                "Largest offset it leaves the factory with. Counts when tolerances are on.",
-            ),
-            fixed("input_resistance", "Ω", 1e12, (1.0, 1e15), "Resistance between the inputs."),
-            fixed("input_capacitance", "F", 3e-12, (0.0, 1e-9), "Capacitance between the inputs."),
-            fixed("bias_current", "A", 30e-12, (-1e-3, 1e-3), "Current into each input."),
-            fixed(
-                "headroom_high",
-                "V",
-                1.5,
-                (0.0, 10.0),
-                "How close the output gets to the positive supply.",
-            ),
-            fixed(
-                "headroom_low",
-                "V",
-                1.5,
-                (0.0, 10.0),
-                "How close the output gets to the negative supply.",
-            ),
-            fixed(
-                "output_resistance",
-                "Ω",
-                100.0,
-                (0.01, 1e5),
-                "Output resistance without feedback.",
-            ),
-            fixed(
-                "max_output_current",
-                "A",
-                0.03,
-                (1e-6, 100.0),
-                "Current at which the output protects itself.",
-            ),
-            fixed("supply_current", "A", 1.4e-3, (1e-9, 1.0), "Current it takes for itself."),
-            fixed(
-                "noise_voltage",
-                "V/√Hz",
-                18e-9,
-                (0.0, 1e-3),
-                "Noise at its input, as a voltage. Sets the hiss with low source resistances.",
-            ),
-            fixed(
-                "noise_current",
-                "A/√Hz",
-                0.01e-12,
-                (0.0, 1e-6),
-                "Noise current of each input. Sets the hiss with high source resistances.",
-            ),
-            fixed(
-                "noise_corner",
-                "Hz",
-                100.0,
-                (0.0, 1e7),
-                "Below this frequency its noise rises as 1/f.",
-            ),
-            fixed("min_supply", "V", 5.0, (0.5, 100.0), "Total supply voltage it needs."),
-            fixed(
-                "max_supply",
-                "V",
-                36.0,
-                POS,
-                "Total supply voltage it survives. 0 for unlimited.",
-            ),
-            fixed("thermal_resistance", "K/W", 110.0, (0.1, 1e4), "Junction to ambient."),
-        ],
+        params: OPAMP_PARAMS,
         states: &[
             st("clipping", "", "1 while the output is stuck at a supply rail."),
             st("current_limiting", "", "Output current as a fraction of its maximum."),
         ],
         presets: &[
-            preset(
-                "TL072",
-                "JFET inputs, low noise. A standard for audio.",
-                &[
-                    ("gain", 200e3),
-                    ("gain_bandwidth", 3e6),
-                    ("slew_rate", 13e6),
-                    ("bias_current", 65e-12),
-                    ("input_resistance", 1e12),
-                    ("max_output_current", 0.03),
-                    ("supply_current", 1.4e-3),
-                    ("noise_voltage", 1.8e-8),
-                    ("noise_current", 1e-14),
-                    ("noise_corner", 200.0),
-                    ("max_offset", 10e-3),
-                ],
-            ),
-            preset(
-                "NE5532",
-                "Low noise, drives 600 Ω. Found in mixing desks.",
-                &[
-                    ("gain", 100e3),
-                    ("gain_bandwidth", 10e6),
-                    ("slew_rate", 9e6),
-                    ("bias_current", 200e-9),
-                    ("input_resistance", 300e3),
-                    ("output_resistance", 30.0),
-                    ("max_output_current", 0.038),
-                    ("supply_current", 4e-3),
-                    ("max_supply", 44.0),
-                    ("noise_voltage", 5e-9),
-                    ("noise_current", 7e-13),
-                    ("noise_corner", 50.0),
-                    ("max_offset", 4e-3),
-                ],
-            ),
-            preset(
-                "LM741",
-                "The classic. Slow and noisy by today's standards.",
-                &[
-                    ("gain", 200e3),
-                    ("gain_bandwidth", 1e6),
-                    ("slew_rate", 0.5e6),
-                    ("bias_current", 80e-9),
-                    ("input_resistance", 2e6),
-                    ("output_resistance", 75.0),
-                    ("max_output_current", 0.025),
-                    ("supply_current", 1.7e-3),
-                    ("min_supply", 10.0),
-                    ("noise_voltage", 2.2e-8),
-                    ("noise_current", 5e-13),
-                    ("noise_corner", 200.0),
-                    ("max_offset", 6e-3),
-                ],
-            ),
-            preset(
-                "LM358",
-                "Works from a single supply, output reaches the negative rail.",
-                &[
-                    ("gain", 100e3),
-                    ("gain_bandwidth", 1e6),
-                    ("slew_rate", 0.3e6),
-                    ("bias_current", -45e-9),
-                    ("input_resistance", 2e6),
-                    ("headroom_low", 0.02),
-                    ("output_resistance", 100.0),
-                    ("max_output_current", 0.03),
-                    ("supply_current", 0.35e-3),
-                    ("min_supply", 3.0),
-                    ("max_supply", 32.0),
-                    ("noise_voltage", 4e-8),
-                    ("noise_current", 2e-13),
-                    ("noise_corner", 20.0),
-                    ("max_offset", 7e-3),
-                ],
-            ),
-            preset(
-                "RC4558",
-                "The op-amp of the Tube Screamer.",
-                &[
-                    ("gain", 200e3),
-                    ("gain_bandwidth", 3e6),
-                    ("slew_rate", 1.7e6),
-                    ("bias_current", 150e-9),
-                    ("input_resistance", 5e6),
-                    ("output_resistance", 75.0),
-                    ("max_output_current", 0.03),
-                    ("supply_current", 1.8e-3),
-                    ("noise_voltage", 7e-9),
-                    ("noise_current", 1.5e-13),
-                    ("noise_corner", 30.0),
-                    ("max_offset", 6e-3),
-                ],
-            ),
-            preset(
-                "OPA2134",
-                "Low distortion, for high-quality audio.",
-                &[
-                    ("gain", 1e6),
-                    ("gain_bandwidth", 8e6),
-                    ("slew_rate", 20e6),
-                    ("bias_current", 5e-12),
-                    ("input_resistance", 1e13),
-                    ("headroom_high", 1.0),
-                    ("headroom_low", 1.0),
-                    ("output_resistance", 10.0),
-                    ("max_output_current", 0.04),
-                    ("supply_current", 4e-3),
-                    ("noise_voltage", 8e-9),
-                    ("noise_current", 3e-15),
-                    ("noise_corner", 50.0),
-                    ("max_offset", 2e-3),
-                ],
-            ),
-            preset(
-                "MCP6002",
-                "Output reaches both rails. For 1.8 to 6 V.",
-                &[
-                    ("gain", 400e3),
-                    ("gain_bandwidth", 1e6),
-                    ("slew_rate", 0.6e6),
-                    ("bias_current", 1e-12),
-                    ("input_resistance", 1e13),
-                    ("headroom_high", 0.02),
-                    ("headroom_low", 0.02),
-                    ("max_output_current", 0.023),
-                    ("supply_current", 0.1e-3),
-                    ("min_supply", 1.8),
-                    ("max_supply", 7.0),
-                    ("noise_voltage", 2.8e-8),
-                    ("noise_current", 6e-16),
-                    ("noise_corner", 500.0),
-                    ("max_offset", 4.5e-3),
-                ],
-            ),
-            preset(
-                "LM3886",
-                "68 W power amplifier. Needs a heat sink and a gain of at least 10.",
-                &[
-                    ("gain", 560e3),
-                    ("gain_bandwidth", 8e6),
-                    ("slew_rate", 19e6),
-                    ("bias_current", 200e-9),
-                    ("input_resistance", 1e6),
-                    ("headroom_high", 1.6),
-                    ("headroom_low", 2.5),
-                    ("output_resistance", 0.5),
-                    ("max_output_current", 11.5),
-                    ("supply_current", 50e-3),
-                    ("min_supply", 20.0),
-                    ("max_supply", 94.0),
-                    ("thermal_resistance", 4.0),
-                    ("noise_voltage", 1.7e-8),
-                    ("noise_current", 5e-13),
-                    ("noise_corner", 50.0),
-                    ("max_offset", 10e-3),
-                ],
-            ),
-            preset(
-                "TDA2030",
-                "14 W power amplifier. Needs a heat sink.",
-                &[
-                    ("gain", 30e3),
-                    ("gain_bandwidth", 5e6),
-                    ("slew_rate", 8e6),
-                    ("bias_current", 200e-9),
-                    ("input_resistance", 5e6),
-                    ("headroom_high", 2.0),
-                    ("headroom_low", 2.0),
-                    ("output_resistance", 0.8),
-                    ("max_output_current", 3.5),
-                    ("supply_current", 40e-3),
-                    ("min_supply", 12.0),
-                    ("max_supply", 36.0),
-                    ("thermal_resistance", 8.0),
-                    ("noise_voltage", 2e-8),
-                    ("noise_current", 5.4e-13),
-                    ("noise_corner", 50.0),
-                    ("max_offset", 20e-3),
-                ],
-            ),
+            TL072, TL074, NE5532, LM741, LM358, LM324, RC4558, JRC4558, OPA2134, MCP6002, LM3886,
+            TDA2030,
         ],
         build: opamp,
+    },
+    ModelSpec {
+        name: "opamp_dual",
+        about: "Two op-amps in one chip with shared supply pins, in the order of its eight legs.",
+        terminals: &[
+            t("out_a", "Output of amplifier A."),
+            t("in-_a", "Inverting input of amplifier A."),
+            t("in+_a", "Non-inverting input of amplifier A."),
+            t("v-", "Negative supply."),
+            t("in+_b", "Non-inverting input of amplifier B."),
+            t("in-_b", "Inverting input of amplifier B."),
+            t("out_b", "Output of amplifier B."),
+            t("v+", "Positive supply."),
+        ],
+        params: OPAMP_PARAMS,
+        states: &[
+            st("clipping_a", "", "1 while output A is stuck at a supply rail."),
+            st("current_limiting_a", "", "Current of output A as a fraction of its maximum."),
+            st("clipping_b", "", "1 while output B is stuck at a supply rail."),
+            st("current_limiting_b", "", "Current of output B as a fraction of its maximum."),
+        ],
+        presets: &[TL072, NE5532, LM358, RC4558, JRC4558, OPA2134, MCP6002],
+        build: opamp_dual,
+    },
+    ModelSpec {
+        name: "opamp_quad",
+        about: "Four op-amps in one chip with shared supply pins, in the order of its fourteen legs.",
+        terminals: &[
+            t("out_a", "Output of amplifier A."),
+            t("in-_a", "Inverting input of amplifier A."),
+            t("in+_a", "Non-inverting input of amplifier A."),
+            t("v+", "Positive supply."),
+            t("in+_b", "Non-inverting input of amplifier B."),
+            t("in-_b", "Inverting input of amplifier B."),
+            t("out_b", "Output of amplifier B."),
+            t("out_c", "Output of amplifier C."),
+            t("in-_c", "Inverting input of amplifier C."),
+            t("in+_c", "Non-inverting input of amplifier C."),
+            t("v-", "Negative supply."),
+            t("in+_d", "Non-inverting input of amplifier D."),
+            t("in-_d", "Inverting input of amplifier D."),
+            t("out_d", "Output of amplifier D."),
+        ],
+        params: OPAMP_PARAMS,
+        states: &[
+            st("clipping_a", "", "1 while output A is stuck at a supply rail."),
+            st("current_limiting_a", "", "Current of output A as a fraction of its maximum."),
+            st("clipping_b", "", "1 while output B is stuck at a supply rail."),
+            st("current_limiting_b", "", "Current of output B as a fraction of its maximum."),
+            st("clipping_c", "", "1 while output C is stuck at a supply rail."),
+            st("current_limiting_c", "", "Current of output C as a fraction of its maximum."),
+            st("clipping_d", "", "1 while output D is stuck at a supply rail."),
+            st("current_limiting_d", "", "Current of output D as a fraction of its maximum."),
+        ],
+        presets: &[LM324, TL074],
+        build: opamp_quad,
     },
     ModelSpec {
         name: "regulator",
@@ -397,7 +501,37 @@ pub const MODELS: &[ModelSpec] = &[
 ];
 
 fn opamp(b: &mut Builder) {
-    let (inp, inn, out, vp, vn) = (b.pin(0), b.pin(1), b.pin(2), b.pin(3), b.pin(4));
+    let pins = [0, 1, 2, 3, 4].map(|i| b.pin(i));
+    amplifier(b, pins, ["clipping", "current_limiting"]);
+    amplifier_package(b, pins[3], pins[4]);
+}
+fn opamp_dual(b: &mut Builder) {
+    let (vp, vn) = (b.pin(7), b.pin(3));
+    for (pins, names) in [
+        ([2, 1, 0], ["clipping_a", "current_limiting_a"]),
+        ([4, 5, 6], ["clipping_b", "current_limiting_b"]),
+    ] {
+        let [inp, inn, out] = pins.map(|i| b.pin(i));
+        amplifier(b, [inp, inn, out, vp, vn], names);
+    }
+    amplifier_package(b, vp, vn);
+}
+fn opamp_quad(b: &mut Builder) {
+    let (vp, vn) = (b.pin(3), b.pin(10));
+    for (pins, names) in [
+        ([2, 1, 0], ["clipping_a", "current_limiting_a"]),
+        ([4, 5, 6], ["clipping_b", "current_limiting_b"]),
+        ([9, 8, 7], ["clipping_c", "current_limiting_c"]),
+        ([11, 12, 13], ["clipping_d", "current_limiting_d"]),
+    ] {
+        let [inp, inn, out] = pins.map(|i| b.pin(i));
+        amplifier(b, [inp, inn, out, vp, vn], names);
+    }
+    amplifier_package(b, vp, vn);
+}
+
+/// One amplifier between its supplies. `names` are those of its states.
+fn amplifier(b: &mut Builder, [inp, inn, out, vp, vn]: [Nd; 5], names: [&str; 2]) {
     let (gain, gbw, slew) = (b.p("gain"), b.p("gain_bandwidth"), b.p("slew_rate"));
     let r_out = b.p("output_resistance");
     const CC: f64 = 20e-12;
@@ -439,11 +573,15 @@ fn opamp(b: &mut Builder) {
     b.i(inp, vn, Wave::Const(ib));
     b.i(inn, vn, Wave::Const(ib));
     // The gain node settles just short of its limits, by up to 50 mV.
-    b.state("clipping", move |v| {
+    b.state(names[0], move |v| {
         let (x, span) = (v.v(g, vn), v.v(vp, vn));
         f64::from(u8::from(span > 1.0 && (x > span - high - 0.05 || x < low + 0.05)))
     });
-    b.state("current_limiting", move |v| (v.s.cur[u.cur + 2] - v.s.cur[u.cur + 3]).abs() / i_max);
+    b.state(names[1], move |v| (v.s.cur[u.cur + 2] - v.s.cur[u.cur + 3]).abs() / i_max);
+}
+
+/// What the amplifiers in one chip share.
+fn amplifier_package(b: &mut Builder, vp: Nd, vn: Nd) {
     let max = b.p("max_supply");
     b.rating(Cause::OverVoltage, max, move |v| v.v(vp, vn));
     // Supply connected backwards: the substrate diode conducts and burns out.
