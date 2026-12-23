@@ -16,6 +16,7 @@
 - Notices appear in the corner and no longer cover the circuit.
 - The name LiveBench at the top left leads back to the main menu.
 - Challenges save themselves while you work, and stay out of the lists of recent and unsaved circuits.
+- A speaker output shows the right level when the circuit also has a loudspeaker driver, and the two-way crossover plays the woofer on the left and the tweeter on the right.
 
 ## 0.4.0
 
