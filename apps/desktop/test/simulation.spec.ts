@@ -78,6 +78,8 @@ test('starts over at zero, running or not', async ({ launch }) => {
 
 test('the timeline zooms finely, can be dragged and takes typed times', async ({ launch }) => {
   const { page } = await launch([lowPass]);
+  // Without gliding, the timeline is where it belongs as soon as something is pressed.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await record(page);
   await page.getByRole('combobox', { name: 'Step' }).selectOption({ index: 0 });
   await page.getByRole('button', { name: 'Show all recorded time' }).click();

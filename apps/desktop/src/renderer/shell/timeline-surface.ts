@@ -139,6 +139,7 @@ export class TimelineSurface {
     event.preventDefault();
     const { offsetX: x, offsetY: y } = event;
     const view = this.#view;
+    view.stop();
     if (this.#controls.isGesture('timeline.pan', event)) {
       this.#drag = { kind: 'view', x, start: view.start, scale: -view.span / this.#width };
     } else if (event.button !== 0) {
