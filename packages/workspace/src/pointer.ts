@@ -5,6 +5,7 @@ import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
 import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
+import { Wheel } from './wheel.ts';
 import { isBoard } from './wiring/boards.ts';
 import { bendWire, moveSegment, targetAt, targetOnWire, type WireTarget } from './wiring/edits.ts';
 import {
@@ -470,25 +471,15 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
   };
 
-  const wheel = (event: WheelEvent) => {
+  const wheel = new Wheel(does);
+  const turnWheel = (event: WheelEvent) => {
     if (event.defaultPrevented) return;
     event.preventDefault();
     view.stopFlight();
-    // Touchpads report small steps in both directions; pinching arrives as Ctrl and wheel.
-    const isTouchpad = event.deltaMode === 0 && (event.deltaX !== 0 || Math.abs(event.deltaY) < 40);
-    const pixels = event.deltaMode === 1 ? 33 : 1;
-    // With Shift, some systems already turn the wheel sideways.
-    const turn = (event.deltaY || event.deltaX) * pixels;
-    if (isTouchpad && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-      camera.panBy(-event.deltaX, -event.deltaY);
-    } else if (does('workspace.scrollAcross', event)) {
-      camera.panBy(-turn, 0);
-    } else if (does('workspace.scrollUp', event)) {
-      camera.panBy(0, -turn);
-    } else if (does('workspace.zoom', event) || (isTouchpad && event.ctrlKey)) {
-      const speed = event.ctrlKey && isTouchpad ? 0.012 : 0.0016;
-      camera.zoomBy(Math.exp(-turn * speed), screenOf(event));
-    }
+    const step = wheel.turn(event);
+    if (step.kind === 'nothing') return;
+    if (step.kind === 'zoom') camera.zoomBy(step.factor, screenOf(event));
+    else camera.panBy(step.x, step.y);
     view.cameraChanged();
     editor.hover.set(null);
   };
@@ -499,7 +490,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   surface.addEventListener('pointercancel', abandon, { signal });
   surface.addEventListener('dblclick', doubleClick, { signal });
   surface.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
-  surface.addEventListener('wheel', wheel, { signal, passive: false });
+  surface.addEventListener('wheel', turnWheel, { signal, passive: false });
   surface.addEventListener(
     'pointerleave',
     () => {
