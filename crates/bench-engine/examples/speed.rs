@@ -109,6 +109,46 @@ fn circuits() -> Vec<(&'static str, Netlist)> {
         .with("RZ", "resistor", &[7, 0], &[("resistance", 10.0)])
         .with("CO", "electrolytic_capacitor", &[4, 8], &[("capacitance", 220e-6)])
         .with_part("LS", "speaker", "3 inch full range", &[8, 0], &[]);
+    // An oscillator of one Schmitt trigger, divided down and mixed.
+    let mut organ = Netlist::new()
+        .with("V", "voltage_source", &[10, 0], &[("voltage", 5.0)])
+        .with("IN", "audio_input", &[1, 0], &[("level", 0.0)])
+        .with("R", "resistor", &[2, 3], &[("resistance", 47e3)])
+        .with("C", "capacitor", &[2, 0], &[("capacitance", 10e-9)])
+        .with("U1", "74HC14", &[2, 3, 0, 91, 0, 92, 0, 93, 0, 94, 0, 95, 0, 10], &[])
+        .with("U2", "74HC393", &[3, 0, 4, 5, 6, 7, 0, 21, 22, 23, 24, 0, 7, 10], &[])
+        .with("CF", "capacitor", &[8, 0], &[("capacitance", 10e-9)])
+        .with("OUT", "audio_output", &[8, 0], &[("input_resistance", 10e3)]);
+    for (k, net) in [3, 4, 5, 6, 7, 24].into_iter().enumerate() {
+        organ = organ.with(&format!("M{k}"), "resistor", &[net, 8], &[("resistance", 22e3)]);
+    }
+    // A clock of 1 kHz, a counter and a digit.
+    let mut digit = Netlist::new()
+        .with("V", "voltage_source", &[10, 0], &[("voltage", 5.0)])
+        .with("IN", "audio_input", &[1, 0], &[("level", 0.0)])
+        .with("CLK", "logic_clock", &[2, 0], &[("frequency", 1e3)])
+        .with("U1", "74HC163", &[10, 2, 0, 0, 0, 0, 10, 0, 10, 10, 14, 13, 12, 11, 15, 10], &[])
+        .with("U2", "74HC138", &[11, 12, 13, 0, 0, 10, 37, 0, 36, 35, 34, 33, 32, 31, 30, 10], &[])
+        .with_part(
+            "D",
+            "seven_segment_anode",
+            "red",
+            &[44, 43, 10, 42, 47, 41, 40, 10, 45, 46],
+            &[],
+        )
+        .with("OUT", "audio_output", &[14, 0], &[("input_resistance", 10e3)]);
+    for k in 0..8 {
+        digit =
+            digit.with(&format!("R{k}"), "resistor", &[40 + k, 30 + k], &[("resistance", 330.0)]);
+    }
+    // Ten chips that rest while the pedal plays.
+    let mut crowded = screamer.clone().with("V5", "voltage_source", &[500, 0], &[("voltage", 5.0)]);
+    for k in 0..10 {
+        let (id, b) = (format!("L{k}"), 510 + 10 * k);
+        let y = [b, b + 1, b + 2, b + 3];
+        let nets = [500, 0, y[0], 0, 0, y[1], 0, y[2], 500, 500, y[3], y[0], y[1], 500];
+        crowded = crowded.with(&id, "74HC00", &nets, &[]);
+    }
     vec![
         ("RC filter", filter),
         ("diode clipper", clipper),
@@ -117,6 +157,9 @@ fn circuits() -> Vec<(&'static str, Netlist)> {
         ("overdrive pedal", screamer),
         ("12AX7 stage", tube),
         ("LM386 and speaker", lm386),
+        ("logic organ", organ),
+        ("clock, counter, digit", digit),
+        ("pedal beside ten chips", crowded),
     ]
 }
 
