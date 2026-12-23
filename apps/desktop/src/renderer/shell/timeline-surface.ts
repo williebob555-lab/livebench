@@ -1,4 +1,4 @@
-import type { Controls } from '@livebench/module';
+import { type Controls, Wheel } from '@livebench/module';
 import type { App } from '../app.ts';
 import type { TimeMark } from './timeline-marks.ts';
 import { baseSpacing, formatTime, markLabel, rulerScale } from './timeline-scale.ts';
@@ -12,11 +12,8 @@ const OVERVIEW = { top: 47, height: 7 };
 /** From here down, the pointer is on the overview. */
 const OVERVIEW_ZONE = 43;
 
-/** One notch of a mouse wheel is 100 to 120 pixels and changes the scale by about a sixth. */
-const ZOOM_PER_PIXEL = 0.0014;
 /** Pixels around a mark in which a press goes to it. */
 const REACH = 6;
-const LINE_HEIGHT = 16;
 
 export const timelineGestures = [
   {
@@ -75,6 +72,11 @@ export class TimelineSurface {
   #drag: Drag | null = null;
   #drawnAt = 0;
   #next: number | null = null;
+  readonly #turning = new Wheel((use, event) =>
+    use === 'scrollUp'
+      ? false
+      : this.#controls.isGesture(use === 'zoom' ? 'timeline.zoom' : 'timeline.pan', event),
+  );
 
   constructor(app: App, canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
     this.#app = app;
@@ -195,20 +197,13 @@ export class TimelineSurface {
   #wheel(event: WheelEvent): void {
     event.preventDefault();
     if (!this.#app.core.frame.get() || this.#drag) return;
-    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE_HEIGHT : 1;
-    const across = event.deltaX * unit;
-    const along = event.deltaY * unit;
-    // A touchpad can move sideways by itself.
-    if (this.#controls.isGesture('timeline.pan', event) || Math.abs(across) > Math.abs(along)) {
-      this.#view.pan((across || along) / this.#width);
-    } else if (this.#controls.isGesture('timeline.zoom', event)) {
-      // Pinching a touchpad arrives as small turns of the wheel with Ctrl.
-      const strength = event.ctrlKey && Math.abs(along) < 50 ? 6 : 1;
-      const factor = Math.exp(along * strength * ZOOM_PER_PIXEL);
+    const step = this.#turning.turn(event);
+    if (step.kind === 'pan') this.#view.pan(-step.x / this.#width);
+    else if (step.kind === 'zoom') {
       const isRunning = this.#app.core.frame.get()?.playing;
       // While time runs, the present moment is what people look at.
-      if (isRunning) this.#view.zoom(factor);
-      else this.#view.zoom(factor, this.#zoomShare(event.offsetX));
+      if (isRunning) this.#view.zoom(1 / step.factor);
+      else this.#view.zoom(1 / step.factor, this.#zoomShare(event.offsetX));
     }
   }
 

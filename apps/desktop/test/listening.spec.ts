@@ -161,6 +161,61 @@ test('music follows the user, and makes room for a circuit', async ({ launch, fo
   await expect.poll(() => heard(), { timeout: 15_000 }).toBe(0);
 });
 
+test('the ready-made amplifier and crossover play what their speaker boxes show', async ({
+  launch,
+}) => {
+  const { page, command } = await launch();
+  await listenOnSecondSpeakers(page);
+  const open = async (description: RegExp) => {
+    await page.getByRole('button', { name: /^All \d+ circuits$/ }).click();
+    await page.getByRole('button', { name: description }).click();
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+  };
+  // Both circuits also have loudspeaker drivers, which must not take the place of the boxes.
+  await open(/Two power transistors take turns/);
+  await expect(page.getByText(/^3(\.\d+)?\sV\speak$/)).toBeVisible();
+  await command('Close circuit');
+
+  // The note glides up in five seconds, over and over, from the woofer to the tweeter.
+  await open(/between a woofer and a tweeter/);
+  await expect.poll(async () => Math.max(...(await sideLevels(0.2)).flat())).toBeGreaterThan(0.01);
+  const levels = await sideLevels(6);
+  expect(levels.some(([left, right]) => left > 0.01 && left > 5 * right)).toBe(true);
+  expect(levels.some(([left, right]) => right > 0.01 && right > 5 * left)).toBe(true);
+});
+
+/** Records the second speakers, and gives the highest level on the left and right in each 0.1 s. */
+async function sideLevels(seconds: number): Promise<[number, number][]> {
+  const recorder = spawn('parec', [
+    '--device=second.monitor',
+    '--format=s16le',
+    '--channels=2',
+    '--rate=48000',
+    '--latency-msec=20',
+  ]);
+  const frame = 4;
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of recorder.stdout) {
+    chunks.push(chunk);
+    bytes += chunk.length;
+    if (bytes >= seconds * 48_000 * frame) break;
+  }
+  await stop(recorder);
+  const sound = Buffer.concat(chunks);
+  const window = 4800 * frame;
+  return Array.from({ length: Math.floor(sound.length / window) }, (_, index) => {
+    const peak = (side: number) => {
+      let highest = 0;
+      for (let i = index * window; i < (index + 1) * window; i += frame) {
+        highest = Math.max(highest, Math.abs(sound.readInt16LE(i + side * 2)) / 32_768);
+      }
+      return highest;
+    };
+    return [peak(0), peak(1)];
+  });
+}
+
 /** The highest level on the second speakers while something is done and shortly after, 1 being full. */
 async function loudest(action: () => Promise<void>): Promise<number> {
   const recorder = spawn('parec', [

@@ -466,7 +466,7 @@ export const speakers: Skill[] = [
     parts: ['npn', 'pnp', 'loudspeaker', 'diode', 'voltage-source'],
     challenge: {
       brief:
-        'This preamp has the voltage for a loud speaker, but not the current. **Add two transistors, one that pushes and one that pulls.**',
+        'This preamp has the voltage for a loud speaker, but not the current. **Add two power transistors, one that pushes and one that pulls.** Small ones burn at this current: choose the type in the inspector.',
       lesson:
         'A **transistor** lets a small current at its base control a large one. A speaker needs current in both directions, so it takes two kinds. An **NPN** transistor from the positive supply pushes, and a **PNP** from the negative supply pulls. Both follow the same input, and each rests while the other works. This is **class B**, and it wastes far less than a stage that is always on.\n\nIt has one famous flaw. Neither transistor does anything until its base is 0.65 V away from zero, so the wave has a flat step where they hand over. This **crossover distortion** is worst on quiet notes, exactly where you hear it most.\n\nThe cure is to keep both of them just barely awake. Two diodes between the bases hold them 1.3 V apart, so that one starts before the other stops. That is **class AB**, and nearly every audio amplifier works this way.',
       hints: [
@@ -483,7 +483,7 @@ export const speakers: Skill[] = [
           'Turn the preamp down to 1 V. The flat step stays the same size, so it takes up more of the wave and sounds much worse.',
           'Slow time down near zero and watch one transistor hand over to the other.',
         ],
-        real: 'Both transistors need heat sinks. The metal tab is joined to the collector, so the two must not touch each other or share a sink without insulation. Limit the current on your supply to about 1 A for the first test.',
+        real: 'The TIP41C and the TIP42C have a metal tab, and both need a heat sink. The tab is joined to the collector, so the two must not touch each other or share a sink without insulation. Limit the current on your supply to about 1 A for the first test.',
       },
       listen: [{ signal: 'woofer.plus', loudest: 4 }],
       given: [

@@ -222,6 +222,9 @@ thread around it, and runs every request between two slices of about 4 ms.
   moment. The past keeps the circuit it had, but frames always hold the nets and
   devices of the newest circuit, with NaN for what did not exist yet. A change made in
   the past discards the future, and the circuit on the bench applies from there.
+- **What is heard:** the speaker outputs of a circuit. Without any, its loudspeaker drivers play the
+  sound pressure of their cones, on both sides. They never play together, because a driver has no
+  side, volume or mute of its own.
 - **What a sound part is joined to** (side, file, mute) is the `sound` field of a
   netlist device. The engine never sees it.
 
@@ -317,6 +320,11 @@ LiveBench/
   new version is shown, unless there are unsaved changes here. In that case saving writes both, and
   the other one is called "… (other version date time)". The start screen puts versions together,
   including those that sync services make themselves, and lets the user choose.
+- **The folder can move** (`main/folder-keeper.ts`). Before the app reads or writes in it, it makes
+  sure that the folder is there, and never makes a new one in the place of a lost one. It looks
+  nearby for a folder that holds this device's own campaign log. If there is exactly one, the app
+  goes on there, and the paths of the open circuit, recent files and recovery copies follow. In all
+  other cases it asks. Meanwhile, `DeviceLogs.read` gives null.
 - **Paths to recordings are relative** in circuits whose recordings are in the folder too. Only the
   main process knows this (`main/portable-paths.ts`). Everyone else sees full paths.
 

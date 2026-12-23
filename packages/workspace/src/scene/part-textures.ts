@@ -125,7 +125,14 @@ const upload = ({ art, shadow, moving }: PartPictures): PartTextures => ({
 });
 
 const toTexture = ({ canvas, extent }: Picture): Placed => ({
-  texture: new Texture({ source: new ImageSource({ resource: canvas, scaleMode: 'linear' }) }),
+  texture: new Texture({
+    // Mipmaps keep fine lines from flickering while the picture is shown smaller than painted.
+    source: new ImageSource({
+      resource: canvas,
+      scaleMode: 'linear',
+      autoGenerateMipmaps: true,
+    }),
+  }),
   extent,
 });
 

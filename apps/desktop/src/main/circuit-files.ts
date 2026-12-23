@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type FSWatcher, watch } from 'node:fs';
-import { readdir, readFile, rename, rm } from 'node:fs/promises';
+import { readdir, readFile, rename, rm, stat } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { FILE_EXTENSION } from '@livebench/protocol';
 import type {
@@ -12,7 +12,7 @@ import type {
 } from '../shared/api.ts';
 import { freePath } from './bench-folder.ts';
 import { JsonFile, writeFileAtomic } from './json-file.ts';
-import { fromStored, toStored } from './portable-paths.ts';
+import { afterMove, fromStored, toStored, withMovedFiles } from './portable-paths.ts';
 
 const MAX_RECENT = 12;
 const CHANGE_DELAY_MS = 300;
@@ -69,6 +69,8 @@ export class CircuitFiles {
   /** What is being written now. */
   #writing: string | null = null;
   #saving: Promise<unknown> = Promise.resolve();
+  /** Folders that have moved while the open circuit may know files by their old paths. */
+  #moves: { from: string; to: string }[] = [];
   /** Tells the recovery copies of the present window from those of earlier ones. */
   #run = randomUUID().slice(0, 8);
   #watcher: FSWatcher | null = null;
@@ -110,7 +112,8 @@ export class CircuitFiles {
   }
 
   async #save(path: string, text: string, replace: boolean): Promise<SavedFile> {
-    const stored = toStored(text, path, this.#events.sharedFolder());
+    const current = this.#moves.reduce((old, { from, to }) => withMovedFiles(old, from, to), text);
+    const stored = toStored(current, path, this.#events.sharedFolder());
     let otherVersion: string | null = null;
     if (!replace) {
       const found = await readFile(path, 'utf8').catch(() => null);
@@ -130,6 +133,36 @@ export class CircuitFiles {
     }
     await this.#remember(path);
     return { path, name: displayName(path), otherVersion };
+  }
+
+  /** The LiveBench folder is at `to` now, with what was in it. */
+  async moved(from: string, to: string): Promise<void> {
+    await this.#saving.catch(() => {});
+    // Back in a former place, the earlier moves would lead away from it.
+    this.#moves = [...this.#moves.filter((move) => move.from !== to), { from, to }];
+    if (this.#open) this.#follow({ ...this.#open, path: afterMove(this.#open.path, from, to) });
+
+    const recent = await this.recent();
+    const present = await Promise.all(
+      recent.map(async (file) => {
+        const path = afterMove(file.path, from, to);
+        const isThere = path !== file.path && (await stat(path).catch(() => null));
+        return isThere ? { ...file, path, folder: dirname(path) } : file;
+      }),
+    );
+    // Moving back can bring two entries of one file together.
+    await this.#recent.write(
+      present.filter(({ path }, index) => present.findIndex((f) => f.path === path) === index),
+    );
+
+    for (const name of await readdir(this.#recoveryFolder).catch(() => [])) {
+      if (!name.endsWith('.json')) continue;
+      const file = new JsonFile(join(this.#recoveryFolder, name), isRecovery);
+      const copy = await file.read();
+      if (!copy) continue;
+      const path = copy.path && afterMove(copy.path, from, to);
+      await file.write({ ...copy, path, text: withMovedFiles(copy.text, from, to) });
+    }
   }
 
   close(): void {

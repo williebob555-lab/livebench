@@ -39,6 +39,13 @@ const goalsShown: Setting<boolean> = {
   accepts: (value): value is boolean => typeof value === 'boolean',
 };
 
+/** What was earned while the LiveBench folder could not be written, as a log. */
+const unsavedEvents: Setting<string> = {
+  key: 'campaign.unsaved',
+  default: '',
+  accepts: (value): value is string => typeof value === 'string',
+};
+
 /** What passing brought, for celebrating it. */
 export interface Winnings {
   skill: Skill;
@@ -71,6 +78,8 @@ export class Campaign {
   readonly progress = new Observable<Progress>(summarize([], rules.startingMoney));
   /** False until the saved progress has been read. */
   readonly ready = new Observable(false);
+  /** The LiveBench folder is gone, and with it the progress. */
+  readonly lost = new Observable(false);
   /** The skill shown beside the tree. */
   readonly selected = new Observable<string | null>(null);
   readonly view = new Observable<'tree' | 'shop'>('tree');
@@ -83,6 +92,8 @@ export class Campaign {
   #news: Winnings | null = null;
   #own: CampaignEvent[] = [];
   #others: CampaignEvent[] = [];
+  /** What the last test was given. */
+  #tested: string | null = null;
   /** Counts circuits and edits, so that a late result is not mistaken for a current one. */
   #revision = 0;
 
@@ -151,6 +162,20 @@ export class Campaign {
         () => startingCircuit(skill, challenge, catalog),
       );
       if (!opened) return;
+      const progress = this.progress.get();
+      const wasBegun =
+        progress.begun.has(skill.id) ||
+        progress.passed.has(skill.id) ||
+        [...progress.studied].some((key) => key.startsWith(`${skill.id}/`));
+      if (opened === 'created' && wasBegun) {
+        this.#bench.notify({
+          tone: 'info',
+          title: `"${skill.title}" starts afresh`,
+          detail:
+            'Its circuit was no longer in your LiveBench folder. What you have earned stays yours.',
+        });
+      }
+      if (!progress.begun.has(skill.id)) this.#record({ kind: 'begun', skill: skill.id });
     }
     this.#bench.circuit
       .get()
@@ -208,6 +233,7 @@ export class Campaign {
     }
     const revision = this.#revision;
     this.check.set({ kind: 'running' });
+    this.#tested = JSON.stringify(prepared.trial);
     try {
       const report = await this.#bench.core.request('trial.run', prepared.trial);
       if (this.#bench.circuit.get() !== store) return;
@@ -222,7 +248,7 @@ export class Campaign {
         kind: 'done',
         result,
         broken: broken.length,
-        outdated: revision !== this.#revision,
+        outdated: revision !== this.#revision && this.#isOutdated(),
         cost,
         winnings,
       });
@@ -244,8 +270,19 @@ export class Campaign {
   #edited(): void {
     this.#revision += 1;
     const check = this.check.get();
-    if (check.kind === 'done') this.check.set({ ...check, outdated: true });
-    else if (check.kind !== 'running') this.check.set({ kind: 'idle' });
+    if (check.kind === 'done') {
+      const outdated = this.#isOutdated();
+      if (outdated !== check.outdated) this.check.set({ ...check, outdated });
+    } else if (check.kind !== 'running') this.check.set({ kind: 'idle' });
+  }
+
+  /** Moving parts and turning given knobs, as many challenges ask for, does not change the test. */
+  #isOutdated(): boolean {
+    const challenge = this.current.get()?.challenge;
+    const document = this.#bench.circuit.get()?.get();
+    if (!challenge || !document) return true;
+    const prepared = prepareCheck(document, challenge, catalog, () => true);
+    return 'kind' in prepared || JSON.stringify(prepared.trial) !== this.#tested;
   }
 
   #charge(skill: Skill, result: CheckResult): number {
@@ -294,7 +331,17 @@ export class Campaign {
 
   async #load(): Promise<void> {
     try {
-      const { own, others } = await this.#bench.logs.read(LOG_KIND);
+      const logs = await this.#bench.logs.read(LOG_KIND);
+      const unsaved = parseLog(this.#bench.settings.get(unsavedEvents)) ?? [];
+      this.lost.set(logs === null);
+      if (!logs) {
+        // The app says so. Until the folder is back, new events are kept on this computer.
+        this.ready.set(false);
+        this.#own = union(this.#own, unsaved);
+        this.#update();
+        return;
+      }
+      const { own, others } = logs;
       let events = own === null ? [] : parseLog(own);
       if (events === null) {
         // Keep it for a rescue by hand, and go on, so that nothing earned from now on is lost.
@@ -308,11 +355,11 @@ export class Campaign {
         });
       }
       // Events recorded while reading are not in the file yet.
-      const known = new Set(events.map((event) => event.id));
-      this.#own = [...events, ...this.#own.filter((event) => !known.has(event.id))];
+      this.#own = union(events, this.#own, unsaved);
       this.#others = others.flatMap((text) => parseLog(text) ?? []);
       this.#update();
       this.ready.set(true);
+      if (this.#own.length > events.length) this.#save();
     } catch (error) {
       this.#bench.notify({
         tone: 'problem',
@@ -329,15 +376,25 @@ export class Campaign {
       ...events.map((event) => ({ ...event, id: crypto.randomUUID(), at }) as CampaignEvent),
     ];
     this.#update();
+    this.#save();
+  }
+
+  async #save(): Promise<void> {
+    const { settings, logs } = this.#bench;
+    const text = serializeLog(this.#own);
     // Never replace a file that could not be read.
-    if (!this.ready.get()) return;
-    this.#bench.logs.write(LOG_KIND, serializeLog(this.#own)).catch((error) => {
+    if (!this.ready.get()) return settings.set(unsavedEvents, text);
+    try {
+      await logs.write(LOG_KIND, text);
+      if (settings.get(unsavedEvents)) settings.set(unsavedEvents, '');
+    } catch {
+      settings.set(unsavedEvents, text);
       this.#bench.notify({
         tone: 'problem',
-        title: 'Your campaign progress was not saved',
-        detail: String(error),
+        title: 'Your campaign progress is not in your LiveBench folder yet',
+        detail: 'It is kept on this computer, and goes there as soon as the folder can be written.',
       });
-    });
+    }
   }
 
   #update(): void {
@@ -360,4 +417,8 @@ export class Campaign {
         : fullAccess,
     );
   }
+}
+
+function union(...logs: CampaignEvent[][]): CampaignEvent[] {
+  return [...new Map(logs.flat().map((event) => [event.id, event])).values()];
 }

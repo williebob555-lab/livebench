@@ -16,6 +16,17 @@
 - Notices appear in the corner and no longer cover the circuit.
 - The name LiveBench at the top left leads back to the main menu.
 - Challenges save themselves while you work, and stay out of the lists of recent and unsaved circuits.
+- A speaker output shows the right level when the circuit also has a loudspeaker driver, and the two-way crossover plays the woofer on the left and the tweeter on the right.
+- The LiveBench folder can be moved: LiveBench looks for it and goes on with your circuits and your campaign, also in the middle of a challenge. If it cannot be found, LiveBench asks where it is instead of starting an empty one.
+- Changing the folder in the settings brings all circuits along.
+- Zooming over the bench is smooth and keeps everything in place, and over the skill tree and the timeline the wheel does the same as over the bench.
+- A wire between two empty holes no longer freezes the readings.
+- Knobs turn wherever you take them, and boards have a grip to move them by.
+- The multimeter measures resistance and finds connections with a beep, and tells you when the circuit is still powered. Auto Set finds slow signals.
+- The steps of a challenge no longer give their answer away, and every result can be copied, also with values of your own.
+- If a small transistor burns, the challenge says to choose a power transistor.
+- "Connect my speakers" puts the speakers close to the circuit.
+- Flipping a switch or moving parts no longer makes the last test out of date.
 
 ## 0.4.0
 

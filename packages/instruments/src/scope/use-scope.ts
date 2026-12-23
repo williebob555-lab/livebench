@@ -9,7 +9,7 @@ import { type SaveFileRequest, useBench, useSetting } from '@livebench/module';
 import type { Frame, ScopeMask, ScopeScreen } from '@livebench/protocol';
 import { useObservable } from '@livebench/ui';
 import { type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { averagesRequest } from '../shared/averages.ts';
+import { listen } from '../shared/listen.ts';
 import type { ActionItem, MenuItem, Menus } from '../shared/menu.tsx';
 import { RUNNING, type RunState, runState } from '../shared/run-state.ts';
 import { ScopeFeed } from '../shared/scope-feed.ts';
@@ -35,9 +35,6 @@ import {
   toSetup,
 } from './storage.ts';
 import { tablePoints, timeStamp, writeTable } from './table.ts';
-
-/** Long enough to find the rhythm of anything from 5 Hz up. */
-const AUTOSET_WINDOW = 0.5;
 
 export interface Scope {
   params: ScopeParams;
@@ -311,9 +308,8 @@ export function useScope({ part, set, turn }: Instrument): Scope {
     findSignal: async () => {
       const { inputs, channels } = scopeRequest(part.id, params, limits, running, 1);
       const gains = channels.map(({ gain }) => gain);
-      const request = averagesRequest(inputs, gains, AUTOSET_WINDOW);
-      const answer = await feed.once(`${key}:autoset`, request);
-      const changes = answer && autoset(params, answer.measurements);
+      const measured = await listen(feed, `${key}:autoset`, inputs, gains);
+      const changes = measured && autoset(params, measured);
       if (changes) {
         state.set(RUNNING);
         set('Auto set', changes);

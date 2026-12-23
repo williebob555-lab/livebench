@@ -106,8 +106,8 @@ export interface AudioLevels {
     /** DC that was removed, before volume. */
     dc: Stereo;
     /**
-     * Peak of each output part before volume, 1 being its full-scale voltage. In the order of the
-     * parts' devices in the netlist, at most eight.
+     * Peak of each speaker output before volume, 1 being its full-scale voltage. In the order of
+     * their devices in the netlist, at most eight. Without any, those of loudspeaker drivers.
      */
     sourcePeak: number[];
   };

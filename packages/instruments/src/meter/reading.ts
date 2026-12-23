@@ -1,19 +1,32 @@
 import type { MeterLimits } from '@livebench/catalog';
 
-const PREFIXES = [
-  ['', 0],
-  ['m', -3],
-  ['µ', -6],
-] as const;
+export type MeterUnit = 'V' | 'A' | 'Ω';
 
-export type MeterUnit = 'V' | 'A';
+/** Prefixes and their powers of ten, largest first. */
+const PREFIXES: Record<MeterUnit, readonly (readonly [prefix: string, exponent: number])[]> = {
+  V: [
+    ['', 0],
+    ['m', -3],
+  ],
+  A: [
+    ['', 0],
+    ['m', -3],
+    ['µ', -6],
+  ],
+  Ω: [
+    ['M', 6],
+    ['k', 3],
+    ['', 0],
+  ],
+};
 
-/** The smallest step the meter can show: its lowest ranges are some 10 mV and some 100 µA. */
+/** The smallest step the meter can show: its lowest ranges are some 10 mV, 100 µA and 100 Ω. */
 export function meterResolution({ digits }: MeterLimits, unit: MeterUnit): number {
+  if (unit === 'Ω') return 10 ** -Math.max(1, digits - 3);
   return 10 ** -(unit === 'V' ? digits + 1 : digits + 3);
 }
 
-/** What the display shows for a value in volts or amperes. */
+/** What the display shows for a value in volts, amperes or ohms. OL stands for overload. */
 export function meterReading(
   value: number,
   limits: MeterLimits,
@@ -21,15 +34,18 @@ export function meterReading(
   unit: MeterUnit,
 ): { digits: string; prefix: string } {
   if (Number.isNaN(value)) return { digits: '----', prefix: '' };
-  const { digits, accuracy } = limits;
+  const { digits, accuracy, maxOhms } = limits;
+  if (unit === 'Ω' && value > maxOhms) return { digits: 'OL', prefix: 'M' };
   const shown = value * (1 + accuracy * errorOf(partId));
   const size = Math.abs(shown);
   const resolution = meterResolution(limits, unit);
-  if (size < resolution / 2) return { digits: (0).toFixed(digits - 1), prefix: '' };
-  const ranges = unit === 'V' ? PREFIXES.slice(0, 2) : PREFIXES;
+  if (size < resolution / 2) {
+    const places = unit === 'Ω' ? -Math.round(Math.log10(resolution)) : digits - 1;
+    return { digits: (0).toFixed(places), prefix: '' };
+  }
+  const ranges = PREFIXES[unit];
   const [prefix, exponent] =
-    ranges.find(([, e]) => size >= 0.9995 * 10 ** e) ??
-    (ranges.at(-1) as (typeof PREFIXES)[number]);
+    ranges.find(([, e]) => size >= 0.9995 * 10 ** e) ?? (ranges.at(-1) as (typeof ranges)[number]);
   const scaled = size / 10 ** exponent;
   const whole = Math.max(1, Math.floor(Math.log10(Math.max(scaled, 1))) + 1);
   const finest = Math.max(0, exponent - Math.round(Math.log10(resolution)));

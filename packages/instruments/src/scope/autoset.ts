@@ -52,9 +52,19 @@ export function autoset(
     changes.secondsPerDiv = ceil125((2.5 * m.period) / COLUMNS_ACROSS, 2e-9, 100);
     changes.triggerSource = key satisfies ChannelKey;
     changes.triggerLevel = middle(m.base, m.top);
+    return changes;
+  }
+  // It moves, but too slowly to show a rhythm yet. Then the trace scrolls along with it.
+  const moving = found.find(({ m }) => m.max - m.min > 0.1 * Math.max(-m.min, m.max));
+  if (moving) {
+    changes.secondsPerDiv = SLOW_SECONDS_PER_DIV;
+    changes.triggerSource = moving.key;
+    changes.triggerLevel = middle(moving.m.min, moving.m.max);
   }
   return changes;
 }
+
+const SLOW_SECONDS_PER_DIV = 0.5;
 
 const roundTo = (value: number, step: number) =>
   Number((Math.round(value / step) * step).toFixed(6));

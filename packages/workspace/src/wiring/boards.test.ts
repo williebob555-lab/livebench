@@ -11,7 +11,7 @@ import {
 } from '@livebench/document';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { hitTest } from '../hit.ts';
-import { bridgedParts, plugIn, riders, towardsGroove } from './boards.ts';
+import { bridgedParts, plugIn, riders, towardsHoles } from './boards.ts';
 import { wireShares } from './currents.ts';
 import {
   connect,
@@ -73,7 +73,7 @@ describe('the board', () => {
 
   test('adds no nets and no complaints by itself', () => {
     const { netCount, netlist, problems } = compileNetlist(circuit, catalog);
-    expect(netCount).toBe(1);
+    expect(netCount).toBe(0);
     expect(netlist.devices).toEqual([]);
     expect(problems).toEqual([]);
   });
@@ -301,18 +301,31 @@ test('the pointer finds pins before holes, and the board between them', () => {
 describe('a chip dropped on a board', () => {
   test.each([-4, -2, 0, 1, 2, 5])('%i rows from the groove goes across it', (y) => {
     const chip = put('timer-555', { x: 1, y });
-    const by = towardsGroove(circuit, catalog, chip.id);
+    const by = towardsHoles(circuit, catalog, chip.id);
     moveItems(circuit, catalog, new Set([chip.id]), by);
     const holes = Object.values(holesOf(chip));
     expect(holes.filter((hole) => /^e\d+$/.test(hole))).toHaveLength(4);
     expect(holes.filter((hole) => /^f\d+$/.test(hole))).toHaveLength(4);
   });
 
-  test('stays where it is off the board, and other parts always do', () => {
+  test('a part with one leg beside the holes goes to where both are in one', () => {
+    const board = Object.values(circuit.parts).find(({ type }) => type === 'breadboard');
+    if (!board) throw new Error('No board');
+    const holes = catalog.get('breadboard')?.board?.holes.map(({ at }) => at.x) ?? [];
+    const edge = board.at.x + Math.max(...holes);
+    const resistor = put('resistor', { x: edge - 1, y: 3 });
+    const by = towardsHoles(circuit, catalog, resistor.id);
+    expect(by).toEqual({ x: -1, y: 0 });
+    moveItems(circuit, catalog, new Set([resistor.id]), by);
+    expect(Object.values(holesOf(resistor))).toHaveLength(2);
+    expect(towardsHoles(circuit, catalog, resistor.id)).toEqual({ x: 0, y: 0 });
+  });
+
+  test('stays where it is off the board, or where it fits', () => {
     const chip = put('timer-555', { x: 60, y: 3 });
     const resistor = put('resistor', { x: 0, y: 3 });
     for (const { id } of [chip, resistor]) {
-      expect(towardsGroove(circuit, catalog, id)).toEqual({ x: 0, y: 0 });
+      expect(towardsHoles(circuit, catalog, id)).toEqual({ x: 0, y: 0 });
     }
   });
 });

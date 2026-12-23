@@ -164,6 +164,11 @@ function explainObstacle(obstacle: Obstacle): string {
   }
 }
 
+/** Kelvin per watt from the silicon to the case. Cases without a metal tab are above it. */
+const SMALL_CASE = 30;
+/** The power transistors that most people have. */
+const STRONG_TYPES = new Set(['TIP41C', 'TIP42C', 'IRF540N']);
+
 const causes: Record<DestroyedPart['failure']['cause'], [text: string, unit: string]> = {
   overheated: ['overheated', '°C'],
   over_voltage: ['got too much voltage', 'V'],
@@ -175,22 +180,29 @@ const causes: Record<DestroyedPart['failure']['cause'], [text: string, unit: str
 };
 
 /** What helps a part that gets too hot. */
-function wayOut(type: string): string {
-  const { params = [] } = catalog.get(type) ?? {};
+function wayOut({ type, preset }: DestroyedPart): string {
+  const { params = [], presets = [] } = catalog.get(type) ?? {};
   const sink = params.find(({ id }) => id === 'case_to_ambient');
+  const path = params.find(({ id }) => id === 'junction_to_case');
+  const ofPreset = presets.find(({ id }) => id === preset)?.params.junction_to_case;
+  const strong = presets.find(({ id }) => STRONG_TYPES.has(id));
+  if (strong && Number(ofPreset ?? path?.default) > SMALL_CASE) {
+    return `It is a small type without a metal tab for a heat sink. Choose a power transistor under "Type", such as the ${strong.id}.`;
+  }
   if (sink) return `Give it less work or a heat sink, which lowers its "${sink.label}".`;
   return params.some(({ id }) => id === 'power_rating')
     ? 'Give it less work or a higher power rating.'
     : 'Give it less work.';
 }
 
-function explainFailure({ name, type, failure, later }: DestroyedPart): string {
+function explainFailure(part: DestroyedPart): string {
+  const { name, failure, later } = part;
   const [text, unit] = causes[failure.cause];
   const value = formatQuantity(failure.value, unit);
   const limit = formatQuantity(failure.limit, unit);
   if (later) {
     return failure.cause === 'overheated'
-      ? `${name} would burn if the circuit stayed on. It is heading for ${value}, and it can take ${limit}. ${wayOut(type)}`
+      ? `${name} would burn if the circuit stayed on. It is heading for ${value}, and it can take ${limit}. ${wayOut(part)}`
       : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.`;
   }
   const time = formatQuantity(failure.time, 's', 2);
@@ -198,7 +210,8 @@ function explainFailure({ name, type, failure, later }: DestroyedPart): string {
     failure.rated < failure.limit
       ? `it is rated for ${formatQuantity(failure.rated, unit)}, and ${limit} destroys it at once`
       : `it can take ${limit}`;
-  return `${name} ${text} after ${time}: ${value}, and ${allowed}.`;
+  const help = failure.cause === 'overheated' ? ` ${wayOut(part)}` : '';
+  return `${name} ${text} after ${time}: ${value}, and ${allowed}.${help}`;
 }
 
 function DebriefSection({ debrief }: { debrief: Debrief }) {

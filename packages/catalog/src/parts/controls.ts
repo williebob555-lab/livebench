@@ -201,7 +201,7 @@ export const potentiometer: PartDefinition = {
   explanation: {
     summary: 'A resistor with a movable contact. It is what you turn when you turn a volume knob.',
     howItWorks:
-      'The wiper divides the track in two. With a signal across the whole track, the wiper picks off a part of it, from nothing to everything. Drag the pointer of the knob on the bench to turn it.',
+      'The wiper divides the track in two. With a signal across the whole track, the wiper picks off a part of it, from nothing to everything. Drag the knob on the bench to turn it.',
     inDepth:
       'Hearing is logarithmic, so volume controls use a track whose resistance grows exponentially. With a linear one, most of the change happens in the first quarter turn. Whatever is connected to the wiper lies parallel to the lower part of the track and bends the curve.',
   },

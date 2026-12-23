@@ -253,6 +253,22 @@ describe('netlist', () => {
     expect(problems).toEqual([]);
   });
 
+  test('a wire between two empty holes is not a net of the simulation', () => {
+    const r = place('resistor');
+    const ground = place('ground', 0, 4);
+    connect(r, 'a', ground, 'gnd');
+    const before = compileNetlist(store.get(), catalog);
+    const board = place('breadboard-mini', 0, 20);
+    const holes = catalog.get('breadboard-mini')?.board?.holes ?? [];
+    const [one] = holes;
+    const other = holes.find(({ strip }) => strip !== one?.strip);
+    if (!one || !other) throw new Error('No holes');
+    const jumper = connect(board, one.id, board, other.id);
+    const after = compileNetlist(store.get(), catalog);
+    expect(after.netCount).toBe(before.netCount);
+    expect(after.wireNets.get(jumper)).toBeGreaterThanOrEqual(after.netCount);
+  });
+
   test('a part in the component tester needs no ground', () => {
     const tester = place('lcr-t4');
     const resistor = place('resistor');
@@ -262,6 +278,22 @@ describe('netlist', () => {
     expect(problems()).toEqual([]);
     place('battery');
     expect(problems().map(({ kind }) => kind)).toContain('no-ground');
+  });
+
+  test('a part that is tested with a multimeter needs no ground', () => {
+    const meter = place('multimeter');
+    const chain = [place('resistor'), place('resistor'), place('resistor')] as const;
+    connect(meter, 'volts', chain[0], 'a');
+    connect(chain[0], 'b', chain[1], 'a');
+    connect(chain[1], 'b', chain[2], 'a');
+    connect(chain[2], 'b', meter, 'common');
+    const kinds = () => compileNetlist(store.get(), catalog).problems.map(({ kind }) => kind);
+    expect(kinds()).toEqual(['no-ground']);
+    store.edit('Turn', (draft) => {
+      const part = draft.parts[meter];
+      if (part) part.params.mode = 'ohms';
+    });
+    expect(kinds()).toEqual([]);
   });
 
   test('reports a missing ground and loose terminals', () => {

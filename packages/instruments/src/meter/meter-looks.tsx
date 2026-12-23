@@ -47,7 +47,7 @@ const bargainArt = (
     <path className="line" d="M100 974H600" opacity="0.4" />
     <Jack {...bargain('amps')} color="#26272a" label="A" />
     <Jack {...bargain('common')} color="#26272a" label="COM" />
-    <Jack {...bargain('volts')} color="#d3202c" label="V" />
+    <Jack {...bargain('volts')} color="#d3202c" label="VΩ" />
   </>
 );
 
@@ -99,7 +99,7 @@ const handheldArt = (
     />
     <Jack {...handheld('amps')} color="#d3202c" label="A" />
     <Jack {...handheld('common')} color="#111214" label="COM" />
-    <Jack {...handheld('volts')} color="#d3202c" label="V" />
+    <Jack {...handheld('volts')} color="#d3202c" label="VΩ" />
   </>
 );
 

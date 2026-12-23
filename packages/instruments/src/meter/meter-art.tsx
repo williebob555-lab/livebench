@@ -73,6 +73,6 @@ export const benchMeterArt = (
     <path className="line" d="M110 1118H650" opacity="0.4" />
     <Jack {...at('amps')} color="#d3202c" label="A" />
     <Jack {...at('common')} color="#26272a" label="COM" />
-    <Jack {...at('volts')} color="#d3202c" label="V" />
+    <Jack {...at('volts')} color="#d3202c" label="VΩ" />
   </>
 );

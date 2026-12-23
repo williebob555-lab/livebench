@@ -149,6 +149,8 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     }
   }
 
+  // What an instrument tests with a current of its own needs no ground, nor does the rest of its
+  // circuit.
   const measured = new Set(
     boards.flatMap((board) => {
       const definition = catalog.get(board.type);
@@ -158,6 +160,16 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
       );
     }),
   );
+  for (const part of parts) {
+    const definition = catalog.get(part.type);
+    if (definition?.simulation.kind !== 'devices') continue;
+    if (!definition.simulation.testsParts?.(effectiveParams(definition, part))) continue;
+    for (const { id } of definition.terminals) {
+      const net = terminalNets.get(terminalKey(part.id, id));
+      if (net !== undefined) measured.add(net);
+    }
+  }
+  spread(measured, devices);
   if (!grounded && devices.some((device) => !device.nets.some((net) => measured.has(net)))) {
     problems.unshift({
       kind: 'no-ground',
@@ -168,7 +180,24 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
   const wireNets = new Map(
     Object.values(document.wires).map((wire) => [wire.id, numberOf(endpointKey(wire.from))]),
   );
-  return { netlist: { devices }, netCount: numbers.size, terminalNets, wireNets, problems };
+  // As the engine counts them. Nets that no device is on, such as a wire between two empty holes,
+  // are not simulated.
+  const netCount = devices.reduce(
+    (count, { nets }) => Math.max(count, ...nets.map((n) => n + 1)),
+    0,
+  );
+  return { netlist: { devices }, netCount, terminalNets, wireNets, problems };
+}
+
+/** Adds every net that can be reached through devices from the nets in the set. */
+export function spread(reached: Set<number>, devices: NetlistDevice[], barrier?: number): void {
+  for (let size = -1; size !== reached.size; ) {
+    size = reached.size;
+    for (const { nets } of devices) {
+      if (!nets.some((net) => net !== barrier && reached.has(net))) continue;
+      for (const net of nets) reached.add(net);
+    }
+  }
 }
 
 function earthedTerminals(definition: PartDefinition | undefined): string[] {

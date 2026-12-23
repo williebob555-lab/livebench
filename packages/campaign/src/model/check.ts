@@ -9,6 +9,7 @@ import {
   type Endpoint,
   endpointPosition,
   type Part,
+  type Point,
   removeItems,
   sameEndpoint,
   terminalKey,
@@ -84,6 +85,41 @@ const isListening = (part: Part): boolean => part.id.startsWith('listen-');
 export const hasListening = (document: CircuitDocument): boolean =>
   Object.values(document.parts).some(isListening);
 
+/** Small enough to leave the circuit most of the view, in grid units. */
+const SPEAKER_WIDTH = 10;
+/** About the shape of the bench beside the goals, as width by height. */
+const VIEW = 0.8;
+
+/** Below or beside the circuit, wherever the view can stay closer. */
+function placeForSpeakers(
+  draft: CircuitDocument,
+  count: number,
+  aspect: number,
+  signal: Point | undefined,
+): Point {
+  const points = [
+    ...Object.values(draft.parts).map(({ at }) => at),
+    ...Object.values(draft.wires).flatMap(({ via }) => via),
+  ];
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  // Room for the parts themselves, their names and the cables.
+  const [left, right] = [Math.min(...xs) - 3, Math.max(...xs) + 4];
+  const [top, bottom] = [Math.min(...ys) - 3, Math.max(...ys) + 4];
+  const width = (SPEAKER_WIDTH + 1) * count - 1;
+  const height = SPEAKER_WIDTH / aspect;
+  const size = (w: number, h: number) => Math.max(w / VIEW, h);
+  const below = size(Math.max(right - left, width), bottom - top + height);
+  const beside = size(right - left + width, Math.max(bottom - top, height));
+  return below < beside
+    ? {
+        // Under the signal, for short cables.
+        x: Math.round(Math.max(left, Math.min((signal?.x ?? left) - width / 2, right - width))),
+        y: Math.round(bottom),
+      }
+    : { x: Math.round(right), y: Math.round((top + bottom - height) / 2) };
+}
+
 /** Connects the computer's speakers to the places worth hearing, beside everything on the bench. */
 export function addListening(draft: CircuitDocument, places: Listening[], catalog: Catalog): void {
   const output = catalog.get('audio-output');
@@ -98,18 +134,24 @@ export function addListening(draft: CircuitDocument, places: Listening[], catalo
     );
     return grounded ? `${id}.${grounded.id}` : 'ground.gnd';
   };
-  const right = Math.max(...Object.values(draft.parts).map(({ at }) => at.x));
+  const place = placeForSpeakers(
+    draft,
+    places.length,
+    output.face?.aspect ?? 1,
+    places[0] && endpointPosition(draft, catalog, endpoint(places[0].signal)),
+  );
   places.forEach(({ signal, loudest, side }, index) => {
     const speaker = addPart(
       draft,
       output,
-      { x: Math.round(right) + 14 + 16 * index, y: 2 },
+      { x: place.x + (SPEAKER_WIDTH + 1) * index, y: place.y },
       {
         id: `listen-${side ?? 'both'}`,
         // Hardly loads the circuit, so that listening does not change what is measured.
         params: { full_scale: loudest, input_resistance: 1e7, ...(side && { side }) },
       },
     );
+    speaker.width = SPEAKER_WIDTH;
     const touch = (name: TerminalName) => {
       const at = endpointPosition(draft, catalog, endpoint(name));
       return at && { at, on: endpoint(name) };
@@ -253,6 +295,7 @@ export interface DestroyedPart {
   part: string;
   name: string;
   type: string;
+  preset: string | undefined;
   given: boolean;
   failure: TrialFailure;
   /** It lasted for the test, but would not for long. */
@@ -302,6 +345,7 @@ export function gradeReport(
       part: id,
       name: part.name,
       type: part.type,
+      preset: part.preset,
       given: given.has(id),
       failure,
       later,

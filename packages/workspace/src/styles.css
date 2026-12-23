@@ -39,6 +39,8 @@
   isolation: isolate;
   cursor: move;
   user-select: none;
+  /* Letters keep their proportions at every zoom instead of snapping to whole pixels. */
+  text-rendering: geometricPrecision;
 }
 .ws-face::before {
   content: '';

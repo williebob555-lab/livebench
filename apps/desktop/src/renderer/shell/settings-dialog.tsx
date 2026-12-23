@@ -76,7 +76,10 @@ function Folder() {
       <div className="settings-row">
         <div>
           <span>{path ?? 'Not chosen yet'}</span>
-          <p>Holds your circuits and campaign progress. It can be one that you sync.</p>
+          <p>
+            Holds your circuits and campaign progress. It can be one that you sync. If you change
+            it, everything is copied to the new place.
+          </p>
         </div>
         {path && <Button onClick={desktop.folder.reveal}>Show</Button>}
         <Button onClick={() => session.chooseFolder()}>{path ? 'Change…' : 'Choose…'}</Button>

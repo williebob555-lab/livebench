@@ -6,7 +6,9 @@ import { BenchFolder } from './bench-folder.ts';
 import { CircuitFiles, isCircuitPath } from './circuit-files.ts';
 import { CoreHost } from './core-host.ts';
 import { DeviceLogFiles, deviceName } from './device-logs.ts';
+import { FolderKeeper } from './folder-keeper.ts';
 import { registerApi } from './ipc.ts';
+import { driveRoots } from './moved-folder.ts';
 import { MUSIC_SCHEME, MusicLibrary } from './music.ts';
 import { Settings } from './settings.ts';
 import { Updates } from './updates.ts';
@@ -58,6 +60,22 @@ async function start(): Promise<void> {
   settings.set('device.name', device);
   const logs = new DeviceLogFiles(folder.root, device, () => send('logs:change'));
 
+  const keeper = new FolderKeeper({
+    folder,
+    files,
+    logs,
+    device,
+    places: async () => [
+      ...(['documents', 'desktop', 'downloads', 'home'] as const).map((name) => app.getPath(name)),
+      ...(await driveRoots()),
+    ],
+    onRoot: (root) => settings.set('folder.path', root),
+    onChange: () => {
+      send('folder:change');
+      send('logs:change');
+    },
+  });
+
   const bundledMusic = app.isPackaged
     ? join(process.resourcesPath, 'music')
     : join(app.getAppPath(), 'music');
@@ -75,6 +93,7 @@ async function start(): Promise<void> {
     logs,
     music,
     folder,
+    keeper,
     takeOpenRequest: () => {
       const path = openOnReady;
       openOnReady = null;

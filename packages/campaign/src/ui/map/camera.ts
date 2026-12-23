@@ -26,10 +26,17 @@ export const fittingScale = ({ width, height, inset }: View): number =>
 
 export function limited(camera: Camera, view: View): Camera {
   const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+  const scale = clamp(camera.scale, Math.min(READABLE, fittingScale(view) * 0.9), MAX_SCALE);
+  // A third of the view, or of the map, stays in sight. A tighter limit would push the map aside
+  // while zooming close to its edge.
+  const inside = (at: number, from: number, size: number, seen: number) => {
+    const beyond = seen / 2 - Math.min(size, seen) / 3;
+    return clamp(at, from - beyond, from + size + beyond);
+  };
   return {
-    x: clamp(camera.x, area.x, area.x + area.width),
-    y: clamp(camera.y, area.y, area.y + area.height),
-    scale: clamp(camera.scale, Math.min(READABLE, fittingScale(view) * 0.9), MAX_SCALE),
+    x: inside(camera.x, area.x, area.width, (view.width - view.inset) / scale),
+    y: inside(camera.y, area.y, area.height, view.height / scale),
+    scale,
   };
 }
 

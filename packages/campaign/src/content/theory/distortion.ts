@@ -17,7 +17,7 @@ export const distortion: Record<string, TheoryStep[]> = {
           V_n: [0.0453, 'V', 'also a constant, at room temperature'],
         },
       },
-      use: 'A few billionths of an ampere: a quiet note does not notice the diodes. Try 0.5 V, then 0.6 V.',
+      use: 'About 20 billionths of an ampere: a quiet note does not notice the diodes. Try 0.5 V, then 0.6 V.',
     },
     {
       id: 'resistor',
