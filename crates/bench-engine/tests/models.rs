@@ -88,3 +88,18 @@ fn descriptions_are_consistent() {
         assert!(states.iter().all(|s| s.is_finite()), "{}", m.name);
     }
 }
+
+/// The app's catalog reads a printed copy of the models. After a change, print it again with
+/// `cargo run -p bench-engine --example models_json > packages/catalog/src/models.json`.
+#[test]
+fn the_catalog_has_the_present_models() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/catalog/src/models.json");
+    let printed: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let models: Vec<_> = bench_engine::models().collect();
+    let present =
+        serde_json::json!({ "common_states": bench_engine::COMMON_STATES, "models": models });
+    // Printed and read back, so that numbers go through the same rounding.
+    let present: serde_json::Value = serde_json::from_str(&present.to_string()).unwrap();
+    assert!(printed == present, "packages/catalog/src/models.json is out of date");
+}
