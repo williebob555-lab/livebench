@@ -278,7 +278,11 @@ impl State {
         for device in &new.netlist.devices {
             let Some(before) = old.netlist.device(&device.id) else { continue };
             for (net, old_net) in device.nets.iter().zip(&before.nets) {
-                s.x[new.net_unknown[net] as usize] = self.x[old.net_unknown[old_net] as usize];
+                // Ground stays at 0 V, whatever is connected to it.
+                let u = new.net_unknown[net] as usize;
+                if u > 0 {
+                    s.x[u] = self.x[old.net_unknown[old_net] as usize];
+                }
             }
         }
         for (d, info) in new.devices.iter().enumerate() {
