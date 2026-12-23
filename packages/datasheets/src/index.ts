@@ -24,6 +24,7 @@ export const dataSheets: BenchModule = {
       placement: 'closed',
       opens: 'right',
       size: 500,
+      minimumWidth: 340,
     },
   ],
   dataSheets: {
