@@ -49,6 +49,8 @@ export type CheckState =
       outdated: boolean;
       cost: number;
       winnings: Winnings | null;
+      /** Parts on the bench that were broken. The test used fresh ones. */
+      broken: number;
     };
 
 type NewEvent<E = CampaignEvent> = E extends CampaignEvent ? Omit<E, 'id' | 'at'> : never;
@@ -180,9 +182,13 @@ export class Campaign {
       const result = gradeReport(report, challenge, document);
       const cost = this.#charge(skill, result);
       const winnings = result.passed ? this.#reward(skill, result) : null;
+      const broken = this.#bench.status.get()?.failures ?? [];
+      if (result.passed) await this.#replace(broken.map(({ device }) => device));
+      if (this.#bench.circuit.get() !== store) return;
       this.check.set({
         kind: 'done',
         result,
+        broken: broken.length,
         outdated: revision !== this.#revision,
         cost,
         winnings,
@@ -191,6 +197,14 @@ export class Campaign {
       if (!(error instanceof CoreCommandError)) throw error;
       if (this.#bench.circuit.get() !== store) return;
       this.check.set({ kind: 'failed', message: error.message });
+    }
+  }
+
+  /** Puts fresh parts on the bench, so that it shows the circuit that has passed at work. */
+  async #replace(devices: string[]): Promise<void> {
+    for (const device of devices) {
+      // A part can be gone or repaired by now, which is just as well.
+      await this.#bench.core.request('circuit.repair', { device }).catch(() => {});
     }
   }
 
