@@ -35,6 +35,7 @@ it has to start, settle, run, and have terminal currents that sum to zero.
 ## Tests
 
 `tests/reference` holds results from ngspice and the script that made them.
+`tests/noise.rs` measures the parts' noise.
 `tests/bench.rs` checks whole circuits against theory, `tests/time.rs` checks
 moving through time. Run them with `--release`.
 `cargo run --release --example speed` measures speed as a multiple of real time.

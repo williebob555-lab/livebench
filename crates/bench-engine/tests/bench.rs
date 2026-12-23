@@ -458,3 +458,29 @@ fn lm386_has_its_datasheet_gain() {
     let boosted = n.with("CG", "electrolytic_capacitor", &[3, 6], &[("capacitance", 10e-6)]);
     assert!((gain(&boosted) / 200.0 - 1.0).abs() < 0.2, "{}", gain(&boosted));
 }
+
+/// A part that burns out must not take its neighbours with it by numerical
+/// accident: nothing here can produce more than the battery's 9 V.
+#[test]
+fn a_burnt_out_resistor_leaves_its_led_dark_but_whole() {
+    let n = Netlist::new()
+        .with_part("B", "battery", "9 V block", &[1, 0], &[])
+        .with("R", "resistor", &[1, 2], &[("resistance", 1e3)])
+        .with_part("D", "led", "red", &[2, 0], &[]);
+    for config in [Config::live(48e3, 2), Config::live(48e3, 4), Config::default()] {
+        let mut sim = Simulation::new(&n, config).unwrap();
+        sim.advance(0.1).unwrap();
+        sim.set_param("R", "resistance", 47.0).unwrap();
+        let v = sim.record_signal(Signal::Voltage { plus: 2, minus: 0 }).unwrap();
+        while sim.failures().is_empty() && sim.time() < 10.0 {
+            sim.advance(0.05).unwrap();
+        }
+        sim.advance(0.5).unwrap();
+        let failed: Vec<_> = sim.failures().iter().map(|f| f.device.as_str()).collect();
+        assert_eq!(failed, ["R"]);
+        let (_, seen) = samples(&sim, v, 0.1, sim.time());
+        let (low, high) = seen.iter().fold((0.0f64, 0.0f64), |(l, h), v| (l.min(*v), h.max(*v)));
+        assert!(low > -0.1 && high < 9.6, "between {low} V and {high} V");
+        assert!(sim.state("D", "brightness").unwrap() < 1e-3);
+    }
+}

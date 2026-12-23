@@ -4,12 +4,23 @@ use crate::netlist::Net;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 
+/// One terminal of a device.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Pin {
+    pub device: String,
+    pub terminal: usize,
+}
+
 /// Something that can be recorded.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Signal {
     /// Voltage from `plus` to `minus`.
     Voltage { plus: Net, minus: Net },
+    /// Voltage from one device terminal to another, or to ground. Unlike net
+    /// numbers, which may be given anew with every edit, this keeps its meaning
+    /// for as long as the devices exist.
+    Between { plus: Pin, minus: Option<Pin> },
     /// Current into a terminal.
     Current { device: String, terminal: usize },
     /// Power flowing into a device: what it burns, stores or, if negative, delivers.
@@ -78,6 +89,15 @@ impl Recorder {
             let row = (step - c.first) as usize;
             c.columns.entry(id).or_default().put(row, v);
         }
+    }
+
+    /// Whether a value of the signal is known for `step`.
+    pub fn knows(&self, id: u32, step: u64) -> bool {
+        let i = self.chunks.partition_point(|c| c.first + c.times.len() as u64 <= step);
+        self.chunks.get(i).filter(|c| c.first <= step).is_some_and(|c| {
+            let row = (step - c.first) as usize;
+            c.columns.get(&id).and_then(|c| c.values.get(row)).is_some_and(|v| !v.is_nan())
+        })
     }
 
     pub fn forget(&mut self, id: u32) {

@@ -1,7 +1,8 @@
 //! Transducers and the ports that connect a circuit to real sound.
 
 use crate::circuit::{Builder, Cause, Nd};
-use crate::devices::semiconductors::Jfet;
+use crate::devices::semiconductors::{Graded, Jfet};
+use crate::noise::thermal;
 use crate::spec::*;
 use crate::wave::Wave;
 use std::f64::consts::TAU;
@@ -47,7 +48,8 @@ pub const MODELS: &[ModelSpec] = &[
             fixed("le", "H", 0.5e-3, (0.0, 1.0), "Inductance of the voice coil."),
             fixed("bl", "T·m", 7.0, (0.01, 1e3), "Force per ampere."),
             fixed("mms", "kg", 0.015, (1e-7, 10.0), "Moving mass, including air."),
-            fixed("fs", "Hz", 50.0, (1.0, 1e5), "Free-air resonance."),
+            fixed("fs", "Hz", 50.0, (1.0, 1e5), "Free-air resonance.")
+                .varies(Spread::Relative(0.15)),
             fixed("qms", "", 3.5, (0.1, 100.0), "Mechanical damping. Higher rings longer."),
             fixed("sd", "m²", 0.022, (1e-6, 1.0), "Cone area."),
             fixed("xmax", "m", 4e-3, (1e-6, 0.1), "Cone travel before it is overdriven."),
@@ -144,7 +146,8 @@ pub const MODELS: &[ModelSpec] = &[
         terminals: &[t("out", "Output and supply."), t("gnd", "Ground, connected to the case.")],
         params: &[
             P_GAIN,
-            fixed("sensitivity", "V", 0.02, (0.0, 1.0), "Capsule voltage for a full-scale sound."),
+            fixed("sensitivity", "V", 0.02, (0.0, 1.0), "Capsule voltage for a full-scale sound.")
+                .varies(Spread::Relative(0.4)),
             fixed("current", "A", 0.3e-3, (1e-6, 0.01), "Current it draws."),
             fixed("max_voltage", "V", 10.0, POS, "Rated supply voltage. 0 for unlimited."),
         ],
@@ -250,7 +253,7 @@ fn speaker(b: &mut Builder) {
     let d = b.device_index();
     let copper = 3.9e-3;
     b.g_var(x, motion, move |v| 1.0 / (re * (1.0 + copper * (v.s.tj[d] - 25.0)).max(0.5)));
-    b.unheated(|b| b.r(motion, m, bl * bl / friction));
+    b.abstracted(|b| b.r(motion, m, bl * bl / friction));
     let mass = b.capacitance(motion, m, mms / (bl * bl));
     let spring = b.l(motion, m, compliance * bl * bl, 0.0);
     b.state("displacement", move |v| v.s.q[spring.q] / bl);
@@ -279,21 +282,27 @@ fn electret(b: &mut Builder) {
         beta: i / (VTO * VTO),
         lambda: 5e-3,
         is: 1e-14,
-        cgs: 3e-12,
-        cgd: 1e-12,
-        pb: 0.8,
+        gs: Graded::new(3e-12, 0.8, 0.5),
+        gd: Graded::new(1e-12, 0.8, 0.5),
     };
     let gate = b.node();
     let scale = b.p("sensitivity");
     let wave = port(b, scale);
     b.v(gate, gnd, 1e6, wave);
     b.nonlinear(
-        jfet,
+        jfet.clone(),
         1.0,
         [(gate, gnd), (gate, out)],
         [(out, gnd), (gate, gnd), (gate, out)],
         [true; 3],
     );
+    // A capsule's own noise, about 60 dB below a loud voice, is mostly that of
+    // the resistor that biases its gate. Seen at the output it is `gm` times it.
+    let d = b.device_index();
+    b.noise(out, gnd, 100.0, move |v| {
+        let gm = jfet.conductance(v.v(gate, gnd), v.v(gate, out)).0;
+        thermal(1e6, v.s.tc[d]) * gm * gm
+    });
     let max = b.p("max_voltage");
     b.rating(Cause::OverVoltage, max, move |v| v.v(out, gnd));
     b.rating(Cause::ReverseVoltage, 1.0, move |v| v.v(gnd, out));

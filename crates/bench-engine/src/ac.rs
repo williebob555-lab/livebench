@@ -135,9 +135,7 @@ impl Simulation {
                 limited: false,
                 tangent: &mut vec![0.0; c.tangents],
             };
-            for d in &c.nonlinear {
-                d.eval(&mut ctx);
-            }
+            c.evaluate(&mut ctx);
             vals
         };
         let conductance = collect(0.0, 1.0);
