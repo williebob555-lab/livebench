@@ -27,7 +27,7 @@ const TEXT_PIXELS = 16;
 const TEXT_UNITS = 0.62;
 
 /** In °C. */
-const HOT_FROM = 45;
+const HOT_FROM = 60;
 const HOT_FULL = 150;
 
 export interface Conducting {
@@ -175,7 +175,11 @@ export class PartView {
       );
     }
     if (definition.simulation.kind !== 'ground' && !definition.board) this.#addLabel();
-    this.#temperature = this.#addText('', { x: 0, y: 0 }, { color: palette.caution });
+    this.#temperature = this.#addText(
+      '',
+      { x: 0, y: 0 },
+      { color: palette.caution, edge: 0x1a0d08 },
+    );
     this.setLabelSide(labelSides(this.box)[0] ?? 'above');
     this.#drawWarning();
     this.setInside(0);
@@ -274,9 +278,8 @@ export class PartView {
       }
     });
     const heat = this.#temperature;
-    if (side === 'right') put(heat, 1, x - 0.4, y + height / 2);
-    else if (side === 'left') put(heat, 0, x + width + 0.4, y + height / 2);
-    else put(heat, 0.5, x + width / 2, side.endsWith('below') ? y - 0.55 : y + height + 0.55);
+    // On the part itself, because beside it there may be a neighbour's text.
+    put(heat, 0.5, x + width / 2, y + height / 2);
   }
 
   /** Shows 1 or 0 at every leg of a digital part. */
@@ -440,7 +443,7 @@ export class PartView {
   #addText(
     text: string,
     at: Point,
-    options: { color: number; weight?: string; anchor?: Point },
+    options: { color: number; weight?: string; anchor?: Point; edge?: number },
   ): Text {
     const view = new Text({
       text,
@@ -449,6 +452,9 @@ export class PartView {
         fontSize: TEXT_PIXELS,
         fontWeight: (options.weight ?? '550') as '400',
         fill: options.color,
+        ...(options.edge !== undefined && {
+          stroke: { color: options.edge, width: 5, join: 'round' as const },
+        }),
       },
       anchor: options.anchor ?? { x: 0.5, y: 0.5 },
     });
@@ -562,7 +568,7 @@ export class PartView {
     const heat = Math.min(1, Math.max(0, (temperature - HOT_FROM) / (HOT_FULL - HOT_FROM)));
     // A lamp is meant to be this hot, and shows it with its light.
     this.#glow.visible = showHeat && heat > 0 && !this.definition.isHeater;
-    this.#glow.alpha = 0.25 + 0.65 * heat;
+    this.#glow.alpha = 0.9 * heat ** 0.7;
     this.#glow.tint = heat < 0.5 ? this.#palette.danger : this.#palette.caution;
     const shown = this.#glow.visible ? `${Math.round(temperature)}\u202f°C` : '';
     if (this.#temperature.text !== shown) this.#temperature.text = shown;

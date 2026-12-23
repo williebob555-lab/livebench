@@ -76,6 +76,9 @@ export type Cargo =
     }
   | { kind: 'fragment'; fragment: Fragment; turns?: readonly Turn[] };
 
+/** Milliseconds without another key after which a part counts as put down. */
+const REST = 600;
+
 /** A quarter turn to the right or left, or a flip. */
 type Turn = 1 | -1 | 'mirror';
 
@@ -147,6 +150,7 @@ export class Editor {
   readonly #fresh = new Map<string, string>();
   #preview: CircuitDocument | null = null;
   #move: Move | null = null;
+  #joining: ReturnType<typeof setTimeout> | undefined;
   /** Finds the way for the wire in the hand. Kept while the circuit stays the same. */
   #router: { document: CircuitDocument; replaces: string | undefined; router: Router } | null =
     null;
@@ -612,6 +616,24 @@ export class Editor {
   #turnSelection(verb: string, turn: Turn): void {
     const ids = this.selection;
     this.store?.edit(`${verb} ${this.describe(ids)}`, (draft) => this.#turn(draft, ids, turn));
+    this.#joinSoon();
+  }
+
+  /**
+   * Connects the selection with what it has come to lie on, as after a drop with the mouse. Only
+   * once the keys rest, so that a part can be moved across a wire without joining it.
+   */
+  #joinSoon(): void {
+    clearTimeout(this.#joining);
+    const { document, selection } = this;
+    this.#joining = setTimeout(() => {
+      const isUntouched = this.document === document && this.selection === selection;
+      if (!isUntouched || !document || this.mode.get().kind !== 'select' || this.#preview) return;
+      if (this.#landings(document, selection).length === 0) return;
+      this.store?.edit(`Connect ${this.describe(selection)}`, (draft) =>
+        connectLandings(draft, this.catalog, this.#landings(draft, selection)),
+      );
+    }, REST);
   }
 
   /** Turns what is being placed or dragged. Returns false if nothing is. */
@@ -634,6 +656,7 @@ export class Editor {
     this.store?.edit(`Move ${this.describe(ids)}`, (draft) =>
       moveItems(draft, this.catalog, ids, by),
     );
+    this.#joinSoon();
   }
 
   remove(): void {

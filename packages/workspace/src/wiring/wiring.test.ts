@@ -11,6 +11,7 @@ import {
 } from '@livebench/document';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { wireShares } from './currents.ts';
+import { drawWire, takeWire } from './drawing.ts';
 import {
   addJunction,
   bendWire,
@@ -27,6 +28,7 @@ import {
   setDirect,
   targetAt,
   targetOnWire,
+  type WireTarget,
 } from './edits.ts';
 import { partBox, placedTerminals, wirePath } from './geometry.ts';
 import { Router } from './routing.ts';
@@ -566,5 +568,59 @@ describe('a branch', () => {
         }
       }
     }
+  });
+});
+
+describe('wires of one connection', () => {
+  const draw = (from: Endpoint, to: Endpoint) => {
+    const router = new Router(circuit, catalog);
+    const targetOf = (end: Endpoint): WireTarget => ({
+      kind: 'end',
+      end,
+      at: router.end(end)?.at ?? { x: 0, y: 0 },
+    });
+    const hand = takeWire(circuit, catalog, targetOf(from));
+    const path = drawWire(hand, targetOf(to), router);
+    connect(circuit, catalog, hand.from, targetOf(to), path.slice(1, -1));
+  };
+
+  test('share their way and branch off, without a bump', () => {
+    const left = place('resistor', 0, 0);
+    const right = place('resistor', 12, 0);
+    const below = place('capacitor', 6, 6, 90);
+    const [top] = [at(below, 'a'), at(below, 'b')].sort(
+      (a, b) =>
+        (new Router(circuit, catalog).end(a)?.at.y ?? 0) -
+        (new Router(circuit, catalog).end(b)?.at.y ?? 0),
+    );
+    if (!top) throw new Error('No terminal');
+    draw(at(left, 'b'), top);
+    draw(at(left, 'b'), at(right, 'a'));
+    expect(Object.values(circuit.junctions).map((junction) => junction.at)).toEqual([
+      { x: 6, y: 0 },
+    ]);
+    expect(Object.keys(circuit.wires)).toHaveLength(3);
+    expect(Object.keys(circuit.wires).every((id) => pathOf(id).length === 2)).toBe(true);
+    expect(netOf(left, 'b')).toBe(netOf(right, 'a'));
+
+    // A second wire between the same places adds nothing.
+    draw(at(right, 'a'), top);
+    expect(Object.keys(circuit.wires)).toHaveLength(3);
+  });
+
+  test('a terminal that lies on a wire is joined to it', () => {
+    const left = place('resistor', 0, 0);
+    const right = place('resistor', 12, 0);
+    const below = place('capacitor', 6, 2, 90);
+    wire(at(left, 'b'), at(right, 'a'));
+    const terminal = ['a', 'b'].find(
+      (id) => new Router(circuit, catalog).end(at(below, id))?.at.y === 0,
+    );
+    if (!terminal) throw new Error('No terminal on the wire');
+    draw(at(below, terminal), at(right, 'a'));
+    expect(netOf(below, terminal)).toBe(netOf(left, 'b'));
+    expect(Object.keys(circuit.wires).every((id) => pathOf(id).every(({ y }) => y === 0))).toBe(
+      true,
+    );
   });
 });

@@ -30,10 +30,12 @@ import {
   samePoint,
   simplifyPath,
   snap,
+  stepsOf,
   wirePath,
   withoutLoops,
 } from './geometry.ts';
-import { Router, stepsOf } from './routing.ts';
+import { Router } from './routing.ts';
+import { shareWay, wayOf } from './sharing.ts';
 
 /** Grid units around a corner that still count as on it. */
 const CORNER_REACH = 0.7;
@@ -347,6 +349,7 @@ export function rerouteWires(
 ): void {
   if (ids.size === 0) return;
   const router = new Router(draft, catalog, ids);
+  const rerouted: string[] = [];
   for (const id of ids) {
     const wire = draft.wires[id];
     const from = wire && router.end(wire.from);
@@ -357,10 +360,15 @@ export function rerouteWires(
       const kept = wire.shaped && stretch(from.at, wire.via, to.at);
       const fits = kept && router.isClear([from.at, ...kept, to.at]);
       if (!fits && branchElsewhere(draft, catalog, router, wire, ids)) continue;
-      wire.via = fits ? kept : router.route(from, to);
+      if (!fits) {
+        const mates = wayOf(draft, catalog, [wire.from, wire.to], id);
+        wire.via = router.route(from, to, [], mates);
+        rerouted.push(id);
+      } else wire.via = kept;
     }
     router.addPath([from.at, ...wire.via, to.at]);
   }
+  for (const id of rerouted) shareWay(draft, catalog, id);
 }
 
 /** Grid units that a wire has to save before it branches off at another place. */
@@ -778,6 +786,7 @@ export function connect(
   if (wire && shaped) wire.shaped = true;
   if (wire && direct) wire.direct = true;
   tidyJunctions(draft);
+  if (wire) shareWay(draft, catalog, wire.id);
   return wire !== undefined;
 }
 

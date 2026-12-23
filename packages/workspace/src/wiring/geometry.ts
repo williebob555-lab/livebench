@@ -241,3 +241,22 @@ export function placedTerminals(part: Part, definition: PartDefinition): PlacedT
 
 export const endpointId = (end: Endpoint): string =>
   'junction' in end ? end.junction : `${end.part}/${end.terminal}`;
+
+/** The same for a step and its way back. */
+export const stepKey = (a: Point, b: Point): string =>
+  a.x < b.x || a.y < b.y ? `${pointKey(a)},${pointKey(b)}` : `${pointKey(b)},${pointKey(a)}`;
+
+/** The pieces of one grid unit that a path is made of. Slanted pieces are left out. */
+export function stepsOf(path: readonly Point[]): [from: Point, to: Point][] {
+  return path.slice(1).flatMap((end, index) => {
+    const start = path[index] as Point;
+    const dx = Math.sign(end.x - start.x);
+    const dy = Math.sign(end.y - start.y);
+    if (dx !== 0 && dy !== 0) return [];
+    const length = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
+    return Array.from({ length }, (_, step): [Point, Point] => [
+      { x: start.x + step * dx, y: start.y + step * dy },
+      { x: start.x + (step + 1) * dx, y: start.y + (step + 1) * dy },
+    ]);
+  });
+}

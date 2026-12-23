@@ -129,7 +129,8 @@ export function drawWire(
   const start = kept.length === 1 ? endOf(hand.from) : { at: last };
   const end = 'kind' in to ? endOf(to) : { at: to };
   const heading = kept === fixed ? hand.heading : undefined;
-  const corners = router.route({ ...start, prefers: heading }, end, kept);
+  const ends = [hand.from, ...('kind' in to ? [to] : [])];
+  const corners = router.route({ ...start, prefers: heading }, end, kept, router.wayOf(ends));
   return withoutLoops([...kept, ...corners, goal]);
 }
 

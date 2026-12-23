@@ -1,5 +1,6 @@
 import type { Catalog, Point } from '@livebench/catalog';
 import type { CircuitDocument, Endpoint, WireId } from '@livebench/document';
+import type { WireTarget } from './edits.ts';
 import {
   type Box,
   boxAround,
@@ -9,8 +10,11 @@ import {
   placedTerminals,
   pointKey,
   simplifyPath,
+  stepKey,
+  stepsOf,
   wirePath,
 } from './geometry.ts';
+import { type Way, wayOf } from './sharing.ts';
 
 const BEND = 3;
 /** Sharing a line with another wire would look like a connection. Almost any detour is better. */
@@ -45,6 +49,8 @@ export interface RouteEnd {
   prefers?: Point | undefined;
 }
 
+const NO_WAY: Way = { steps: new Set(), points: new Set() };
+
 /** One of several places where a wire may arrive. */
 export interface Goal extends RouteEnd {
   /** What it costs to choose this one, in grid units. */
@@ -64,12 +70,19 @@ export class Router {
   readonly #passed = new Set<string>();
   readonly #corners = new Set<string>();
   readonly #ends = new Map<string, RouteEnd>();
+  readonly #document: CircuitDocument;
+  readonly #catalog: Catalog;
+  readonly #except: string | undefined;
+  #way: { key: string; way: Way } | null = null;
 
   constructor(
     document: CircuitDocument,
     catalog: Catalog,
     ignore: ReadonlySet<WireId> = new Set(),
   ) {
+    this.#document = document;
+    this.#catalog = catalog;
+    [this.#except] = ignore;
     const used = new Set(
       Object.values(document.wires).flatMap(({ from, to }) => [endpointId(from), endpointId(to)]),
     );
@@ -133,22 +146,44 @@ export class Router {
       );
   }
 
+  /** What the wires cover that these places are connected with. */
+  wayOf(targets: readonly WireTarget[]): Way {
+    const ends = targets.flatMap((target) => {
+      if (target.kind === 'end') return [target.end];
+      const wire = this.#document.wires[target.wire];
+      return wire ? [wire.from] : [];
+    });
+    const key = ends.map(endpointId).join(' ');
+    if (this.#way?.key !== key) {
+      const way = wayOf(this.#document, this.#catalog, ends, this.#except);
+      this.#way = { key, way };
+    }
+    return this.#way.way;
+  }
+
   /** The corners between two ends, without the ends themselves. */
   route(
     from: RouteEnd,
     to: RouteEnd,
     /** The path of the same wire up to here. It does not come back over that. */
     own: readonly Point[] = [],
+    /** Wires that it is connected with. It may run along them, and branch off later. */
+    mates: Way = NO_WAY,
   ): Point[] {
-    return (this.#search(from, [to], own) ?? elbow(from, to)).slice(1, -1);
+    return (this.#search(from, [to], own, mates) ?? elbow(from, to)).slice(1, -1);
   }
 
   /** The whole path to whichever of these ends is reached best. */
   routeToAny(from: RouteEnd, goals: readonly Goal[]): Point[] | undefined {
-    return this.#search(from, goals, []);
+    return this.#search(from, goals, [], NO_WAY);
   }
 
-  #search(from: RouteEnd, ends: readonly Goal[], own: readonly Point[]): Point[] | undefined {
+  #search(
+    from: RouteEnd,
+    ends: readonly Goal[],
+    own: readonly Point[],
+    mates: Way,
+  ): Point[] | undefined {
     const start = from.at;
     const goals = new Map(ends.map((end) => [pointKey(end.at), end]));
     if (goals.has(pointKey(start))) return [start, start];
@@ -162,10 +197,15 @@ export class Router {
     const height = area.height + 2 * MARGIN + 1;
     const blocked = this.#blockedCells(left, top, width, height);
     const cell = (x: number, y: number) => (y - top) * width + (x - left);
-    for (const [{ x, y }] of stepsOf(own)) {
+    const mark = ({ x, y }: Point, kind: number) => {
       const isInside = x >= left && y >= top && x < left + width && y < top + height;
-      if (isInside) blocked[cell(x, y)] = OWN;
+      if (isInside) blocked[cell(x, y)] = kind;
+    };
+    for (const key of mates.points) {
+      const [x, y] = key.split(',').map(Number) as [number, number];
+      mark({ x, y }, 0);
     }
+    for (const [at] of stepsOf(own)) mark(at, OWN);
     // The ends themselves lie on terminals.
     blocked[cell(start.x, start.y)] = 0;
     for (const { at } of ends) blocked[cell(at.x, at.y)] = 0;
@@ -207,13 +247,17 @@ export class Router {
         const kind = blocked[nextCell] as number;
         let price = soFar + 1 + (CELL[kind] as number);
         if (next !== direction && index !== cell(start.x, start.y)) {
-          price += this.#passed.has(pointKey({ x, y })) ? BEND + TOUCH : BEND;
+          const key = pointKey({ x, y });
+          price += this.#passed.has(key) && !mates.points.has(key) ? BEND + TOUCH : BEND;
         } else if (next !== direction) continue;
-        if (this.#steps.has(stepKey({ x, y }, { x: nx, y: ny }))) price += OVERLAP;
+        const unit = stepKey({ x, y }, { x: nx, y: ny });
+        const isShared = mates.steps.has(unit);
+        if (this.#steps.has(unit) && !isShared) price += OVERLAP;
         const there = pointKey({ x: nx, y: ny });
         const arrives = goals.get(there);
-        if (!arrives && this.#corners.has(there)) price += TOUCH;
-        else if (!arrives && this.#passed.has(there)) price += CROSSING;
+        const isMate = mates.points.has(there);
+        if (!arrives && !isMate && this.#corners.has(there)) price += TOUCH;
+        else if (!arrives && !isShared && this.#passed.has(there)) price += CROSSING;
         if (arrives) {
           price += turnCost(arrives.leaves, { x: -step.x, y: -step.y }) + (arrives.extra ?? 0);
         }
@@ -274,24 +318,6 @@ function elbow(from: RouteEnd, to: RouteEnd): Point[] {
   const corner = horizontalFirst ? { x: to.at.x, y: from.at.y } : { x: from.at.x, y: to.at.y };
   const path = simplifyPath([from.at, corner, to.at]);
   return path.length < 2 ? [from.at, to.at] : path;
-}
-
-const stepKey = (a: Point, b: Point): string =>
-  a.x < b.x || a.y < b.y ? `${pointKey(a)},${pointKey(b)}` : `${pointKey(b)},${pointKey(a)}`;
-
-/** The pieces of one grid unit that a path is made of. Slanted pieces are left out. */
-export function stepsOf(path: readonly Point[]): [from: Point, to: Point][] {
-  return path.slice(1).flatMap((end, index) => {
-    const start = path[index] as Point;
-    const dx = Math.sign(end.x - start.x);
-    const dy = Math.sign(end.y - start.y);
-    if (dx !== 0 && dy !== 0) return [];
-    const length = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
-    return Array.from({ length }, (_, step): [Point, Point] => [
-      { x: start.x + step * dx, y: start.y + step * dy },
-      { x: start.x + (step + 1) * dx, y: start.y + (step + 1) * dy },
-    ]);
-  });
 }
 
 /** Binary heap of numbers ordered by priority. */
