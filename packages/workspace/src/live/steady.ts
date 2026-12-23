@@ -14,6 +14,8 @@ const EASE = 0.35;
 const REST = 4;
 /** A change of this part of the value is a real one and is shown at once. */
 const JUMP = 0.1;
+/** Looks for which a value has to swing. A single step, as from a slider, is not a swing. */
+const SWINGS = 5;
 /** An alternating part smaller than this, compared to the mean, is not worth a line. */
 const RIPPLE = 0.02;
 
@@ -63,7 +65,8 @@ export interface SteadyReading {
 /** Remembers what a group of displays shows. Every display has a name. */
 export class SteadyReadings {
   readonly #numbers = new Map<string, SteadyNumber>();
-  readonly #swinging = new Set<string>();
+  /** For how many looks each value has been swinging. */
+  readonly #swinging = new Map<string, number>();
 
   number(name: string, value: number, unit: Unit): string {
     const known = this.#numbers.get(name) ?? new SteadyNumber();
@@ -73,12 +76,16 @@ export class SteadyReadings {
 
   reading(name: string, reading: Reading, unit: Unit): SteadyReading {
     const swing = swingOf(reading);
-    if (swing > FLOOR[unit] && swing > RIPPLE * Math.abs(reading.mean)) this.#swinging.add(name);
+    const known = this.#swinging.get(name) ?? 0;
+    const swings = swing > FLOOR[unit] && swing > RIPPLE * Math.abs(reading.mean);
+    if (known < SWINGS) this.#swinging.set(name, swings ? known + 1 : 0);
     // Beside a large signal, a small mean is only what is left of an unfinished period.
     const mean = Math.abs(reading.mean) < RIPPLE * swing ? 0 : reading.mean;
     return {
       mean: this.number(name, mean, unit),
-      ...(this.#swinging.has(name) && { swing: `~${this.number(`${name}~`, swing, unit)}` }),
+      ...((this.#swinging.get(name) ?? 0) >= SWINGS && {
+        swing: `~${this.number(`${name}~`, swing, unit)}`,
+      }),
     };
   }
 
@@ -87,6 +94,11 @@ export class SteadyReadings {
     const { mean, swing } = this.reading(name, reading, unit);
     if (swing === undefined) return mean;
     return Number.parseFloat(mean) === 0 ? swing : `${mean} ${swing}`;
+  }
+
+  /** Call this when the circuit was changed. What moves right after that does not swing. */
+  disturb(): void {
+    for (const [name, looks] of this.#swinging) if (looks < SWINGS) this.#swinging.set(name, 0);
   }
 
   clear(): void {

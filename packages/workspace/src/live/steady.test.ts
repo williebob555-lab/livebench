@@ -39,8 +39,9 @@ test('what is left over from calculating reads as zero', () => {
 test('the line for an alternating signal stays once it is there', () => {
   const display = new SteadyReadings();
   expect(display.reading('a', steady(2), 'V').swing).toBeUndefined();
-  expect(plain(display.reading('a', { now: 0, mean: 0, rms: 1.5 }, 'V').swing ?? '')).toBe(
-    '~1.50 V',
-  );
+  const wave = { now: 0, mean: 0, rms: 1.5 };
+  expect(display.reading('a', wave, 'V').swing).toBeUndefined();
+  for (let look = 0; look < 4; look += 1) display.reading('a', wave, 'V');
+  expect(plain(display.reading('a', wave, 'V').swing ?? '')).toBe('~1.50 V');
   expect(plain(display.reading('a', steady(2), 'V').swing ?? '')).toBe('~0 V');
 });

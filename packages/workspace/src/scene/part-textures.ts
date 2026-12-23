@@ -8,6 +8,7 @@ import {
   paintLater,
   paintPart,
   solderLook,
+  wireEndLook,
 } from '@livebench/looks';
 import { ImageSource, Texture } from 'pixi.js';
 
@@ -130,6 +131,18 @@ const toTexture = ({ canvas, extent }: Picture): Placed => ({
 
 function release({ art, shadow, moving }: PartTextures): void {
   for (const placed of [art, shadow, moving]) placed?.texture.destroy(true);
+}
+
+const wireEnds = new Map<number, Placed>();
+
+/** The bare end of a wire in a hole, for a wire that arrives in this direction, in degrees. */
+export function wireEnd(rotation: number): Placed {
+  let end = wireEnds.get(rotation);
+  if (!end) {
+    end = toTexture(paintPart(wireEndLook, { rotation }, 120).art);
+    wireEnds.set(rotation, end);
+  }
+  return end;
 }
 
 const JOINTS = 5;

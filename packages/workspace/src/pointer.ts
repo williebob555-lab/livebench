@@ -36,6 +36,14 @@ interface Drag {
   move(at: Point, event: PointerEvent): void;
   end(at: Point, event: PointerEvent): void;
   cancel(): void;
+  /** It moves the camera itself. */
+  isPan?: boolean;
+}
+
+export interface PointerInput {
+  /** Has what is in the hand stay at the pointer when the bench moves below it. */
+  cameraChanged(): void;
+  detach(): void;
 }
 
 /**
@@ -44,11 +52,12 @@ interface Drag {
  * There are no tools to switch between: pressing a terminal starts a wire, pressing a part moves
  * it, pressing the mat selects. The modes that exist (placing, wiring) end by themselves.
  */
-export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElement): () => void {
+export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElement): PointerInput {
   const { canvas, camera } = view;
   const controller = new AbortController();
   const { signal } = controller;
   let drag: Drag | null = null;
+  let latest: PointerEvent | null = null;
   let pressed: { screen: Point; hit: Hit | undefined; event: PointerEvent } | null = null;
 
   const screenOf = (event: MouseEvent): Point => {
@@ -174,17 +183,16 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     };
   };
 
-  const moveLead = (id: string, terminal: string, grabbed: Point): Drag => {
+  /**
+   * The tip goes to the pointer wherever the handle was taken, and stands in for the cursor, so
+   * that it points exactly at what it will touch.
+   */
+  const moveLead = (id: string, terminal: string): Drag => {
     const hold = editor.holdLead(id, terminal);
-    const tip = (at: Point) => ({ x: at.x - grabbed.x, y: at.y - grabbed.y });
-    const tell = (event: PointerEvent) =>
-      editor.hover.set({ hit: { kind: 'lead', id, terminal }, screen: screenOf(event) });
+    surface.style.cursor = 'none';
     return {
-      move: (at, event) => {
-        hold.move(tip(at), reach());
-        tell(event);
-      },
-      end: (at) => hold.end(tip(at), reach()),
+      move: (at) => hold.move(at, reach()),
+      end: (at) => hold.end(at, reach()),
       cancel: hold.cancel,
     };
   };
@@ -300,6 +308,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     surface.style.cursor = 'grabbing';
     view.stopFlight();
     return {
+      isPan: true,
       move: (_, event) => {
         const screen = screenOf(event);
         camera.panBy(screen.x - last.x, screen.y - last.y);
@@ -330,9 +339,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       return resizeFace(hit.id, start);
     }
     if (hit.kind === 'lead') {
-      const tip = editor.leadTip(hit.id, hit.terminal);
-      if (!tip) return null;
-      return moveLead(hit.id, hit.terminal, { x: start.x - tip.x, y: start.y - tip.y });
+      return moveLead(hit.id, hit.terminal);
     }
     if (hit.kind === 'control') {
       const sliding = slideControl(hit.id, hit.control);
@@ -425,6 +432,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   };
 
   const move = (event: PointerEvent) => {
+    latest = event;
     const screen = screenOf(event);
     const at = camera.toBench(screen);
     editor.pointer = at;
@@ -467,6 +475,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   };
 
   const abandon = () => {
+    if (drag) surface.style.cursor = 'default';
     drag?.cancel();
     drag = null;
     pressed = null;
@@ -546,9 +555,14 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     },
     { signal, capture: true },
   );
-  return () => {
-    abandon();
-    controller.abort();
+  return {
+    cameraChanged() {
+      if (latest && drag && !drag.isPan) drag.move(camera.toBench(screenOf(latest)), latest);
+    },
+    detach() {
+      abandon();
+      controller.abort();
+    },
   };
 }
 

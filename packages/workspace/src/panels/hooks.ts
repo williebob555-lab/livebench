@@ -1,6 +1,6 @@
 import { useBench } from '@livebench/module';
 import { type Readable, useObservable } from '@livebench/ui';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { type Editor, editorFor } from '../editor.ts';
 import { SteadyReadings } from '../live/steady.ts';
 
@@ -25,6 +25,10 @@ export function useLive() {
 
 /** Keeps the numbers of one panel readable while the values behind them move. */
 export function useSteady(): SteadyReadings {
+  const document = useDocument();
   const [steady] = useState(() => new SteadyReadings());
+  useEffect(() => {
+    if (document) steady.disturb();
+  }, [document, steady]);
   return steady;
 }
