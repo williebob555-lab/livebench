@@ -1599,6 +1599,96 @@
           "name": "seed",
           "spread": "none",
           "unit": ""
+        },
+        {
+          "about": "0 off, 1 amplitude, 2 frequency. Has no effect on bursts.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 2.0,
+          "min": 0.0,
+          "name": "modulation",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "0 sine, 1 square, 2 triangle, 3 ramp.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 3.0,
+          "min": 0.0,
+          "name": "mod_shape",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Frequency of the modulation.",
+          "change": "instant",
+          "default": 100.0,
+          "max": 1000000.0,
+          "min": 0.0,
+          "name": "mod_frequency",
+          "spread": "none",
+          "unit": "Hz"
+        },
+        {
+          "about": "How far the amplitude falls. At 1 it reaches zero.",
+          "change": "instant",
+          "default": 1.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "mod_depth",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "How far the frequency moves each way, at most down to zero.",
+          "change": "instant",
+          "default": 100.0,
+          "max": 1000000000.0,
+          "min": 0.0,
+          "name": "deviation",
+          "spread": "none",
+          "unit": "Hz"
+        },
+        {
+          "about": "0 off, 1 a burst every `burst_period`, 2 a burst whenever `burst_trigger` grows.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 2.0,
+          "min": 0.0,
+          "name": "burst",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Whole cycles in a burst.",
+          "change": "instant",
+          "default": 3.0,
+          "max": 1000000.0,
+          "min": 1.0,
+          "name": "burst_cycles",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "From one burst to the next.",
+          "change": "instant",
+          "default": 0.01,
+          "max": 10000.0,
+          "min": 1e-6,
+          "name": "burst_period",
+          "spread": "none",
+          "unit": "s"
+        },
+        {
+          "about": "Counts the triggers given so far.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 1000000000.0,
+          "min": 0.0,
+          "name": "burst_trigger",
+          "spread": "none",
+          "unit": ""
         }
       ],
       "presets": [],
@@ -2273,6 +2363,264 @@
               90.0
             ]
           ]
+        },
+        {
+          "about": "1.5 A rectifier, 1000 V.",
+          "name": "1N5399",
+          "params": [
+            [
+              "is",
+              7.03e-9
+            ],
+            [
+              "n",
+              1.8
+            ],
+            [
+              "rs",
+              0.034
+            ],
+            [
+              "bv",
+              1100.0
+            ],
+            [
+              "cj",
+              5.2e-11
+            ],
+            [
+              "vj",
+              0.7
+            ],
+            [
+              "m",
+              0.5
+            ],
+            [
+              "tt",
+              4e-6
+            ],
+            [
+              "max_current",
+              1.5
+            ],
+            [
+              "thermal_resistance",
+              50.0
+            ],
+            [
+              "max_temperature",
+              150.0
+            ]
+          ]
+        },
+        {
+          "about": "3 A rectifier, 1000 V.",
+          "name": "1N5408",
+          "params": [
+            [
+              "is",
+              2.6e-8
+            ],
+            [
+              "n",
+              1.9
+            ],
+            [
+              "rs",
+              0.014
+            ],
+            [
+              "bv",
+              1100.0
+            ],
+            [
+              "cj",
+              6.7e-11
+            ],
+            [
+              "vj",
+              0.5
+            ],
+            [
+              "m",
+              0.45
+            ],
+            [
+              "tt",
+              5e-6
+            ],
+            [
+              "max_current",
+              3.0
+            ],
+            [
+              "thermal_resistance",
+              20.0
+            ],
+            [
+              "max_temperature",
+              150.0
+            ]
+          ]
+        },
+        {
+          "about": "1 A fast rectifier, 1000 V. For switching supplies.",
+          "name": "FR107",
+          "params": [
+            [
+              "is",
+              1e-9
+            ],
+            [
+              "n",
+              1.9
+            ],
+            [
+              "rs",
+              0.06
+            ],
+            [
+              "bv",
+              1100.0
+            ],
+            [
+              "cj",
+              3.9e-11
+            ],
+            [
+              "vj",
+              0.7
+            ],
+            [
+              "m",
+              0.5
+            ],
+            [
+              "tt",
+              9e-7
+            ],
+            [
+              "max_current",
+              1.0
+            ],
+            [
+              "thermal_resistance",
+              55.0
+            ],
+            [
+              "max_temperature",
+              150.0
+            ]
+          ]
+        },
+        {
+          "about": "2 A fast rectifier, 1000 V. For switching supplies.",
+          "name": "FR207",
+          "params": [
+            [
+              "is",
+              2e-9
+            ],
+            [
+              "n",
+              1.9
+            ],
+            [
+              "rs",
+              0.035
+            ],
+            [
+              "bv",
+              1100.0
+            ],
+            [
+              "cj",
+              5.2e-11
+            ],
+            [
+              "vj",
+              0.7
+            ],
+            [
+              "m",
+              0.5
+            ],
+            [
+              "tt",
+              9e-7
+            ],
+            [
+              "max_current",
+              2.0
+            ],
+            [
+              "thermal_resistance",
+              40.0
+            ],
+            [
+              "max_temperature",
+              150.0
+            ]
+          ]
+        },
+        {
+          "about": "3 A Schottky, 40 V. Low forward voltage.",
+          "name": "1N5822",
+          "params": [
+            [
+              "is",
+              4e-6
+            ],
+            [
+              "n",
+              1.05
+            ],
+            [
+              "rs",
+              0.035
+            ],
+            [
+              "bv",
+              44.0
+            ],
+            [
+              "cj",
+              5e-10
+            ],
+            [
+              "vj",
+              0.4
+            ],
+            [
+              "m",
+              0.45
+            ],
+            [
+              "tt",
+              0.0
+            ],
+            [
+              "max_current",
+              3.0
+            ],
+            [
+              "thermal_resistance",
+              80.0
+            ],
+            [
+              "eg",
+              0.69
+            ],
+            [
+              "xti",
+              2.0
+            ],
+            [
+              "max_temperature",
+              150.0
+            ]
+          ]
         }
       ],
       "states": [],
@@ -2396,6 +2744,42 @@
       ],
       "presets": [
         {
+          "about": "2.7 V, 0.5 W.",
+          "name": "BZX55C2V7",
+          "params": [
+            [
+              "voltage",
+              2.7
+            ],
+            [
+              "impedance",
+              85.0
+            ],
+            [
+              "cj",
+              3e-10
+            ]
+          ]
+        },
+        {
+          "about": "3 V, 0.5 W.",
+          "name": "BZX55C3V0",
+          "params": [
+            [
+              "voltage",
+              3.0
+            ],
+            [
+              "impedance",
+              85.0
+            ],
+            [
+              "cj",
+              2.7e-10
+            ]
+          ]
+        },
+        {
           "about": "3.3 V, 0.5 W.",
           "name": "BZX55C3V3",
           "params": [
@@ -2410,6 +2794,60 @@
             [
               "cj",
               2.5e-10
+            ]
+          ]
+        },
+        {
+          "about": "3.6 V, 0.5 W.",
+          "name": "BZX55C3V6",
+          "params": [
+            [
+              "voltage",
+              3.6
+            ],
+            [
+              "impedance",
+              85.0
+            ],
+            [
+              "cj",
+              2.35e-10
+            ]
+          ]
+        },
+        {
+          "about": "3.9 V, 0.5 W.",
+          "name": "BZX55C3V9",
+          "params": [
+            [
+              "voltage",
+              3.9
+            ],
+            [
+              "impedance",
+              85.0
+            ],
+            [
+              "cj",
+              2.15e-10
+            ]
+          ]
+        },
+        {
+          "about": "4.3 V, 0.5 W.",
+          "name": "BZX55C4V3",
+          "params": [
+            [
+              "voltage",
+              4.3
+            ],
+            [
+              "impedance",
+              80.0
+            ],
+            [
+              "cj",
+              1.95e-10
             ]
           ]
         },
@@ -2450,6 +2888,96 @@
           ]
         },
         {
+          "about": "5.6 V, 0.5 W.",
+          "name": "BZX55C5V6",
+          "params": [
+            [
+              "voltage",
+              5.6
+            ],
+            [
+              "impedance",
+              30.0
+            ],
+            [
+              "cj",
+              1.4e-10
+            ]
+          ]
+        },
+        {
+          "about": "6.2 V, 0.5 W.",
+          "name": "BZX55C6V2",
+          "params": [
+            [
+              "voltage",
+              6.2
+            ],
+            [
+              "impedance",
+              10.0
+            ],
+            [
+              "cj",
+              1.3e-10
+            ]
+          ]
+        },
+        {
+          "about": "6.8 V, 0.5 W.",
+          "name": "BZX55C6V8",
+          "params": [
+            [
+              "voltage",
+              6.8
+            ],
+            [
+              "impedance",
+              8.0
+            ],
+            [
+              "cj",
+              1.2e-10
+            ]
+          ]
+        },
+        {
+          "about": "7.5 V, 0.5 W.",
+          "name": "BZX55C7V5",
+          "params": [
+            [
+              "voltage",
+              7.5
+            ],
+            [
+              "impedance",
+              7.0
+            ],
+            [
+              "cj",
+              1.1e-10
+            ]
+          ]
+        },
+        {
+          "about": "8.2 V, 0.5 W.",
+          "name": "BZX55C8V2",
+          "params": [
+            [
+              "voltage",
+              8.2
+            ],
+            [
+              "impedance",
+              7.0
+            ],
+            [
+              "cj",
+              1e-10
+            ]
+          ]
+        },
+        {
           "about": "9.1 V, 0.5 W.",
           "name": "BZX55C9V1",
           "params": [
@@ -2468,6 +2996,42 @@
           ]
         },
         {
+          "about": "10 V, 0.5 W.",
+          "name": "BZX55C10",
+          "params": [
+            [
+              "voltage",
+              10.0
+            ],
+            [
+              "impedance",
+              15.0
+            ],
+            [
+              "cj",
+              8.5e-11
+            ]
+          ]
+        },
+        {
+          "about": "11 V, 0.5 W.",
+          "name": "BZX55C11",
+          "params": [
+            [
+              "voltage",
+              11.0
+            ],
+            [
+              "impedance",
+              20.0
+            ],
+            [
+              "cj",
+              7.5e-11
+            ]
+          ]
+        },
+        {
           "about": "12 V, 0.5 W.",
           "name": "BZX55C12",
           "params": [
@@ -2482,6 +3046,186 @@
             [
               "cj",
               7e-11
+            ]
+          ]
+        },
+        {
+          "about": "13 V, 0.5 W.",
+          "name": "BZX55C13",
+          "params": [
+            [
+              "voltage",
+              13.0
+            ],
+            [
+              "impedance",
+              26.0
+            ],
+            [
+              "cj",
+              6.5e-11
+            ]
+          ]
+        },
+        {
+          "about": "15 V, 0.5 W.",
+          "name": "BZX55C15",
+          "params": [
+            [
+              "voltage",
+              15.0
+            ],
+            [
+              "impedance",
+              30.0
+            ],
+            [
+              "cj",
+              6e-11
+            ]
+          ]
+        },
+        {
+          "about": "16 V, 0.5 W.",
+          "name": "BZX55C16",
+          "params": [
+            [
+              "voltage",
+              16.0
+            ],
+            [
+              "impedance",
+              40.0
+            ],
+            [
+              "cj",
+              5.6e-11
+            ]
+          ]
+        },
+        {
+          "about": "18 V, 0.5 W.",
+          "name": "BZX55C18",
+          "params": [
+            [
+              "voltage",
+              18.0
+            ],
+            [
+              "impedance",
+              50.0
+            ],
+            [
+              "cj",
+              5.2e-11
+            ]
+          ]
+        },
+        {
+          "about": "20 V, 0.5 W.",
+          "name": "BZX55C20",
+          "params": [
+            [
+              "voltage",
+              20.0
+            ],
+            [
+              "impedance",
+              55.0
+            ],
+            [
+              "cj",
+              4.8e-11
+            ]
+          ]
+        },
+        {
+          "about": "22 V, 0.5 W.",
+          "name": "BZX55C22",
+          "params": [
+            [
+              "voltage",
+              22.0
+            ],
+            [
+              "impedance",
+              55.0
+            ],
+            [
+              "cj",
+              4.5e-11
+            ]
+          ]
+        },
+        {
+          "about": "24 V, 0.5 W.",
+          "name": "BZX55C24",
+          "params": [
+            [
+              "voltage",
+              24.0
+            ],
+            [
+              "impedance",
+              80.0
+            ],
+            [
+              "cj",
+              4.3e-11
+            ]
+          ]
+        },
+        {
+          "about": "27 V, 0.5 W.",
+          "name": "BZX55C27",
+          "params": [
+            [
+              "voltage",
+              27.0
+            ],
+            [
+              "impedance",
+              80.0
+            ],
+            [
+              "cj",
+              4e-11
+            ]
+          ]
+        },
+        {
+          "about": "30 V, 0.5 W.",
+          "name": "BZX55C30",
+          "params": [
+            [
+              "voltage",
+              30.0
+            ],
+            [
+              "impedance",
+              80.0
+            ],
+            [
+              "cj",
+              3.7e-11
+            ]
+          ]
+        },
+        {
+          "about": "33 V, 0.5 W.",
+          "name": "BZX55C33",
+          "params": [
+            [
+              "voltage",
+              33.0
+            ],
+            [
+              "impedance",
+              80.0
+            ],
+            [
+              "cj",
+              3.5e-11
             ]
           ]
         },
@@ -3658,6 +4402,630 @@
               200.0
             ]
           ]
+        },
+        {
+          "about": "High voltage, 160 V.",
+          "name": "2N5551",
+          "params": [
+            [
+              "is",
+              2.511e-15
+            ],
+            [
+              "bf",
+              242.6
+            ],
+            [
+              "vaf",
+              100.0
+            ],
+            [
+              "ikf",
+              0.3458
+            ],
+            [
+              "ise",
+              2.511e-15
+            ],
+            [
+              "ne",
+              1.249
+            ],
+            [
+              "br",
+              3.197
+            ],
+            [
+              "rb",
+              10.0
+            ],
+            [
+              "rc",
+              1.0
+            ],
+            [
+              "cje",
+              1.879e-11
+            ],
+            [
+              "cjc",
+              4.883e-12
+            ],
+            [
+              "tf",
+              5.6e-10
+            ],
+            [
+              "tr",
+              1.202e-9
+            ],
+            [
+              "max_vce",
+              160.0
+            ],
+            [
+              "max_vbe_reverse",
+              6.0
+            ],
+            [
+              "max_current",
+              0.6
+            ],
+            [
+              "mje",
+              0.3416
+            ],
+            [
+              "mjc",
+              0.3047
+            ]
+          ]
+        },
+        {
+          "about": "Low-noise small signal, for preamplifiers.",
+          "name": "S9014",
+          "params": [
+            [
+              "is",
+              5.2e-14
+            ],
+            [
+              "bf",
+              300.0
+            ],
+            [
+              "vaf",
+              100.0
+            ],
+            [
+              "ikf",
+              0.2
+            ],
+            [
+              "ise",
+              2e-14
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              6.0
+            ],
+            [
+              "rb",
+              40.0
+            ],
+            [
+              "rc",
+              1.0
+            ],
+            [
+              "cje",
+              1.2e-11
+            ],
+            [
+              "cjc",
+              5.3e-12
+            ],
+            [
+              "tf",
+              5.5e-10
+            ],
+            [
+              "tr",
+              5e-8
+            ],
+            [
+              "max_vce",
+              45.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.1
+            ],
+            [
+              "noise_corner",
+              100.0
+            ],
+            [
+              "case_to_ambient",
+              195.0
+            ]
+          ]
+        },
+        {
+          "about": "Very fast, for radio up to 1 GHz.",
+          "name": "S9018",
+          "params": [
+            [
+              "is",
+              3e-15
+            ],
+            [
+              "bf",
+              110.0
+            ],
+            [
+              "vaf",
+              60.0
+            ],
+            [
+              "ikf",
+              0.06
+            ],
+            [
+              "ise",
+              5e-15
+            ],
+            [
+              "ne",
+              1.6
+            ],
+            [
+              "br",
+              2.0
+            ],
+            [
+              "rb",
+              25.0
+            ],
+            [
+              "rc",
+              3.0
+            ],
+            [
+              "cje",
+              2e-12
+            ],
+            [
+              "cjc",
+              2.5e-12
+            ],
+            [
+              "tf",
+              1.25e-10
+            ],
+            [
+              "tr",
+              1e-8
+            ],
+            [
+              "max_vce",
+              15.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.05
+            ],
+            [
+              "mjc",
+              0.25
+            ],
+            [
+              "case_to_ambient",
+              195.0
+            ]
+          ]
+        },
+        {
+          "about": "Up to 1.5 A, for small loudspeaker amplifiers.",
+          "name": "S8050",
+          "params": [
+            [
+              "is",
+              8.2e-14
+            ],
+            [
+              "bf",
+              200.0
+            ],
+            [
+              "vaf",
+              80.0
+            ],
+            [
+              "ikf",
+              1.2
+            ],
+            [
+              "ise",
+              5e-14
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              10.0
+            ],
+            [
+              "rb",
+              5.0
+            ],
+            [
+              "rc",
+              0.3
+            ],
+            [
+              "cje",
+              6e-11
+            ],
+            [
+              "cjc",
+              2.17e-11
+            ],
+            [
+              "tf",
+              8e-10
+            ],
+            [
+              "tr",
+              8e-8
+            ],
+            [
+              "max_vce",
+              25.0
+            ],
+            [
+              "max_vbe_reverse",
+              6.0
+            ],
+            [
+              "max_current",
+              1.5
+            ],
+            [
+              "junction_to_case",
+              45.0
+            ],
+            [
+              "case_to_ambient",
+              80.0
+            ]
+          ]
+        },
+        {
+          "about": "General-purpose audio, Japanese standard 2SC945.",
+          "name": "C945",
+          "params": [
+            [
+              "is",
+              3e-14
+            ],
+            [
+              "bf",
+              280.0
+            ],
+            [
+              "vaf",
+              90.0
+            ],
+            [
+              "ikf",
+              0.2
+            ],
+            [
+              "ise",
+              1.5e-14
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              5.0
+            ],
+            [
+              "rb",
+              30.0
+            ],
+            [
+              "rc",
+              1.2
+            ],
+            [
+              "cje",
+              1.2e-11
+            ],
+            [
+              "cjc",
+              7.2e-12
+            ],
+            [
+              "tf",
+              6e-10
+            ],
+            [
+              "tr",
+              8e-8
+            ],
+            [
+              "max_vce",
+              50.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.15
+            ],
+            [
+              "case_to_ambient",
+              195.0
+            ]
+          ]
+        },
+        {
+          "about": "General-purpose audio, Japanese standard 2SC1815.",
+          "name": "C1815",
+          "params": [
+            [
+              "is",
+              2e-14
+            ],
+            [
+              "bf",
+              300.0
+            ],
+            [
+              "vaf",
+              100.0
+            ],
+            [
+              "ikf",
+              0.25
+            ],
+            [
+              "ise",
+              1e-14
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              5.0
+            ],
+            [
+              "rb",
+              50.0
+            ],
+            [
+              "rc",
+              1.0
+            ],
+            [
+              "cje",
+              8e-12
+            ],
+            [
+              "cjc",
+              4.8e-12
+            ],
+            [
+              "tf",
+              5e-10
+            ],
+            [
+              "tr",
+              8e-8
+            ],
+            [
+              "max_vce",
+              50.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.15
+            ],
+            [
+              "noise_corner",
+              100.0
+            ],
+            [
+              "max_temperature",
+              125.0
+            ],
+            [
+              "case_to_ambient",
+              170.0
+            ]
+          ]
+        },
+        {
+          "about": "6 A power transistor.",
+          "name": "TIP41C",
+          "params": [
+            [
+              "is",
+              3e-12
+            ],
+            [
+              "bf",
+              110.0
+            ],
+            [
+              "vaf",
+              100.0
+            ],
+            [
+              "ikf",
+              3.0
+            ],
+            [
+              "ise",
+              8e-12
+            ],
+            [
+              "ne",
+              1.6
+            ],
+            [
+              "br",
+              5.0
+            ],
+            [
+              "rb",
+              0.6
+            ],
+            [
+              "rc",
+              0.05
+            ],
+            [
+              "cje",
+              4e-10
+            ],
+            [
+              "cjc",
+              2.2e-10
+            ],
+            [
+              "tf",
+              4.5e-8
+            ],
+            [
+              "tr",
+              1e-6
+            ],
+            [
+              "max_vce",
+              100.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              6.0
+            ],
+            [
+              "junction_to_case",
+              1.92
+            ],
+            [
+              "case_to_ambient",
+              60.6
+            ]
+          ]
+        },
+        {
+          "about": "3 A medium power, fast. Japanese standard 2SD882.",
+          "name": "D882",
+          "params": [
+            [
+              "is",
+              4e-13
+            ],
+            [
+              "bf",
+              200.0
+            ],
+            [
+              "vaf",
+              80.0
+            ],
+            [
+              "ikf",
+              3.5
+            ],
+            [
+              "ise",
+              4e-13
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              10.0
+            ],
+            [
+              "rb",
+              1.5
+            ],
+            [
+              "rc",
+              0.13
+            ],
+            [
+              "cje",
+              2.5e-10
+            ],
+            [
+              "cjc",
+              1.08e-10
+            ],
+            [
+              "tf",
+              1.68e-9
+            ],
+            [
+              "tr",
+              3e-7
+            ],
+            [
+              "max_vce",
+              30.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              3.0
+            ],
+            [
+              "junction_to_case",
+              12.5
+            ],
+            [
+              "case_to_ambient",
+              112.5
+            ]
+          ]
         }
       ],
       "states": [
@@ -4645,6 +6013,478 @@
             [
               "noise_corner",
               10000.0
+            ]
+          ]
+        },
+        {
+          "about": "High voltage, 150 V. Partner of the 2N5551.",
+          "name": "2N5401",
+          "params": [
+            [
+              "is",
+              2.148e-14
+            ],
+            [
+              "bf",
+              132.1
+            ],
+            [
+              "vaf",
+              100.0
+            ],
+            [
+              "ikf",
+              0.1848
+            ],
+            [
+              "ise",
+              2.148e-14
+            ],
+            [
+              "ne",
+              1.375
+            ],
+            [
+              "br",
+              3.661
+            ],
+            [
+              "rb",
+              10.0
+            ],
+            [
+              "rc",
+              1.6
+            ],
+            [
+              "cje",
+              7.339e-11
+            ],
+            [
+              "cjc",
+              1.763e-11
+            ],
+            [
+              "tf",
+              6.419e-10
+            ],
+            [
+              "tr",
+              1.476e-9
+            ],
+            [
+              "max_vce",
+              150.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.6
+            ],
+            [
+              "mje",
+              0.3777
+            ],
+            [
+              "mjc",
+              0.5312
+            ]
+          ]
+        },
+        {
+          "about": "High gain, low noise. For the first stage of a preamplifier.",
+          "name": "2N5087",
+          "params": [
+            [
+              "is",
+              6.734e-15
+            ],
+            [
+              "bf",
+              400.0
+            ],
+            [
+              "vaf",
+              45.7
+            ],
+            [
+              "ikf",
+              0.1962
+            ],
+            [
+              "ise",
+              6.734e-15
+            ],
+            [
+              "ne",
+              1.741
+            ],
+            [
+              "br",
+              2.683
+            ],
+            [
+              "rb",
+              10.0
+            ],
+            [
+              "rc",
+              1.67
+            ],
+            [
+              "cje",
+              7.5e-12
+            ],
+            [
+              "cjc",
+              6.2e-12
+            ],
+            [
+              "tf",
+              4.678e-10
+            ],
+            [
+              "tr",
+              1.01e-8
+            ],
+            [
+              "max_vce",
+              50.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.1
+            ],
+            [
+              "mje",
+              0.2861
+            ],
+            [
+              "mjc",
+              0.301
+            ],
+            [
+              "noise_corner",
+              100.0
+            ]
+          ]
+        },
+        {
+          "about": "Low-noise small signal. Partner of the S9014.",
+          "name": "S9015",
+          "params": [
+            [
+              "is",
+              2.4e-14
+            ],
+            [
+              "bf",
+              300.0
+            ],
+            [
+              "vaf",
+              50.0
+            ],
+            [
+              "ikf",
+              0.15
+            ],
+            [
+              "ise",
+              1e-14
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              6.0
+            ],
+            [
+              "rb",
+              40.0
+            ],
+            [
+              "rc",
+              1.2
+            ],
+            [
+              "cje",
+              1.4e-11
+            ],
+            [
+              "cjc",
+              1.08e-11
+            ],
+            [
+              "tf",
+              7.8e-10
+            ],
+            [
+              "tr",
+              6e-8
+            ],
+            [
+              "max_vce",
+              45.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              0.1
+            ],
+            [
+              "noise_corner",
+              100.0
+            ],
+            [
+              "case_to_ambient",
+              195.0
+            ]
+          ]
+        },
+        {
+          "about": "Up to 1.5 A. Partner of the S8050.",
+          "name": "S8550",
+          "params": [
+            [
+              "is",
+              8.2e-14
+            ],
+            [
+              "bf",
+              180.0
+            ],
+            [
+              "vaf",
+              40.0
+            ],
+            [
+              "ikf",
+              1.2
+            ],
+            [
+              "ise",
+              5e-14
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              10.0
+            ],
+            [
+              "rb",
+              5.0
+            ],
+            [
+              "rc",
+              0.3
+            ],
+            [
+              "cje",
+              7e-11
+            ],
+            [
+              "cjc",
+              3.6e-11
+            ],
+            [
+              "tf",
+              7.5e-10
+            ],
+            [
+              "tr",
+              8e-8
+            ],
+            [
+              "max_vce",
+              25.0
+            ],
+            [
+              "max_vbe_reverse",
+              6.0
+            ],
+            [
+              "max_current",
+              1.5
+            ],
+            [
+              "junction_to_case",
+              45.0
+            ],
+            [
+              "case_to_ambient",
+              80.0
+            ]
+          ]
+        },
+        {
+          "about": "6 A power transistor. Partner of the TIP41.",
+          "name": "TIP42C",
+          "params": [
+            [
+              "is",
+              3e-12
+            ],
+            [
+              "bf",
+              100.0
+            ],
+            [
+              "vaf",
+              80.0
+            ],
+            [
+              "ikf",
+              2.6
+            ],
+            [
+              "ise",
+              8e-12
+            ],
+            [
+              "ne",
+              1.6
+            ],
+            [
+              "br",
+              5.0
+            ],
+            [
+              "rb",
+              0.6
+            ],
+            [
+              "rc",
+              0.06
+            ],
+            [
+              "cje",
+              4.3e-10
+            ],
+            [
+              "cjc",
+              3e-10
+            ],
+            [
+              "tf",
+              4.5e-8
+            ],
+            [
+              "tr",
+              1e-6
+            ],
+            [
+              "max_vce",
+              100.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              6.0
+            ],
+            [
+              "junction_to_case",
+              1.92
+            ],
+            [
+              "case_to_ambient",
+              60.6
+            ]
+          ]
+        },
+        {
+          "about": "3 A medium power, fast. Partner of the D882, Japanese standard 2SB772.",
+          "name": "B772",
+          "params": [
+            [
+              "is",
+              4e-13
+            ],
+            [
+              "bf",
+              200.0
+            ],
+            [
+              "vaf",
+              50.0
+            ],
+            [
+              "ikf",
+              3.0
+            ],
+            [
+              "ise",
+              4e-13
+            ],
+            [
+              "ne",
+              1.5
+            ],
+            [
+              "br",
+              10.0
+            ],
+            [
+              "rb",
+              1.5
+            ],
+            [
+              "rc",
+              0.12
+            ],
+            [
+              "cje",
+              2.8e-10
+            ],
+            [
+              "cjc",
+              1.32e-10
+            ],
+            [
+              "tf",
+              1.9e-9
+            ],
+            [
+              "tr",
+              3e-7
+            ],
+            [
+              "max_vce",
+              30.0
+            ],
+            [
+              "max_vbe_reverse",
+              5.0
+            ],
+            [
+              "max_current",
+              3.0
+            ],
+            [
+              "junction_to_case",
+              12.5
+            ],
+            [
+              "case_to_ambient",
+              112.5
             ]
           ]
         }
@@ -6328,6 +8168,56 @@
           ]
         },
         {
+          "about": "Four in one chip. JFET inputs, low noise.",
+          "name": "TL074",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              3000000.0
+            ],
+            [
+              "slew_rate",
+              13000000.0
+            ],
+            [
+              "bias_current",
+              6.5e-11
+            ],
+            [
+              "input_resistance",
+              1000000000000.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.0014
+            ],
+            [
+              "noise_voltage",
+              1.8e-8
+            ],
+            [
+              "noise_current",
+              1e-14
+            ],
+            [
+              "noise_corner",
+              200.0
+            ],
+            [
+              "max_offset",
+              0.01
+            ]
+          ]
+        },
+        {
           "about": "Low noise, drives 600 Ω. Found in mixing desks.",
           "name": "NE5532",
           "params": [
@@ -6510,6 +8400,72 @@
           ]
         },
         {
+          "about": "Four in one chip. Works from a single supply, output reaches the negative rail.",
+          "name": "LM324",
+          "params": [
+            [
+              "gain",
+              100000.0
+            ],
+            [
+              "gain_bandwidth",
+              1200000.0
+            ],
+            [
+              "slew_rate",
+              500000.0
+            ],
+            [
+              "bias_current",
+              -2e-8
+            ],
+            [
+              "input_resistance",
+              2000000.0
+            ],
+            [
+              "headroom_low",
+              0.02
+            ],
+            [
+              "output_resistance",
+              100.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.000175
+            ],
+            [
+              "min_supply",
+              3.0
+            ],
+            [
+              "max_supply",
+              32.0
+            ],
+            [
+              "noise_voltage",
+              3.5e-8
+            ],
+            [
+              "noise_current",
+              2e-13
+            ],
+            [
+              "noise_corner",
+              20.0
+            ],
+            [
+              "max_offset",
+              0.007
+            ]
+          ]
+        },
+        {
           "about": "The op-amp of the Tube Screamer.",
           "name": "RC4558",
           "params": [
@@ -6528,6 +8484,60 @@
             [
               "bias_current",
               1.5e-7
+            ],
+            [
+              "input_resistance",
+              5000000.0
+            ],
+            [
+              "output_resistance",
+              75.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.0018
+            ],
+            [
+              "noise_voltage",
+              7e-9
+            ],
+            [
+              "noise_current",
+              1.5e-13
+            ],
+            [
+              "noise_corner",
+              30.0
+            ],
+            [
+              "max_offset",
+              0.006
+            ]
+          ]
+        },
+        {
+          "about": "The Japanese 4558, as in the first Tube Screamers.",
+          "name": "JRC4558",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              3000000.0
+            ],
+            [
+              "slew_rate",
+              1000000.0
+            ],
+            [
+              "bias_current",
+              2.5e-8
             ],
             [
               "input_resistance",
@@ -6872,6 +8882,1088 @@
         {
           "about": "Negative supply.",
           "name": "v-"
+        }
+      ]
+    },
+    {
+      "about": "Two op-amps in one chip with shared supply pins, in the order of its eight legs.",
+      "name": "opamp_dual",
+      "params": [
+        {
+          "about": "Gain without feedback at low frequencies.",
+          "change": "swap",
+          "default": 200000.0,
+          "max": 1000000000.0,
+          "min": 1.0,
+          "name": "gain",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Frequency at which the gain has fallen to 1.",
+          "change": "swap",
+          "default": 3000000.0,
+          "max": 10000000000.0,
+          "min": 1.0,
+          "name": "gain_bandwidth",
+          "spread": "none",
+          "unit": "Hz"
+        },
+        {
+          "about": "Fastest change of the output.",
+          "change": "swap",
+          "default": 13000000.0,
+          "max": 1000000000000.0,
+          "min": 1.0,
+          "name": "slew_rate",
+          "spread": "none",
+          "unit": "V/s"
+        },
+        {
+          "about": "Input offset voltage.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 0.1,
+          "min": -0.1,
+          "name": "offset",
+          "spread": {
+            "within": "max_offset"
+          },
+          "unit": "V"
+        },
+        {
+          "about": "Largest offset it leaves the factory with. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 0.1,
+          "min": 0.0,
+          "name": "max_offset",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "Resistance between the inputs.",
+          "change": "swap",
+          "default": 1000000000000.0,
+          "max": 1000000000000000.0,
+          "min": 1.0,
+          "name": "input_resistance",
+          "spread": "none",
+          "unit": "Ω"
+        },
+        {
+          "about": "Capacitance between the inputs.",
+          "change": "swap",
+          "default": 3e-12,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "input_capacitance",
+          "spread": "none",
+          "unit": "F"
+        },
+        {
+          "about": "Current into each input.",
+          "change": "swap",
+          "default": 3e-11,
+          "max": 0.001,
+          "min": -0.001,
+          "name": "bias_current",
+          "spread": "none",
+          "unit": "A"
+        },
+        {
+          "about": "How close the output gets to the positive supply.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "headroom_high",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "How close the output gets to the negative supply.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "headroom_low",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "Output resistance without feedback.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "output_resistance",
+          "spread": "none",
+          "unit": "Ω"
+        },
+        {
+          "about": "Current at which the output protects itself.",
+          "change": "swap",
+          "default": 0.03,
+          "max": 100.0,
+          "min": 1e-6,
+          "name": "max_output_current",
+          "spread": "none",
+          "unit": "A"
+        },
+        {
+          "about": "Current it takes for itself.",
+          "change": "swap",
+          "default": 0.0014,
+          "max": 1.0,
+          "min": 1e-9,
+          "name": "supply_current",
+          "spread": "none",
+          "unit": "A"
+        },
+        {
+          "about": "Noise at its input, as a voltage. Sets the hiss with low source resistances.",
+          "change": "swap",
+          "default": 1.8e-8,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "noise_voltage",
+          "spread": "none",
+          "unit": "V/√Hz"
+        },
+        {
+          "about": "Noise current of each input. Sets the hiss with high source resistances.",
+          "change": "swap",
+          "default": 1e-14,
+          "max": 1e-6,
+          "min": 0.0,
+          "name": "noise_current",
+          "spread": "none",
+          "unit": "A/√Hz"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
+        },
+        {
+          "about": "Total supply voltage it needs.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 100.0,
+          "min": 0.5,
+          "name": "min_supply",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "Total supply voltage it survives. 0 for unlimited.",
+          "change": "swap",
+          "default": 36.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_supply",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "Junction to ambient.",
+          "change": "swap",
+          "default": 110.0,
+          "max": 10000.0,
+          "min": 0.1,
+          "name": "thermal_resistance",
+          "spread": "none",
+          "unit": "K/W"
+        }
+      ],
+      "presets": [
+        {
+          "about": "JFET inputs, low noise. A standard for audio.",
+          "name": "TL072",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              3000000.0
+            ],
+            [
+              "slew_rate",
+              13000000.0
+            ],
+            [
+              "bias_current",
+              6.5e-11
+            ],
+            [
+              "input_resistance",
+              1000000000000.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.0014
+            ],
+            [
+              "noise_voltage",
+              1.8e-8
+            ],
+            [
+              "noise_current",
+              1e-14
+            ],
+            [
+              "noise_corner",
+              200.0
+            ],
+            [
+              "max_offset",
+              0.01
+            ]
+          ]
+        },
+        {
+          "about": "Low noise, drives 600 Ω. Found in mixing desks.",
+          "name": "NE5532",
+          "params": [
+            [
+              "gain",
+              100000.0
+            ],
+            [
+              "gain_bandwidth",
+              10000000.0
+            ],
+            [
+              "slew_rate",
+              9000000.0
+            ],
+            [
+              "bias_current",
+              2e-7
+            ],
+            [
+              "input_resistance",
+              300000.0
+            ],
+            [
+              "output_resistance",
+              30.0
+            ],
+            [
+              "max_output_current",
+              0.038
+            ],
+            [
+              "supply_current",
+              0.004
+            ],
+            [
+              "max_supply",
+              44.0
+            ],
+            [
+              "noise_voltage",
+              5e-9
+            ],
+            [
+              "noise_current",
+              7e-13
+            ],
+            [
+              "noise_corner",
+              50.0
+            ],
+            [
+              "max_offset",
+              0.004
+            ]
+          ]
+        },
+        {
+          "about": "Works from a single supply, output reaches the negative rail.",
+          "name": "LM358",
+          "params": [
+            [
+              "gain",
+              100000.0
+            ],
+            [
+              "gain_bandwidth",
+              1000000.0
+            ],
+            [
+              "slew_rate",
+              300000.0
+            ],
+            [
+              "bias_current",
+              -4.5e-8
+            ],
+            [
+              "input_resistance",
+              2000000.0
+            ],
+            [
+              "headroom_low",
+              0.02
+            ],
+            [
+              "output_resistance",
+              100.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.00035
+            ],
+            [
+              "min_supply",
+              3.0
+            ],
+            [
+              "max_supply",
+              32.0
+            ],
+            [
+              "noise_voltage",
+              4e-8
+            ],
+            [
+              "noise_current",
+              2e-13
+            ],
+            [
+              "noise_corner",
+              20.0
+            ],
+            [
+              "max_offset",
+              0.007
+            ]
+          ]
+        },
+        {
+          "about": "The op-amp of the Tube Screamer.",
+          "name": "RC4558",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              3000000.0
+            ],
+            [
+              "slew_rate",
+              1700000.0
+            ],
+            [
+              "bias_current",
+              1.5e-7
+            ],
+            [
+              "input_resistance",
+              5000000.0
+            ],
+            [
+              "output_resistance",
+              75.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.0018
+            ],
+            [
+              "noise_voltage",
+              7e-9
+            ],
+            [
+              "noise_current",
+              1.5e-13
+            ],
+            [
+              "noise_corner",
+              30.0
+            ],
+            [
+              "max_offset",
+              0.006
+            ]
+          ]
+        },
+        {
+          "about": "The Japanese 4558, as in the first Tube Screamers.",
+          "name": "JRC4558",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              3000000.0
+            ],
+            [
+              "slew_rate",
+              1000000.0
+            ],
+            [
+              "bias_current",
+              2.5e-8
+            ],
+            [
+              "input_resistance",
+              5000000.0
+            ],
+            [
+              "output_resistance",
+              75.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.0018
+            ],
+            [
+              "noise_voltage",
+              7e-9
+            ],
+            [
+              "noise_current",
+              1.5e-13
+            ],
+            [
+              "noise_corner",
+              30.0
+            ],
+            [
+              "max_offset",
+              0.006
+            ]
+          ]
+        },
+        {
+          "about": "Low distortion, for high-quality audio.",
+          "name": "OPA2134",
+          "params": [
+            [
+              "gain",
+              1000000.0
+            ],
+            [
+              "gain_bandwidth",
+              8000000.0
+            ],
+            [
+              "slew_rate",
+              20000000.0
+            ],
+            [
+              "bias_current",
+              5e-12
+            ],
+            [
+              "input_resistance",
+              10000000000000.0
+            ],
+            [
+              "headroom_high",
+              1.0
+            ],
+            [
+              "headroom_low",
+              1.0
+            ],
+            [
+              "output_resistance",
+              10.0
+            ],
+            [
+              "max_output_current",
+              0.04
+            ],
+            [
+              "supply_current",
+              0.004
+            ],
+            [
+              "noise_voltage",
+              8e-9
+            ],
+            [
+              "noise_current",
+              3e-15
+            ],
+            [
+              "noise_corner",
+              50.0
+            ],
+            [
+              "max_offset",
+              0.002
+            ]
+          ]
+        },
+        {
+          "about": "Output reaches both rails. For 1.8 to 6 V.",
+          "name": "MCP6002",
+          "params": [
+            [
+              "gain",
+              400000.0
+            ],
+            [
+              "gain_bandwidth",
+              1000000.0
+            ],
+            [
+              "slew_rate",
+              600000.0
+            ],
+            [
+              "bias_current",
+              1e-12
+            ],
+            [
+              "input_resistance",
+              10000000000000.0
+            ],
+            [
+              "headroom_high",
+              0.02
+            ],
+            [
+              "headroom_low",
+              0.02
+            ],
+            [
+              "max_output_current",
+              0.023
+            ],
+            [
+              "supply_current",
+              0.0001
+            ],
+            [
+              "min_supply",
+              1.8
+            ],
+            [
+              "max_supply",
+              7.0
+            ],
+            [
+              "noise_voltage",
+              2.8e-8
+            ],
+            [
+              "noise_current",
+              6e-16
+            ],
+            [
+              "noise_corner",
+              500.0
+            ],
+            [
+              "max_offset",
+              0.0045
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "1 while output A is stuck at a supply rail.",
+          "name": "clipping_a",
+          "unit": ""
+        },
+        {
+          "about": "Current of output A as a fraction of its maximum.",
+          "name": "current_limiting_a",
+          "unit": ""
+        },
+        {
+          "about": "1 while output B is stuck at a supply rail.",
+          "name": "clipping_b",
+          "unit": ""
+        },
+        {
+          "about": "Current of output B as a fraction of its maximum.",
+          "name": "current_limiting_b",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Output of amplifier A.",
+          "name": "out_a"
+        },
+        {
+          "about": "Inverting input of amplifier A.",
+          "name": "in-_a"
+        },
+        {
+          "about": "Non-inverting input of amplifier A.",
+          "name": "in+_a"
+        },
+        {
+          "about": "Negative supply.",
+          "name": "v-"
+        },
+        {
+          "about": "Non-inverting input of amplifier B.",
+          "name": "in+_b"
+        },
+        {
+          "about": "Inverting input of amplifier B.",
+          "name": "in-_b"
+        },
+        {
+          "about": "Output of amplifier B.",
+          "name": "out_b"
+        },
+        {
+          "about": "Positive supply.",
+          "name": "v+"
+        }
+      ]
+    },
+    {
+      "about": "Four op-amps in one chip with shared supply pins, in the order of its fourteen legs.",
+      "name": "opamp_quad",
+      "params": [
+        {
+          "about": "Gain without feedback at low frequencies.",
+          "change": "swap",
+          "default": 200000.0,
+          "max": 1000000000.0,
+          "min": 1.0,
+          "name": "gain",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Frequency at which the gain has fallen to 1.",
+          "change": "swap",
+          "default": 3000000.0,
+          "max": 10000000000.0,
+          "min": 1.0,
+          "name": "gain_bandwidth",
+          "spread": "none",
+          "unit": "Hz"
+        },
+        {
+          "about": "Fastest change of the output.",
+          "change": "swap",
+          "default": 13000000.0,
+          "max": 1000000000000.0,
+          "min": 1.0,
+          "name": "slew_rate",
+          "spread": "none",
+          "unit": "V/s"
+        },
+        {
+          "about": "Input offset voltage.",
+          "change": "swap",
+          "default": 0.0,
+          "max": 0.1,
+          "min": -0.1,
+          "name": "offset",
+          "spread": {
+            "within": "max_offset"
+          },
+          "unit": "V"
+        },
+        {
+          "about": "Largest offset it leaves the factory with. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 0.1,
+          "min": 0.0,
+          "name": "max_offset",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "Resistance between the inputs.",
+          "change": "swap",
+          "default": 1000000000000.0,
+          "max": 1000000000000000.0,
+          "min": 1.0,
+          "name": "input_resistance",
+          "spread": "none",
+          "unit": "Ω"
+        },
+        {
+          "about": "Capacitance between the inputs.",
+          "change": "swap",
+          "default": 3e-12,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "input_capacitance",
+          "spread": "none",
+          "unit": "F"
+        },
+        {
+          "about": "Current into each input.",
+          "change": "swap",
+          "default": 3e-11,
+          "max": 0.001,
+          "min": -0.001,
+          "name": "bias_current",
+          "spread": "none",
+          "unit": "A"
+        },
+        {
+          "about": "How close the output gets to the positive supply.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "headroom_high",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "How close the output gets to the negative supply.",
+          "change": "swap",
+          "default": 1.5,
+          "max": 10.0,
+          "min": 0.0,
+          "name": "headroom_low",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "Output resistance without feedback.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 100000.0,
+          "min": 0.01,
+          "name": "output_resistance",
+          "spread": "none",
+          "unit": "Ω"
+        },
+        {
+          "about": "Current at which the output protects itself.",
+          "change": "swap",
+          "default": 0.03,
+          "max": 100.0,
+          "min": 1e-6,
+          "name": "max_output_current",
+          "spread": "none",
+          "unit": "A"
+        },
+        {
+          "about": "Current it takes for itself.",
+          "change": "swap",
+          "default": 0.0014,
+          "max": 1.0,
+          "min": 1e-9,
+          "name": "supply_current",
+          "spread": "none",
+          "unit": "A"
+        },
+        {
+          "about": "Noise at its input, as a voltage. Sets the hiss with low source resistances.",
+          "change": "swap",
+          "default": 1.8e-8,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "noise_voltage",
+          "spread": "none",
+          "unit": "V/√Hz"
+        },
+        {
+          "about": "Noise current of each input. Sets the hiss with high source resistances.",
+          "change": "swap",
+          "default": 1e-14,
+          "max": 1e-6,
+          "min": 0.0,
+          "name": "noise_current",
+          "spread": "none",
+          "unit": "A/√Hz"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
+        },
+        {
+          "about": "Total supply voltage it needs.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 100.0,
+          "min": 0.5,
+          "name": "min_supply",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "Total supply voltage it survives. 0 for unlimited.",
+          "change": "swap",
+          "default": 36.0,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_supply",
+          "spread": "none",
+          "unit": "V"
+        },
+        {
+          "about": "Junction to ambient.",
+          "change": "swap",
+          "default": 110.0,
+          "max": 10000.0,
+          "min": 0.1,
+          "name": "thermal_resistance",
+          "spread": "none",
+          "unit": "K/W"
+        }
+      ],
+      "presets": [
+        {
+          "about": "Four in one chip. Works from a single supply, output reaches the negative rail.",
+          "name": "LM324",
+          "params": [
+            [
+              "gain",
+              100000.0
+            ],
+            [
+              "gain_bandwidth",
+              1200000.0
+            ],
+            [
+              "slew_rate",
+              500000.0
+            ],
+            [
+              "bias_current",
+              -2e-8
+            ],
+            [
+              "input_resistance",
+              2000000.0
+            ],
+            [
+              "headroom_low",
+              0.02
+            ],
+            [
+              "output_resistance",
+              100.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.000175
+            ],
+            [
+              "min_supply",
+              3.0
+            ],
+            [
+              "max_supply",
+              32.0
+            ],
+            [
+              "noise_voltage",
+              3.5e-8
+            ],
+            [
+              "noise_current",
+              2e-13
+            ],
+            [
+              "noise_corner",
+              20.0
+            ],
+            [
+              "max_offset",
+              0.007
+            ]
+          ]
+        },
+        {
+          "about": "Four in one chip. JFET inputs, low noise.",
+          "name": "TL074",
+          "params": [
+            [
+              "gain",
+              200000.0
+            ],
+            [
+              "gain_bandwidth",
+              3000000.0
+            ],
+            [
+              "slew_rate",
+              13000000.0
+            ],
+            [
+              "bias_current",
+              6.5e-11
+            ],
+            [
+              "input_resistance",
+              1000000000000.0
+            ],
+            [
+              "max_output_current",
+              0.03
+            ],
+            [
+              "supply_current",
+              0.0014
+            ],
+            [
+              "noise_voltage",
+              1.8e-8
+            ],
+            [
+              "noise_current",
+              1e-14
+            ],
+            [
+              "noise_corner",
+              200.0
+            ],
+            [
+              "max_offset",
+              0.01
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "1 while output A is stuck at a supply rail.",
+          "name": "clipping_a",
+          "unit": ""
+        },
+        {
+          "about": "Current of output A as a fraction of its maximum.",
+          "name": "current_limiting_a",
+          "unit": ""
+        },
+        {
+          "about": "1 while output B is stuck at a supply rail.",
+          "name": "clipping_b",
+          "unit": ""
+        },
+        {
+          "about": "Current of output B as a fraction of its maximum.",
+          "name": "current_limiting_b",
+          "unit": ""
+        },
+        {
+          "about": "1 while output C is stuck at a supply rail.",
+          "name": "clipping_c",
+          "unit": ""
+        },
+        {
+          "about": "Current of output C as a fraction of its maximum.",
+          "name": "current_limiting_c",
+          "unit": ""
+        },
+        {
+          "about": "1 while output D is stuck at a supply rail.",
+          "name": "clipping_d",
+          "unit": ""
+        },
+        {
+          "about": "Current of output D as a fraction of its maximum.",
+          "name": "current_limiting_d",
+          "unit": ""
+        }
+      ],
+      "terminals": [
+        {
+          "about": "Output of amplifier A.",
+          "name": "out_a"
+        },
+        {
+          "about": "Inverting input of amplifier A.",
+          "name": "in-_a"
+        },
+        {
+          "about": "Non-inverting input of amplifier A.",
+          "name": "in+_a"
+        },
+        {
+          "about": "Positive supply.",
+          "name": "v+"
+        },
+        {
+          "about": "Non-inverting input of amplifier B.",
+          "name": "in+_b"
+        },
+        {
+          "about": "Inverting input of amplifier B.",
+          "name": "in-_b"
+        },
+        {
+          "about": "Output of amplifier B.",
+          "name": "out_b"
+        },
+        {
+          "about": "Output of amplifier C.",
+          "name": "out_c"
+        },
+        {
+          "about": "Inverting input of amplifier C.",
+          "name": "in-_c"
+        },
+        {
+          "about": "Non-inverting input of amplifier C.",
+          "name": "in+_c"
+        },
+        {
+          "about": "Negative supply.",
+          "name": "v-"
+        },
+        {
+          "about": "Non-inverting input of amplifier D.",
+          "name": "in+_d"
+        },
+        {
+          "about": "Inverting input of amplifier D.",
+          "name": "in-_d"
+        },
+        {
+          "about": "Output of amplifier D.",
+          "name": "out_d"
         }
       ]
     },

@@ -54,3 +54,10 @@ test('takes parts with real tolerances from the drawer', async ({ launch }) => {
   expect(problems).toEqual([]);
   await electron.close();
 });
+
+test('time controls keep their names in a narrow window', async ({ launch }) => {
+  const { page } = await launch([lowPass]);
+  await page.setViewportSize({ width: 1024, height: 740 });
+  await expect(page.getByRole('combobox', { name: 'Step' })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Speed' })).toBeVisible();
+});

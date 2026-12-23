@@ -9,6 +9,7 @@ export interface BenchModule {
   /** Sections of the start screen. */
   home?: HomeContribution[];
   commands?: CommandContribution[];
+  gestures?: GestureContribution[];
   settings?: SettingsContribution[];
   status?: StatusContribution[];
   /**
@@ -62,12 +63,27 @@ export interface CommandContribution {
   icon?: ComponentType;
   /** Extra words that should find it in search. */
   keywords?: string[];
-  /** For example 'Mod+Shift+Z' or 'R'. Mod is Ctrl. Without a modifier it is ignored while typing. */
+  /**
+   * For example 'Mod+Shift+Z' or 'R'. Mod is Ctrl. Without a modifier it is ignored while typing.
+   * The user can change it, so ask `BenchContext.controls` for the key to show.
+   */
   shortcut?: string | string[];
   menu?: { name: MenuName; group: number };
   /** Evaluated whenever the command is shown or run. */
   enabled?(context: BenchContext): boolean;
   run(context: BenchContext): void | Promise<void>;
+}
+
+/** A mouse action that the user can assign. Ask `BenchContext.controls.isGesture` for it. */
+export interface GestureContribution {
+  id: string;
+  title: string;
+  description: string;
+  /**
+   * Modifiers and Wheel, or a button with Drag or Click: 'Shift+Wheel', 'MiddleDrag',
+   * 'Shift+LeftClick', 'Space+LeftDrag'. A modifier alone, such as 'Alt', is one to hold meanwhile.
+   */
+  defaults: string[];
 }
 
 export interface SettingsContribution {

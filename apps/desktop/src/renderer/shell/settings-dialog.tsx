@@ -25,6 +25,15 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
           <div className="settings-body">
             <Appearance />
             <Folder />
+            <SettingsSection title="Controls">
+              <div className="settings-row">
+                <div>
+                  <span>Keys and mouse</span>
+                  <p>See what every key and mouse action does, and change any of them.</p>
+                </div>
+                <Button onClick={() => app.overlay.set('controls')}>Change…</Button>
+              </div>
+            </SettingsSection>
             <Simulation />
             {app.modules
               .flatMap((module) => module.settings ?? [])

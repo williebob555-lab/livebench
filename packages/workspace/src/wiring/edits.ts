@@ -1,4 +1,4 @@
-import type { Catalog, PartDefinition, Point } from '@livebench/catalog';
+import { type Catalog, faceOf, type PartDefinition, type Point } from '@livebench/catalog';
 import {
   addWire,
   type CircuitDocument,
@@ -540,6 +540,7 @@ export function freeSpot(
   near: Point,
   /** Room to keep around it. Touching at the edge is always fine. */
   margin = 1,
+  model?: string,
 ): Point {
   const boxes = Object.values(document.parts).flatMap((part) => {
     const known = catalog.get(part.type);
@@ -547,9 +548,8 @@ export function freeSpot(
     if (!known || (known.board && !definition.board)) return [];
     return [partBox(part, known)];
   });
-  const bounds = definition.face
-    ? { x: 0, y: 0, ...faceSize({}, definition.face) }
-    : definition.symbol.bounds;
+  const face = faceOf(definition, model);
+  const bounds = face ? { x: 0, y: 0, ...faceSize({}, face) } : definition.symbol.bounds;
   const isFree = (at: Point) => {
     const box = {
       x: at.x + bounds.x - margin,
