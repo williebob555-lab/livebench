@@ -49,7 +49,8 @@ test('the microphone is heard through a circuit', async ({ launch, folder }) => 
 
 test('a howl is stopped until the user turns the sound back on', async ({ launch, folder }) => {
   const cough = join(folder, 'cough.wav');
-  await writeFile(cough, tone(500, 1));
+  // Coughs again and again, because the microphone of a slow machine may miss the first ones.
+  await writeFile(cough, tone(500, 16, true));
   const path = join(folder, 'Howl.livebench');
   // The circuit is a hundred times too sensitive, and the microphone hears these speakers.
   await writeFile(
