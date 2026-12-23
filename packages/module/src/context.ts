@@ -1,6 +1,6 @@
 import type { CircuitDocument, CompiledCircuit, DocumentStore } from '@livebench/document';
 import type { CircuitStatus, CoreError } from '@livebench/protocol';
-import type { Observable, Readable } from '@livebench/ui';
+import type { Materials, Observable, Readable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
 import type { BenchAccess } from './access.ts';
 import type { AudioLink } from './audio-link.ts';
@@ -66,6 +66,8 @@ export interface BenchContext {
   pictures: Readonly<Record<string, PictureComponent>>;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;
+  /** What the workbench is made of. A canvas reads its colours again when this or the theme changes. */
+  materials: Readable<Materials>;
   runCommand(id: string): void;
   /** Opens a panel, or brings it to the front. */
   showPanel(id: string): void;
