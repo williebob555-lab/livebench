@@ -2,7 +2,7 @@ import { oscilloscope } from '@livebench/catalog';
 import { formatQuantity, Tooltip } from '@livebench/ui';
 import { type CSSProperties, useState } from 'react';
 import { centredAt, Face, FaceKey } from '../shared/face.tsx';
-import { socketOn } from '../shared/layout.ts';
+import { displayOn, socketOn } from '../shared/layout.ts';
 import { Bnc } from '../shared/sockets.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import { advise } from './advice.ts';
@@ -19,6 +19,9 @@ import type { ChannelParams } from './params.ts';
 import { ScopeScreen } from './scope-screen.tsx';
 
 const SIZE = { width: 1200, height: 760 };
+/** Centre and size of the screen. */
+const LCD = [435, 292, 740, 444] as const;
+export const POCKET_DISPLAY = displayOn(SIZE, LCD);
 const INPUT = socketOn(oscilloscope, SIZE, 'ch1', 'pocket');
 const ROWS = [120, 236, 352, 468];
 
@@ -113,7 +116,7 @@ export function PocketScope({ instrument }: { instrument: Instrument }) {
   const [r1 = 0, r2 = 0, r3 = 0, r4 = 0] = ROWS;
   return (
     <Face label="Pocket oscilloscope" className="lb-scope lb-pocket" {...SIZE} art={art}>
-      <div className="lb-lcd-frame" style={centredAt(435, 292, 740, 444)}>
+      <div className="lb-lcd-frame" style={centredAt(...LCD)}>
         <PocketScreen panel={panel} />
       </div>
       <Pair

@@ -237,6 +237,7 @@ interface BenchModule {
   commands?: CommandContribution[]; // menus, shortcuts and the command palette
   settings?: SettingsContribution[]; // a section on the settings page
   status?: StatusContribution[]; // items in the status bar
+  pins?: PinContribution[]; // cards that can be pinned over the bench
 }
 ```
 
@@ -248,6 +249,10 @@ agree and everything can be found by name.
 **Controls can be changed by the user**, so no key is ever written into a component. `shortcut` of a
 command and `defaults` of a module's `gestures` are only where they start. Show a key with
 `useShortcut(commandId)`, and ask `BenchContext.controls.isGesture(id, event)` for the mouse.
+
+**Whatever has to stay in view is a pin.** The bench stacks pinned cards in its corners, where they
+never cover each other. A module offers a card in `pins`, and says in `displays` where instruments
+have their screens. `BenchContext.pins` puts cards up and takes them down.
 
 ### The LiveBench folder
 

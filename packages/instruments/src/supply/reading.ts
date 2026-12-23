@@ -3,6 +3,7 @@ import type { LiveCircuit } from '@livebench/module';
 import type { ScopeRequest, ScopeScreen } from '@livebench/protocol';
 import { formatQuantity } from '@livebench/ui';
 import { averagesRequest } from '../shared/averages.ts';
+import type { SupplyKnob } from './digits.ts';
 
 export interface SupplySettings {
   power: boolean;
@@ -51,11 +52,21 @@ export function readSupply(settings: SupplySettings, screen: ScopeScreen | null)
   };
 }
 
-/** The three lines of the U202's display. With the output off it shows what is set. */
-export function displayText(settings: SupplySettings, reading: SupplyReading): string[] {
+/**
+ * The three lines of the U202's display. With the output off it shows what is set, and so does a
+ * line that is being set.
+ */
+export function displayText(
+  settings: SupplySettings,
+  reading: SupplyReading,
+  setting: SupplyKnob | null = null,
+): string[] {
+  const setsVoltage = setting === 'coarse' || setting === 'fine';
+  // The first digit has to be there to be seen changing.
+  const voltage = settings.voltage.toFixed(2).padStart(setsVoltage ? 5 : 0, '0');
+  const currentLimit = settings.currentLimit.toFixed(4);
   if (reading.state === 'off' || reading.state === 'tripped') {
-    const last = reading.state === 'off' ? '-OFF' : ' OCP';
-    return [settings.voltage.toFixed(2), settings.currentLimit.toFixed(4), last];
+    return [voltage, currentLimit, reading.state === 'off' ? '-OFF' : ' OCP'];
   }
   // Rounding must not show a negative zero. The minus sign takes the place of the last digit.
   const show = (value: number, digits: number) =>
@@ -64,8 +75,8 @@ export function displayText(settings: SupplySettings, reading: SupplyReading): s
       : value.toFixed(value < 0 ? digits - 1 : digits);
   const watts = reading.volts * reading.amps;
   return [
-    show(reading.volts, 2),
-    show(reading.amps, 4),
+    setsVoltage ? voltage : show(reading.volts, 2),
+    setting === 'current' ? currentLimit : show(reading.amps, 4),
     show(watts, Math.abs(watts) < 100 ? 2 : 1),
   ];
 }
