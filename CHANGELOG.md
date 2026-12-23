@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Screw terminals, a pin header, and LEDs in 3 mm as well as 5 mm.
+
 ## 0.4.0
 
 - Start over: the first key beside the timeline, or Ctrl+Home, brings time back to 0 s with everything discharged, cool and whole. Home only goes back to the oldest recorded moment.
