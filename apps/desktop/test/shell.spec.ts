@@ -160,3 +160,14 @@ test('panels keep their size from one circuit to the next', async ({ launch }) =
   expect(Math.abs((await width('Parts')) - parts)).toBeLessThan(1);
   expect(Math.abs((await width('Inspector')) - inspector)).toBeLessThan(1);
 });
+
+test('one press of Escape closes the settings', async ({ launch }) => {
+  const { page } = await launch();
+  await page.keyboard.press('Control+,');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+  // Long enough for a tooltip.
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+});
