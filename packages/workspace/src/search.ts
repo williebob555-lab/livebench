@@ -55,3 +55,14 @@ export const categoryNames: Record<PartCategory, string> = {
   audio: 'Audio',
   instrument: 'Instruments',
 };
+
+/** Short enough for the tabs along the list. */
+export const categoryTabs: Record<PartCategory, string> = {
+  power: 'Power',
+  passive: 'Passive',
+  semiconductor: 'Semiconductors',
+  integrated: 'Chips',
+  electromechanical: 'Controls',
+  audio: 'Audio',
+  instrument: 'Instruments',
+};

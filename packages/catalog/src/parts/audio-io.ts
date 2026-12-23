@@ -20,9 +20,9 @@ const face = (height: number, signal: string): FaceDefinition => ({
     [signal]: {
       at: { x: 130 / 320, y: 1 - 20 / height },
       lead: 'clip',
-      color: 'var(--channel-4)',
+      color: '#2fae62',
     },
-    ref: { at: { x: 286 / 320, y: 1 - 20 / height }, lead: 'clip', color: 'var(--voltage-zero)' },
+    ref: { at: { x: 286 / 320, y: 1 - 20 / height }, lead: 'clip', color: '#1c1d1f' },
   },
 });
 

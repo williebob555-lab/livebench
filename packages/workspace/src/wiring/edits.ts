@@ -5,10 +5,10 @@ import {
   type Endpoint,
   faceSize,
   type LeadTarget,
+  mergeJunction,
   newId,
   nextName,
   type Part,
-  type PartId,
   type Rotation,
   rotatePoint,
   splitWire,
@@ -30,6 +30,9 @@ import {
   wirePath,
 } from './geometry.ts';
 import { Router } from './routing.ts';
+
+/** Grid units around a corner that still count as on it. */
+const CORNER_REACH = 0.7;
 
 /** Something a wire can end on. */
 export type WireTarget =
@@ -58,7 +61,8 @@ export function targetAt(
     if (ignore.has(wire.id)) continue;
     const path = wirePath(document, catalog, wire);
     const hit = path && nearestOnPath(path, at);
-    if (hit && hit.distance === 0) return { kind: 'wire', wire: wire.id, segment: hit.segment, at };
+    if (hit && hit.distance < 1e-9)
+      return { kind: 'wire', wire: wire.id, segment: hit.segment, at };
   }
   return undefined;
 }
@@ -86,22 +90,26 @@ export interface Landing {
 export function findLandings(
   document: CircuitDocument,
   catalog: Catalog,
-  parts: ReadonlySet<PartId>,
+  /** Parts and junctions. A junction is the loose end of a wire, or where wires meet. */
+  items: ReadonlySet<string>,
 ): Landing[] {
   const attached = new Set<string>();
-  const ignore = new Set<string>(parts);
+  const ignore = new Set<string>(items);
   for (const wire of Object.values(document.wires)) {
     for (const [near, far] of [
       [wire.from, wire.to],
       [wire.to, wire.from],
     ] as const) {
-      if (!('part' in near) || !parts.has(near.part)) continue;
+      if (!items.has('part' in near ? near.part : near.junction)) continue;
       ignore.add(wire.id);
       attached.add(`${endpointId(near)}>${endpointId(far)}`);
     }
   }
   const landings: Landing[] = [];
-  for (const id of parts) {
+  for (const id of items) {
+    const junction = document.junctions[id];
+    const under = junction && targetAt(document, catalog, junction.at, ignore);
+    if (under) landings.push({ terminal: { junction: id }, target: under });
     const part = document.parts[id];
     const definition = part && catalog.get(part.type);
     if (!part || !definition) continue;
@@ -129,7 +137,8 @@ export function connectLandings(
 ): void {
   const spliced = new Set<Landing>();
   for (const first of landings) {
-    if (first.target.kind !== 'wire' || spliced.has(first)) continue;
+    if (first.target.kind !== 'wire' || 'junction' in first.terminal) continue;
+    if (spliced.has(first)) continue;
     const { wire: wireId } = first.target;
     const pair = landings.filter(
       (other) =>
@@ -147,18 +156,20 @@ export function connectLandings(
     // An earlier split may have moved the wire's far half into a new wire, so look again.
     const target =
       landing.target.kind === 'wire'
-        ? targetAt(draft, catalog, landing.target.at, partIds(landings))
+        ? targetAt(draft, catalog, landing.target.at, movedIds(landings))
         : landing.target;
     const end = target && claimTarget(draft, target);
-    if (end) addWire(draft, landing.terminal, end);
+    if (!end) continue;
+    if ('junction' in landing.terminal) mergeJunction(draft, landing.terminal.junction, end);
+    else addWire(draft, landing.terminal, end);
   }
 }
 
 const samePart = (a: Endpoint, b: Endpoint): boolean =>
   'part' in a && 'part' in b && a.part === b.part;
 
-const partIds = (landings: readonly Landing[]): Set<string> =>
-  new Set(landings.flatMap(({ terminal }) => ('part' in terminal ? [terminal.part] : [])));
+const movedIds = (landings: readonly Landing[]): Set<string> =>
+  new Set(landings.map(({ terminal }) => ('part' in terminal ? terminal.part : terminal.junction)));
 
 function splice(
   draft: CircuitDocument,
@@ -297,7 +308,10 @@ export function rerouteWires(
     const from = wire && router.end(wire.from);
     const to = wire && router.end(wire.to);
     if (!wire || !from || !to) continue;
-    wire.via = wire.shaped ? stretch(from.at, wire.via, to.at) : router.route(from, to);
+    // The corners of a slanted wire stay where they are. Only its ends follow.
+    if (!wire.direct) {
+      wire.via = wire.shaped ? stretch(from.at, wire.via, to.at) : router.route(from, to);
+    }
     router.addPath([from.at, ...wire.via, to.at]);
   }
 }
@@ -352,6 +366,44 @@ export function moveSegment(
   if (segment > 0) corners.splice(segment, 1);
   wire.via = simplifyPath(corners).slice(1, -1);
   wire.shaped = true;
+}
+
+/** Pulls a corner of a slanted wire to another place, or makes one where the wire was grabbed. */
+export function bendWire(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  wireId: string,
+  grabbed: Point,
+  to: Point,
+): void {
+  const wire = draft.wires[wireId];
+  const path = wire && wirePath(draft, catalog, wire);
+  const segment = path && nearestOnPath(path, grabbed)?.segment;
+  if (!wire || segment === undefined) return;
+  const corner = wire.via.findIndex(
+    (point) => Math.hypot(point.x - grabbed.x, point.y - grabbed.y) < CORNER_REACH,
+  );
+  if (corner >= 0) wire.via[corner] = { ...to };
+  else wire.via.splice(segment, 0, { ...to });
+}
+
+/** Lets wires turn in right angles only, or lets them go straight from end to end. */
+export function setDirect(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  ids: ReadonlySet<string>,
+  direct: boolean,
+): void {
+  for (const id of ids) {
+    const wire = draft.wires[id];
+    if (!wire) continue;
+    delete wire.shaped;
+    delete wire.direct;
+    if (!direct) continue;
+    wire.direct = true;
+    wire.via = [];
+  }
+  if (!direct) rerouteWires(draft, catalog, ids);
 }
 
 /** A piece of a circuit that can be pasted, with its own ids. */
@@ -508,7 +560,7 @@ export function connect(
   from: WireTarget,
   to: WireTarget,
   corners: readonly Point[],
-  shaped = false,
+  { shaped = false, direct = false }: { shaped?: boolean; direct?: boolean } = {},
 ): boolean {
   const start = claimTarget(draft, from);
   // Splitting for the start may have cut the wire that the other end lands on.
@@ -524,6 +576,7 @@ export function connect(
       corners.map((point) => ({ ...point })),
     );
   if (wire && shaped) wire.shaped = true;
+  if (wire && direct) wire.direct = true;
   tidyJunctions(draft);
   return wire !== undefined;
 }
@@ -539,8 +592,10 @@ export function targetOnWire(
   const path = wire && wirePath(document, catalog, wire);
   const hit = path && nearestOnPath(path, near);
   if (!path || !hit) return undefined;
-  const at = gridPointOnSegment(path[hit.segment] as Point, path[hit.segment + 1] as Point, hit.at);
-  if (!at) return undefined;
+  // A slanted piece may miss every grid point. Then the wire bends a little to the nearest one.
+  const at =
+    gridPointOnSegment(path[hit.segment] as Point, path[hit.segment + 1] as Point, hit.at) ??
+    snap(hit.at);
   if (samePoint(at, path[0] as Point)) return { kind: 'end', end: wire.from, at };
   if (samePoint(at, path.at(-1) as Point)) return { kind: 'end', end: wire.to, at };
   return { kind: 'wire', wire: wireId, segment: hit.segment, at };

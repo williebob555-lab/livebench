@@ -20,7 +20,9 @@ import type { Hit } from './hit.ts';
 import { inSentence } from './labels.ts';
 import type { Scales } from './live/flow.ts';
 import type { BenchView, Overlay } from './scene/bench-view.ts';
+import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
+import { rightAngles } from './settings.ts';
 import {
   addJunction,
   boxCentre,
@@ -34,8 +36,8 @@ import {
   mirrorItems,
   moveItems,
   pasteFragment,
-  rerouteWires,
   rotateItems,
+  setDirect,
   type WireTarget,
 } from './wiring/edits.ts';
 import { documentBox, LEAVES, partBox, samePoint, simplifyPath, snap } from './wiring/geometry.ts';
@@ -94,6 +96,8 @@ export class Editor {
   readonly canPaste = new Observable(false);
   /** The circuit as it is drawn: the document, or what an edit in progress would make of it. */
   readonly shown = new Observable<CircuitDocument | null>(null);
+  /** The leads of the instruments, as they lie on the bench. */
+  readonly cables = new CableLayer();
   /** The probe or clip that is being moved. */
   readonly heldLead = new Observable<HeldLead | null>(null);
 
@@ -192,13 +196,33 @@ export class Editor {
   }
 
   #landings(document: CircuitDocument, ids: ReadonlySet<string>) {
-    const parts = new Set([...ids].filter((id) => id in document.parts));
-    return findLandings(document, this.catalog, parts);
+    return findLandings(document, this.catalog, ids);
   }
 
   // Placing
 
+  /** Tells the user if one of these parts is still locked, and how to get it. */
+  #mayAdd(types: Iterable<string>): boolean {
+    for (const type of new Set(types)) {
+      const availability = this.context.access.get().part(type);
+      if (availability.available) continue;
+      this.context.notify({
+        tone: 'info',
+        title: `${this.catalog.get(type)?.name ?? 'This part'} is still locked`,
+        detail: availability.reason,
+        action: { label: 'Show me', run: availability.show },
+      });
+      return false;
+    }
+    return true;
+  }
+
   beginPlacing(cargo: Cargo): void {
+    const types =
+      cargo.kind === 'part'
+        ? [cargo.definition.type]
+        : cargo.fragment.parts.map((part) => part.type);
+    if (!this.#mayAdd(types)) return;
     this.popup.set(null);
     this.mode.set({ kind: 'place', cargo });
     if (this.pointer) this.previewPlacing(this.pointer);
@@ -261,6 +285,7 @@ export class Editor {
   }
 
   #addAt(definition: PartDefinition, at: Point, preset?: string): void {
+    if (!this.#mayAdd([definition.type])) return;
     let id = '';
     this.store?.edit(`Add ${inSentence(definition.name)}`, (draft) => {
       id = addPart(draft, definition, at, preset === undefined ? {} : { preset }).id;
@@ -271,6 +296,27 @@ export class Editor {
 
   // Wiring
 
+  get rightAngles(): boolean {
+    return this.context.settings.get(rightAngles);
+  }
+
+  #wireStyle({ corners }: Extract<Mode, { kind: 'wire' }>) {
+    return this.rightAngles ? { shaped: corners.length > 0 } : { direct: true };
+  }
+
+  /** Switching it on also straightens the slanted wires that are already there. */
+  setRightAngles(on: boolean): void {
+    this.context.settings.set(rightAngles, on);
+    const wires = Object.values(this.document?.wires ?? {}).filter((wire) => wire.direct);
+    if (on && wires.length > 0) this.setDirect(new Set(wires.map((wire) => wire.id)), false);
+  }
+
+  setDirect(wires: ReadonlySet<string>, direct: boolean): void {
+    this.store?.edit(direct ? 'Straighten wire' : 'Use right angles', (draft) =>
+      setDirect(draft, this.catalog, wires, direct),
+    );
+  }
+
   beginWire(from: WireTarget): void {
     this.mode.set({ kind: 'wire', from, corners: [] });
   }
@@ -279,6 +325,8 @@ export class Editor {
   #wireCorners(mode: Extract<Mode, { kind: 'wire' }>, to: WireTarget | Point): Point[] {
     const document = this.document;
     if (!document) return [];
+    if (!this.rightAngles)
+      return simplifyPath([mode.from.at, ...mode.corners, 'at' in to ? to.at : to]);
     const router = new Router(document, this.catalog);
     const endOf = (target: WireTarget) =>
       (target.kind === 'end' && router.end(target.end)) || { at: target.at };
@@ -311,7 +359,7 @@ export class Editor {
     const corners = this.#wireCorners(mode, to).slice(1, -1);
     this.cancel();
     this.store?.edit('Add wire', (draft) => {
-      connect(draft, this.catalog, mode.from, to, corners, mode.corners.length > 0);
+      connect(draft, this.catalog, mode.from, to, corners, this.#wireStyle(mode));
     });
   }
 
@@ -330,8 +378,8 @@ export class Editor {
       const end = addJunction(draft, at);
       if ('junction' in end) junction = end.junction;
       const corners = path.slice(1, -1);
-      const shaped = mode.corners.length > 0;
-      connect(draft, this.catalog, mode.from, { kind: 'end', end, at }, corners, shaped);
+      const target: WireTarget = { kind: 'end', end, at };
+      connect(draft, this.catalog, mode.from, target, corners, this.#wireStyle(mode));
     });
     return {
       junction,
@@ -350,7 +398,7 @@ export class Editor {
   ): void {
     const end = this.document?.junctions[loose.junction];
     const [terminal] = definition.terminals;
-    if (!end || !terminal) return;
+    if (!end || !terminal || !this.#mayAdd([definition.type])) return;
     const rotation = ([0, 90, 180, 270] as const).find((turn) => {
       const leaves = rotatePoint(LEAVES[terminal.leaves], turn);
       return leaves.x === -loose.heading.x && leaves.y === -loose.heading.y;
@@ -437,8 +485,7 @@ export class Editor {
       const wires = Object.values(draft.wires).filter(
         (wire) => ids.has(wire.id) || touches(wire.from) || touches(wire.to),
       );
-      for (const wire of wires) delete wire.shaped;
-      rerouteWires(draft, this.catalog, new Set(wires.map((wire) => wire.id)));
+      setDirect(draft, this.catalog, new Set(wires.map((wire) => wire.id)), false);
     });
   }
 
@@ -549,6 +596,22 @@ export class Editor {
 
   // Parts
 
+  /** Puts a fresh part in the place of a broken one. */
+  repair(part: string): void {
+    const broken = this.context.status
+      .get()
+      ?.failures.filter(({ device }) => partOfDevice(device) === part);
+    for (const { device } of broken ?? []) {
+      this.context.core.request('circuit.repair', { device }).catch((error: Error) =>
+        this.context.notify({
+          tone: 'problem',
+          title: 'The part could not be replaced',
+          detail: error.message,
+        }),
+      );
+    }
+  }
+
   setPartParam(part: string, param: string, value: number | string | boolean): void {
     const target = this.document?.parts[part];
     if (!target || target.params[param] === value) return;
@@ -638,6 +701,9 @@ export class Editor {
     return document.notes[only] ? 'note' : 'junction';
   }
 }
+
+/** A part made of several devices calls them '<part>:<device>'. */
+export const partOfDevice = (device: string): string => device.split(':')[0] ?? device;
 
 /** Where a part is put so that it comes out in the middle of a position. */
 function originFor({ face }: PartDefinition, centre: Point): Point {

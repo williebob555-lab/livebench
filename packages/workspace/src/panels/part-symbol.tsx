@@ -1,4 +1,6 @@
 import { effectiveParams, type ParamValue, type PartDefinition } from '@livebench/catalog';
+import { drawPart, partLook } from '@livebench/looks';
+import { useLayoutEffect, useRef } from 'react';
 
 const WEIGHTS = { fine: 0.07, normal: 0.12, heavy: 0.2 };
 
@@ -56,5 +58,43 @@ export function PartSymbol({
         </>
       )}
     </svg>
+  );
+}
+
+/** The part as the object it is, or its symbol if it does not exist as one. */
+export function PartPicture({
+  definition,
+  params,
+  preset,
+}: {
+  definition: PartDefinition;
+  params?: Record<string, ParamValue>;
+  preset?: string | undefined;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const hasLook = partLook(definition, params, preset) !== undefined;
+  useLayoutEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const draw = () => {
+      const ratio = window.devicePixelRatio;
+      const width = Math.round(element.clientWidth * ratio);
+      const height = Math.round(element.clientHeight * ratio);
+      const pen = element.getContext('2d');
+      if (!pen || width === 0) return;
+      element.width = width;
+      element.height = height;
+      drawPart(pen, definition, { width, height }, params, preset);
+    };
+    draw();
+    const observer = new ResizeObserver(draw);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [definition, params, preset]);
+  if (!hasLook) return <PartSymbol definition={definition} {...(params && { params })} />;
+  return (
+    <span className="ws-picture" aria-hidden="true">
+      <canvas ref={canvas} />
+    </span>
   );
 }

@@ -30,6 +30,9 @@ export interface RibbonState {
   emphasis: number;
   /** Uses the warning colour. */
   faulty: boolean;
+  /** The stretch along it that lies inside a part, and how much of that shows, from 0 to 1. */
+  covered?: [number, number] | undefined;
+  inside: number;
 }
 
 export interface RibbonColors {
@@ -43,10 +46,12 @@ export interface RibbonColors {
   danger: number;
 }
 
-const TEXELS = 3;
+const TEXELS = 4;
 const FLOATS = TEXELS * 4;
 /** The outline around a selected wire needs this much room, as a multiple of the half width. */
-const REACH = 2.8;
+const REACH = 2.6;
+/** Where the shadow of a wire falls, in grid units. The lamp stands at the upper left. */
+const SHADOW = { x: 0.11, y: 0.19 };
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 aPosition;
@@ -59,17 +64,20 @@ uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
 uniform mat3 uTransformMatrix;
 uniform float uHalfWidth;
+uniform vec2 uShift;
 
 out vec2 vAlong;
+out vec2 vNormal;
 out float vAcross;
 flat out int vRow;
 
 void main() {
   float reach = uHalfWidth * ${REACH.toFixed(1)};
-  vec2 position = aPosition + aNormal * aSide * reach;
+  vec2 position = aPosition + uShift + aNormal * aSide * reach;
   mat3 matrix = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
   gl_Position = vec4((matrix * vec3(position, 1.0)).xy, 0.0, 1.0);
   vAlong = aAlong;
+  vNormal = aNormal;
   vAcross = aSide * reach;
   vRow = int(aRow + 0.5);
 }`;
@@ -79,6 +87,7 @@ precision highp float;
 precision highp int;
 
 in vec2 vAlong;
+in vec2 vNormal;
 in float vAcross;
 flat in int vRow;
 out vec4 finalColor;
@@ -129,27 +138,61 @@ void main() {
   mark *= x > 0.0 ? 1.0 : 1.0 - behind;
   mark *= b.w * smoothstep(0.0, 0.2, strengthOfFlow);
 
+  // Round insulation, lit by the lamp at the upper left.
+  float side = clamp(vAcross / uHalfWidth, -1.0, 1.0);
+  vec3 facing = vec3(normalize(vNormal) * side, sqrt(1.0 - min(0.98, side * side)));
+  float light = max(0.0, dot(facing, vec3(-0.42, -0.6, 0.68)));
+  float shine = pow(max(0.0, 2.0 * light * facing.z - 0.68), 14.0);
+
   // Darkened a little while it is live, so that the bright marks stand out.
-  vec3 wire = mix(lit, mix(uEdge, lit, mix(0.85, 0.68, uDark)), b.w);
-  wire *= 1.0 - 0.22 * smoothstep(0.2, 1.0, across / uHalfWidth);
-  vec3 markColor = mix(uEdge, mix(lit, uCore, 0.7), uDark);
+  vec3 wire = mix(lit, mix(uEdge, lit, mix(0.9, 0.78, uDark)), b.w);
+  wire = wire * (0.34 + 0.86 * light) + 0.55 * shine;
+  vec3 markColor = mix(uEdge, mix(lit, uCore, 0.8), uDark);
   vec3 color = mix(wire, markColor, mark);
 
   // A dark edge, like the outline of a patch cable, keeps crossing wires apart.
-  float edge = 1.0 - smoothstep(uHalfWidth * 1.6, uHalfWidth * 1.6 + pixel, across);
+  float edge = 1.0 - smoothstep(uHalfWidth * 1.3, uHalfWidth * 1.3 + pixel, across);
   color = mix(uEdge, color, body);
   body = edge;
 
   float halo = b.y * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
-  float alpha = max(body, halo);
+  vec4 d = texelFetch(uState, ivec2(3, vRow), 0); // covered from, to, how much shows
+  float inside = step(d.x, vAlong.x) * step(vAlong.x, d.y);
+  float shown = mix(1.0, d.z, inside);
+  float alpha = max(body, halo) * shown;
   vec3 outline = mix(uEmphasis, uDanger, b.z);
   finalColor = vec4(mix(outline, color, body) * alpha, alpha);
+}`;
+
+const shadowFragment = /* glsl */ `#version 300 es
+precision highp float;
+precision highp int;
+
+in vec2 vAlong;
+in float vAcross;
+flat in int vRow;
+out vec4 finalColor;
+
+uniform sampler2D uState;
+uniform float uHalfWidth;
+
+void main() {
+  vec4 d = texelFetch(uState, ivec2(3, vRow), 0);
+  float inside = step(d.x, vAlong.x) * step(vAlong.x, d.y);
+  float soft = 1.0 - smoothstep(uHalfWidth * 0.4, uHalfWidth * 2.5, abs(vAcross));
+  finalColor = vec4(0.0, 0.0, 0.0, 0.5 * soft * (1.0 - inside));
 }`;
 
 /** Draws every wire and conducting path in a single draw call. State changes only touch a texture. */
 export class RibbonLayer {
   readonly mesh: Mesh<Geometry, Shader>;
+  /** Drawn separately, because it falls on the bench under everything else. */
+  readonly shadow: Mesh<Geometry, Shader>;
   readonly #uniforms: UniformGroup;
+  readonly #shadowUniforms = new UniformGroup({
+    uHalfWidth: { value: 0.1, type: 'f32' },
+    uShift: { value: new Float32Array([SHADOW.x, SHADOW.y]), type: 'vec2<f32>' },
+  });
   #rows = 0;
   #data = new Float32Array(FLOATS);
   #source: BufferImageSource;
@@ -158,6 +201,7 @@ export class RibbonLayer {
     this.#source = stateTexture(this.#data, 1);
     this.#uniforms = new UniformGroup({
       uHalfWidth: { value: 0.1, type: 'f32' },
+      uShift: { value: new Float32Array(2), type: 'vec2<f32>' },
       uDark: { value: 1, type: 'f32' },
       uShowVoltage: { value: 1, type: 'f32' },
       uNegative: { value: new Float32Array(3), type: 'vec3<f32>' },
@@ -175,19 +219,31 @@ export class RibbonLayer {
     });
     this.mesh = new Mesh({ geometry: buildGeometry([]), shader });
     this.mesh.eventMode = 'none';
+    this.shadow = new Mesh({
+      geometry: this.mesh.geometry,
+      shader: Shader.from({
+        gl: { vertex, fragment: shadowFragment, name: 'ribbon-shadows' },
+        resources: { ribbons: this.#shadowUniforms, uState: this.#source },
+      }),
+    });
+    this.shadow.eventMode = 'none';
   }
 
   setRibbons(ribbons: readonly Ribbon[]): void {
-    this.mesh.geometry.destroy(true);
+    const before = this.mesh.geometry;
     this.mesh.geometry = buildGeometry(ribbons);
+    this.shadow.geometry = this.mesh.geometry;
+    before.destroy(true);
     this.mesh.visible = ribbons.length > 0;
+    this.shadow.visible = this.mesh.visible;
     if (ribbons.length > this.#rows) {
       this.#rows = Math.max(64, 2 * ribbons.length);
       this.#data = new Float32Array(this.#rows * FLOATS);
       const old = this.#source;
       this.#source = stateTexture(this.#data, this.#rows);
-      const shader = this.mesh.shader;
-      if (shader) shader.resources.uState = this.#source;
+      for (const { shader } of [this.mesh, this.shadow]) {
+        if (shader) shader.resources.uState = this.#source;
+      }
       old.destroy();
     }
   }
@@ -205,6 +261,9 @@ export class RibbonLayer {
     data[at + 7] = state.start === null ? 0 : 1;
     data[at + 8] = state.startSwing;
     data[at + 9] = state.endSwing;
+    data[at + 12] = state.covered?.[0] ?? -2;
+    data[at + 13] = state.covered?.[1] ?? -1;
+    data[at + 14] = state.inside;
   }
 
   /** Sends the states to the graphics card. */
@@ -232,6 +291,8 @@ export class RibbonLayer {
     this.#uniforms.uniforms.uHalfWidth = halfWidth;
     this.#uniforms.uniforms.uShowVoltage = showVoltage ? 1 : 0;
     this.#uniforms.update();
+    this.#shadowUniforms.uniforms.uHalfWidth = halfWidth;
+    this.#shadowUniforms.update();
   }
 }
 

@@ -57,6 +57,8 @@ export interface BenchContext {
   logs: DeviceLogs;
   /** The front panels of all modules, by part type. Shown by the bench. */
   faces: Readonly<Record<string, FaceComponent>>;
+  /** What modules add to the inspector, by part type. */
+  insights: Readonly<Record<string, FaceComponent>>;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;
   runCommand(id: string): void;

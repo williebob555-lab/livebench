@@ -135,7 +135,11 @@ export interface FaceSocket {
    * probe can be put. A clip at the same place as a probe is that probe's ground clip.
    */
   lead?: 'probe' | 'clip' | 'plug';
-  /** Any CSS colour. */
+  /** How the cable plugs in. A probe on a 'bnc' is an oscilloscope's, with a spring hook. */
+  connector?: 'bnc' | 'banana';
+  /** The switch parameter that a slide switch on the probe shows, on for 10X. */
+  switch?: string;
+  /** As #rrggbb. */
   color?: string;
 }
 
@@ -190,8 +194,6 @@ export interface PartDefinition {
   defaultPreset?: string;
   control?: PartControl;
   face?: FaceDefinition;
-  /** Panel that opens when the part is double-clicked. */
-  panel?: string;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.

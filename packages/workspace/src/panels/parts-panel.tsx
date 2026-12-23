@@ -1,21 +1,53 @@
 import type { PartCategory } from '@livebench/catalog';
-import { Tooltip } from '@livebench/ui';
-import { Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { categoryNames, type Found, searchParts } from '../search.ts';
+import { useBench } from '@livebench/module';
+import { Tooltip, useObservable } from '@livebench/ui';
+import { Lock, Search } from 'lucide-react';
+import { type CSSProperties, useMemo, useRef, useState } from 'react';
+import { categoryNames, categoryTabs, type Found, searchParts } from '../search.ts';
 import { useDocument, useEditor } from './hooks.ts';
-import { PartSymbol } from './part-symbol.tsx';
+import { PartPicture } from './part-symbol.tsx';
+
+/** Pixels a section may still be away from the top and already count as the current one. */
+const NEARLY_THERE = 40;
+
+const colorOf = (category: PartCategory) =>
+  ({ '--category': `var(--category-${category})` }) as CSSProperties;
 
 /** Every part there is, to be dragged or clicked onto the bench. */
 export function PartsPanel() {
   const editor = useEditor();
   const isOpen = useDocument() !== null;
   const [query, setQuery] = useState('');
+  const [current, setCurrent] = useState<PartCategory>('power');
+  const list = useRef<HTMLDivElement>(null);
+  const sections = useRef(new Map<PartCategory, HTMLElement>());
   const found = useMemo(() => searchParts(editor.catalog, query), [editor, query]);
+  const groups = useMemo(() => {
+    const all = searchParts(editor.catalog, '');
+    return (Object.keys(categoryNames) as PartCategory[]).flatMap((category) => {
+      const items = all.filter(({ definition }) => definition.category === category);
+      return items.length > 0 ? [{ category, items }] : [];
+    });
+  }, [editor]);
+  const searching = query.trim() !== '';
 
-  const groups = new Map<PartCategory, Found[]>();
-  for (const category of Object.keys(categoryNames) as PartCategory[]) groups.set(category, []);
-  if (!query.trim()) for (const item of found) groups.get(item.definition.category)?.push(item);
+  /** Where a section starts within the scrolled content. */
+  const topOf = (category: PartCategory) => {
+    const section = sections.current.get(category);
+    const frame = list.current;
+    if (!section || !frame) return 0;
+    return section.getBoundingClientRect().top - frame.getBoundingClientRect().top;
+  };
+  const followScroll = () => {
+    if (searching) return;
+    const passed = groups.filter(({ category }) => topOf(category) <= NEARLY_THERE);
+    setCurrent(passed.at(-1)?.category ?? 'power');
+  };
+  const jump = (category: PartCategory) => {
+    setQuery('');
+    // The sections are only there once the search is gone.
+    requestAnimationFrame(() => list.current?.scrollBy({ top: topOf(category) }));
+  };
 
   return (
     <div className="ws-parts">
@@ -35,25 +67,45 @@ export function PartsPanel() {
           }}
         />
       </label>
-      <div className="ws-parts-list">
-        {query.trim() ? (
-          <PartTiles items={found} disabled={!isOpen} />
-        ) : (
-          [...groups].map(
-            ([category, items]) =>
-              items.length > 0 && (
-                <section key={category}>
-                  <h3 className="lb-section-title">{categoryNames[category]}</h3>
-                  <PartTiles items={items} disabled={!isOpen} />
-                </section>
-              ),
-          )
-        )}
-        {found.length === 0 && (
-          <p className="ws-hint">
-            No part matches “{query}”. Try what it does, such as “filter” or “amplify”.
-          </p>
-        )}
+      <div className="ws-parts-body">
+        <div ref={list} className="ws-parts-list" onScroll={followScroll}>
+          {searching ? (
+            <PartTiles items={found} disabled={!isOpen} />
+          ) : (
+            groups.map(({ category, items }) => (
+              <section
+                key={category}
+                style={colorOf(category)}
+                ref={(element) => {
+                  if (element) sections.current.set(category, element);
+                  else sections.current.delete(category);
+                }}
+              >
+                <h3 className="lb-section-title">{categoryNames[category]}</h3>
+                <PartTiles items={items} disabled={!isOpen} />
+              </section>
+            ))
+          )}
+          {found.length === 0 && (
+            <p className="ws-hint">
+              No part matches “{query}”. Try what it does, such as “filter” or “amplify”.
+            </p>
+          )}
+        </div>
+        <nav className="ws-tabs" aria-label="Kinds of parts">
+          {groups.map(({ category }) => (
+            <button
+              type="button"
+              key={category}
+              style={colorOf(category)}
+              title={categoryNames[category]}
+              aria-current={!searching && category === current ? 'true' : undefined}
+              onClick={() => jump(category)}
+            >
+              <span>{categoryTabs[category]}</span>
+            </button>
+          ))}
+        </nav>
       </div>
     </div>
   );
@@ -61,43 +113,53 @@ export function PartsPanel() {
 
 function PartTiles({ items, disabled }: { items: Found[]; disabled: boolean }) {
   const editor = useEditor();
+  const access = useObservable(useBench().access);
   return (
     <div className="ws-tiles">
-      {items.map(({ definition, preset, description }) => (
-        <Tooltip
-          key={`${definition.type}/${preset ?? ''}`}
-          title={preset ?? definition.name}
-          description={description}
-          side="right"
-        >
-          <button
-            type="button"
-            className="ws-tile"
-            disabled={disabled}
-            onPointerDown={(event) => {
-              if (event.button !== 0) return;
-              // Without capture the pointer reaches the bench, so press, drag and drop just works.
-              event.currentTarget.releasePointerCapture?.(event.pointerId);
-              editor.beginPlacing({
-                kind: 'part',
-                definition,
-                rotation: 0,
-                mirrored: false,
-                ...(preset === undefined ? {} : { preset }),
-              });
-            }}
-            onDragStart={(event) => event.preventDefault()}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' && event.key !== ' ') return;
-              event.preventDefault();
-              editor.addAtFreeSpot(definition, preset);
-            }}
+      {items.map(({ definition, preset, description }) => {
+        const availability = access.part(definition.type);
+        return (
+          <Tooltip
+            key={`${definition.type}/${preset ?? ''}`}
+            title={preset ?? definition.name}
+            description={availability.available ? description : availability.reason}
+            side="right"
           >
-            <PartSymbol definition={definition} />
-            <span>{preset ?? definition.name}</span>
-          </button>
-        </Tooltip>
-      ))}
+            <button
+              type="button"
+              className="ws-tile"
+              style={colorOf(definition.category)}
+              disabled={disabled}
+              data-locked={availability.available ? undefined : ''}
+              onClick={() => {
+                if (!availability.available) availability.show();
+              }}
+              onPointerDown={(event) => {
+                if (event.button !== 0 || !availability.available) return;
+                // Without capture the pointer reaches the bench, so press, drag and drop just works.
+                event.currentTarget.releasePointerCapture?.(event.pointerId);
+                editor.beginPlacing({
+                  kind: 'part',
+                  definition,
+                  rotation: 0,
+                  mirrored: false,
+                  ...(preset === undefined ? {} : { preset }),
+                });
+              }}
+              onDragStart={(event) => event.preventDefault()}
+              onKeyDown={(event) => {
+                if ((event.key !== 'Enter' && event.key !== ' ') || !availability.available) return;
+                event.preventDefault();
+                editor.addAtFreeSpot(definition, preset);
+              }}
+            >
+              <PartPicture definition={definition} />
+              <span>{preset ?? definition.name}</span>
+              {!availability.available && <Lock className="ws-lock" aria-label="Locked" />}
+            </button>
+          </Tooltip>
+        );
+      })}
     </div>
   );
 }

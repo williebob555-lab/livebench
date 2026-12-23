@@ -58,6 +58,7 @@ export class App implements BenchContext {
   readonly panels: PanelContribution[];
   readonly modules: BenchModule[];
   readonly faces: BenchContext['faces'];
+  readonly insights: BenchContext['insights'];
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
@@ -72,6 +73,7 @@ export class App implements BenchContext {
     this.panels = modules.flatMap((module) => module.panels ?? []);
     this.logs = desktop.logs;
     this.faces = Object.assign({}, ...modules.map((module) => module.faces));
+    this.insights = Object.assign({}, ...modules.map((module) => module.insights));
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
     this.audio = new AudioLink(this.core, this.settings);
     this.#theme = new ThemeController(this.settings, desktop);
