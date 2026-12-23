@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Every challenge can be worked out step by step: what each part is for, the formula behind it, and a calculation with the values of the challenge. Try it yourself or let LiveBench show you, change the values to see what they do, and copy the result into a part. All of it is optional.
+
 ## 0.4.0
 
 - The challenges are reworked: tips from the bench, what you learned, notes for building it for real, and goals that stay in a corner beside the inspector.
