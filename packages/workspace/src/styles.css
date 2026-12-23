@@ -480,11 +480,9 @@
 .ws-parts-list > section {
   margin-bottom: var(--space-3);
   border-radius: var(--radius-lg);
-  background:
-    linear-gradient(135deg, rgb(255 244 220 / 0.1), transparent 45%, rgb(0 0 0 / 0.22)),
-    var(--fibre), color-mix(in oklab, var(--category) 44%, #0d0906);
+  background: var(--fibre), color-mix(in oklab, var(--category) 44%, #0d0906);
   box-shadow:
-    inset 2px 4px 9px rgb(0 0 0 / 0.55),
+    inset 1px 2px 4px rgb(0 0 0 / 0.45),
     inset -1px -1px 0 rgb(255 255 255 / 0.1);
 }
 [data-theme='light'] .ws-parts-list > section {
@@ -500,11 +498,8 @@
   padding: 3px var(--space-3) 4px;
   border: 0;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: linear-gradient(
-    color-mix(in srgb, var(--category), white 12%),
-    color-mix(in srgb, var(--category), black 10%)
-  );
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.45);
+  background: var(--category);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
   color: var(--on-category);
 }
 .ws-tabs {

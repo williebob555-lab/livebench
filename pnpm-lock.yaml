@@ -200,6 +200,9 @@ importers:
 
   packages/looks:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@livebench/catalog':
         specifier: workspace:*
         version: link:../catalog

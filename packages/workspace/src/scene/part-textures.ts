@@ -1,7 +1,15 @@
 import type { PartDefinition } from '@livebench/catalog';
 import type { Part } from '@livebench/document';
-import { type Extent, type Look, type Picture, paintPart } from '@livebench/looks';
-import { CanvasSource, Texture } from 'pixi.js';
+import {
+  type Extent,
+  type Look,
+  type PartPictures,
+  type Picture,
+  paintLater,
+  paintPart,
+  solderLook,
+} from '@livebench/looks';
+import { ImageSource, Texture } from 'pixi.js';
 
 export interface Placed {
   texture: Texture;
@@ -14,80 +22,117 @@ export interface PartTextures {
   moving?: Placed;
 }
 
-export interface Shared<T> {
-  value: T;
-  release(): void;
-}
-
 /** Pixels per grid unit that parts are painted at. Between two steps they are only scaled. */
 const STEPS = [12, 18, 27, 40, 60, 90, 135, 200];
+/** Painted at once when nothing else is there yet. Takes a few milliseconds. */
+const QUICK = 18;
 
 export const detailFor = (pixels: number): number =>
   STEPS.find((step) => step >= pixels) ?? (STEPS.at(-1) as number);
 
-/** Pictures that no part uses at the moment are kept for a while, because views are often remade. */
-const SPARE = 80;
+/** Appearances that no part has at the moment are kept for a while, because views are often remade. */
+const SPARE = 60;
 
-interface Entry {
+/** One appearance of a part. Parts that look the same share it. */
+export class Appearance {
   textures: PartTextures;
-  users: number;
-}
+  /** Pixels per grid unit of the present textures. */
+  unit: number;
+  users = 0;
+  readonly #part: Part;
+  readonly #listeners = new Set<() => void>();
+  #wanted: number;
 
-const entries = new Map<string, Entry>();
+  constructor(look: Look, part: Part) {
+    this.#part = part;
+    this.unit = QUICK;
+    this.#wanted = QUICK;
+    this.textures = upload(paintPart(look, turnOf(part), QUICK));
+  }
 
-/** The pictures of a part. Parts that look the same share them. */
-export function partTextures(
-  look: Look,
-  definition: PartDefinition,
-  { params, preset, rotation, mirrored }: Part,
-  unit: number,
-): Shared<PartTextures> {
-  const key = JSON.stringify([definition.type, preset, params, rotation, mirrored, unit]);
-  let entry = entries.get(key);
-  if (entry) {
-    // The most recently used ones are at the end.
-    entries.delete(key);
-  } else {
-    const { art, shadow, moving } = paintPart(look, { rotation, mirrored }, unit);
-    entry = {
-      textures: {
-        art: upload(art),
-        shadow: upload(shadow),
-        ...(moving && { moving: upload(moving) }),
-      },
-      users: 0,
+  /** Has finer textures painted in the background. The present ones stay until those are there. */
+  want(unit: number): void {
+    if (unit === this.#wanted) return;
+    this.#wanted = unit;
+    const { type, params, preset } = this.#part;
+    paintLater(
+      { type, params, preset, turn: turnOf(this.#part), unit },
+      { isUrgent: true, isWanted: () => this.#wanted === unit },
+    ).then((pictures) => {
+      if (!pictures || this.#wanted !== unit) return;
+      const old = this.textures;
+      this.textures = upload(pictures);
+      this.unit = unit;
+      for (const listener of this.#listeners) listener();
+      release(old);
+    });
+  }
+
+  /** Calls back whenever there are new textures. Returns how to stop. */
+  use(listener: () => void): () => void {
+    this.users += 1;
+    this.#listeners.add(listener);
+    return () => {
+      if (!this.#listeners.delete(listener)) return;
+      this.users -= 1;
+      trim();
     };
   }
-  entries.set(key, entry);
-  entry.users += 1;
-  const used = entry;
-  let isReleased = false;
-  return {
-    value: used.textures,
-    release() {
-      if (isReleased) return;
-      isReleased = true;
-      used.users -= 1;
-      trim();
-    },
-  };
+
+  destroy(): void {
+    this.#wanted = -1;
+    release(this.textures);
+  }
+}
+
+const appearances = new Map<string, Appearance>();
+
+export function appearanceOf(look: Look, definition: PartDefinition, part: Part): Appearance {
+  const { params, preset, rotation, mirrored } = part;
+  const key = JSON.stringify([definition.type, preset, params, rotation, mirrored]);
+  const appearance = appearances.get(key) ?? new Appearance(look, part);
+  // The most recently used ones are at the end.
+  appearances.delete(key);
+  appearances.set(key, appearance);
+  return appearance;
 }
 
 function trim(): void {
   let spare = 0;
-  for (const { users } of entries.values()) if (users === 0) spare += 1;
-  for (const [key, { users, textures }] of entries) {
+  for (const { users } of appearances.values()) if (users === 0) spare += 1;
+  for (const [key, appearance] of appearances) {
     if (spare <= SPARE) return;
-    if (users > 0) continue;
-    for (const { texture } of [textures.art, textures.shadow, textures.moving ?? []].flat()) {
-      texture.destroy(true);
-    }
-    entries.delete(key);
+    if (appearance.users > 0) continue;
+    appearance.destroy();
+    appearances.delete(key);
     spare -= 1;
   }
 }
 
-const upload = ({ canvas, extent }: Picture): Placed => ({
-  texture: new Texture({ source: new CanvasSource({ resource: canvas, scaleMode: 'linear' }) }),
+const turnOf = ({ rotation, mirrored }: Part) => ({ rotation, mirrored });
+
+const upload = ({ art, shadow, moving }: PartPictures): PartTextures => ({
+  art: toTexture(art),
+  shadow: toTexture(shadow),
+  ...(moving && { moving: toTexture(moving) }),
+});
+
+const toTexture = ({ canvas, extent }: Picture): Placed => ({
+  texture: new Texture({ source: new ImageSource({ resource: canvas, scaleMode: 'linear' }) }),
   extent,
 });
+
+function release({ art, shadow, moving }: PartTextures): void {
+  for (const placed of [art, shadow, moving]) placed?.texture.destroy(true);
+}
+
+const JOINTS = 5;
+let joints: Placed[] | null = null;
+
+/** Drops of solder. No two next to each other look the same. */
+export function solderJoint(seed: number): Placed {
+  joints ??= Array.from({ length: JOINTS }, (_, index) =>
+    toTexture(paintPart(solderLook(index), {}, 90).art),
+  );
+  return joints[Math.abs(seed) % JOINTS] as Placed;
+}

@@ -60,8 +60,7 @@ body {
   height: 7px;
   margin-left: 6px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe3c8, var(--action) 55%);
-  box-shadow: 0 0 8px var(--action);
+  background: var(--action);
   content: '';
   vertical-align: 6px;
 }
@@ -402,6 +401,10 @@ body {
   border-color: #1b110a;
   color: #2a1c11;
 }
+.transport-buttons .lb-button:not([data-variant='primary']) {
+  background: linear-gradient(#efe6d3, #d9ccb2);
+  box-shadow: var(--key);
+}
 .transport-buttons .lb-button svg {
   width: 1.25rem;
   height: 1.25rem;
@@ -411,10 +414,12 @@ body {
   width: 3.5rem;
 }
 .transport-buttons .lb-button:disabled {
-  opacity: 0.45;
+  color: #8d7f69;
+  opacity: 1;
 }
-.transport-buttons .lb-button[aria-pressed='true'] {
+.transport-buttons .lb-button[aria-pressed='true']:not([data-variant='primary']) {
   background: #c9b995;
+  box-shadow: var(--key-down);
   color: #9b3406;
 }
 .step-size {
@@ -457,18 +462,10 @@ body {
   overflow: hidden;
   border: 1px solid #050302;
   border-radius: var(--radius-md);
-  background: linear-gradient(#061a18, #04100f);
+  background: #061614;
   box-shadow:
     inset 2px 3px 9px rgb(0 0 0 / 0.9),
     0 1px 0 rgb(255 255 255 / 0.18);
-}
-/* The reflection of the lamp in the glass. */
-.timeline::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(112deg, rgb(255 255 255 / 0.1), transparent 24%);
-  content: '';
-  pointer-events: none;
 }
 .timeline-time {
   flex: none;
@@ -477,7 +474,6 @@ body {
   font: 600 1.5rem / 1 var(--font-label);
   letter-spacing: 0.5px;
   text-align: right;
-  text-shadow: 0 0 12px rgb(95 242 214 / 0.55);
 }
 .timeline-track {
   position: relative;

@@ -29,9 +29,8 @@
   --radius-md: 5px;
   --radius-lg: 9px;
 
-  /* The bench mat for pages without a circuit: dots, printed lines, and the light of the lamp. */
+  /* The bench mat for pages without a circuit: its printed dots. */
   --mat:
-    radial-gradient(120% 130% at 22% 0%, rgb(255 244 214 / 0.13), transparent 55%, rgb(0 0 0 / 0.3)),
     radial-gradient(circle, var(--bench-grid) 1.1px, transparent 1.6px) 0 0 / 24px 24px,
     var(--fibre), var(--bench);
 
@@ -63,13 +62,13 @@
   /* The one key that matters most, such as the key that runs time. */
   --action: #f2783c;
   --on-action: #230d03;
-  --wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='480'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .16' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.34 0 0 0 .035 .21 0 0 0 .01 .13 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='1200' height='480' filter='url(%23g)'/%3E%3C/svg%3E");
+  --wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='480'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .16' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.17 0 0 0 .085 .11 0 0 0 .045 .07 0 0 0 .025 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='1200' height='480' filter='url(%23g)'/%3E%3C/svg%3E");
   --shadow: 0 1px 2px rgb(0 0 0 / 0.6), 4px 10px 28px rgb(0 0 0 / 0.55);
   --scrim: rgb(12 6 2 / 0.6);
 
   /* The mat that circuits lie on. */
-  --bench: #133735;
-  --bench-grid: #2f5f5a;
+  --bench: #1a4340;
+  --bench-grid: #37665f;
   --bench-ink: #edf4ec;
   --block: #1b4744;
   --block-line: #4b807a;

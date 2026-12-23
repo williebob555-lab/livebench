@@ -4,7 +4,7 @@ import type { CircuitDocument, Endpoint } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
-import { Application, Container, Text } from 'pixi.js';
+import { Application, Container, Sprite, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
@@ -19,7 +19,7 @@ import {
 } from '../wiring/geometry.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
-import { detailFor } from './part-textures.ts';
+import { detailFor, solderJoint } from './part-textures.ts';
 import { FONT, PartView } from './part-view.ts';
 import { roundCorners } from './polyline.ts';
 import { type Ribbon, RibbonLayer, type RibbonState } from './ribbons.ts';
@@ -30,6 +30,8 @@ const WIRE_HALF_WIDTH = 0.105;
 /** Seconds the pointer rests on a part before its case turns to glass, and how long that takes. */
 const REST = 0.18;
 const FADE = 0.16;
+/** Seconds without zooming until parts are painted for the new size. */
+const SETTLED = 0.12;
 const READOUT_INTERVAL = 0.12;
 /** Fluttering this many times a second is still seen as movement. */
 const VISIBLE_SHAKE = 7;
@@ -89,6 +91,7 @@ export class BenchView {
   readonly #bodies = new Container();
   readonly #shadows = new Container();
   readonly #covers = new Container();
+  readonly #joints = new Container();
   readonly #marks = new Shapes();
   readonly #lights = new Container();
   readonly #texts = new Container();
@@ -126,6 +129,8 @@ export class BenchView {
   #hoveredEnd: string | null = null;
   #rested = 0;
   #shake = 0;
+  /** Seconds since the camera moved, until every part is painted for the new zoom. */
+  #sinceZoom = Number.POSITIVE_INFINITY;
   #faulty: { parts: ReadonlySet<string>; nets: ReadonlySet<number> } = {
     parts: new Set(),
     nets: new Set(),
@@ -182,6 +187,7 @@ export class BenchView {
       this.#bodies,
       this.#ribbons.mesh,
       this.#covers,
+      this.#joints,
       this.#marks.graphics,
       this.#lights,
       this.#notes,
@@ -313,6 +319,9 @@ export class BenchView {
   #addPart(view: PartView): void {
     view.setResolution(this.#textResolution());
     view.setDetail(detailFor(this.camera.scale * window.devicePixelRatio));
+    view.onRepaint = () => {
+      this.#dirty = true;
+    };
     const { id } = view.part;
     view.setInside(this.#insides.get(id) ?? (this.#options.symbols ? 1 : 0));
     this.#parts.set(view.part.id, view);
@@ -428,9 +437,8 @@ export class BenchView {
     this.#ribbons.setView(Math.max(WIRE_HALF_WIDTH, 1 / scale), this.#options.voltage);
     const resolution = this.#textResolution();
     const labels = scale >= 11;
-    const detail = detailFor(scale * window.devicePixelRatio);
+    this.#sinceZoom = 0;
     for (const view of this.#parts.values()) {
-      view.setDetail(detail);
       view.setResolution(resolution);
       view.setLabelsVisible(labels);
     }
@@ -461,10 +469,21 @@ export class BenchView {
       this.#applyCamera();
       this.#cameraMoved = false;
     }
+    this.#sharpen(seconds);
     if (!this.#dirty) return false;
     this.#dirty = false;
     this.#app.render();
     return true;
+  }
+
+  /** Has parts painted for the present zoom once it rests. */
+  #sharpen(seconds: number): void {
+    if (this.#sinceZoom === Number.POSITIVE_INFINITY) return;
+    this.#sinceZoom += seconds;
+    if (this.#sinceZoom < SETTLED) return;
+    const detail = detailFor(this.camera.scale * window.devicePixelRatio);
+    for (const view of this.#parts.values()) view.setDetail(detail);
+    this.#sinceZoom = Number.POSITIVE_INFINITY;
   }
 
   /** Turns the case of the part under the pointer to glass, and the others back. */
@@ -765,16 +784,13 @@ export class BenchView {
         .fill(palette.bench)
         .stroke({ width: hovered ? 0.12 : 0.08, color: palette['bench-ink'] });
     };
-    const solder = (at: Point, radius: number) => {
-      shapes
-        .circle(at, radius + 0.045)
-        .fill(palette['wire-edge'])
-        .circle(at, radius)
-        .fill(0x9aa3ad)
-        .circle({ x: at.x - 0.16 * radius, y: at.y - 0.22 * radius }, 0.7 * radius)
-        .fill(0xc9d0d7)
-        .circle({ x: at.x - 0.32 * radius, y: at.y - 0.42 * radius }, 0.27 * radius)
-        .fill(0xffffff);
+    for (const joint of this.#joints.removeChildren()) joint.destroy();
+    const solder = (at: Point, width: number) => {
+      const { texture, extent } = solderJoint(Math.round(at.x * 7 + at.y * 13));
+      const joint = new Sprite({ texture, anchor: 0.5 });
+      joint.setSize(extent.width * width, extent.height * width);
+      joint.position.set(at.x, at.y);
+      this.#joints.addChild(joint);
     };
     for (const [id, view] of this.#parts) {
       for (const terminal of placedTerminals(view.part, view.definition)) {
@@ -782,9 +798,7 @@ export class BenchView {
         const wires = joined.get(key) ?? 0;
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(terminal.at, hovered);
-        else if (wires > 1) {
-          solder(terminal.at, 0.25);
-        }
+        else solder(terminal.at, wires > 1 ? 0.52 : 0.38);
       }
       const handle = slideHandle(view.part, view.definition);
       if (handle) {
@@ -797,7 +811,7 @@ export class BenchView {
     for (const junction of Object.values(document.junctions)) {
       const hovered = junction.id === this.#hoveredEnd;
       if (hovered || joined.get(junction.id) === 1) ring(junction.at, hovered);
-      else solder(junction.at, 0.27);
+      else solder(junction.at, 0.56);
     }
   }
 

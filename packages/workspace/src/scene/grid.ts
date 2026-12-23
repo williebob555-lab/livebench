@@ -47,12 +47,12 @@ void main() {
   // Printed lines every ten steps, as on a cutting mat.
   vec2 far = abs(fract(vBench / (10.0 * spacing) + 0.5) - 0.5) * 10.0 * spacing * uScale;
   float lines = 1.0 - smoothstep(0.4, 1.3, min(far.x, far.y));
-  color = mix(color, uPrint, max(dots, 0.42 * lines));
+  color = mix(color, uPrint, max(dots, 0.3 * lines));
 
-  // The lamp at the upper left lights a wide pool, and the far corners fall into shade.
+  // The lamp at the upper left is only a little nearer to one side.
   float distance = length((vPlace - vec2(0.3, 0.16)) * vec2(1.0, 0.92));
-  float lamp = mix(1.0, 1.42 - 0.95 * smoothstep(0.0, 1.05, distance), mix(0.3, 1.0, uDark));
-  color *= lamp * mix(vec3(1.0), vec3(1.05, 1.0, 0.92), 1.0 - smoothstep(0.0, 0.8, distance));
+  float lamp = mix(1.0, 1.08 - 0.2 * smoothstep(0.1, 1.2, distance), mix(0.4, 1.0, uDark));
+  color *= lamp;
 
   // Breaks up the steps between neighbouring shades.
   color += (random(gl_FragCoord.xy) - 0.5) / 200.0;
