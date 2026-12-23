@@ -150,6 +150,21 @@ export interface ScopePatternInput {
   voltsPerDiv: number;
 }
 
+/** Limits that a trace has to stay between, as columns over a stretch of time around the trigger. */
+export interface ScopeMask {
+  channel: number;
+  /** Sweeps triggered before this simulated time do not count. */
+  since: number;
+  /** Seconds from the trigger. */
+  from: number;
+  to: number;
+  /** Volts per column. Null where anything is allowed. */
+  low: (number | null)[];
+  high: (number | null)[];
+  /** Stops the scope at the first sweep that fails. */
+  stopOnFail: boolean;
+}
+
 export interface ScopeRequest {
   /** One per channel, or null if there is nothing to read. */
   inputs: (TapSource | null)[];
@@ -160,6 +175,8 @@ export interface ScopeRequest {
    * off meets its condition, so the pattern begins where that rises through 0.
    */
   pattern?: (ScopePatternInput | null)[];
+  /** Tests every triggered sweep. */
+  mask?: ScopeMask | null;
   /** Adds one channel after the inputs. */
   math: { op: 'add' | 'subtract' | 'multiply'; a: number; b: number } | null;
   spectrum: {
@@ -243,11 +260,13 @@ export interface ScopeScreen {
   triggerRate: number;
   /** What the bus said during the newest finished sweep. */
   symbols: BusSymbol[];
+  /** Results of the mask test. */
+  mask: { tested: number; failed: number };
   spectrum: ScopeSpectrum | null;
 }
 
 const STATUS: ScopeStatus[] = ['armed', 'triggered', 'free', 'roll', 'stopped'];
-const HEADER_BYTES = 104;
+const HEADER_BYTES = 120;
 
 /** Reads the screens from `offset` to the end. The layout is in `crates/bench-scope/src/view.rs`. */
 export function decodeScopeScreens(data: ArrayBuffer, offset: number): ScopeScreen[] {
@@ -290,6 +309,7 @@ function decodeScreen(data: ArrayBuffer, view: DataView, start: number): ScopeSc
   const [phase = Number.NaN, resolution = Number.NaN] = doubles(2);
   const [fundamental = Number.NaN, level = 0, thd = 0, thdPlusNoise = 0] = doubles(4);
   const [averaged = 0, triggerRate = Number.NaN, symbolCount = 0] = doubles(3);
+  const [tested = 0, failed = 0] = doubles(2);
   const harmonicLevels = doubles(harmonics);
   const measurements = Array.from({ length: channels }, () => toMeasurements(doubles(fields)));
   const ranges = Array.from({ length: sweepCount }, () => doubles(4));
@@ -325,6 +345,7 @@ function decodeScreen(data: ArrayBuffer, view: DataView, start: number): ScopeSc
     averaged,
     triggerRate,
     symbols,
+    mask: { tested, failed },
     spectrum:
       bins === 0
         ? null

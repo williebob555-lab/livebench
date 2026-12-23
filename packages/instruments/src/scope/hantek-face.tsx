@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { centredAt, Face, FaceKey, type FaceKeyProps } from '../shared/face.tsx';
+import { centredAt, Face, FaceKey } from '../shared/face.tsx';
 import { MenuKnob, NextPageKey, SoftKey } from '../shared/menu.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import { advise } from './advice.ts';
@@ -29,10 +29,6 @@ const FUNCTION_KEYS = [
   [905, 448],
   [905, 526],
 ] as const;
-
-const UNUSED_KEYS: Pick<FaceKeyProps, 'at' | 'name' | 'look' | 'children'>[] = [
-  { at: [1178, 148, 63, 43], name: 'Utility', look: 'dark', children: 'UTILITY' },
-];
 
 /** A working model of the Hantek DSO2D15's front panel. */
 export function Hantek({ instrument }: { instrument: Instrument }) {
@@ -80,6 +76,7 @@ export function Hantek({ instrument }: { instrument: Instrument }) {
       </NextPageKey>
 
       <MenuKnob panel={panel} at={[1062, 119, 56]} name="V0" />
+      <MenuKey panel={panel} id="utility" at={[1178, 148, 63, 43]} look="dark" />
       <MenuKey panel={panel} id="storage" at={[1178, 77, 63, 43]} look="dark" />
       <MenuKey panel={panel} id="measure" at={[1267, 77, 63, 43]} look="dark" />
       <MenuKey panel={panel} id="acquire" at={[1355, 77, 63, 43]} look="dark" />
@@ -150,10 +147,6 @@ export function Hantek({ instrument }: { instrument: Instrument }) {
         help="Saves a picture of the screen on your computer. The Save/Recall menu can save the trace as a table, too."
         onPress={live(scope.savePicture)}
       />
-      {UNUSED_KEYS.map(({ name, ...key }) => (
-        <FaceKey key={name} name={name} help="Not simulated yet." onPress={() => {}} {...key} />
-      ))}
-
       {limits.generator && (
         <FaceKey
           at={[1517, 456, 66, 45]}

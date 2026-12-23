@@ -1,8 +1,15 @@
-import type { ScopeScreen, ScopeSpectrum } from '@livebench/protocol';
+import type { ScopeMask, ScopeScreen, ScopeSpectrum } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity } from '@livebench/ui';
 import { css, drawLane, LANE, symbolBoxes } from '../shared/lane.ts';
 import { busChannels, usesBus } from './bus.ts';
-import { CHANNELS, COLUMNS_ACROSS, channelIndex, ROWS, type ScopeParams } from './params.ts';
+import {
+  CHANNELS,
+  COLUMNS_ACROSS,
+  channelIndex,
+  ROWS,
+  type ScopeParams,
+  screenWidth,
+} from './params.ts';
 import { READOUTS } from './readouts.ts';
 import { ceil125 } from './scales.ts';
 
@@ -92,14 +99,67 @@ export function drawAnnotations(
   p: ScopeParams,
   screen: ScopeScreen | null,
   measurement: ScopeParams['measurements'][number] | null,
+  mask: ScopeMask | null = null,
 ): void {
   const { context, width, height } = surface;
   context.clearRect(0, 0, width, height);
   if (!screen) return;
   if (screen.spectrum) drawSpectrum(surface, p, screen.spectrum);
   else drawBeam(surface, p, screen);
+  if (mask && !screen.spectrum) drawMask(surface, p, screen, mask);
   if (usesBus(p) && !screen.spectrum) drawBus(surface, p, screen);
   if (measurement) drawMeasurement(surface, p, screen, measurement);
+}
+
+/** Where the trace must not go, and in red where it went all the same. */
+function drawMask(surface: Surface, p: ScopeParams, screen: ScopeScreen, mask: ScopeMask) {
+  const { context, width, height, palette } = surface;
+  const px = pixel(surface);
+  const { voltsPerDiv, position } = p.channels[p.maskSource];
+  const toY = (v: number) => height / 2 - (v / voltsPerDiv + position) * (height / ROWS);
+  const start = p.timeOffset - screenWidth(p) / 2;
+  const toX = (t: number) => ((t - start) / screenWidth(p)) * width;
+  const count = mask.low.length;
+  const step = (mask.to - mask.from) / count;
+
+  for (const [limit, edge] of [
+    [mask.high, 0],
+    [mask.low, height],
+  ] as const) {
+    const line = limit.flatMap((v, i) =>
+      v === null ? [] : [{ x: toX(mask.from + (i + 0.5) * step), y: toY(v) }],
+    );
+    const [first, last] = [line[0], line.at(-1)];
+    if (!first || !last) continue;
+    context.beginPath();
+    for (const { x, y } of line) context.lineTo(x, y);
+    context.strokeStyle = css(palette[TRACE_TOKENS[2]], 0.8);
+    context.lineWidth = px;
+    context.stroke();
+    context.lineTo(last.x, edge);
+    context.lineTo(first.x, edge);
+    context.fillStyle = css(palette[TRACE_TOKENS[2]], 0.2);
+    context.fill();
+  }
+
+  const sweep = screen.sweeps.find(({ complete }) => complete);
+  const columns = sweep?.channels[mask.channel];
+  if (!sweep || !columns || sweep.trigger === null) return;
+  const across = (sweep.to - sweep.from) / (columns.length / 2);
+  context.fillStyle = css(palette.danger);
+  for (let i = 0; i < columns.length / 2; i += 1) {
+    const time = sweep.from + (i + 0.5) * across - sweep.trigger;
+    const at = Math.floor((time - mask.from) / step);
+    const [low, high] = [columns[2 * i] ?? 0, columns[2 * i + 1] ?? 0];
+    const [least, most] = [mask.low[at] ?? -Infinity, mask.high[at] ?? Infinity];
+    if (!(low < least || high > most)) continue;
+    context.fillRect(
+      toX(time) - 1.5 * px,
+      toY(high) - 2 * px,
+      3 * px,
+      toY(low) - toY(high) + 4 * px,
+    );
+  }
 }
 
 /** What the bus says, in a lane along the bottom. */

@@ -408,6 +408,7 @@ fn request() -> ScopeRequest {
             ChannelInput { on: false, gain: 1.0, front_end: None },
         ],
         pattern: None,
+        mask: None,
         math: Some(MathInput { op: MathOp::Subtract, a: 0, b: 1 }),
         spectrum: None,
     }
@@ -423,12 +424,12 @@ fn view_scales_inputs_and_has_the_documented_layout() {
     let double = |at: usize| f64::from_le_bytes(section[at..at + 8].try_into().unwrap());
     let (channels, columns, sweeps, fields) = (int(8), int(12), int(16), int(28));
     assert_eq!((int(0), channels, columns), (section.len(), 3, 500));
-    let body = 104 + channels * fields * 8 + sweeps * 32;
+    let body = 120 + channels * fields * 8 + sweeps * 32;
     assert_eq!(section.len(), body + sweeps * channels * columns * 8);
     // Channel 1 reads 1 V through its x10 factor; channel 2 is off; maths is 1 - 0.5.
-    close(double(104 + 8), 1.0, 1e-3);
-    assert!(double(104 + fields * 8).is_nan());
-    close(double(104 + 2 * fields * 8 + 8), 0.5, 1e-3);
+    close(double(120 + 8), 1.0, 1e-3);
+    assert!(double(120 + fields * 8).is_nan());
+    close(double(120 + 2 * fields * 8 + 8), 0.5, 1e-3);
 }
 
 #[test]
@@ -724,12 +725,12 @@ fn pattern_on(
     (r.math, r.pattern) = (None, Some(pattern.to_vec()));
     r.settings.mode = Mode::Normal;
     r.settings.trigger = trigger;
-    r.settings.time_per_div = 0.1e-3;
+    r.settings.time_per_div = 0.09e-3;
     let mut bytes = Vec::new();
     let inputs: Vec<_> = inputs.iter().map(|&r| Some(r as &dyn Source)).collect();
     ScopeView::new(r).render(&inputs, now, &mut bytes);
     let int = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
-    let ranges = 104 + int(8) * int(28) * 8;
+    let ranges = 120 + int(8) * int(28) * 8;
     let trigger = |i: usize| ranges + i * 32 + 16;
     (0..int(16))
         .map(|i| f64::from_le_bytes(bytes[trigger(i)..trigger(i) + 8].try_into().unwrap()))
@@ -913,4 +914,79 @@ fn a_bus_shows_the_same_when_rewound_and_after_the_past_changes() {
         let fresh = render(&mut ScopeView::new(r.clone()), &changed, now);
         assert!(render(&mut view, &changed, now) == fresh, "differs at {now}");
     }
+}
+
+/// Between 0.8 and 1.2 times a sine of 1 V, wherever it is above 0.5 V.
+fn sine_mask() -> MaskTest {
+    let shape = |i: usize| (TAU * (i as f64 + 0.5) / 100.0).sin();
+    let limit = |factor: f64| {
+        (0..100).map(|i| Some((shape(i) * factor) as f32).filter(|v| *v > 0.5)).collect()
+    };
+    MaskTest {
+        channel: 0,
+        since: 0.0,
+        from: 0.0,
+        to: 1e-3,
+        low: limit(0.8),
+        high: limit(1.2),
+        stop_on_fail: false,
+    }
+}
+
+/// A sine of 1 kHz that is too high from 10 ms to 11 ms.
+fn sine_with_a_bump() -> Record {
+    Record::sampled(0.0, 20e-3, 5e-6, |t| {
+        let height = if (10e-3..11e-3).contains(&t) { 0.15 } else { 0.1 };
+        height * (TAU * 1000.0 * t).sin()
+    })
+}
+
+fn tally_at(view: &mut ScopeView, input: &Record, now: f64) -> (u32, u32, u8) {
+    let mut bytes = Vec::new();
+    view.render(&[Some(input), None], now, &mut bytes);
+    let double = |at: usize| f64::from_le_bytes(bytes[at..at + 8].try_into().unwrap()) as u32;
+    (double(104), double(112), bytes[4])
+}
+
+fn mask_request(mask: MaskTest) -> ScopeRequest {
+    let mut r = request();
+    r.math = None;
+    r.settings.time_per_div = 0.09e-3;
+    r.settings.trigger_position = 0.0;
+    r.mask = Some(mask);
+    r
+}
+
+#[test]
+fn mask_test_counts_sweeps_that_leave_the_limits() {
+    let input = sine_with_a_bump();
+    let mut view = ScopeView::new(mask_request(sine_mask()));
+    let (tested, failed, _) = tally_at(&mut view, &input, 9.9e-3);
+    assert!((8..=10).contains(&tested), "{tested}");
+    assert_eq!(failed, 0);
+    let (later, failed, _) = tally_at(&mut view, &input, 20e-3);
+    assert!(later > tested + 8 && failed == 1, "{later} {failed}");
+    // Going back shows the earlier count, and so does coming back again.
+    assert_eq!(tally_at(&mut view, &input, 9.9e-3).0, tested);
+    assert_eq!(tally_at(&mut view, &input, 20e-3).0, later);
+    // A different future is tested afresh.
+    view.discard_after(9.9e-3);
+    let clean = sine(1000.0, 0.1, 20e-3);
+    let (again, failed, _) = tally_at(&mut view, &clean, 20e-3);
+    assert_eq!((again, failed), (later, 0));
+}
+
+#[test]
+fn mask_test_can_stop_the_scope_and_start_later() {
+    let input = sine_with_a_bump();
+    let mask = MaskTest { stop_on_fail: true, ..sine_mask() };
+    let mut view = ScopeView::new(mask_request(mask.clone()));
+    assert_eq!(tally_at(&mut view, &input, 9.9e-3).2, 1);
+    let stopped = tally_at(&mut view, &input, 15e-3);
+    assert_eq!((stopped.1, stopped.2), (1, 4));
+    assert_eq!(tally_at(&mut view, &input, 20e-3), stopped);
+    view.set_request(mask_request(MaskTest { since: 12e-3, ..mask }));
+    let (tested, failed, status) = tally_at(&mut view, &input, 20e-3);
+    assert!((6..=8).contains(&tested), "{tested}");
+    assert_eq!((failed, status), (0, 1));
 }

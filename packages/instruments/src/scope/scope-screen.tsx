@@ -1,5 +1,5 @@
 import type { ParamValue } from '@livebench/catalog';
-import type { Frame, ScopeScreen as Screen } from '@livebench/protocol';
+import type { Frame, ScopeMask, ScopeScreen as Screen } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity, readCanvasPalette } from '@livebench/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Marker } from '../shared/marker.tsx';
@@ -25,6 +25,8 @@ interface ScopeScreenProps {
   pixels?: number | undefined;
   /** An earlier trace to compare with. */
   kept?: KeptTrace | null;
+  /** Limits that the trace is tested against. */
+  mask?: ScopeMask | null;
   /** The measurement to point out on the trace. */
   highlight: ScopeParams['measurements'][number] | null;
   /** Reports how many columns of pixels there are to fill. */
@@ -40,6 +42,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
     readScreen,
     pixels,
     kept = null,
+    mask = null,
     highlight,
     onColumns,
     onTurn,
@@ -95,7 +98,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
     ];
     renderer.draw(shown, columns / 770);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawAnnotations({ context, width, height, palette }, params, screen, highlight);
+    drawAnnotations({ context, width, height, palette }, params, screen, highlight, mask);
   };
   useFrames((frame) => redraw.current(frame));
 

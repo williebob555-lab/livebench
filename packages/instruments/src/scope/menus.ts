@@ -15,6 +15,7 @@ export type MenuId =
   | 'acquire'
   | 'generator'
   | 'storage'
+  | 'utility'
   | 'decode';
 
 const definitions = new Map(oscilloscope.params.map((param) => [param.id, param]));
@@ -38,6 +39,7 @@ export const MENU_TITLES: Record<MenuId, string> = {
   acquire: 'Acquire',
   generator: 'Wave Gen',
   storage: 'Save/Recall',
+  utility: 'Utility',
   decode: 'Decode',
 };
 
@@ -140,6 +142,8 @@ function menuParams(menu: ParamMenu, p: ScopeParams): string[] {
     }
     case 'measure':
       return [1, 2, 3, 4].flatMap((slot) => [`measure${slot}`, `measure${slot}Source`]);
+    case 'utility':
+      return ['maskOn', 'maskSource', 'maskStop', 'maskX', 'maskY'];
     case 'cursor':
       return ['cursors'];
     case 'display':

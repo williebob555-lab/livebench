@@ -9,6 +9,7 @@
 //!
 //! * [`source`]: how waveforms are read.
 //! * [`front_end`]: the limits of a real input: bandwidth, noise and resolution.
+//! * [`mask`]: pass/fail testing.
 //! * [`trigger`]: finding trigger events.
 //! * [`sweep`]: reducing a stretch of waveform to screen columns.
 //! * [`measure`]: automatic measurements, with where on the waveform each was taken.
@@ -18,6 +19,7 @@
 
 pub mod bus;
 pub mod front_end;
+pub mod mask;
 pub mod measure;
 pub mod scope;
 pub mod source;
@@ -30,6 +32,7 @@ pub use bus::{
     Bus, BusLine, BusSettings, Fault, Masked, Parity, Protocol, Symbol, SymbolKind, Wanted,
 };
 pub use front_end::{FrontEnd, Limited, Sampling};
+pub use mask::{MaskTest, Tally};
 pub use measure::{Measurements, measure, phase_degrees};
 pub use scope::{Acquisition, Averaged, Mode, Scope, ScopeFrame, ScopeSettings, Status, Sweep};
 pub use source::{MathOp, Record, Source};

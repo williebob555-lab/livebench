@@ -373,6 +373,42 @@
   color: var(--tint, #fff);
   line-height: 1.35;
 }
+.lb-lcd-test {
+  position: absolute;
+  bottom: calc(30 * var(--p));
+  left: calc(200 * var(--p));
+  display: flex;
+  gap: calc(14 * var(--p));
+  margin: 0;
+  padding: calc(4 * var(--p)) calc(8 * var(--p));
+  background: rgb(0 0 0 / 0.75);
+  color: #00ff1e;
+  font-variant-numeric: tabular-nums;
+}
+.lb-lcd-test[data-failed] span:last-child {
+  color: #ff5a50;
+}
+.lb-lcd-info {
+  position: absolute;
+  top: calc(60 * var(--p));
+  left: calc(60 * var(--p));
+  margin: 0;
+  padding: calc(14 * var(--p)) calc(20 * var(--p));
+  border: 1px solid #75777c;
+  background: rgb(10 14 20 / 0.95);
+}
+.lb-lcd-info div {
+  display: grid;
+  grid-template-columns: calc(130 * var(--p)) calc(170 * var(--p)) calc(220 * var(--p));
+  padding: calc(5 * var(--p)) 0;
+}
+.lb-lcd-info dt,
+.lb-lcd-info dd:last-child {
+  color: var(--ink-2);
+}
+.lb-lcd-info dd {
+  margin: 0;
+}
 .lb-lcd-cards {
   position: absolute;
   bottom: 1.4%;

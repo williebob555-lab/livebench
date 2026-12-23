@@ -6,7 +6,7 @@ import {
   type ScopeLimits,
 } from '@livebench/catalog';
 import { type SaveFileRequest, useBench, useSetting } from '@livebench/module';
-import type { Frame, ScopeScreen } from '@livebench/protocol';
+import type { Frame, ScopeMask, ScopeScreen } from '@livebench/protocol';
 import { useObservable } from '@livebench/ui';
 import { type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { averagesRequest } from '../shared/averages.ts';
@@ -15,8 +15,16 @@ import { RUNNING, type RunState, runState } from '../shared/run-state.ts';
 import { ScopeFeed } from '../shared/scope-feed.ts';
 import { type Instrument, useReading } from '../shared/use-instrument.ts';
 import { autoset } from './autoset.ts';
+import { goodTrace, goodTraceSetting, toMask } from './mask.ts';
 import { MENU_TITLES, type MenuId, menuItems } from './menus.ts';
-import { CHANNELS, readScope, type ScopeParams, scopeRequest, scopeValues } from './params.ts';
+import {
+  CHANNELS,
+  channelIndex,
+  readScope,
+  type ScopeParams,
+  scopeRequest,
+  scopeValues,
+} from './params.ts';
 import { displayPicture } from './picture.ts';
 import {
   type KeptTrace,
@@ -57,6 +65,10 @@ export interface Scope {
   lcd: RefObject<HTMLDivElement | null>;
   /** Asks where to save a picture of the display. */
   savePicture(): Promise<void>;
+  /** The limits to stay between, while Pass/Fail is on. */
+  mask: ScopeMask | null;
+  /** Whether the table with what the scope can do is open. */
+  info: boolean;
   runStop(): void;
   single(): void;
   /** Triggers once, now, whatever the signal does. */
@@ -72,6 +84,8 @@ export function useScope({ part, set, turn }: Instrument): Scope {
   const [setups, setSetups] = useSetting(settings, setupsSetting);
   const [kept, setKept] = useSetting(settings, keptSetting);
   const [slot, setSlot] = useState(1);
+  const [good, setGood] = useSetting(settings, goodTraceSetting);
+  const [info, setInfo] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const feed = ScopeFeed.of(core);
   const key = `scope:${part.id}:${useId()}`;
@@ -82,10 +96,15 @@ export function useScope({ part, set, turn }: Instrument): Scope {
   const run = useObservable(state);
   const [columns, setColumns] = useState(0);
 
+  const mask = useMemo(
+    () => (params.maskOn && good ? toMask(good, params, run.testedFrom) : null),
+    [params, good, run.testedFrom],
+  );
+
   useEffect(() => {
     const shown = params.power && columns > 0;
-    feed.set(key, shown ? scopeRequest(part.id, params, limits, run, columns) : null);
-  }, [feed, key, part.id, params, limits, run, columns]);
+    feed.set(key, shown ? { ...scopeRequest(part.id, params, limits, run, columns), mask } : null);
+  }, [feed, key, part.id, params, limits, run, columns, mask]);
   useEffect(() => () => feed.set(key, null), [feed, key]);
 
   const readScreen = useCallback((frame: Frame | null) => feed.screen(key, frame), [feed, key]);
@@ -93,6 +112,10 @@ export function useScope({ part, set, turn }: Instrument): Scope {
   const setup = setups[slot];
   const sweep = screen?.sweeps.find(({ complete }) => complete);
   const now = () => core.frame.get()?.time ?? 0;
+  /** Free of what was pressed before, except that the test goes on. */
+  const running = { ...RUNNING, testedFrom: run.testedFrom };
+  const triggerPosition = () =>
+    scopeRequest(part.id, params, limits, run, 1).settings.triggerPosition;
 
   /** Shows a dialog, and says so when saving goes wrong or takes no effect. */
   const save = async (file: SaveFileRequest) => {
@@ -115,6 +138,7 @@ export function useScope({ part, set, turn }: Instrument): Scope {
       params,
       screen: readScreen(core.frame.get()),
       kept: kept.shown ? kept.trace : null,
+      mask,
     });
     await save({
       title: 'Save picture of the scope',
@@ -175,8 +199,7 @@ export function useScope({ part, set, turn }: Instrument): Scope {
       text: sweep ? 'Keep' : null,
       run: () => {
         if (!sweep) return;
-        const { triggerPosition } = scopeRequest(part.id, params, limits, run, 1).settings;
-        setKept({ trace: keepSweep(sweep, 2, triggerPosition), shown: true });
+        setKept({ trace: keepSweep(sweep, 2, triggerPosition()), shown: true });
       },
     },
     {
@@ -199,6 +222,35 @@ export function useScope({ part, set, turn }: Instrument): Scope {
       help: 'Saves the trace as a CSV file with the time and voltage of every sample, for a spreadsheet. The Arb waveform can load it too.',
       text: sweep ? 'Save' : null,
       run: saveTable,
+    },
+  ];
+  const measured = sweep?.channels[channelIndex(params.maskSource)]?.some((v) => !Number.isNaN(v));
+  const makeMask: ActionItem = {
+    id: 'makeMask',
+    label: 'Limits',
+    help: 'Makes the limits from the trace as it is now, so show a good signal first. The room around it can be changed later.',
+    text: sweep && measured ? (good ? 'Make again' : 'Make') : null,
+    run: () => {
+      if (!sweep || !measured) return;
+      setGood(goodTrace(keepSweep(sweep, 2, triggerPosition()), params));
+      state.set({ ...RUNNING, testedFrom: now() });
+      set('Make limits', { maskOn: true });
+    },
+  };
+  const utility: ActionItem[] = [
+    {
+      id: 'restartTest',
+      label: 'Count',
+      help: 'Starts counting passed and failed sweeps from zero.',
+      text: mask ? 'Restart' : null,
+      run: () => state.set({ ...RUNNING, testedFrom: now() }),
+    },
+    {
+      id: 'info',
+      label: 'System info',
+      help: 'What this scope can do.',
+      text: info ? 'Hide' : 'Show',
+      run: () => setInfo(!info),
     },
   ];
   const draw: ActionItem = {
@@ -224,6 +276,10 @@ export function useScope({ part, set, turn }: Instrument): Scope {
       items: (menu) => {
         if (menu === 'storage') return storage;
         const items: MenuItem[] = menuItems(menu, params, limits);
+        if (menu === 'utility') {
+          items.splice(2, 0, makeMask);
+          items.push(...utility);
+        }
         // Beside the choice of the waveform.
         if (menu === 'generator' && params.generatorShape === 'drawn') items.splice(1, 0, draw);
         return items;
@@ -242,12 +298,18 @@ export function useScope({ part, set, turn }: Instrument): Scope {
     kept: kept.shown ? kept.trace : null,
     change: set,
     turn: (label, next) => turn(label, (current) => next(readScope(current))),
-    runStop: () =>
-      state.set(screen?.status === 'stopped' ? RUNNING : { ...RUNNING, stoppedAt: now() }),
-    single: () => state.set({ ...RUNNING, armedAt: now() }),
+    mask,
+    info,
+    runStop: () => {
+      if (screen?.status !== 'stopped') return state.set({ ...running, stoppedAt: now() });
+      // It would stop again at once if the sweep that failed still counted.
+      const failed = params.maskStop && screen.mask.failed > 0;
+      state.set(failed ? { ...running, testedFrom: now() } : running);
+    },
+    single: () => state.set({ ...running, armedAt: now() }),
     force: () => state.set({ ...run, forcedAt: now() }),
     findSignal: async () => {
-      const { inputs, channels } = scopeRequest(part.id, params, limits, RUNNING, 1);
+      const { inputs, channels } = scopeRequest(part.id, params, limits, running, 1);
       const gains = channels.map(({ gain }) => gain);
       const request = averagesRequest(inputs, gains, AUTOSET_WINDOW);
       const answer = await feed.once(`${key}:autoset`, request);

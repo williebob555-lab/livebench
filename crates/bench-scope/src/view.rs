@@ -19,7 +19,8 @@
 //!  80  f64  sweeps in the average, 0 without averaging
 //!  88  f64  triggers per second, or NaN
 //!  96  f64  symbols read from the bus within the newest finished sweep, Y
-//! 104  f64  H harmonic levels
+//! 104  f64  sweeps tested against the mask, and how many of them failed
+//! 120  f64  H harmonic levels
 //!      f64  C x M measurements, NaN where absent
 //!           S times: f64 from, to, trigger or NaN; f64 1 if complete, else 0
 //!          Y times: f64 from, to; u32 kind, value, bits, flags
@@ -30,6 +31,7 @@
 
 use crate::bus::{Fault, Symbol};
 use crate::front_end::{FrontEnd, Limited, Sampling};
+use crate::mask::MaskTest;
 use crate::measure::{Measurements, Span, measure, phase_degrees};
 use crate::scope::{Scope, ScopeSettings, Status};
 use crate::source::{MathOp, Record, Source};
@@ -108,6 +110,8 @@ pub struct ScopeRequest {
     /// meets its condition, so the pattern begins where that rises through 0.
     #[serde(default)]
     pub pattern: Option<Vec<Option<PatternInput>>>,
+    #[serde(default)]
+    pub mask: Option<MaskTest>,
     pub math: Option<MathInput>,
     pub spectrum: Option<FrequencyRequest>,
 }
@@ -160,7 +164,8 @@ struct Readings {
 
 impl ScopeView {
     pub fn new(request: ScopeRequest) -> Self {
-        let scope = Scope::new(request.settings);
+        let mut scope = Scope::new(request.settings);
+        scope.set_mask(request.mask.clone());
         Self { request, scope, readings: None, spectrum: None }
     }
 
@@ -176,6 +181,7 @@ impl ScopeView {
         if self.request.channels != request.channels || self.request.math != request.math {
             self.scope.redraw();
         }
+        self.scope.set_mask(request.mask.clone());
         (self.readings, self.spectrum) = (None, None);
         self.request = request;
     }
@@ -265,7 +271,7 @@ impl ScopeView {
         };
         let Readings { measured, phase } = readings;
 
-        let end = self.scope.settings().stopped_at.map_or(now, |t| t.min(now));
+        let end = self.scope.stopped_at().map_or(now, |t| t.min(now));
         let spectrum = request.spectrum.and_then(|r| {
             // The spectrum has its own sample rate, so that no tone shows up in the wrong place.
             let input = request.channels.get(r.channel).filter(|c| c.on)?;
@@ -318,6 +324,8 @@ impl ScopeView {
         f64s(&[averaged.map_or(0.0, |a| a.count as f64)]);
         f64s(&[self.scope.trigger_rate(end).unwrap_or(f64::NAN)]);
         f64s(&[symbols.len() as f64]);
+        let tally = self.scope.tally(end);
+        f64s(&[f64::from(tally.tested), f64::from(tally.failed)]);
         f64s(distortion.map_or(&[], |d| &d.harmonics));
         for m in &measured {
             f64s(&m.as_ref().map_or([f64::NAN; MEASUREMENT_FIELDS], fields));

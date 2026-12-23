@@ -1,4 +1,4 @@
-import type { ScopeScreen } from '@livebench/protocol';
+import type { ScopeMask, ScopeScreen } from '@livebench/protocol';
 import { readCanvasPalette } from '@livebench/ui';
 import { drawAnnotations, drawGraticule } from './overlay.ts';
 import type { ScopeParams } from './params.ts';
@@ -15,6 +15,7 @@ interface Shown {
   params: ScopeParams;
   screen: ScopeScreen | null;
   kept: KeptTrace | null;
+  mask: ScopeMask | null;
 }
 
 /** The scope's display as a PNG file. */
@@ -48,7 +49,7 @@ export async function displayPicture(lcd: HTMLElement, shown: Shown): Promise<Ui
 function plotLayers(
   lcd: HTMLElement,
   size: { width: number; height: number },
-  { params, screen, kept }: Shown,
+  { params, screen, kept, mask }: Shown,
 ) {
   const palette = readCanvasPalette(lcd);
   const layer = () => Object.assign(document.createElement('canvas'), size);
@@ -73,7 +74,9 @@ function plotLayers(
     canvas.remove();
   };
   draw(grid, (context) => drawGraticule({ context, ...size, palette }));
-  draw(notes, (context) => drawAnnotations({ context, ...size, palette }, params, screen, null));
+  draw(notes, (context) =>
+    drawAnnotations({ context, ...size, palette }, params, screen, null, mask),
+  );
   return [
     { layer: grid, alpha: 1 },
     { layer: traces, alpha: params.math === 'fft' ? 0.25 : 1 },

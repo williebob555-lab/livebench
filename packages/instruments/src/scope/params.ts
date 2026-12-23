@@ -83,6 +83,12 @@ export interface ScopeParams extends BusParams {
   cursorA: number;
   cursorB: number;
   persistence: string;
+  maskOn: boolean;
+  maskSource: ChannelKey;
+  maskStop: boolean;
+  /** Percent of a division. */
+  maskX: number;
+  maskY: number;
   acquireMode: 'normal' | 'average' | 'peak' | 'highResolution';
   averages: string;
   memoryDepth: string;

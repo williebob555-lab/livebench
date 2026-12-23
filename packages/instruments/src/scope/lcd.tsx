@@ -43,6 +43,7 @@ export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps
           params={params}
           readScreen={readScreen}
           kept={scope.kept}
+          mask={scope.mask}
           highlight={params.measurements.find(({ slot }) => slot === pointedAt) ?? null}
           onColumns={setColumns}
           onTurn={(label, changes) => turn(label, () => changes)}
@@ -62,12 +63,63 @@ export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps
           </p>
         )}
         {params.cursors !== 'off' && params.math !== 'fft' && <CursorReading params={params} />}
+        {scope.mask && screen && <TestResult {...screen.mask} />}
         <Readings params={params} screen={screen} onPoint={setPointedAt} />
       </div>
       {scope.drawing && <DrawingPad scope={scope} onClose={() => scope.setDrawing(false)} />}
       <Cards params={params} limits={limits} />
+      {scope.info && <Info limits={limits} />}
       {menu && <SideMenu menus={scope.menus} state={menu} onChange={onMenu} />}
     </div>
+  );
+}
+
+function TestResult({ tested, failed }: Screen['mask']) {
+  return (
+    <Tooltip
+      title="Pass/Fail"
+      description="Sweeps that stayed between the limits, and sweeps that did not. Faster than 2000 per second, some are skipped."
+      side="top"
+    >
+      <p className="lb-lcd-test" data-failed={failed > 0 || undefined}>
+        <span>Pass {tested - failed}</span>
+        <span>Fail {failed}</span>
+      </p>
+    </Tooltip>
+  );
+}
+
+/** What this scope can do, as its menu tells it. */
+function Info({ limits }: { limits: ScopeLimits }) {
+  const { bandwidth, sampleRate, memory, bits, minSecondsPerDiv, minVoltsPerDiv, generator } =
+    limits;
+  const rows = [
+    ['Bandwidth', formatQuantity(bandwidth, 'Hz'), 'A sine at this frequency reads 30\u202f% low.'],
+    ['Sample rate', formatQuantity(sampleRate, 'Sa/s'), 'With one channel. Two channels share it.'],
+    ['Memory', formatQuantity(memory, 'pt'), 'Samples in one sweep.'],
+    ['Resolution', `${bits} bit`, `${2 ** bits} steps from bottom to top.`],
+    ['Fastest sweep', `${formatQuantity(minSecondsPerDiv, 's')}/div`, ''],
+    ['Most sensitive', `${formatQuantity(minVoltsPerDiv, 'V')}/div`, 'With a 1X probe.'],
+    ...(generator
+      ? [
+          [
+            'Generator',
+            `up to ${formatQuantity(generator.maxFrequency, 'Hz')}, ${formatQuantity(generator.maxAmplitude, 'V')}pp`,
+            '',
+          ],
+        ]
+      : []),
+  ];
+  return (
+    <dl className="lb-lcd-info">
+      {rows.map(([name, value, meaning]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+          <dd>{meaning}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

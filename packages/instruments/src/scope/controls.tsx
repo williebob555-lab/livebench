@@ -304,6 +304,7 @@ const MENU_KEYS = {
   display: ['Display', 'How long earlier traces keep glowing.'],
   horizontal: ['Horiz Menu', 'Type exact times.'],
   trigger: ['Trig Menu', 'What the scope waits for before it draws.'],
+  utility: ['Utility', 'Tests every sweep against limits, and tells what this scope can do.'],
   storage: ['Save/Recall', 'Stores settings, and keeps a trace on the screen to compare with.'],
 } as const;
 
