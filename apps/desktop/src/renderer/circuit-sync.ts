@@ -12,6 +12,7 @@ export class CircuitSync {
 
   readonly #core: CoreClient;
   readonly #circuit: Readable<DocumentStore | null>;
+  readonly #isSilent: (circuit: DocumentStore) => boolean;
   #store: DocumentStore | null = null;
   #stopWatching: () => void = () => {};
   #updating: Promise<void> | null = null;
@@ -20,8 +21,14 @@ export class CircuitSync {
   /** The circuit in the core belongs to `#store`, so its state is worth keeping. */
   #sameCircuit = false;
 
-  constructor(core: CoreClient, circuit: Readable<DocumentStore | null>) {
+  /** The speakers of circuits that are silent are not heard, and the computer's stay closed. */
+  constructor(
+    core: CoreClient,
+    circuit: Readable<DocumentStore | null>,
+    isSilent: (circuit: DocumentStore) => boolean = () => false,
+  ) {
     this.#core = core;
+    this.#isSilent = isSilent;
     this.#circuit = circuit;
   }
 
@@ -111,6 +118,8 @@ export class CircuitSync {
         return;
       }
 
+      if (store && this.#isSilent(store)) compiled.netlist = silenced(compiled.netlist);
+
       const changes =
         this.#sameCircuit && live ? changedParams(live.compiled.netlist, compiled.netlist) : null;
       let readings = live?.readings ?? [];
@@ -133,6 +142,17 @@ export class CircuitSync {
       if (store === this.#store) this.error.set(withNames(error.info, document));
     }
   }
+}
+
+const SOUND_OUTPUTS = ['speaker', 'audio_output'];
+
+function silenced(netlist: Netlist): Netlist {
+  const devices = netlist.devices.map((device) =>
+    SOUND_OUTPUTS.includes(device.model)
+      ? { ...device, sound: { kind: 'output', side: 'both', muted: true } as const }
+      : device,
+  );
+  return { ...netlist, devices };
 }
 
 /** The core calls parts by their ids. People know them by name. */

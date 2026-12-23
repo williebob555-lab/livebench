@@ -113,6 +113,8 @@ impl SoundLink {
         let mut before = std::mem::take(&mut self.inputs);
         self.outputs.clear();
         self.silent_outputs.clear();
+        // Speakers that nothing plays on can stay closed.
+        let mut is_audible = false;
         for (device, _, sound) in devices {
             if let Ok(signal) = sim.record_signal(Signal::Output { device: device.clone() }) {
                 if self.outputs.len() == MAX_SOURCES {
@@ -124,6 +126,7 @@ impl SoundLink {
                     Some(Sound::Output { side, muted }) => (*side, *muted),
                     _ => (Side::Both, false),
                 };
+                is_audible |= !muted;
                 let route = Route { side, muted, ..Route::default() };
                 self.audio.set_route(self.outputs.len(), route);
                 self.outputs.push(Output { signal });
@@ -147,7 +150,7 @@ impl SoundLink {
         let files: Vec<PathBuf> =
             self.inputs.iter().filter_map(|i| Some(i.file.as_ref()?.path.clone())).collect();
         self.audio.clips().retain(&files);
-        self.audio.set_needs(!self.outputs.is_empty(), self.uses_microphone());
+        self.audio.set_needs(is_audible, self.uses_microphone());
     }
 
     pub fn disconnect(&mut self) {

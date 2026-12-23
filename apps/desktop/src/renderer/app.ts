@@ -124,9 +124,14 @@ export class App implements BenchContext {
     this.theme = this.#theme.effective;
     this.materials = this.#theme.materials;
     this.session = new CircuitSession(desktop, this.circuit, (notice) => this.notify(notice));
-    this.#sync = new CircuitSync(this.core, this.#running);
-    this.live = this.#sync.liveOf(this.circuit);
     this.menuCircuit = new MenuCircuit(this.settings);
+    // The menu must not move the speakers of the user, who has not asked for any sound.
+    this.#sync = new CircuitSync(
+      this.core,
+      this.#running,
+      (circuit) => circuit === this.menuCircuit.store,
+    );
+    this.live = this.#sync.liveOf(this.circuit);
     this.menuLive = this.#sync.liveOf(new Observable(this.menuCircuit.store));
     this.#status = new StatusWatch(
       this.core,
