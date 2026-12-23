@@ -174,12 +174,15 @@ export type ChallengeSignal =
   | { kind: 'power'; part: string }
   | { kind: 'state'; part: string; state: string };
 
+export type Measure = SignalQuantity<ChallengeSignal>;
+
 export interface Goal {
   id: string;
   /** What has to be true, in the learner's words. */
   text: string;
   test: string;
-  measure: SignalQuantity<ChallengeSignal>;
+  /** What has to be within the limits. With several named places, every one of them has to be. */
+  measure: Measure | Record<string, Measure>;
   min?: number;
   max?: number;
   /** SI unit, or '%' and '×' for ratios. */

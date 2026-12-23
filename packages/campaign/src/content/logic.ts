@@ -1,4 +1,4 @@
-import type { ChallengeTest, GivenPart, Skill, Solution } from '../model/types.ts';
+import type { ChallengeTest, GivenPart, Measure, Skill, Solution } from '../model/types.ts';
 import { ground, resistor, supply, voltage } from './bench.ts';
 
 const five = (at: GivenPart['at']) => supply('supply', '5 V supply', at, { voltage: 5 });
@@ -112,6 +112,9 @@ const counterAndDecoder: Solution['wires'] = [
 ];
 
 const eight = [0, 1, 2, 3, 4, 5, 6, 7];
+
+const forEachLight = (measure: (light: number) => Measure): Record<string, Measure> =>
+  Object.fromEntries(eight.map((n) => [`Light ${n + 1}`, measure(n + 1)]));
 
 const runningLights = (resistance: number): Solution => ({
   parts: {
@@ -413,7 +416,7 @@ export const logic: Skill[] = [
           'Make the capacitor 10 µF. The tone slows down to beats that you can see.',
           'Use a photoresistor in place of the resistor, and play it with light.',
         ],
-        real: 'Do not connect a speaker to the chip directly, because it can only give a few milliamps. Go through 1 kΩ and a capacitor into an amplifier.',
+        real: 'Do not connect a speaker to the chip directly, because it can only give a few milliamps. Go through 1 kΩ and a capacitor into an amplifier. Tie the inputs of the five unused gates to ground, because open ones drift and waste current.',
       },
       listen: [{ signal: 'input.a', loudest: 5 }],
       given: [
@@ -496,7 +499,7 @@ export const logic: Skill[] = [
           'Take the capacitor away and press a few times.',
           'Let the output drive an LED, so that you can see the state.',
         ],
-        real: 'The push buttons in kits bounce more as they age. If a press still counts twice, make the capacitor larger.',
+        real: 'The push buttons in kits bounce more as they age. If a press still counts twice, make the capacitor larger. Tie the inputs of the unused gates and of the second flip-flop to ground or 5 V, even though the test does not ask for it.',
       },
       given: [
         five({ x: 0, y: 0 }),
@@ -579,7 +582,7 @@ export const logic: Skill[] = [
           'Listen to both voices: one octave down on the left, two on the right.',
           'Change the tone while it runs. The octave follows at once.',
         ],
-        real: 'A real guitar has to be turned into a square wave first. A comparator such as your LM393 does that.',
+        real: 'A real guitar has to be turned into a square wave first. A comparator such as your LM393 does that. If you leave the second flip-flop unused, tie its inputs to ground or 5 V.',
       },
       listen: [
         { signal: 'input.a', loudest: 5, side: 'left' },
@@ -746,34 +749,28 @@ export const logic: Skill[] = [
         },
       ],
       goals: [
-        ...(
-          [
-            ['1', 'Light 1 comes once in eight beats'],
-            ['4', 'So does light 4'],
-            ['8', 'And light 8'],
-          ] as const
-        ).map(([state, text]) => ({
-          id: `light${state}`,
-          text: `${text}: 10 Hz from a beat of 80 Hz`,
+        {
+          id: 'each',
+          text: 'Each of the eight lights comes once in eight beats: 10 Hz from a beat of 80 Hz',
           test: 'on',
-          measure: {
-            quantity: 'frequency' as const,
+          measure: forEachLight((light) => ({
+            quantity: 'frequency',
             // The voltage across it: about 2 V when lit, and below zero when dark.
-            signal: voltage(`lights.a${state}`, `lights.k${state}`),
+            signal: voltage(`lights.a${light}`, `lights.k${light}`),
             level: 0.5,
-          },
+          })),
           min: 9.8,
           max: 10.2,
           unit: 'Hz',
-        })),
+        },
         {
           id: 'alone',
-          text: 'Each is on for one beat only, so light 4 is dark most of the time',
+          text: 'Each is on for one beat only and dark most of the time',
           test: 'on',
-          measure: {
+          measure: forEachLight((light) => ({
             quantity: 'mean',
-            signal: { kind: 'state', part: 'lights', state: '4' },
-          },
+            signal: { kind: 'state', part: 'lights', state: String(light) },
+          })),
           min: 0.005,
           max: 0.16,
           unit: '%',
@@ -826,6 +823,7 @@ export const logic: Skill[] = [
           'Compare the triangle with the sine by ear.',
           'Change the clock. The tone follows, and its shape stays the same.',
           'Look at the wave with a small capacitor from the output to ground and without one.',
+          'Take out the resistors at QA and QH. The triangle loses its tips, and that brings it closer to a sine.',
         ],
       },
       listen: [{ signal: 'input.a', loudest: 2.5 }],

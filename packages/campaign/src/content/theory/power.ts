@@ -265,12 +265,12 @@ export const power: Record<string, TheoryStep[]> = {
         question: 'How far does 470 µF dip with the load at 12 V?',
         gives: ['ripple of the raw supply', 'V'],
         known: {
-          I: [0.045, 'A', '12 V through 270 Ω'],
+          I: [0.12, 'A', '12 V through 100 Ω'],
           t: [0.01, 's', 'from one refill to the next'],
           C: [4.7e-4, 'F', 'the capacitor'],
         },
       },
-      use: 'The peaks reach about 18 V: 20 V less two diodes and what the transformer loses. Less than a volt of ripple leaves plenty of headroom. Rate the capacitor for 35 V.',
+      use: 'The peaks reach about 18 V: 20 V less two diodes and what the transformer loses. So the dips stay above 15 V, which is enough. With one diode missing, only every second half of the wave arrives, and they would fall below what the regulator needs. Rate the capacitor for 35 V.',
     },
     {
       id: 'reference',
@@ -319,18 +319,18 @@ export const power: Record<string, TheoryStep[]> = {
         question: 'Which resistor feeds both, even at 12.6 V?',
         gives: ['feed resistor', 'Ω'],
         known: {
-          V_C: [18, 'V', 'the raw supply'],
+          V_C: [15.6, 'V', 'the raw supply in its dips'],
           V_B: [
             13.4,
             'V',
             'at the base: 12.6 V and about 0.7 V, and a little for the sense resistor',
           ],
           I_K: [0.001, 'A', 'for the TL431'],
-          I_B: [0.00045, 'A', '45 mA for the load, divided by a β of about 100'],
+          I_B: [0.0012, 'A', '120 mA for the load, divided by a β of about 100'],
         },
-        choose: 3300,
+        choose: 1000,
       },
-      use: 'From the plus of the capacitor to the base of the TIP41C. The cathode of the TL431 goes to the same point.',
+      use: 'From the plus of the capacitor to the base of the TIP41C, rated for ½ W, because with the output shorted it carries nearly the whole raw voltage. The cathode of the TL431 goes to the same point.',
     },
     {
       id: 'limit',

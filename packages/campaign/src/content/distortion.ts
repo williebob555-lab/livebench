@@ -538,7 +538,7 @@ export const distortion: Skill[] = [
           'Change the cathode resistor to 820 Ω, then to 10 kΩ. The resting point moves, and the wave bends on a different side first.',
           'Set the "Rated voltage" of the coupling capacitor back to 63 V and run it. That is what a wrong part does in a real amplifier.',
         ],
-        real: 'Keep this one on the virtual bench. Tube amplifiers hold a deadly charge in their capacitors even when they are unplugged.',
+        real: 'The 1 MΩ at the grid is not needed to pass, because this guitar holds the grid at 0 V by itself. In a real amplifier nothing would do that once the cable is pulled out.\n\nKeep this one on the virtual bench. Tube amplifiers hold a deadly charge in their capacitors even when they are unplugged.',
       },
       listen: [{ signal: 'input.a', loudest: 60 }],
       given: [
@@ -661,7 +661,7 @@ export const distortion: Skill[] = [
           'Change the capacitor below the 4.7 kΩ to 47 nF. The bass is boosted less, and chords stay clear.',
           'Put the microphone input or a recording from the parts list in place of the guitar and play.',
         ],
-        real: 'Everything fits on one breadboard, with an LM358 or JRC4558. On the breadboard it will hum a little. In a metal case that is connected to ground, it goes quiet. Turn Level down before you connect an amplifier.',
+        real: 'It passes without the capacitor at the middle voltage, because this battery is perfect. A real supply carries hum, and that capacitor keeps it out of the sound.\n\nEverything fits on one breadboard, with an LM358 or JRC4558. On the breadboard it will hum a little. In a metal case that is connected to ground, it goes quiet. Turn Level down before you connect an amplifier.',
       },
       listen: [{ signal: 'input.a', loudest: 1 }],
       given: [

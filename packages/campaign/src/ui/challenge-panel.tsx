@@ -161,6 +161,15 @@ function explainObstacle(obstacle: Obstacle): string {
       return `You have not unlocked every part in this circuit yet: ${list.format(obstacle.types.map(partName))}.`;
     case 'no-ground':
       return 'Add a ground. Every voltage is measured from it.';
+    case 'unpowered':
+      return `${obstacle.chips
+        .map(
+          ({ name, type, pins }) =>
+            `Nothing is connected to ${list.format(pins)} of ${name}, the ${partName(type)}.`,
+        )
+        .join(
+          ' ',
+        )} A chip needs both supply pins. Without one it can seem to work, on current that creeps in through its inputs, but you cannot rely on that.`;
   }
 }
 

@@ -89,7 +89,7 @@ function GoalRow({ text, bonus, results, met }: GoalRowProps) {
             <p key={unit} className="lb-reading">
               {result.cutShort
                 ? 'Not measured, because a part broke'
-                : `Measured: ${formatMeasured(result.value, unit)}`}
+                : `${result.place ?? 'Measured'}: ${formatMeasured(result.value, unit)}`}
             </p>
           ) : null,
         )}
