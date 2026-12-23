@@ -540,7 +540,7 @@ export class BenchView {
     const had = this.#pulled !== null;
     if (points && points.length > 0) {
       const path = simplifyPath([...points]);
-      if (this.#pulled) this.#pulled.retarget(path);
+      if (this.#pulled) this.#pulled.retargetSquarely(path);
       else this.#pulled = new Trace(path, [path[0] as Point, path[0] as Point]);
       if (this.#options.reducedMotion) this.#pulled = new Trace(path);
     } else {

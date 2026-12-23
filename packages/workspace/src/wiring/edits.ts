@@ -26,9 +26,9 @@ import {
   partBox,
   placedTerminals,
   samePoint,
-  simplifyPath,
   snap,
   wirePath,
+  withoutLoops,
 } from './geometry.ts';
 import { Router } from './routing.ts';
 
@@ -69,6 +69,21 @@ export function targetAt(
       return { kind: 'wire', wire: wire.id, segment: hit.segment, at };
   }
   return undefined;
+}
+
+/** The part's terminal closest to a position. A breadboard's holes are only meant exactly. */
+export function nearestTerminal(
+  document: CircuitDocument,
+  catalog: Catalog,
+  partId: string,
+  near: Point,
+): WireTarget | undefined {
+  const part = document.parts[partId];
+  const definition = part && catalog.get(part.type);
+  if (!part || !definition || definition.board) return undefined;
+  const distance = ({ at }: { at: Point }) => Math.hypot(at.x - near.x, at.y - near.y);
+  const [nearest] = placedTerminals(part, definition).sort((a, b) => distance(a) - distance(b));
+  return nearest && { kind: 'end', end: nearest.end, at: nearest.at };
 }
 
 /** Turns a target into something a wire can attach to, splitting a wire where needed. */
@@ -337,7 +352,7 @@ export function rerouteWires(
     // The corners of a slanted wire stay where they are. Only its ends follow.
     if (!wire.direct) {
       const kept = wire.shaped && stretch(from.at, wire.via, to.at);
-      const fits = kept && !router.overlaps([from.at, ...kept, to.at]);
+      const fits = kept && router.isClear([from.at, ...kept, to.at]);
       wire.via = fits ? kept : router.route(from, to);
     }
     router.addPath([from.at, ...wire.via, to.at]);
@@ -361,7 +376,7 @@ function stretch(from: Point, via: readonly Point[], to: Point): Point[] {
     const next = path[index + 1];
     return next ? [point, ...cornerBetween(point, next)] : [point];
   });
-  return simplifyPath(square).slice(1, -1);
+  return withoutLoops(square).slice(1, -1);
 }
 
 const cornerBetween = (a: Point, b: Point): Point[] =>
@@ -400,7 +415,7 @@ export function moveSegment(
     // The old corners are only needed where the piece was attached to an end.
     if (segment + 2 < path.length) corners.splice(segment + 3, 1);
     if (segment > 0) corners.splice(segment, 1);
-    return simplifyPath(corners);
+    return withoutLoops(corners);
   });
   const chosen = paths.find((candidate) => !router.overlaps(candidate)) ?? paths[0];
   if (!chosen) return;

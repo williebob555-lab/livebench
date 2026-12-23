@@ -2,6 +2,7 @@ import type { Catalog, Point } from '@livebench/catalog';
 import type { CircuitDocument, Endpoint, WireId } from '@livebench/document';
 import {
   type Box,
+  boxContains,
   endpointId,
   partBox,
   placedTerminals,
@@ -19,9 +20,13 @@ const TOUCH = 6;
 /**
  * What a cell costs, by kind: free, close to a part's body, on the body, and on a terminal or
  * junction. The last two are only for ends that have no other way out. Running through a terminal
- * is the worst, because it looks connected.
+ * is the worst, because it looks connected. The last kind is the wire's own path so far.
  */
-const CELL = [0, 0.4, 100, 1000];
+const CELL = [0, 0.4, 100, 1000, 300];
+/** The kind of a cell on the path that the same wire already has. */
+const OWN = 4;
+/** Just enough to decide between two equally good ways. */
+const PREFER = 0.5;
 const MARGIN = 8;
 
 const DIRECTIONS: readonly Point[] = [
@@ -35,6 +40,8 @@ export interface RouteEnd {
   at: Point;
   /** Direction in which the wire should leave, if the end is a terminal. */
   leaves?: Point | undefined;
+  /** Direction to set out in if nothing speaks against it. */
+  prefers?: Point | undefined;
 }
 
 /**
@@ -108,12 +115,28 @@ export class Router {
     );
   }
 
-  /** The corners between two ends, without the ends themselves. */
-  route(from: RouteEnd, to: RouteEnd): Point[] {
-    return (this.#search(from, to) ?? elbow(from, to)).slice(1, -1);
+  /** Whether a path keeps clear of parts, terminals and other wires between its two ends. */
+  isClear(path: readonly Point[]): boolean {
+    if (this.overlaps(path)) return false;
+    return stepsOf(path)
+      .slice(1)
+      .every(
+        ([at]) =>
+          !this.#posts.has(pointKey(at)) && !this.#boxes.some((box) => boxContains(box, at)),
+      );
   }
 
-  #search(from: RouteEnd, to: RouteEnd): Point[] | undefined {
+  /** The corners between two ends, without the ends themselves. */
+  route(
+    from: RouteEnd,
+    to: RouteEnd,
+    /** The path of the same wire up to here. It does not come back over that. */
+    own: readonly Point[] = [],
+  ): Point[] {
+    return (this.#search(from, to, own) ?? elbow(from, to)).slice(1, -1);
+  }
+
+  #search(from: RouteEnd, to: RouteEnd, own: readonly Point[]): Point[] | undefined {
     const start = from.at;
     const goal = to.at;
     if (start.x === goal.x && start.y === goal.y) return [start, goal];
@@ -124,6 +147,10 @@ export class Router {
     const height = Math.abs(start.y - goal.y) + 2 * MARGIN + 1;
     const blocked = this.#blockedCells(left, top, width, height);
     const cell = (x: number, y: number) => (y - top) * width + (x - left);
+    for (const [{ x, y }] of stepsOf(own)) {
+      const isInside = x >= left && y >= top && x < left + width && y < top + height;
+      if (isInside) blocked[cell(x, y)] = OWN;
+    }
     // The ends themselves lie on terminals.
     blocked[cell(start.x, start.y)] = 0;
     blocked[cell(goal.x, goal.y)] = 0;
@@ -140,7 +167,10 @@ export class Router {
 
     for (let direction = 0; direction < 4; direction += 1) {
       const state = cell(start.x, start.y) * 4 + direction;
-      cost[state] = turnCost(from.leaves, DIRECTIONS[direction] as Point);
+      const step = DIRECTIONS[direction] as Point;
+      const { prefers } = from;
+      const isPreferred = !prefers || (prefers.x === step.x && prefers.y === step.y);
+      cost[state] = turnCost(from.leaves, step) + (isPreferred ? 0 : PREFER);
       queue.push(state, (cost[state] as number) + estimate(start.x, start.y));
     }
 
