@@ -1,3 +1,4 @@
+import { Pace } from './pace.ts';
 import 'pixi.js/unsafe-eval';
 import type { Catalog, Point } from '@livebench/catalog';
 import {
@@ -209,6 +210,7 @@ export class BenchView {
     t: number;
   } | null = null;
   #dirty = true;
+  readonly #pace = new Pace();
   #cameraMoved = true;
 
   /** Called when the view has moved, so that other layers can follow. */
@@ -925,7 +927,7 @@ export class BenchView {
       this.#cameraMoved = false;
     }
     this.#sharpen(seconds);
-    if (!this.#dirty) return false;
+    if (!this.#dirty || !this.#pace.allows(seconds)) return false;
     this.#dirty = false;
     this.#app.render();
     return true;
