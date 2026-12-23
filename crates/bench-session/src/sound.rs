@@ -115,7 +115,14 @@ impl SoundLink {
         self.silent_outputs.clear();
         // Speakers that nothing plays on can stay closed.
         let mut is_audible = false;
+        // A loudspeaker driver can be heard by itself, but it has no side, volume or mute. Speaker
+        // outputs are where the user chose to listen, so with one of them only they are heard.
+        let is_output = |sound: &Option<Sound>| matches!(sound, Some(Sound::Output { .. }));
+        let has_outputs = devices.iter().any(|(_, _, sound)| is_output(sound));
         for (device, _, sound) in devices {
+            if has_outputs && !is_output(sound) && sim.input_buffered(device).is_err() {
+                continue;
+            }
             if let Ok(signal) = sim.record_signal(Signal::Output { device: device.clone() }) {
                 if self.outputs.len() == MAX_SOURCES {
                     sim.stop_recording(signal);

@@ -222,6 +222,9 @@ thread around it, and runs every request between two slices of about 4 ms.
   moment. The past keeps the circuit it had, but frames always hold the nets and
   devices of the newest circuit, with NaN for what did not exist yet. A change made in
   the past discards the future, and the circuit on the bench applies from there.
+- **What is heard:** the speaker outputs of a circuit. Without any, its loudspeaker drivers play the
+  sound pressure of their cones, on both sides. They never play together, because a driver has no
+  side, volume or mute of its own.
 - **What a sound part is joined to** (side, file, mute) is the `sound` field of a
   netlist device. The engine never sees it.
 

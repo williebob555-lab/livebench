@@ -111,7 +111,7 @@ export const loudspeaker: PartDefinition = {
     howItWorks:
       'Current through the voice coil makes a force. The rated 8 Ω is only a rough average: the real impedance changes with frequency and has a high peak at the resonance of the cone.',
     inDepth:
-      'The moving coil also works as a generator, and the voltage it makes opposes the drive. That is the origin of the resonance peak, and why an amplifier with low output resistance damps the cone. The behaviour at low frequencies follows from the Thiele-Small parameters.',
+      'The moving coil also works as a generator, and the voltage it makes opposes the drive. That is the origin of the resonance peak, and why an amplifier with low output resistance damps the cone. The behaviour at low frequencies follows from the Thiele-Small parameters. You hear the sound pressure of a driver through your own speakers, unless the circuit has a speaker output. Then you hear only what that is connected to.',
   },
 };
 
