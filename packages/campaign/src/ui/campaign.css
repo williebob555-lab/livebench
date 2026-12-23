@@ -47,7 +47,7 @@
   min-width: 0;
   overflow: hidden;
   cursor: grab;
-  background: #0c0e11;
+  background: #14171c;
   touch-action: none;
   user-select: none;
 }
@@ -106,7 +106,7 @@
   flex-direction: column;
   width: 340px;
   max-height: calc(100% - 2 * var(--space-4));
-  border-top: 6px solid var(--mask, #1c2726);
+  border-top: 6px solid var(--path, #c4cad3);
   border-radius: 2px;
   background: var(--panel);
   box-shadow:

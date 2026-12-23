@@ -30,8 +30,8 @@ export const tone: Skill[] = [
     title: 'Take the edge off',
     summary: 'A resistor and a capacitor let the low notes pass and hold the high ones back.',
     after: ['let-the-music-through'],
-    at: { x: -6, y: -3 },
-    glyph: 'M3 7h8c4 0 5 5 7 11M3 20h18M3 20V4',
+    at: { x: -7.5, y: -3.2 },
+    picture: [{ type: 'capacitor', params: { capacitance: 2.2e-8 } }],
     parts: [],
     challenge: {
       brief:
@@ -154,8 +154,11 @@ export const tone: Skill[] = [
     title: 'Clear the mud',
     summary: 'Swap the two parts, and the filter holds back the low notes instead.',
     after: ['let-the-music-through'],
-    at: { x: -4, y: -7 },
-    glyph: 'M3 18c2-6 3-11 7-11h11M3 20h18M3 20V4',
+    at: { x: -7.5, y: -9 },
+    picture: [
+      { type: 'capacitor', params: { capacitance: 4.7e-7 } },
+      { type: 'resistor', params: { resistance: 1000 } },
+    ],
     parts: [],
     challenge: {
       brief:
@@ -267,8 +270,8 @@ export const tone: Skill[] = [
     title: 'Find the note',
     summary: 'A coil and a capacitor pass energy back and forth, and favour one frequency.',
     after: ['take-the-edge-off', 'clear-the-mud'],
-    at: { x: -9, y: -9 },
-    glyph: 'M3 18c6 0 7-1 9-13 2 12 3 13 9 13M3 20h18',
+    at: { x: -14, y: -11.5 },
+    picture: [{ type: 'inductor' }],
     parts: ['inductor'],
     challenge: {
       brief:
@@ -386,8 +389,8 @@ export const tone: Skill[] = [
     title: 'Turn it to taste',
     summary: 'A potentiometer blends between two filters.',
     after: ['take-the-edge-off', 'clear-the-mud'],
-    at: { x: -11, y: -4 },
-    glyph: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14M12 12l4-5M4 20l1-1M20 20l-1-1',
+    at: { x: -14.5, y: -5 },
+    picture: [{ type: 'potentiometer', params: { position: 0.8 } }],
     parts: [],
     challenge: {
       brief:
@@ -557,8 +560,8 @@ export const tone: Skill[] = [
     title: 'Build: tone stack',
     summary: 'Bass, middle and treble, as in a classic guitar amplifier.',
     after: ['find-the-note', 'turn-it-to-taste'],
-    at: { x: -15, y: -8 },
-    glyph: 'M6 4v16M12 4v16M18 4v16M4 9h4M10 14h4M16 7h4',
+    at: { x: -21, y: -8.5 },
+    picture: 'tone-stack',
     parts: [],
     challenge: {
       brief:

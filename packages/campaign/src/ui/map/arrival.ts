@@ -1,7 +1,7 @@
 import type { Progress, SkillState } from '../../model/progress.ts';
 import { skillState } from '../../model/progress.ts';
 import type { Skill } from '../../model/types.ts';
-import { type Trace, traces, wayTo } from './layout.ts';
+import { type Wire, wayTo, wires } from './layout.ts';
 
 /** Grid units per second. */
 const SPEED = 14;
@@ -9,13 +9,13 @@ const LANDING = 0.45;
 
 /**
  * What is seen after passing a skill: light runs from the centre to it, its part lands on the
- * board, and the light goes on to wake up what it opened.
+ * bench, and the light goes on to wake up what it opened.
  */
 export class Arrival {
   readonly #skill: Skill;
   readonly #opened: ReadonlySet<string>;
-  readonly #way: { trace: Trace; from: number }[] = [];
-  readonly #onward: Trace[];
+  readonly #way: { wire: Wire; from: number }[] = [];
+  readonly #onward: Wire[];
   readonly #lands: number;
   readonly duration: number;
 
@@ -23,25 +23,25 @@ export class Arrival {
     this.#skill = skill;
     this.#opened = new Set(opened.map(({ id }) => id));
     let distance = 0;
-    for (const trace of wayTo(skill, progress.passed)) {
-      this.#way.push({ trace, from: distance });
-      distance += trace.length;
+    for (const wire of wayTo(skill, progress.passed)) {
+      this.#way.push({ wire, from: distance });
+      distance += wire.length;
     }
     this.#lands = distance / SPEED;
-    this.#onward = traces.filter(({ from }) => from.id === skill.id);
+    this.#onward = wires.filter(({ from }) => from.id === skill.id);
     const longest = Math.max(0, ...this.#onward.map(({ length }) => length));
     this.duration = this.#lands + LANDING + longest / SPEED;
   }
 
-  /** Distances reached by the light, for the traces that it is on. */
+  /** Distances reached by the light, for the wires that it is on. */
   light(time: number): Map<string, number> {
     const result = new Map<string, number>();
-    for (const { trace, from } of this.#way) {
+    for (const { wire, from } of this.#way) {
       const reached = time * SPEED - from;
-      if (reached < trace.length) result.set(trace.key, Math.max(0, reached));
+      if (reached < wire.length) result.set(wire.key, Math.max(0, reached));
     }
-    for (const trace of this.#onward) {
-      result.set(trace.key, Math.max(0, (time - this.#lands - LANDING) * SPEED));
+    for (const wire of this.#onward) {
+      result.set(wire.key, Math.max(0, (time - this.#lands - LANDING) * SPEED));
     }
     return result;
   }

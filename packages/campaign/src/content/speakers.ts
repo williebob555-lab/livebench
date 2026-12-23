@@ -68,8 +68,8 @@ export const speakers: Skill[] = [
     title: 'Save the tweeter',
     summary: 'Small speakers break when they get bass, so keep it away from them.',
     after: ['let-the-music-through'],
-    at: { x: 7, y: 3 },
-    glyph: 'M4 9h4l6-5v16l-6-5H4zM17 9l4 6M21 9l-4 6',
+    at: { x: 8.5, y: 4.2 },
+    picture: [{ type: 'loudspeaker', scale: 0.72 }],
     parts: ['loudspeaker', 'inductor'],
     challenge: {
       brief:
@@ -191,8 +191,8 @@ export const speakers: Skill[] = [
     title: 'What a speaker asks for',
     summary: 'Eight ohms is only a nickname. Measure what the amplifier really sees.',
     after: ['let-the-music-through'],
-    at: { x: 5, y: 8 },
-    glyph: 'M3 17c4 0 4-11 6-11s2 9 5 9 4-3 7-5M3 20h18',
+    at: { x: 6.5, y: 10.5 },
+    picture: [{ type: 'loudspeaker' }],
     parts: ['loudspeaker', 'inductor'],
     challenge: {
       brief:
@@ -329,8 +329,8 @@ export const speakers: Skill[] = [
     title: 'Share the work',
     summary: 'A crossover sends each speaker the notes it is good at.',
     after: ['save-the-tweeter', 'what-a-speaker-asks'],
-    at: { x: 12, y: 5 },
-    glyph: 'M2 12h6M8 12l6-6h8M8 12l6 6h8',
+    at: { x: 15, y: 6.5 },
+    picture: [{ type: 'inductor' }, { type: 'capacitor', params: { capacitance: 1e-5 } }],
     parts: ['loudspeaker', 'inductor'],
     challenge: {
       brief:
@@ -436,8 +436,11 @@ export const speakers: Skill[] = [
     title: 'Push and pull',
     summary: 'One transistor pushes the cone out, the other pulls it back.',
     after: ['what-a-speaker-asks'],
-    at: { x: 10, y: 10 },
-    glyph: 'M12 11V3M9 6l3-3 3 3M12 13v8M9 18l3 3 3-3',
+    at: { x: 13, y: 12.5 },
+    picture: [
+      { type: 'npn', preset: 'BD139' },
+      { type: 'pnp', preset: 'BD140' },
+    ],
     parts: ['npn', 'pnp', 'loudspeaker', 'diode', 'voltage-source'],
     challenge: {
       brief:
@@ -561,8 +564,8 @@ export const speakers: Skill[] = [
     title: 'Build: powered speaker',
     summary: 'Amplifier, crossover and two speakers, tuned by ear and by measurement.',
     after: ['share-the-work', 'push-and-pull'],
-    at: { x: 16.5, y: 8.5 },
-    glyph: 'M6 2h12v20H6zM12 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
+    at: { x: 20.5, y: 10.5 },
+    picture: 'powered-speaker',
     parts: ['npn', 'pnp', 'opamp', 'loudspeaker', 'inductor', 'diode', 'voltage-source'],
     challenge: {
       brief:

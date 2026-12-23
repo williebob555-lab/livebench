@@ -7,8 +7,8 @@ import { skillState } from '../model/progress.ts';
 import { useCampaign } from './context.ts';
 import { Arrival } from './map/arrival.ts';
 import { type Camera, closeUp, limited, overview, type View, zoomedAt } from './map/camera.ts';
-import { bodySize, CENTRE } from './map/layout.ts';
-import { paintGround, paintLife } from './map/paint.ts';
+import { CENTRE, pictureSize } from './map/layout.ts';
+import { groundKey, type MapScene, paintGround, paintLife } from './map/paint.ts';
 
 /** Width of the data sheet with its margin, as in campaign.css. */
 const SHEET = 372;
@@ -17,8 +17,9 @@ const UNIT = 32;
 const DRAG_THRESHOLD = 4;
 
 /**
- * The skills as one large circuit board. It is painted on a single canvas. Each skill also has a
- * transparent button above it, for the pointer, the keyboard and screen readers.
+ * The skills as real parts on a bench, wired up from the battery in the middle. They are painted on
+ * canvases. Each skill also has a transparent button above it, for the pointer, the keyboard and
+ * screen readers.
  */
 export function SkillTree() {
   const campaign = useCampaign();
@@ -123,21 +124,22 @@ export function SkillTree() {
       const since = news ? (now - news.since) / 1000 - 0.35 : 0;
       if (news && (since > news.show.duration || calm.matches)) arrival.current = null;
       const show = arrival.current?.show;
-      const scene = latest.current;
-      const seen = [camera.current, view.current];
-      if (seen.some((value, i) => value !== painted[i])) {
-        painted = seen;
-        paintGround(ground, view.current, camera.current, devicePixelRatio, font);
-      }
-      paintLife(life, view.current, camera.current, devicePixelRatio, {
-        ...scene,
+      const current = latest.current;
+      const scene: MapScene = {
+        ...current,
         font,
         time: calm.matches ? 0 : now / 1000,
         stateOf: (skill) =>
-          show ? show.stateOf(skill, scene.progress, since) : skillState(skill, scene.progress),
+          show ? show.stateOf(skill, current.progress, since) : skillState(skill, current.progress),
         landing: (skill) => show?.landing(skill, since) ?? 1,
         light: show?.light(since) ?? new Map(),
-      });
+      };
+      const seen = [camera.current, view.current, groundKey(scene)];
+      if (seen.some((value, i) => value !== painted[i])) {
+        painted = seen;
+        paintGround(ground, view.current, camera.current, devicePixelRatio, scene);
+      }
+      paintLife(life, view.current, camera.current, devicePixelRatio, scene);
     };
     request = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(request);
@@ -210,9 +212,9 @@ export function SkillTree() {
       <canvas ref={lifeCanvas} />
       <div className="map-places" ref={layer}>
         {skills.map((skill) => {
-          const size = bodySize(skill);
-          const width = 2 * size.x + 1.4;
-          const height = 2 * size.y + 2;
+          const size = pictureSize(skill);
+          const width = 2 * size.x + 0.4;
+          const height = 2 * size.y + 1.1;
           return (
             <button
               key={skill.id}
@@ -221,7 +223,7 @@ export function SkillTree() {
               aria-label={`${skill.title}, ${skillState(skill, progress)}`}
               style={{
                 left: (skill.at.x - width / 2) * UNIT,
-                top: (skill.at.y - size.y - 0.5) * UNIT,
+                top: (skill.at.y - size.y) * UNIT,
                 width: width * UNIT,
                 height: height * UNIT,
               }}

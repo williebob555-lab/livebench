@@ -10,7 +10,7 @@ import {
   summarize,
 } from './model/progress.ts';
 import type { Skill } from './model/types.ts';
-import { CENTRE, traces, wayTo } from './ui/map/layout.ts';
+import { CENTRE, NAME_SIZE, namePlace, pictureSize, wayTo, wires } from './ui/map/layout.ts';
 
 const nothing = summarize([], 0);
 const having = (changes: Partial<Progress>): Progress => ({ ...nothing, ...changes });
@@ -156,15 +156,47 @@ describe('the map', () => {
     }
   });
 
-  test('draws traces with 45 degree bends that end at their skills', () => {
-    for (const { points, to } of traces) {
-      expect(points.at(-1)).toEqual(to?.at ?? CENTRE);
-      for (const [i, b] of points.slice(1).entries()) {
-        const a = points[i] as (typeof points)[0];
-        const [dx, dy] = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)];
-        expect(dx < 1e-9 || dy < 1e-9 || Math.abs(dx - dy) < 1e-9).toBe(true);
-      }
+  test('keeps pictures and names clear of each other', () => {
+    const boxes = skills.flatMap((skill) => {
+      const { x, y } = skill.at;
+      const half = pictureSize(skill);
+      const name = namePlace(skill);
+      const width = (skill.title.length + 2) * NAME_SIZE * 0.54;
+      const left =
+        name.align === 'left' ? name.x : name.align === 'right' ? name.x - width : -width / 2;
+      return [
+        { of: skill.id, x: x - half.x, y: y - half.y, right: x + half.x, bottom: y + half.y },
+        {
+          of: `${skill.id} (name)`,
+          x: x + left,
+          y: y + name.y - NAME_SIZE / 2,
+          right: x + left + width,
+          bottom: y + name.y + NAME_SIZE / 2,
+        },
+      ];
+    });
+    boxes.push({ of: 'centre', x: -2.4, y: -1.8, right: 2.4, bottom: 1.8 });
+    for (const { id, sign, title, promise } of paths) {
+      const half = Math.max(title.length * 0.6, promise.length * 0.27) / 2;
+      const { x, y } = sign;
+      boxes.push({ of: `${id} (sign)`, x: x - half, y: y - 0.7, right: x + half, bottom: y + 1.4 });
     }
+    const overlaps = boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter((b) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom)
+        .map((b) => `${a.of} / ${b.of}`),
+    );
+    expect(overlaps).toEqual([]);
+  });
+
+  test('lays a wire from every skill to what it opens', () => {
+    for (const { points, to } of wires) {
+      const end = to?.at ?? CENTRE;
+      expect(points.at(-1)?.x).toBeCloseTo(end.x);
+      expect(points.at(-1)?.y).toBeCloseTo(end.y);
+    }
+    expect(wires).toHaveLength(1 + skills.reduce((sum, { after }) => sum + after.length, 0));
   });
 
   test('sends light from the centre to a passed skill', () => {

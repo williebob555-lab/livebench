@@ -1,5 +1,5 @@
 import type { Point } from '@livebench/catalog';
-import { board } from './layout.ts';
+import { area } from './layout.ts';
 
 export interface Camera {
   /** The place on the map in the middle of the view. */
@@ -22,21 +22,21 @@ const MAX_SCALE = 90;
 const READABLE = 31;
 
 export const fittingScale = ({ width, height, inset }: View): number =>
-  Math.min((width - inset) / board.width, height / board.height);
+  Math.min((width - inset) / area.width, height / area.height);
 
 export function limited(camera: Camera, view: View): Camera {
   const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
   return {
-    x: clamp(camera.x, board.x, board.x + board.width),
-    y: clamp(camera.y, board.y, board.y + board.height),
+    x: clamp(camera.x, area.x, area.x + area.width),
+    y: clamp(camera.y, area.y, area.y + area.height),
     scale: clamp(camera.scale, Math.min(READABLE, fittingScale(view) * 0.9), MAX_SCALE),
   };
 }
 
-/** The whole board. */
+/** The whole area. */
 export const overview = (view: View): Camera => ({
-  x: board.x + board.width / 2,
-  y: board.y + board.height / 2,
+  x: area.x + area.width / 2,
+  y: area.y + area.height / 2,
   scale: fittingScale(view),
 });
 

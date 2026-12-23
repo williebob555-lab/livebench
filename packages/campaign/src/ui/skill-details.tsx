@@ -22,7 +22,7 @@ export function SkillDetails() {
     <aside
       className="skill"
       key={skill.id}
-      style={path && ({ '--mask': path.mask } as CSSProperties)}
+      style={path && ({ '--path': path.color } as CSSProperties)}
     >
       <div className="skill-scroll">
         <p className="skill-path">{path ? path.title : 'Introduction'}</p>

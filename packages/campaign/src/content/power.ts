@@ -10,8 +10,8 @@ export const power: Skill[] = [
     title: 'One way only',
     summary: 'A diode lets current through in one direction.',
     after: ['let-the-music-through'],
-    at: { x: -6, y: 3 },
-    glyph: 'M2 12h6M16 12h6M8 7v10l8-5zM16 7v10',
+    at: { x: -7, y: 2.6 },
+    picture: [{ type: 'diode', preset: '1N4001' }],
     parts: ['diode'],
     challenge: {
       brief:
@@ -127,8 +127,8 @@ export const power: Skill[] = [
     title: 'Fill the gaps',
     summary: 'A large capacitor carries the load between the peaks.',
     after: ['one-way-only'],
-    at: { x: -11, y: 2 },
-    glyph: 'M2 17l4-9 4 4 4-4 4 4 4-4M2 21h20',
+    at: { x: -13, y: 1.2 },
+    picture: [{ type: 'electrolytic-capacitor', params: { capacitance: 0.0047 } }],
     parts: ['electrolytic-capacitor', 'transformer'],
     challenge: {
       brief:
@@ -235,8 +235,8 @@ export const power: Skill[] = [
     title: 'Hold a voltage',
     summary: 'A Zener diode breaks down on purpose, always at the same voltage.',
     after: ['one-way-only'],
-    at: { x: -10, y: 6 },
-    glyph: 'M2 12h6M16 12h6M8 7v10l8-5zM13 7h3v10h3',
+    at: { x: -12, y: 6.8 },
+    picture: [{ type: 'zener', preset: 'BZX55C5V1' }],
     parts: ['zener'],
     challenge: {
       brief:
@@ -359,8 +359,8 @@ export const power: Skill[] = [
     title: 'Keep it steady',
     summary: 'A regulator holds its output still whatever the load does.',
     after: ['fill-the-gaps', 'hold-a-voltage'],
-    at: { x: -15, y: 4 },
-    glyph: 'M6 7h12v8H6zM2 11h4M18 11h4M12 15v5M9 11h6',
+    at: { x: -18, y: 4.2 },
+    picture: [{ type: 'regulator', preset: '7805' }],
     parts: ['regulator', 'electrolytic-capacitor', 'zener'],
     challenge: {
       brief:
@@ -476,8 +476,8 @@ export const power: Skill[] = [
     title: 'Build: bench supply',
     summary: 'From the wall outlet to an adjustable voltage that survives a short circuit.',
     after: ['keep-it-steady'],
-    at: { x: -19.5, y: 6 },
-    glyph: 'M3 6h18v12H3zM6 9h7v4H6zM17 10h1M17 14h1M6 16h7',
+    at: { x: -24, y: 7 },
+    picture: 'bench-supply',
     parts: ['transformer', 'fuse'],
     challenge: {
       brief:
