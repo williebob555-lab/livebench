@@ -11,7 +11,10 @@ import type { App } from '../app.ts';
 import { floatingSetting, layoutSetting } from '../settings.ts';
 import { useApp } from './shell.tsx';
 
-const theme: DockviewTheme = { name: 'livebench', className: 'dockview-livebench', gap: 10 };
+/** Between neighbouring panels, in pixels. */
+const GAP = 10;
+
+const theme: DockviewTheme = { name: 'livebench', className: 'dockview-livebench', gap: GAP };
 
 const DEFAULT_SIDE_WIDTH = 280;
 const DEFAULT_BELOW_HEIGHT = 300;
@@ -31,7 +34,7 @@ export function PanelLayout() {
     if (!restore(app, api)) arrange(app, api);
     const saving = api.onDidLayoutChange(() => {
       const layout = api.toJSON();
-      app.settings.set(layoutSetting, layout);
+      app.settings.set(layoutSetting, withGaps(layout));
       rememberFloating(app, layout);
     });
     app.panelHost = {
@@ -58,6 +61,26 @@ export function PanelLayout() {
       />
     </main>
   );
+}
+
+type GridNode = SerializedDockview['grid']['root'];
+
+/**
+ * Dockview saves how much of a panel is visible, but reads it as if it included the panel's share
+ * of the gaps. Without the difference, the sides would lose a little each time a circuit is opened.
+ */
+function withGaps(layout: SerializedDockview): SerializedDockview {
+  const widen = (node: GridNode): GridNode => {
+    if (!Array.isArray(node.data)) return node;
+    const visible = node.data.filter((child) => child.visible !== false).length;
+    const share = visible > 0 ? (GAP * (visible - 1)) / visible : 0;
+    const data = node.data.map(widen).map((child) => {
+      if (child.visible === false || child.size === undefined) return child;
+      return { ...child, size: child.size + share };
+    });
+    return { ...node, data };
+  };
+  return { ...layout, grid: { ...layout.grid, root: widen(layout.grid.root) } };
 }
 
 function restore(app: App, api: DockviewApi): boolean {
