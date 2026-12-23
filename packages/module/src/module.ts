@@ -5,6 +5,9 @@ import type { BenchContext } from './context.ts';
 export interface BenchModule {
   id: string;
   panels?: PanelContribution[];
+  screens?: ScreenContribution[];
+  /** Sections of the start screen. */
+  home?: HomeContribution[];
   commands?: CommandContribution[];
   settings?: SettingsContribution[];
   status?: StatusContribution[];
@@ -14,6 +17,8 @@ export interface BenchModule {
    * that it leaves alone moves the part; a wheel event it leaves alone zooms the bench.
    */
   faces?: Record<string, FaceComponent>;
+  /** Shown in the inspector under the readings of a selected part, by part type. */
+  insights?: Record<string, FaceComponent>;
   /** Runs once after the window has opened. The returned function runs before it closes. */
   start?(context: BenchContext): (() => void) | undefined;
 }
@@ -28,6 +33,18 @@ export interface PanelContribution {
   placement: 'centre' | 'left' | 'right' | 'below' | 'closed';
   /** Preferred width at the sides, or height below, in pixels. */
   size?: number;
+}
+
+/** A page that fills the window below the title bar, in place of the bench or start screen. */
+export interface ScreenContribution {
+  id: string;
+  title: string;
+  component: FunctionComponent;
+}
+
+export interface HomeContribution {
+  id: string;
+  component: FunctionComponent;
 }
 
 export type MenuName = 'File' | 'Edit' | 'View' | 'Simulation' | 'Help';

@@ -80,6 +80,16 @@
   --level-good: #4ade80;
   --level-hot: #facc15;
   --level-clip: #ef4444;
+
+  /* Kinds of parts. Muted, so that none is mistaken for electricity, a channel or a state. */
+  --category-power: #c07a66;
+  --category-passive: #b39a74;
+  --category-semiconductor: #6f9f97;
+  --category-integrated: #858db6;
+  --category-electromechanical: #98a06c;
+  --category-audio: #ab7b98;
+  --category-instrument: #8f9baa;
+  --on-category: #14161a;
 }
 
 [data-theme='light'] {
@@ -123,4 +133,13 @@
   --level-good: #1f9d50;
   --level-hot: #c99700;
   --level-clip: #dc2f2f;
+
+  --category-power: #9c5340;
+  --category-passive: #7d6640;
+  --category-semiconductor: #3d736b;
+  --category-integrated: #575f8f;
+  --category-electromechanical: #656d37;
+  --category-audio: #83506f;
+  --category-instrument: #56616f;
+  --on-category: #ffffff;
 }

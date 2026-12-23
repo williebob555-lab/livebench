@@ -104,3 +104,60 @@ export const currentSource: PartDefinition = {
       'It is the counterpart of the voltage source, with infinite internal resistance. With nothing connected, the current has nowhere to go and the circuit has no solution. A transistor with a fixed base voltage comes close to a real one.',
   },
 };
+
+export const signalSource: PartDefinition = {
+  type: 'signal-source',
+  name: 'Signal source',
+  prefix: 'SIG',
+  category: 'audio',
+  keywords: ['function generator', 'sine', 'ac', 'tone', 'oscillator', 'test signal', 'noise'],
+  terminals: acrossTerminals({ id: 'out', label: 'Signal' }, { id: 'ref', label: 'Return' }),
+  ...fromModel(
+    'function_generator',
+    {
+      shape: {
+        kind: 'choice',
+        label: 'Shape',
+        help: 'A sine is a pure tone. Every other shape contains overtones.',
+        options: ['Sine', 'Square', 'Triangle', 'Ramp', 'Pulse', 'White noise', 'Pink noise'],
+      },
+      frequency: {
+        label: 'Frequency',
+        help: 'Cycles per second. We hear from about 20 Hz to 20 kHz.',
+        range: [1, 100e3],
+      },
+      amplitude: {
+        label: 'Amplitude',
+        help: 'How far the signal swings to each side.',
+        range: [0, 20],
+      },
+      offset: {
+        label: 'Offset',
+        help: 'A steady voltage that the signal rides on.',
+        range: [-20, 20],
+      },
+      output_resistance: {
+        label: 'Output resistance',
+        help: 'Makes the signal smaller when something draws current from it.',
+        range: [0.1, 100e3],
+      },
+    },
+    { hide: ['seed'] },
+  ),
+  symbol: {
+    bounds: acrossBounds,
+    conductors: [
+      { d: 'M-2 0H-.85', from: 'out' },
+      { d: 'M2 0H.85', from: 'ref' },
+    ],
+    strokes: [{ d: circle(0, 0, 0.85) }, { d: 'M-.5 0C-.35 -.6 -.15 -.6 0 0S.35 .6 .5 0' }],
+  },
+  label: ['frequency', 'amplitude'],
+  explanation: {
+    summary: 'Produces a test tone of any pitch, size and shape.',
+    howItWorks:
+      'It stands in for whatever your circuit will listen to: a guitar, a music player or a microphone. With one pure tone going in, everything else that comes out was added by the circuit.',
+    inDepth:
+      'Its output resistance forms a voltage divider with whatever it drives. Set it to a few ohms for an amplifier output, 50 Ω for a bench generator and several kilohms for a guitar pickup. A sweep moves the frequency steadily, which shows the response of a filter in one pass.',
+  },
+};

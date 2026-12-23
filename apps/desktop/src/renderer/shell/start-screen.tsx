@@ -24,6 +24,11 @@ export function StartScreen() {
           </Button>
         </div>
 
+        {app.modules
+          .flatMap((module) => module.home ?? [])
+          .map(({ id, component: Section }) => (
+            <Section key={id} />
+          ))}
         {recoverable.length > 0 && (
           <section>
             <h2 className="lb-section-title">Unsaved work from last time</h2>

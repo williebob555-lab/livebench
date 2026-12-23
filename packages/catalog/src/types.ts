@@ -194,8 +194,6 @@ export interface PartDefinition {
   defaultPreset?: string;
   control?: PartControl;
   face?: FaceDefinition;
-  /** Panel that opens when the part is double-clicked. */
-  panel?: string;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.

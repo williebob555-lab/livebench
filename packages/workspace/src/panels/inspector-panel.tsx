@@ -1,9 +1,10 @@
 import type { PartDefinition } from '@livebench/catalog';
 import { compileNetlist, type Part, type Problem, type Wire } from '@livebench/document';
 import { useBench } from '@livebench/module';
-import { Button, formatQuantity, useObservable } from '@livebench/ui';
+import { Button, formatQuantity, Segmented, useObservable } from '@livebench/ui';
 import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { partOfDevice } from '../editor.ts';
 import { describeReading } from '../live/readings.ts';
 import { useDocument, useEditor, useLive } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
@@ -36,11 +37,11 @@ export function InspectorPanel() {
 }
 
 function PartDetails({ part, definition }: { part: Part; definition: PartDefinition }) {
-  const editor = useEditor();
+  const _editor = useEditor();
   const [showAll, setShowAll] = useState(false);
+  const Insight = useBench().insights[definition.type];
   const basic = definition.params.filter((param) => !param.advanced);
   const advanced = definition.params.filter((param) => param.advanced);
-  const { panel } = definition;
   return (
     <>
       <header className="ws-heading">
@@ -51,10 +52,9 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
         </div>
       </header>
       <p className="ws-summary">{definition.explanation.summary}</p>
-      {panel && (
-        <Button onClick={() => editor.context.showPanel(panel)}>Open {definition.name}</Button>
-      )}
+      <PartFailure part={part} />
       <PartReadings part={part} definition={definition} />
+      {Insight && <Insight partId={part.id} />}
       {(basic.length > 0 || definition.presets) && (
         <section>
           <h3 className="lb-section-title">Settings</h3>
@@ -129,6 +129,27 @@ function NameField({ part }: { part: Part }) {
   );
 }
 
+/** Why a part broke, and the two ways out: a fresh part, or going back in time. */
+function PartFailure({ part }: { part: Part }) {
+  const editor = useEditor();
+  const status = useObservable(useBench().status);
+  const failure = status?.failures.find(({ device }) => partOfDevice(device) === part.id);
+  if (!failure) return null;
+  const { what, why, remedy } = failure.explanation;
+  return (
+    <section className="ws-failure" role="alert">
+      <h3>
+        <TriangleAlert aria-hidden="true" />
+        {what.replaceAll(failure.device, part.name)}
+      </h3>
+      <p>{why.replaceAll(failure.device, part.name)}</p>
+      <p>{remedy.replaceAll(failure.device, part.name)}</p>
+      <Button onClick={() => editor.repair(part.id)}>Put in a fresh one</Button>
+      <small>Or run time backwards to the moment before it failed.</small>
+    </section>
+  );
+}
+
 function PartReadings({ part, definition }: { part: Part; definition: PartDefinition }) {
   const live = useLive();
   if (!live || definition.simulation.kind === 'none') return null;
@@ -136,17 +157,9 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
   if (!(part.id in readings.circuit.document.parts)) return null;
   const power = readings.part(frame, part.id, 'power');
   const temperature = readings.part(frame, part.id, 'temperature');
-  const damage = readings.part(frame, part.id, 'damage');
   return (
     <section>
       <h3 className="lb-section-title">Right now</h3>
-      {damage && damage.now >= 1 && (
-        <p className="ws-problem">
-          <TriangleAlert aria-hidden="true" />
-          {part.name} is destroyed. Go back in time, or replace it by deleting it and adding a new
-          one.
-        </p>
-      )}
       <table className="ws-readings">
         <thead>
           <tr>
@@ -216,6 +229,15 @@ function WireDetails({ wire }: { wire: Wire }) {
         Everything a wire touches is at the same voltage. The current can differ from one piece to
         the next, because it splits where wires meet.
       </p>
+      <Segmented
+        label="Path"
+        value={wire.direct ? 'direct' : 'square'}
+        options={[
+          { value: 'square', label: 'Right angles' },
+          { value: 'direct', label: 'Straight' },
+        ]}
+        onChange={(path) => editor.setDirect(new Set([wire.id]), path === 'direct')}
+      />
       <dl className="ws-facts">
         <dt>Voltage</dt>
         <dd>{voltage ? describeReading(voltage, 'V') : '–'}</dd>

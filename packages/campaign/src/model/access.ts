@@ -1,0 +1,69 @@
+import type { InstrumentLimits } from '@livebench/catalog';
+import type { BenchAccess } from '@livebench/module';
+import { ownedEquipment, type Progress } from './progress.ts';
+import type { Equipment, Path, Skill } from './types.ts';
+
+interface World {
+  skills: readonly Skill[];
+  paths: readonly Path[];
+  equipment: readonly Equipment[];
+  /** Leads the user to a skill, or to the shop. */
+  show(place: { skill: string } | 'shop'): void;
+}
+
+/** The best grade owned of an instrument. */
+export function bestGrade(owned: readonly Equipment[], instrument: string): Equipment | undefined {
+  return owned
+    .filter((item) => item.instrument === instrument)
+    .toSorted((a, b) => b.grade - a.grade)[0];
+}
+
+/**
+ * What a campaign circuit may use: parts of passed skills, parts on loan for the skill being
+ * worked on, and equipment that is owned.
+ */
+export function campaignAccess(
+  progress: Progress,
+  current: Skill | undefined,
+  { skills, paths, equipment, show }: World,
+): BenchAccess {
+  const parts = new Set(current?.parts);
+  for (const skill of skills) {
+    if (progress.passed.has(skill.id)) for (const part of skill.parts) parts.add(part);
+  }
+  const owned = ownedEquipment(progress, skills, equipment);
+  const isInstrument = (type: string) => equipment.some((item) => item.instrument === type);
+
+  return {
+    part: (type) => {
+      if (isInstrument(type)) {
+        if (bestGrade(owned, type)) return { available: true };
+        const giver = skills.find((skill) =>
+          equipment.some((item) => item.id === skill.gift && item.instrument === type),
+        );
+        return {
+          available: false,
+          reason: giver
+            ? `Comes with "${giver.title}", or buy one in the shop.`
+            : 'Buy one in the shop.',
+          show: () => show('shop'),
+        };
+      }
+      if (parts.has(type)) return { available: true };
+      const givers = skills.filter((skill) => skill.parts.includes(type));
+      const [giver] = givers;
+      // A part that no skill teaches must not be out of reach forever.
+      if (!giver) return { available: true };
+      const path = paths.find(({ id }) => id === giver.path);
+      const where = path ? ` on the path "${path.title}"` : '';
+      const others = givers.length > 1 ? ' and elsewhere' : '';
+      return {
+        available: false,
+        reason: `Unlocks with "${giver.title}"${where}${others}.`,
+        show: () => show({ skill: giver.id }),
+      };
+    },
+    limits: <T extends keyof InstrumentLimits>(type: T) =>
+      (bestGrade(owned, type)?.limits ?? null) as InstrumentLimits[T] | null,
+  };
+}

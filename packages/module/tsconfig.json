@@ -2,5 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
   "include": ["src"],
-  "references": [{ "path": "../protocol" }, { "path": "../document" }, { "path": "../ui" }]
+  "references": [
+    { "path": "../protocol" },
+    { "path": "../catalog" },
+    { "path": "../document" },
+    { "path": "../ui" }
+  ]
 }

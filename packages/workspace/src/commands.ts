@@ -3,6 +3,7 @@ import {
   ClipboardPaste,
   Copy,
   CopyPlus,
+  CornerDownRight,
   FlipHorizontal2,
   Maximize,
   Plus,
@@ -85,6 +86,18 @@ export const commands: CommandContribution[] = [
       editor.cancel();
       editor.mode.set({ kind: 'wire-start' });
     }),
+  },
+  {
+    id: 'workspace.rightAngles',
+    title: 'Right angles only',
+    description:
+      'Wires turn in right angles and go around parts. Switch it off to draw them straight from point to point.',
+    icon: CornerDownRight,
+    keywords: ['wire', 'orthogonal', 'square', 'straight', 'diagonal', 'route'],
+    shortcut: 'Shift+W',
+    menu: { name: 'Edit', group: 2 },
+    enabled: hasCircuit,
+    run: act((editor) => editor.setRightAngles(!editor.rightAngles)),
   },
   {
     id: 'workspace.note',

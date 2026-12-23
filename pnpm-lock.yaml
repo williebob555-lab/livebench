@@ -29,6 +29,9 @@ importers:
       '@livebench/audio':
         specifier: workspace:*
         version: link:../../packages/audio
+      '@livebench/campaign':
+        specifier: workspace:*
+        version: link:../../packages/campaign
       '@livebench/catalog':
         specifier: workspace:*
         version: link:../../packages/catalog
@@ -121,6 +124,37 @@ importers:
         specifier: ^19.3.4
         version: 19.3.4
 
+  packages/campaign:
+    dependencies:
+      '@livebench/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@livebench/document':
+        specifier: workspace:*
+        version: link:../document
+      '@livebench/module':
+        specifier: workspace:*
+        version: link:../module
+      '@livebench/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@livebench/ui':
+        specifier: workspace:*
+        version: link:../ui
+      lucide-react:
+        specifier: ^1.95.0
+        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+
   packages/catalog:
     dependencies:
       '@livebench/protocol':
@@ -166,6 +200,9 @@ importers:
 
   packages/module:
     dependencies:
+      '@livebench/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@livebench/document':
         specifier: workspace:*
         version: link:../document

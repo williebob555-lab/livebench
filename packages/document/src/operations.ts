@@ -90,7 +90,7 @@ export function splitWire(
   if (!wire) return undefined;
   const junction = { id: newId(), at };
   const end: Endpoint = { junction: junction.id };
-  const { color, shaped } = wire;
+  const { color, shaped, direct } = wire;
   const second: Wire = {
     id: newId(),
     from: end,
@@ -98,6 +98,7 @@ export function splitWire(
     via: wire.via.slice(segment),
     ...(color === undefined ? {} : { color }),
     ...(shaped === undefined ? {} : { shaped }),
+    ...(direct === undefined ? {} : { direct }),
   };
   draft.junctions[junction.id] = junction;
   draft.wires[second.id] = second;
@@ -138,6 +139,25 @@ export function leadTargetExists(document: CircuitDocument, on: LeadTarget): boo
   return 'junction' in on ? on.junction in document.junctions : on.part in document.parts;
 }
 
+/**
+ * Puts everything attached to a junction onto another endpoint instead, and removes the junction.
+ * Used when a loose wire end is dropped on something.
+ */
+export function mergeJunction(draft: CircuitDocument, junction: string, into: Endpoint): void {
+  const old: Endpoint = { junction };
+  if (sameEndpoint(old, into)) return;
+  for (const wire of Object.values(draft.wires)) {
+    if (sameEndpoint(wire.from, old)) wire.from = { ...into };
+    if (sameEndpoint(wire.to, old)) wire.to = { ...into };
+    if (sameEndpoint(wire.from, wire.to)) delete draft.wires[wire.id];
+  }
+  for (const { lead } of placedLeads(draft)) {
+    if (lead.on && 'junction' in lead.on && lead.on.junction === junction) lead.on = { ...into };
+  }
+  delete draft.junctions[junction];
+  tidyJunctions(draft);
+}
+
 /** Merges the two wires at a junction that no longer branches, and drops unused junctions. */
 export function tidyJunctions(draft: CircuitDocument): void {
   // A lead clipped onto a junction carries current there, so the junction still branches.
@@ -173,6 +193,7 @@ export function tidyJunctions(draft: CircuitDocument): void {
     first.to = b.far;
     first.via = [...a.via.reverse(), { ...junction.at }, ...b.via];
     if (second.shaped) first.shaped = true;
+    if (second.direct) first.direct = true;
   }
 }
 

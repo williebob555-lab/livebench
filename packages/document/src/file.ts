@@ -70,6 +70,12 @@ function validate(file: Record<string, unknown>): void {
   };
 
   if (typeof file.id !== 'string' || typeof file.title !== 'string') damaged('it has no title');
+  if (
+    file.campaign !== undefined &&
+    !(isRecord(file.campaign) && typeof file.campaign.skill === 'string')
+  ) {
+    damaged('its campaign entry is unreadable');
+  }
   const parts = new Set<unknown>();
   for (const part of collection('parts')) {
     const valid =
@@ -102,7 +108,8 @@ function validate(file: Record<string, unknown>): void {
     if (!Array.isArray(wire.via) || !wire.via.every(isPoint)) damaged('a wire has no path');
     if (
       (wire.color !== undefined && typeof wire.color !== 'string') ||
-      (wire.shaped !== undefined && typeof wire.shaped !== 'boolean')
+      (wire.shaped !== undefined && typeof wire.shaped !== 'boolean') ||
+      (wire.direct !== undefined && typeof wire.direct !== 'boolean')
     ) {
       damaged('a wire is unreadable');
     }
