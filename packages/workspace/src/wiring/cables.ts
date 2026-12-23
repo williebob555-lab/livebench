@@ -178,6 +178,7 @@ export function layCables(
   catalog: Catalog,
   leads: readonly PlacedLead[],
 ): Point[][] {
+  if (leads.length === 0) return [];
   const isLoose = (lead: PlacedLead) => lead.onProbe && distance(lead.from, lead.tip) < LOOSE;
   const routed = leads.filter((lead) => !lead.parked && !isLoose(lead));
   const ground = survey(document, catalog, routed);
