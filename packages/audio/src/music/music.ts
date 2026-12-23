@@ -92,7 +92,7 @@ export function startMusic(bench: BenchContext): () => void {
   const listen = () => {
     const status = bench.audio.status.get();
     const parts = Object.values(bench.circuit.get()?.get().parts ?? {});
-    const hasSpeaker = parts.some(({ type }) => type === 'audio-output');
+    const hasSpeaker = parts.some(({ type }) => type === 'audio-output' || type === 'loudspeaker');
     const timeRuns = bench.core.frame.get()?.playing ?? false;
     if (usesSound(status, { hasSpeaker, timeRuns })) {
       clearTimeout(quiet);

@@ -448,6 +448,81 @@ fn the_speaker_sets_the_pace_and_plays_the_circuit() {
     assert_eq!(peak(30..70, 1), 0.0);
 }
 
+/// Plays a circuit for `seconds`, and gives the peak of each source and of each side.
+fn listen(circuit: Json, seconds: f64) -> ([f32; 2], [f32; 2]) {
+    let speaker = Speaker::default();
+    let hardware = {
+        let speaker = Some(speaker.clone());
+        move || FakeHardware { speaker }
+    };
+    let audio = Arc::new(AudioSystem::start(48_000, AudioSettings::default(), hardware).unwrap());
+    let mut rig = Rig { bench: Bench::new(audio.clone()), now: Instant::now() };
+    rig.load(circuit, false);
+    let opened = Instant::now();
+    while speaker.lock().unwrap().is_none() {
+        assert!(opened.elapsed() < Duration::from_secs(5), "the speaker was never opened");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    rig.bench.play(Direction::Forward, 1.0);
+    let mut sides = [0.0f32; 2];
+    for _ in 0..(seconds * 100.0) as usize {
+        let mut block = [0.0f32; 960];
+        speaker.lock().unwrap().as_mut().unwrap()(&mut block);
+        for frame in block.chunks(2) {
+            sides = [0, 1].map(|side| sides[side].max(frame[side].abs()));
+        }
+        while rig.bench.tick(Instant::now()) == Some(Duration::ZERO) {}
+    }
+    let sources = audio.take_levels().output.source_peak;
+    ([sources[0], sources[1]], sides)
+}
+
+/// One that a loudspeaker driver does not weigh down.
+fn strong_generator() -> Json {
+    let mut circuit = generator(0, 1e3, 3.2);
+    circuit[0]["params"]["output_resistance"] = json!(0.05);
+    circuit
+}
+
+fn listening_point(id: &str, side: &str, muted: bool) -> Json {
+    let mut output = device(id, "audio_output", &[1, 0], json!({ "full_scale": 4.0 }));
+    output["sound"] = json!({ "kind": "output", "side": side, "muted": muted });
+    output
+}
+
+#[test]
+fn a_speaker_output_is_heard_and_measured_alone_beside_a_driver() {
+    let mut circuit = strong_generator();
+    let devices = circuit.as_array_mut().unwrap();
+    // The driver comes first, so it would take the place of the output.
+    devices.push(device("LS", "speaker", &[1, 0], json!({})));
+    devices.push(listening_point("LEFT", "left", false));
+    let (sources, sides) = listen(circuit, 0.5);
+    close(f64::from(sources[0]) * 4.0, 3.2, 0.1);
+    assert_eq!(sources[1], 0.0);
+    assert!(sides[0] > 1e-3, "nothing was heard on the left");
+    assert_eq!(sides[1], 0.0, "the driver was heard on the right");
+}
+
+#[test]
+fn a_driver_is_heard_by_itself_but_not_past_a_muted_output() {
+    let circuit = |more: Option<Json>| {
+        let mut circuit = strong_generator();
+        let devices = circuit.as_array_mut().unwrap();
+        devices.push(device("LS", "speaker", &[1, 0], json!({})));
+        devices.extend(more);
+        circuit
+    };
+    let (_, sides) = listen(circuit(None), 0.5);
+    assert!(sides[0] > 1e-3 && sides[1] > 1e-3, "the driver was not heard");
+    // One that is not muted keeps the speakers open.
+    let mut muted = circuit(Some(listening_point("OFF", "both", true)));
+    let mut silent = listening_point("SILENT", "both", false);
+    silent["nets"] = json!([0, 0]);
+    muted.as_array_mut().unwrap().push(silent);
+    assert_eq!(listen(muted, 0.5).1, [0.0, 0.0]);
+}
+
 #[test]
 fn a_recording_begins_when_it_is_chosen() {
     let circuit = |path: &str, resistance: f64| {
