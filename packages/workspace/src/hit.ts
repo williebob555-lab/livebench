@@ -1,7 +1,8 @@
-import type { Catalog, Point } from '@livebench/catalog';
+import type { Catalog, PartControl, Point } from '@livebench/catalog';
 import { type CircuitDocument, type Endpoint, partToBench } from '@livebench/document';
 import {
   boxContains,
+  controlsOf,
   nearestOnPath,
   partBox,
   placedTerminals,
@@ -17,7 +18,7 @@ const HOLE_REACH = 0.46;
 export type Hit =
   | { kind: 'terminal'; end: Extract<Endpoint, { part: string }>; at: Point }
   | { kind: 'junction'; id: string; at: Point }
-  | { kind: 'control'; id: string }
+  | { kind: 'control'; id: string; control: PartControl }
   | { kind: 'part'; id: string }
   | { kind: 'wire'; id: string; at: Point }
   | { kind: 'note'; id: string }
@@ -58,22 +59,10 @@ export function hitTest(
   for (const part of parts) {
     const definition = catalog.get(part.type);
     if (!definition || !boxContains(partBox(part, definition), at, 0.2)) continue;
-    const { control } = definition;
-    if (control?.kind === 'slide') {
-      const handle = slideHandle(part, definition);
-      if (handle && Math.hypot(handle.x - at.x, handle.y - at.y) <= Math.max(0.55, reach)) {
-        return { kind: 'control', id: part.id };
-      }
-    } else if (control) {
-      const { bounds } = symbolOf(definition, part);
-      const middle = partToBench(part, {
-        x: bounds.x + bounds.width / 2,
-        y: bounds.y + bounds.height / 2,
-      });
-      if (Math.hypot(middle.x - at.x, middle.y - at.y) <= 1.1) {
-        return { kind: 'control', id: part.id };
-      }
-    }
+    const control = controlsOf(part, definition).find((candidate) =>
+      isOnControl(candidate, part, definition, at, reach),
+    );
+    if (control) return { kind: 'control', id: part.id, control };
     return { kind: 'part', id: part.id };
   }
   for (const wire of Object.values(document.wires)) {
@@ -103,10 +92,35 @@ export function hitTest(
 type PlacedPart = CircuitDocument['parts'][string];
 type Definition = NonNullable<ReturnType<Catalog['get']>>;
 
+function isOnControl(
+  control: PartControl,
+  part: PlacedPart,
+  definition: Definition,
+  at: Point,
+  reach: number,
+): boolean {
+  if (control.kind === 'slide') {
+    const handle = slideHandle(part, definition);
+    return (
+      handle !== undefined && Math.hypot(handle.x - at.x, handle.y - at.y) <= Math.max(0.55, reach)
+    );
+  }
+  const area = control.area ?? symbolOf(definition, part).bounds;
+  const a = partToBench(part, area);
+  const b = partToBench(part, { x: area.x + area.width, y: area.y + area.height });
+  if (!control.area) return Math.hypot((a.x + b.x) / 2 - at.x, (a.y + b.y) / 2 - at.y) <= 1.1;
+  const isBetween = (value: number, from: number, to: number) =>
+    value >= Math.min(from, to) && value <= Math.max(from, to);
+  return isBetween(at.x, a.x, b.x) && isBetween(at.y, a.y, b.y);
+}
+
+const slideOf = (part: PlacedPart, definition: Definition) =>
+  controlsOf(part, definition).find((control) => control.kind === 'slide');
+
 /** Where the movable part of a control is now, on the bench. */
 export function slideHandle(part: PlacedPart, definition: Definition): Point | undefined {
-  const { control } = definition;
-  if (control?.kind !== 'slide') return undefined;
+  const control = slideOf(part, definition);
+  if (!control) return undefined;
   const param = definition.params.find((candidate) => candidate.id === control.param);
   if (param?.kind !== 'number') return undefined;
   const [low, high] = param.range ?? [param.min, param.max];
@@ -124,8 +138,8 @@ export function slideValue(
   definition: Definition,
   to: Point,
 ): number | undefined {
-  const { control } = definition;
-  if (control?.kind !== 'slide') return undefined;
+  const control = slideOf(part, definition);
+  if (!control) return undefined;
   const param = definition.params.find((candidate) => candidate.id === control.param);
   if (param?.kind !== 'number') return undefined;
   const a = partToBench(part, control.from);

@@ -1,4 +1,4 @@
-import type { PackageDefinition, ParamValue, PartDefinition } from '@livebench/catalog';
+import type { Light, PackageDefinition, ParamValue, PartDefinition } from '@livebench/catalog';
 import { formatQuantity } from '@livebench/ui/quantity';
 import { bandsOf } from './bands.ts';
 import { deviceLook } from './devices.ts';
@@ -984,11 +984,11 @@ const EIGHT = [2, -1].flatMap((y) => [-1, 0, 1, 2].map((x) => ({ x, y })));
  */
 function chipBoard(
   definition: PartDefinition,
-  { half, color, label, names }: ChipBoard,
+  { half, tall = half, color, label, names }: ChipBoard,
   params: Params,
   preset?: string,
 ): Look {
-  const area = around({ x: 0, y: 0 }, half);
+  const area = box(-half, -tall, 2 * half, 2 * tall);
   const real = definition.packageFor?.(params, preset);
   const scale = half > 3 ? 0.84 : 0.72;
   const legs = (real?.legs ?? EIGHT).map(({ x, y }) => ({ x: x - 0.5, y: y - 0.5 }));
@@ -1001,10 +1001,9 @@ function chipBoard(
     build(model) {
       const pads = definition.terminals.map(({ id, at, leaves }) => {
         const isSide = leaves === 'left' || leaves === 'right';
-        const inset = half - 0.32;
         const pad = isSide
-          ? { x: Math.sign(at.x) * inset, y: at.y }
-          : { x: at.x, y: Math.sign(at.y) * inset };
+          ? { x: Math.sign(at.x) * (half - 0.32), y: at.y }
+          : { x: at.x, y: Math.sign(at.y) * (tall - 0.32) };
         leg(model, [pad.x, pad.y, 0.26], at);
         return { id, pad, isSide };
       });
@@ -1040,9 +1039,10 @@ function chipBoard(
           : { x: pad.x + (pad.x > 0 ? 0.62 : -0.62), y: pad.y };
         model.print(name, place, /^\w/.test(name) ? 0.36 : 0.56, '#f1ece0');
       }
-      for (const x of [-1, 1]) {
+      // A long board has no room for holes beside its pads.
+      for (const x of tall === half ? [-1, 1] : []) {
         for (const y of [-1, 1]) {
-          const at = { x: x * (half - 0.3), y: y * (half - 0.3) };
+          const at = { x: x * (half - 0.3), y: y * (tall - 0.3) };
           model.ink(circle(at, 0.15), '#0f1512', { rough: 1 });
         }
       }
@@ -1053,10 +1053,32 @@ function chipBoard(
 }
 
 interface ChipBoard {
+  /** From its middle to its edges. */
   half: number;
+  tall?: number;
   color: string;
   label: string;
   names: Record<string, string>;
+}
+
+/** A board as long as its chip has legs, with every leg brought out straight to the side. */
+function pinoutBoard(
+  definition: PartDefinition,
+  color: string,
+  label: string,
+  params: Params,
+  preset?: string,
+): Look {
+  const names = Object.fromEntries(definition.terminals.map(({ id }) => [id, padName(id)]));
+  const tall = definition.symbol.bounds.height / 2 - 0.15;
+  return chipBoard(definition, { half: 3.1, tall, color, label, names }, params, preset);
+}
+
+/** What is printed beside a pad. Each amplifier of a chip has its letter at its output. */
+function padName(id: string): string {
+  const [, kind, letter = ''] = /^(in\+|in-|out)_(\w)$/.exec(id) ?? [];
+  if (kind) return { 'in+': '+', 'in-': '−', out: letter.toUpperCase() }[kind] ?? id;
+  return id.toUpperCase().replace('-', '−');
 }
 
 const OPAMP_NAMES = { 'in+': '+', 'in-': '−', out: 'out', 'v+': 'V+', 'v-': 'V−' };
@@ -1501,6 +1523,226 @@ function tube(definition: PartDefinition, preset: string, isPower: boolean): Loo
   };
 }
 
+const SIGNAL_BOARD = '#3a2a5c';
+
+/** The small board that switches and clocks for digital inputs are built on. */
+function signalBoard(
+  definition: PartDefinition,
+  height: number,
+  build: (model: Model) => void,
+): Look {
+  const area = box(-2.2, -1.8, 4.4, 3.6);
+  return {
+    extent: box(-2.3, -1.9, 5.4, 5),
+    height,
+    hasLegs: true,
+    build(model) {
+      for (const { id, at } of definition.terminals) {
+        leg(model, id === 'out' ? [1.9, 0, 0.26] : [0, 1.5, 0.26], at);
+      }
+      model.slab(
+        rounded(area, 0.16),
+        area,
+        { color: SIGNAL_BOARD, rough: 0.34, grain: 0.12 },
+        { top: 0.22, edge: 0.03 },
+      );
+      for (const pad of [
+        { x: 1.88, y: 0 },
+        { x: 0, y: 1.48 },
+      ]) {
+        model.ink(circle(pad, 0.27), BRASS.color, BRASS);
+        model.dome(pad, 0.2, { ...TINNED, rough: 0.2 }, 0.22, 0.2);
+      }
+      build(model);
+    },
+  };
+}
+
+function logicToggle(definition: PartDefinition, params: Params): Look {
+  const isHigh = params.level === true;
+  return signalBoard(definition, 1.3, (model) => {
+    const frame = box(-1.75, -0.85, 3, 1.7);
+    model.slab(rounded(frame, 0.12), frame, MOULDED, { top: 0.75, edge: 0.08 });
+    const slot = box(-1.55, -0.65, 2.6, 1.3);
+    model.slab(
+      rounded(slot, 0.08),
+      slot,
+      { color: '#101113', rough: 0.9 },
+      { top: 0.55, edge: 0.02 },
+    );
+    const cap = box(isHigh ? -0.2 : -1.5, -0.6, 1.2, 1.2);
+    model.slab(
+      rounded(cap, 0.1),
+      cap,
+      { color: isHigh ? '#e9a53a' : '#c9cdd0', rough: 0.35 },
+      { top: 1.3, edge: 0.12, crown: -0.06 },
+    );
+    model.print(
+      isHigh ? '1' : '0',
+      { x: cap.x + 0.6, y: 0.02 },
+      0.85,
+      isHigh ? '#3a2208' : '#2b3034',
+    );
+    model.print('0', { x: -1.5, y: 1.32 }, 0.5, PRINT);
+    model.print('1', { x: 1, y: 1.32 }, 0.5, PRINT);
+  });
+}
+
+function logicClock(definition: PartDefinition, params: Params): Look {
+  const isRunning = params.running === true;
+  return signalBoard(definition, 0.95, (model) => {
+    model.line(new Path2D('M-1.75 -.75V-1.4H-1.05V-.75H-.35V-1.4H.35V-.75'), PRINT, 0.09);
+    model.disc(
+      { x: 1.45, y: -1.05 },
+      0.36,
+      { color: '#1d5a30', rough: 0.15 },
+      { top: 0.5, edge: 0.12 },
+    );
+    for (const x of [-1.05, 1.05]) {
+      const middle = { x, y: 0.55 };
+      const base = box(x - 0.8, -0.25, 1.6, 1.6);
+      model.slab(rounded(base, 0.1), base, MOULDED, { top: 0.5, edge: 0.05 });
+      const isDown = x < 0 && isRunning;
+      model.disc(
+        middle,
+        0.58,
+        { color: x < 0 ? (isRunning ? '#3f9d56' : '#d9dcde') : '#d9dcde', rough: 0.3 },
+        { top: isDown ? 0.68 : 0.95, edge: 0.1, crown: -0.02 },
+      );
+    }
+    const ink = '#1c2124';
+    if (isRunning) {
+      model.line(new Path2D('M-1.22 .33V.77M-.88 .33V.77'), '#f4fff6', 0.14);
+    } else {
+      model.ink(new Path2D('M-1.23 .27L-.77 .55L-1.23 .83Z'), ink);
+    }
+    model.line(new Path2D('M.72 .75H.92V.35H1.18V.75H1.38'), ink, 0.09);
+  });
+}
+
+const DIP_RED: Stuff = { color: '#b3261f', rough: 0.42, grain: 0.3 };
+
+/** One slider in its slot. `isOn` says whether it is at the end given by `towards`. */
+function slider(
+  model: Model,
+  slot: Extent,
+  isOn: boolean,
+  top: number,
+  towards: 'right' | 'up',
+): void {
+  model.slab(
+    rounded(slot, 0.05),
+    slot,
+    { color: '#3a0d0b', rough: 0.9 },
+    { top: top - 0.2, edge: 0.02 },
+  );
+  const cap =
+    towards === 'right'
+      ? box(
+          slot.x + (isOn ? slot.width / 2 : 0.04),
+          slot.y + 0.05,
+          slot.width / 2 - 0.04,
+          slot.height - 0.1,
+        )
+      : box(
+          slot.x + 0.05,
+          slot.y + (isOn ? 0.04 : slot.height / 2),
+          slot.width - 0.1,
+          slot.height / 2 - 0.04,
+        );
+  model.slab(
+    rounded(cap, 0.04),
+    cap,
+    { color: '#eceae2', rough: 0.4 },
+    { top: top + 0.2, edge: 0.06 },
+  );
+}
+
+/** The legs that come out at both sides of a case that is laid out for easy wiring. */
+function sideLegs(model: Model, definition: PartDefinition, from: number): void {
+  for (const { at, leaves } of definition.terminals) {
+    if (leaves === 'left' || leaves === 'right') {
+      leg(model, [Math.sign(at.x) * from, at.y, 0.3], at);
+    } else {
+      leg(model, [at.x, Math.sign(at.y) * (Math.abs(at.y) - 1.3), 0.3], at);
+    }
+  }
+}
+
+function dipSwitch(definition: PartDefinition, params: Params, count: number): Look {
+  const area = box(-2, -count + 0.1, 4, 2 * count - 0.2);
+  return {
+    extent: box(-3.1, -count, 6.2, 2 * count),
+    height: 1.2,
+    hasLegs: true,
+    build(model) {
+      sideLegs(model, definition, 1.9);
+      model.slab(rounded(area, 0.1), area, DIP_RED, { top: 1, edge: 0.08 });
+      for (let row = 0; row < count; row += 1) {
+        const y = 2 * row - count + 1;
+        slider(model, box(-0.95, y - 0.42, 1.9, 0.84), params[`on${row + 1}`] === true, 1, 'right');
+        model.print(`${row + 1}`, { x: -1.45, y }, 0.55, '#f3e6e2');
+      }
+      model.print('ON', { x: 1.45, y: -count + 0.62 }, 0.4, '#f3e6e2');
+    },
+  };
+}
+
+/** The window of an LED that is off: milky plastic with a hint of its color. */
+const windowInk = (color: string): string => dim(mixed(color, '#b9b9b4', 0.72), 0.62);
+
+function mixed(a: string, b: string, share: number): string {
+  const at = (color: string, index: number) =>
+    Number.parseInt(color.slice(1 + 2 * index, 3 + 2 * index), 16);
+  const channel = (index: number) =>
+    Math.round(at(a, index) * (1 - share) + at(b, index) * share)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(0)}${channel(1)}${channel(2)}`;
+}
+
+/** A black face with windows, for LED bars and digits. */
+function litFace(model: Model, area: Extent, lights: readonly Light[], top: number): void {
+  model.slab(
+    rounded(area, 0.08),
+    area,
+    { color: '#dcdcd6', rough: 0.5, grain: 0.15 },
+    { top: top - 0.06, edge: 0.06 },
+  );
+  const face = box(area.x + 0.1, area.y + 0.1, area.width - 0.2, area.height - 0.2);
+  model.slab(rounded(face, 0.05), face, { color: '#17181a', rough: 0.32 }, { top, edge: 0.03 });
+  for (const { d, color } of lights) {
+    if (d) model.ink(new Path2D(d), windowInk(color), { rough: 0.45 });
+  }
+}
+
+function ledBar(definition: PartDefinition, lights: readonly Light[]): Look {
+  return {
+    extent: box(-3.1, -10, 6.2, 20),
+    height: 1.1,
+    hasLegs: true,
+    build(model) {
+      sideLegs(model, definition, 1.9);
+      litFace(model, box(-2, -9.9, 4, 19.8), lights, 1.1);
+    },
+  };
+}
+
+function digitDisplay(definition: PartDefinition, lights: readonly Light[]): Look {
+  return {
+    extent: box(-4.1, -5.1, 8.2, 10.2),
+    height: 1.4,
+    hasLegs: true,
+    build(model) {
+      sideLegs(model, definition, 2.9);
+      litFace(model, box(-3, -3.8, 6, 7.6), lights, 1.4);
+      for (const { id, at } of definition.terminals) {
+        if (at.x !== 0) model.print(id, { x: Math.sign(at.x) * 2.5, y: at.y }, 0.42, '#8d9194');
+      }
+    },
+  };
+}
+
 /** How a part looks while it is plugged into a breadboard, standing on its real pins. */
 export function packageLook(
   { outline, terminals, legs = Object.values(terminals), symbol }: PackageDefinition,
@@ -1523,6 +1765,41 @@ export function packageLook(
             '#d3d6da',
             width - 1.2,
           );
+        },
+      };
+    case 'DIP-switch':
+      return {
+        extent,
+        height: 1.2,
+        build(model) {
+          const area = box(x, -0.7, width, 2.4);
+          for (const at of legs) model.dome(at, 0.14, TINNED, 0, 0.1);
+          model.slab(rounded(area, 0.06), area, DIP_RED, { top: 1, edge: 0.07 });
+          const count = legs.length / 2;
+          for (let row = 0; row < count; row += 1) {
+            const middle = terminals[`a${row + 1}`]?.x ?? 0;
+            const isOn = params[`on${row + 1}`] === true;
+            slider(model, box(middle - 0.3, -0.3, 0.6, 1.35), isOn, 1, 'up');
+            model.print(`${row + 1}`, { x: middle, y: 1.36 }, 0.36, '#f3e6e2');
+          }
+          model.print('ON', { x: x + 0.5, y: -0.5 }, 0.28, '#f3e6e2');
+        },
+      };
+    case 'LED-bar':
+      return {
+        extent,
+        height: 1.1,
+        build(model) {
+          for (const at of legs) model.dome(at, 0.14, TINNED, 0, 0.1);
+          litFace(model, box(x, -0.7, width, 2.4), symbol.lights ?? [], 1.1);
+        },
+      };
+    case 'digit':
+      return {
+        extent,
+        height: 2,
+        build(model) {
+          litFace(model, box(x, y, width, height), symbol.lights ?? [], 2);
         },
       };
     case 'TO-92':
@@ -1584,6 +1861,9 @@ export function packageLook(
   }
 }
 
+const lightsOf = (definition: PartDefinition, params: Params, preset?: string): readonly Light[] =>
+  (definition.symbolFor?.(params, preset) ?? definition.symbol).lights ?? [];
+
 /**
  * How a part looks, or undefined for things that do not exist as objects, such as ground. Those keep
  * their symbol.
@@ -1612,7 +1892,7 @@ export function lookOf(
     case 'schottky':
       return diode(preset);
     case 'led':
-      return led(definition.symbolFor?.(params, preset).light?.color ?? '#ff3b30');
+      return led(lightsOf(definition, params, preset)[0]?.color ?? '#ff3b30');
     case 'npn':
     case 'pnp':
     case 'nmos':
@@ -1627,6 +1907,9 @@ export function lookOf(
         params,
         preset,
       );
+    case 'opamp-dual':
+    case 'opamp-quad':
+      return pinoutBoard(definition, '#1f3f7d', preset ?? '', params, preset);
     case 'lm386':
       return chipBoard(
         definition,
@@ -1651,7 +1934,20 @@ export function lookOf(
     case 'changeover-switch':
       return toggle(params.position === true ? 1 : -1, true);
     case 'push-button':
-      return pushButton(params.closed === true);
+      return pushButton(params.pressed === true);
+    case 'logic-toggle':
+      return logicToggle(definition, params);
+    case 'logic-clock':
+      return logicClock(definition, params);
+    case 'dip-switch-4':
+      return dipSwitch(definition, params, 4);
+    case 'dip-switch-8':
+      return dipSwitch(definition, params, 8);
+    case 'led-bar':
+      return ledBar(definition, lightsOf(definition, params, preset));
+    case 'seven-segment-cathode':
+    case 'seven-segment-anode':
+      return digitDisplay(definition, lightsOf(definition, params, preset));
     case 'relay':
       return relay(params);
     case 'fuse':
@@ -1683,6 +1979,9 @@ export function lookOf(
     case 'pentode':
       return tube(definition, preset ?? 'EL34', true);
     default:
-      return undefined;
+      // Every logic chip has legs in two rows. Single gates only exist as symbols.
+      return definition.category === 'logic' && definition.packageFor
+        ? pinoutBoard(definition, '#46306b', definition.type, params, preset)
+        : undefined;
   }
 }

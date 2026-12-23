@@ -1,4 +1,4 @@
-import { faceOf, type Point } from '@livebench/catalog';
+import { faceOf, type PartControl, type Point } from '@livebench/catalog';
 import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
 import { gestureOf } from '@livebench/module';
 import type { Editor } from './editor.ts';
@@ -188,11 +188,10 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     };
   };
 
-  const slideControl = (id: string): Drag | null => {
+  const slideControl = (id: string, control: PartControl): Drag | null => {
     const part = editor.document?.parts[id];
     const definition = part && editor.catalog.get(part.type);
-    const control = definition?.control;
-    if (!part || !definition || control?.kind !== 'slide') return null;
+    if (!part || !definition || control.kind !== 'slide') return null;
     // The simulation follows while the handle moves, and undo takes it back in one step.
     const gesture = editor.store?.gesture(`Turn ${part.name}`);
     const turn = (at: Point) => {
@@ -204,10 +203,9 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     return { move: turn, end: () => gesture?.commit(), cancel: () => gesture?.cancel() };
   };
 
-  const pushButton = (id: string): Drag | null => {
+  const pushButton = (id: string, control: PartControl): Drag | null => {
     const part = editor.document?.parts[id];
-    const control = part && editor.catalog.get(part.type)?.control;
-    if (!part || control?.kind !== 'push') return null;
+    if (!part || control.kind !== 'push') return null;
     const gesture: Gesture | undefined = editor.store?.gesture(`Press ${part.name}`);
     gesture?.update((draft) => setParam(draft, id, control.param, true));
     const release = () => gesture?.cancel();
@@ -301,7 +299,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       return moveLead(hit.id, hit.terminal, { x: start.x - tip.x, y: start.y - tip.y });
     }
     if (hit.kind === 'control') {
-      const sliding = slideControl(hit.id);
+      const sliding = slideControl(hit.id, hit.control);
       if (sliding) return sliding;
     }
     if (hit.kind === 'wire' && !editor.selection.has(hit.id)) {
@@ -345,10 +343,10 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
     editor.select([id]);
     const part = editor.document?.parts[id];
-    const control = part && editor.catalog.get(part.type)?.control;
-    if (hit?.kind === 'control' && part && control?.kind === 'toggle') {
-      editor.setPartParam(id, control.param, !part.params[control.param]);
-    }
+    if (hit?.kind !== 'control' || !part) return;
+    const { kind, param } = hit.control;
+    if (kind === 'toggle') editor.setPartParam(id, param, !part.params[param]);
+    if (kind === 'pulse') editor.setPartParam(id, param, Number(part.params[param] ?? 0) + 1);
   };
 
   const openMenu = (hit: Hit | undefined, screen: Point, at: Point) => {
@@ -383,7 +381,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     if (hit?.kind === 'terminal') {
       drag = startWire({ kind: 'end', end: hit.end, at: hit.at });
     } else if (hit?.kind === 'control') {
-      drag = pushButton(hit.id);
+      drag = pushButton(hit.id, hit.control);
     }
   };
 
