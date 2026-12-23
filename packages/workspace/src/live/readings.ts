@@ -12,7 +12,7 @@ import { wireShares } from '../wiring/currents.ts';
 /** The three values a frame has for every quantity. */
 export interface Reading {
   now: number;
-  /** Mean and RMS over the simulated time since the previous frame. */
+  /** Mean and RMS over the last tenth of a second. While time stands still, just the value now. */
   mean: number;
   rms: number;
 }
@@ -43,11 +43,10 @@ export class LiveReadings {
   readonly circuit: LiveCircuit;
   /** Position in the frame of every device reading, by '<device>/<reading>'. */
   readonly #positions = new Map<string, number>();
+  readonly #count: number;
   readonly #terminals = new Map<string, CurrentTerm[]>();
   readonly #open = new Set<string>();
   readonly #wires = new Map<string, CurrentTerm[]>();
-  /** How many readings a frame of this circuit has. */
-  readonly #count: number;
 
   constructor(circuit: LiveCircuit, catalog: Catalog) {
     this.circuit = circuit;
@@ -89,7 +88,7 @@ export class LiveReadings {
     }
   }
 
-  /** Whether a frame can be one of this circuit. */
+  /** Whether the frame can be of this circuit. One that was on its way when it changed is not. */
   fits(frame: Frame): boolean {
     return (
       frame.netVoltages.length === this.circuit.compiled.netCount &&

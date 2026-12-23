@@ -189,10 +189,14 @@ export class BenchView {
   #document: CircuitDocument | null = null;
   #rows: Row[] = [];
   #readings: LiveReadings | null = null;
-  /** For the edited circuit, until its first frame arrives. */
-  #nextReadings: LiveReadings | null = null;
   #frame: Frame | null = null;
   readonly #tagValues = new SteadyReadings();
+  /** Which file's circuit is running. */
+  #liveDocument: string | undefined;
+  /** The newest frame that came, shown or not. */
+  #latest: Frame | null = null;
+  /** Readings of a newer circuit, for frames that come after the given one. */
+  #nextReadings: { readings: LiveReadings; after: Frame | null } | null = null;
   #options: ViewOptions = {
     voltage: true,
     current: true,
@@ -344,15 +348,15 @@ export class BenchView {
   }
 
   setLive(live: LiveCircuit | null): void {
-    const next = live && new LiveReadings(live, this.#catalog);
-    // While a circuit is edited, the last frame stays until there is one of the new circuit.
-    // Otherwise every colour and number would go out for a moment at each step of a slider.
-    if (next && this.#frame && this.#readings?.circuit.document.id === next.circuit.document.id) {
-      this.#nextReadings = next;
+    const isSame = live?.document.id === this.#liveDocument;
+    this.#liveDocument = live?.document.id;
+    if (live && isSame && this.#readings && this.#frame) {
+      // What was read last stays in sight until the first frame of the changed circuit.
+      this.#nextReadings = { readings: new LiveReadings(live, this.#catalog), after: this.#latest };
       return;
     }
-    this.#readings = next;
     this.#nextReadings = null;
+    this.#readings = live && new LiveReadings(live, this.#catalog);
     this.#frame = null;
     this.#voltagePeak.reset();
     this.#currentPeak.reset();
@@ -998,14 +1002,15 @@ export class BenchView {
     this.#lookInside(seconds);
     this.#stir(seconds);
     const { reducedMotion, current } = this.#options;
-    const edited = this.#nextReadings;
-    if (edited && frame && frame !== this.#frame && edited.fits(frame)) {
-      if (!this.#readings?.hasSameNets(edited)) this.#clearTags();
-      this.#readings = edited;
+    const changed = this.#nextReadings;
+    if (changed && frame && frame !== changed.after && changed.readings.fits(frame)) {
+      if (!this.#readings?.hasSameNets(changed.readings)) this.#clearTags();
+      this.#readings = changed.readings;
       this.#nextReadings = null;
       this.#sinceReadout = READOUT_INTERVAL;
     }
-    if (frame && this.#readings?.fits(frame)) {
+    this.#latest = frame;
+    if (frame && !this.#nextReadings && this.#readings?.fits(frame)) {
       const isNew = frame !== this.#frame;
       this.#frame = frame;
       this.#clock.tick(frame, seconds, current && !reducedMotion);

@@ -264,8 +264,9 @@ impl Bench {
         }
         self.probes.nets_changed(&running.netlist, &netlist, running.sim.time());
         running.netlist = netlist;
-        running.view = View::new(&running.netlist, &running.sim);
-        running.averages = Averages::default();
+        let view = View::new(&running.netlist, &running.sim);
+        running.averages.follow(&running.view, &view);
+        running.view = view;
         self.changed(head);
         Ok(())
     }
