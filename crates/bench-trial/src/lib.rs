@@ -92,6 +92,11 @@ pub enum Quantity {
         signal: Signal,
         level: f64,
     },
+    /// How often per second the signal rises through a level, whatever its shape.
+    Frequency {
+        signal: Signal,
+        level: f64,
+    },
     /// Gain for small signals from a source device to a pair of nets.
     Response {
         source: String,
@@ -215,6 +220,7 @@ impl Run {
                 }
                 (Quantity::Distortion { frequency, .. }, [w]) => w.distortion(*frequency),
                 (Quantity::TimeToReach { level, .. }, [w]) => w.time_to_reach(*level),
+                (Quantity::Frequency { level, .. }, [w]) => w.frequency(*level),
                 (Quantity::Response { source, plus, minus, frequency }, _) => {
                     sim.frequency_response(source, (*plus, *minus), &[*frequency])?[0].gain
                 }
@@ -235,7 +241,8 @@ impl Quantity {
             | Quantity::PeakToPeak { signal }
             | Quantity::AcRms { signal }
             | Quantity::Distortion { signal, .. }
-            | Quantity::TimeToReach { signal, .. } => vec![signal.clone()],
+            | Quantity::TimeToReach { signal, .. }
+            | Quantity::Frequency { signal, .. } => vec![signal.clone()],
             Quantity::Gain { input, output, .. } => vec![input.clone(), output.clone()],
             Quantity::Response { .. } => vec![],
         }

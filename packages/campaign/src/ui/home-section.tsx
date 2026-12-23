@@ -13,7 +13,7 @@ export function HomeSection() {
   return (
     <section>
       <h2 className="lb-section-title">Campaign</h2>
-      <div className="campaign-home">
+      <div className="campaign-home lb-paper">
         <div>
           <strong>{started ? `Next: ${next.title}` : 'Learn by building'}</strong>
           <p>

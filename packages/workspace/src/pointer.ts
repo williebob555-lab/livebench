@@ -1,6 +1,8 @@
 import { faceOf, type Point } from '@livebench/catalog';
 import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
+import { gestureOf } from '@livebench/module';
 import type { Editor } from './editor.ts';
+import type { GestureId } from './gestures.ts';
 import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
 import { isBoard } from './wiring/boards.ts';
@@ -44,6 +46,10 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const box = canvas.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
+  const does = (gesture: GestureId, event: MouseEvent) =>
+    editor.context.controls.isGesture(gesture, event);
+  const isPlainLeft = (event: MouseEvent): boolean =>
+    gestureOf(event, 'Drag', editor.context.controls.spaceHeld) === 'LeftDrag';
   const reach = () => Math.min(0.8, Math.max(0.28, REACH / camera.scale));
   const hitAt = (at: Point): Hit | undefined => {
     const document = editor.document;
@@ -120,11 +126,14 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     return {
       move: (at, event) => {
         const next = offset(at);
-        if (samePoint(next, by) && !event.altKey) return;
-        by = next;
-        editor.previewMove(ids, by, !event.altKey);
+        const joins = !does('workspace.moveFreely', event);
+        if (!samePoint(next, by) || !joins) {
+          by = next;
+          editor.previewMove(ids, by, joins);
+        }
+        editor.hold(ids, { x: at.x - start.x - by.x, y: at.y - start.y - by.y });
       },
-      end: (at, event) => editor.commitMove(ids, offset(at), !event.altKey),
+      end: (at, event) => editor.commitMove(ids, offset(at), !does('workspace.moveFreely', event)),
       cancel: () => editor.clearPreview(),
     };
   };
@@ -269,13 +278,19 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   };
 
   /** Decides what a press turns into once the pointer moves. */
-  const beginDrag = (event: PointerEvent): Drag | null => {
+  const beginDrag = (): Drag | null => {
     if (!pressed) return null;
     const { hit } = pressed;
     const start = camera.toBench(pressed.screen);
-    if (event.buttons !== 1) return pan();
+    // A plain left drag still moves the parts it begins on, whatever else it does.
+    const onItem = hit !== undefined && isPlainLeft(pressed.event);
+    if (!onItem && does('workspace.pan', pressed.event)) return pan();
+    if (pressed.event.button !== 0) return null;
     if (editor.mode.get().kind !== 'select') return null;
-    if (!hit) return selectBox(start, pressed.event.shiftKey);
+    if (!hit) {
+      const add = does('workspace.selectMore', pressed.event);
+      return does('workspace.selectBox', pressed.event) ? selectBox(start, add) : null;
+    }
     if (hit.kind === 'terminal') return null;
     if (pressed.event.target instanceof Element && pressed.event.target.closest('[data-resize]')) {
       return resizeFace(hit.id, start);
@@ -321,10 +336,10 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
     const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
     if (id === undefined) {
-      if (!event.shiftKey) editor.select([]);
+      if (!does('workspace.selectMore', event)) editor.select([]);
       return;
     }
-    if (event.shiftKey) {
+    if (does('workspace.selectMore', event)) {
       editor.toggleSelected(id);
       return;
     }
@@ -364,6 +379,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const hit = hitOf(event, at);
     pressed = { screen, hit, event };
     if (event.button !== 0 || editor.mode.get().kind !== 'select') return;
+    if (!isPlainLeft(event) && does('workspace.pan', event)) return;
     if (hit?.kind === 'terminal') {
       drag = startWire({ kind: 'end', end: hit.end, at: hit.at });
     } else if (hit?.kind === 'control') {
@@ -377,7 +393,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     editor.pointer = at;
     if (pressed && !drag) {
       const far = Math.hypot(screen.x - pressed.screen.x, screen.y - pressed.screen.y) > SLOP;
-      if (far) drag = beginDrag(event);
+      if (far) drag = beginDrag();
     }
     if (drag) {
       drag.move(at, event);
@@ -403,13 +419,13 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       surface.style.cursor = cursorFor(hitAt(at));
       return;
     }
-    if (event.button === 2) {
+    if (press && does('workspace.menu', press.event)) {
       openMenu(press?.hit, screenOf(event), at);
       return;
     }
     if (event.button !== 0) return;
     // A part dragged here from the parts panel is released without having been pressed here.
-    if (editor.mode.get().kind === 'place') editor.place(at, event.shiftKey);
+    if (editor.mode.get().kind === 'place') editor.place(at, does('workspace.keepPlacing', event));
     else if (press) click(press.hit, at, event);
   };
 
@@ -459,12 +475,18 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     view.stopFlight();
     // Touchpads report small steps in both directions; pinching arrives as Ctrl and wheel.
     const isTouchpad = event.deltaMode === 0 && (event.deltaX !== 0 || Math.abs(event.deltaY) < 40);
-    if (isTouchpad && !event.ctrlKey) {
+    const pixels = event.deltaMode === 1 ? 33 : 1;
+    // With Shift, some systems already turn the wheel sideways.
+    const turn = (event.deltaY || event.deltaX) * pixels;
+    if (isTouchpad && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       camera.panBy(-event.deltaX, -event.deltaY);
-    } else {
+    } else if (does('workspace.scrollAcross', event)) {
+      camera.panBy(-turn, 0);
+    } else if (does('workspace.scrollUp', event)) {
+      camera.panBy(0, -turn);
+    } else if (does('workspace.zoom', event) || (isTouchpad && event.ctrlKey)) {
       const speed = event.ctrlKey && isTouchpad ? 0.012 : 0.0016;
-      const lines = event.deltaMode === 1 ? 33 : 1;
-      camera.zoomBy(Math.exp(-event.deltaY * lines * speed), screenOf(event));
+      camera.zoomBy(Math.exp(-turn * speed), screenOf(event));
     }
     view.cameraChanged();
     editor.hover.set(null);

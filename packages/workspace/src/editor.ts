@@ -16,6 +16,7 @@ import {
   type Endpoint,
   faceSize,
   newId,
+  type Part,
   previewEdit,
   type Recipe,
   type Rotation,
@@ -32,7 +33,7 @@ import type { BenchView, Overlay } from './scene/bench-view.ts';
 import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
-import { plugIn, stripsOf } from './wiring/boards.ts';
+import { plugIn, riders, stripsOf } from './wiring/boards.ts';
 import {
   addJunction,
   boxCentre,
@@ -63,7 +64,19 @@ export type Cargo =
       mirrored: boolean;
       preset?: string;
     }
-  | { kind: 'fragment'; fragment: Fragment };
+  | { kind: 'fragment'; fragment: Fragment; turns?: readonly Turn[] };
+
+/** A quarter turn to the right or left, or a flip. */
+type Turn = 1 | -1 | 'mirror';
+
+/** Parts on their way to another place. */
+interface Move {
+  ids: ReadonlySet<string>;
+  by: Point;
+  joins: boolean;
+  /** How they were turned on the way. */
+  turns: Turn[];
+}
 
 export type Mode =
   | { kind: 'select' }
@@ -115,7 +128,10 @@ export class Editor {
   /** Last pointer position on the bench, for actions that need a place. */
   pointer: Point | null = null;
   #clipboard: Fragment | null = null;
+  /** Ids for what is being placed. */
+  readonly #fresh = new Map<string, string>();
   #preview: CircuitDocument | null = null;
+  #move: Move | null = null;
 
   constructor(context: BenchContext) {
     this.context = context;
@@ -181,7 +197,9 @@ export class Editor {
   }
 
   clearPreview(): void {
+    this.#move = null;
     this.#preview = null;
+    this.view?.hold(null);
     if (this.document) this.view?.setDocument(this.document);
     this.shown.set(this.document);
     this.view?.setOverlay({});
@@ -189,19 +207,45 @@ export class Editor {
 
   // Moving
 
+  /** Lifts these items in the picture. `by` is how far the hand is from where they would land. */
+  hold(ids: ReadonlySet<string>, by: Point): void {
+    const document = this.#preview ?? this.document;
+    if (!document) return;
+    this.view?.hold(new Set([...ids, ...riders(document, this.catalog, ids)]), by);
+  }
+
   previewMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
-    const moved = this.preview((draft) => moveItems(draft, this.catalog, ids, by));
+    const turns = this.#move?.turns ?? [];
+    const moved = this.preview((draft) => this.#carry(draft, ids, by, turns));
     if (!moved) return;
-    this.#showLandings(moved, ids, joins && (by.x !== 0 || by.y !== 0));
+    this.#move = { ids, by, joins, turns };
+    const changes = by.x !== 0 || by.y !== 0 || turns.length > 0;
+    this.#showLandings(moved, ids, joins && changes);
   }
 
   commitMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
+    const turns = this.#move?.turns ?? [];
     this.clearPreview();
-    if (by.x === 0 && by.y === 0) return;
+    if (by.x === 0 && by.y === 0 && turns.length === 0) return;
     this.store?.edit(`Move ${this.describe(ids)}`, (draft) => {
-      moveItems(draft, this.catalog, ids, by);
+      this.#carry(draft, ids, by, turns);
       if (joins) connectLandings(draft, this.catalog, this.#landings(draft, ids));
     });
+  }
+
+  #carry(
+    draft: CircuitDocument,
+    ids: ReadonlySet<string>,
+    by: Point,
+    turns: readonly Turn[],
+  ): void {
+    moveItems(draft, this.catalog, ids, by);
+    for (const turn of turns) this.#turn(draft, ids, turn);
+  }
+
+  #turn(draft: CircuitDocument, ids: ReadonlySet<string>, turn: Turn): void {
+    if (turn === 'mirror') mirrorItems(draft, this.catalog, ids);
+    else rotateItems(draft, this.catalog, ids, turn);
   }
 
   /** Shows what would be connected here, on the circuit and on breadboards. */
@@ -241,6 +285,7 @@ export class Editor {
         : cargo.fragment.parts.map((part) => part.type);
     if (!this.#mayAdd(types)) return;
     this.popup.set(null);
+    this.#fresh.clear();
     this.mode.set({ kind: 'place', cargo });
     if (this.pointer) this.previewPlacing(this.pointer);
   }
@@ -252,7 +297,10 @@ export class Editor {
     const placed = this.preview((draft) => {
       ids = this.#put(draft, mode.cargo, pointer);
     });
-    if (placed) this.#showLandings(placed, ids, true);
+    if (!placed) return;
+    this.#showLandings(placed, ids, true);
+    const at = this.#landingPoint(mode.cargo, pointer);
+    this.view?.hold(ids, { x: pointer.x - at.x, y: pointer.y - at.y });
   }
 
   /** Puts the cargo down. With `again`, another one follows. */
@@ -267,9 +315,13 @@ export class Editor {
       ids = this.#put(draft, cargo, pointer);
       connectLandings(draft, this.catalog, this.#landings(draft, ids));
     });
+    this.#fresh.clear();
     this.select(ids);
     if (again) this.previewPlacing(pointer);
-    else this.mode.set({ kind: 'select' });
+    else {
+      this.mode.set({ kind: 'select' });
+      this.clearPreview();
+    }
   }
 
   #put(draft: CircuitDocument, cargo: Cargo, pointer: Point): Set<string> {
@@ -277,7 +329,7 @@ export class Editor {
       const { definition, rotation, mirrored, preset } = cargo;
       const kind = this.#kind(definition, preset);
       const at = originFor(definition, pointer, kind.model);
-      const options = { rotation, mirrored, ...kind };
+      const options = { id: this.#freshId(definition.type), rotation, mirrored, ...kind };
       const ids = new Set([addPart(draft, definition, at, options).id]);
       plugIn(draft, this.catalog, ids);
       return ids;
@@ -285,7 +337,33 @@ export class Editor {
     const box = fragmentBox(cargo.fragment, this.catalog);
     const middle = box ? boxCentre(box) : { x: 0, y: 0 };
     const by = snap({ x: pointer.x - middle.x, y: pointer.y - middle.y });
-    return pasteFragment(draft, this.catalog, cargo.fragment, by);
+    const { fragment, turns = [] } = cargo;
+    const ids = pasteFragment(draft, this.catalog, fragment, by, (id) => this.#freshId(id));
+    for (const turn of turns) this.#turn(draft, ids, turn);
+    return ids;
+  }
+
+  /** What is being placed keeps its id from one preview to the next, so it can move smoothly. */
+  #freshId(id: string): string {
+    const known = this.#fresh.get(id) ?? newId();
+    this.#fresh.set(id, known);
+    return known;
+  }
+
+  /** The point under the pointer once the cargo lies on the grid. */
+  #landingPoint(cargo: Cargo, pointer: Point): Point {
+    if (cargo.kind === 'part') {
+      const { definition, preset } = cargo;
+      const face = faceOf(definition, this.#kind(definition, preset).model);
+      const origin = originFor(definition, pointer, this.#kind(definition, preset).model);
+      if (!face) return origin;
+      const { width, height } = faceSize({}, face);
+      return { x: origin.x + width / 2, y: origin.y + height / 2 };
+    }
+    const box = fragmentBox(cargo.fragment, this.catalog);
+    const middle = box ? boxCentre(box) : { x: 0, y: 0 };
+    const by = snap({ x: pointer.x - middle.x, y: pointer.y - middle.y });
+    return { x: middle.x + by.x, y: middle.y + by.y };
   }
 
   /** Which real part, or which model of an instrument, a new part is. */
@@ -478,36 +556,31 @@ export class Editor {
   // Editing the selection
 
   rotate(quarterTurns: 1 | -1): void {
-    const mode = this.mode.get();
-    if (mode.kind === 'place') {
-      const { cargo } = mode;
-      if (cargo.kind === 'part') {
-        const rotation = ((cargo.rotation + quarterTurns * 90 + 360) % 360) as Rotation;
-        this.mode.set({ kind: 'place', cargo: { ...cargo, rotation } });
-        if (this.pointer) this.previewPlacing(this.pointer);
-      }
-      return;
-    }
-    const ids = this.selection;
-    this.store?.edit(`Rotate ${this.describe(ids)}`, (draft) =>
-      rotateItems(draft, this.catalog, ids, quarterTurns),
-    );
+    if (!this.#turnInHand(quarterTurns)) this.#turnSelection('Rotate', quarterTurns);
   }
 
   mirror(): void {
-    const mode = this.mode.get();
-    if (mode.kind === 'place') {
-      const { cargo } = mode;
-      if (cargo.kind === 'part') {
-        this.mode.set({ kind: 'place', cargo: { ...cargo, mirrored: !cargo.mirrored } });
-        if (this.pointer) this.previewPlacing(this.pointer);
-      }
-      return;
-    }
+    if (!this.#turnInHand('mirror')) this.#turnSelection('Mirror', 'mirror');
+  }
+
+  #turnSelection(verb: string, turn: Turn): void {
     const ids = this.selection;
-    this.store?.edit(`Mirror ${this.describe(ids)}`, (draft) =>
-      mirrorItems(draft, this.catalog, ids),
-    );
+    this.store?.edit(`${verb} ${this.describe(ids)}`, (draft) => this.#turn(draft, ids, turn));
+  }
+
+  /** Turns what is being placed or dragged. Returns false if nothing is. */
+  #turnInHand(turn: Turn): boolean {
+    if (this.#move) {
+      const { ids, by, joins, turns } = this.#move;
+      turns.push(turn);
+      this.previewMove(ids, by, joins);
+      return true;
+    }
+    const mode = this.mode.get();
+    if (mode.kind !== 'place') return false;
+    this.mode.set({ kind: 'place', cargo: turned(mode.cargo, turn) });
+    if (this.pointer) this.previewPlacing(this.pointer);
+    return true;
   }
 
   nudge(by: Point): void {
@@ -704,6 +777,25 @@ export class Editor {
     });
   }
 
+  /** The selected part, if it is one that has a value to change. */
+  get valued(): Part | undefined {
+    const [id = '', ...others] = this.selection;
+    const part = this.document?.parts[id];
+    const definition = part && this.catalog.get(part.type);
+    if (others.length > 0 || this.mode.get().kind !== 'select' || definition?.face)
+      return undefined;
+    return mainNumbers(definition).length > 0 ? part : undefined;
+  }
+
+  /** Opens the value of the selected part, next to it. */
+  openValue(): void {
+    const part = this.valued;
+    const camera = this.view?.camera;
+    if (!part || !camera) return;
+    const { x, y } = camera.toScreen(part.at);
+    this.popup.set({ kind: 'value', part: part.id, screen: { x: x + 28, y: y + 28 } });
+  }
+
   /** Where a popup opens when it was not asked for with the pointer. */
   #popupPlace(): { screen: Point; at: Point } | null {
     const camera = this.view?.camera;
@@ -803,3 +895,15 @@ export function editorFor(context: BenchContext): Editor {
   }
   return editor;
 }
+
+function turned(cargo: Cargo, turn: Turn): Cargo {
+  if (cargo.kind === 'fragment') return { ...cargo, turns: [...(cargo.turns ?? []), turn] };
+  if (turn === 'mirror') return { ...cargo, mirrored: !cargo.mirrored };
+  return { ...cargo, rotation: ((cargo.rotation + turn * 90 + 360) % 360) as Rotation };
+}
+
+/** The numbers that are written next to a part, such as the resistance of a resistor. */
+const mainNumbers = (definition: PartDefinition | undefined) =>
+  definition?.params.filter(
+    ({ id, kind }) => kind === 'number' && definition.label?.includes(id),
+  ) ?? [];

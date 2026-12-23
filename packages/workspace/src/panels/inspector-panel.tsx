@@ -23,7 +23,7 @@ export function InspectorPanel() {
   const [wire] = wires;
   const definition = part && editor.catalog.get(part.type);
   return (
-    <div className="ws-inspector">
+    <div className="ws-inspector lb-paper">
       {parts.length === 1 && part && definition ? (
         <PartDetails key={part.id} part={part} definition={definition} />
       ) : parts.length === 0 && wires.length === 1 && wire ? (

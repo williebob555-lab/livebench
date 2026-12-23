@@ -4,6 +4,7 @@ import { Button, IconButton } from '@livebench/ui';
 import { Repeat } from 'lucide-react';
 import { ClipView } from './clip-view.tsx';
 import { Face, FullScaleField } from './face.tsx';
+import { Tape } from './tape.tsx';
 import { usePart } from './use-part.ts';
 
 /** An audio file player on the bench. It has no play button: the circuit's time is its tape. */
@@ -29,6 +30,7 @@ export function PlayerFace({ partId }: { partId: string }) {
     <Face
       controls={controls}
       title="Audio file"
+      body={<Tape partId={partId} path={path} repeat={repeat} />}
       subtitle={path && fileName(path)}
       actions={
         <>

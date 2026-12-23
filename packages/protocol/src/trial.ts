@@ -36,7 +36,9 @@ export type SignalQuantity<Signal> =
   /** Harmonics 2 to 10 together, relative to the fundamental. */
   | { quantity: 'distortion'; signal: Signal; frequency: number }
   /** Seconds from the start of the window until the signal first reaches a level. */
-  | { quantity: 'time_to_reach'; signal: Signal; level: number };
+  | { quantity: 'time_to_reach'; signal: Signal; level: number }
+  /** How often per second the signal rises through a level. Null if it does so less than twice. */
+  | { quantity: 'frequency'; signal: Signal; level: number };
 
 export type TrialQuantity =
   | SignalQuantity<TrialSignal>

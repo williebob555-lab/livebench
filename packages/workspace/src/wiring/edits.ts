@@ -288,6 +288,7 @@ function changeKeepingWires(
   unplug(draft, loose);
   const inside = (end: Endpoint) => ids.has('junction' in end ? end.junction : end.part);
   const reroute = new Set<string>();
+  const taken = new Set<string>();
   for (const wire of Object.values(draft.wires)) {
     const from = inside(wire.from);
     const to = inside(wire.to);
@@ -297,6 +298,7 @@ function changeKeepingWires(
         change(corner);
         return corner.at;
       });
+      taken.add(wire.id);
     } else if (from || to) {
       reroute.add(wire.id);
     }
@@ -308,6 +310,15 @@ function changeKeepingWires(
     if (part && loose.has(id)) fitToBoard(draft, catalog, part);
   }
   plugIn(draft, catalog, ids);
+  // Wires that came along may lie on one that was already here. Those need a new path as well.
+  const others = new Router(draft, catalog, new Set([...taken, ...reroute]));
+  for (const id of taken) {
+    const wire = draft.wires[id];
+    const path = wire && !wire.direct && !wire.plugged && wirePath(draft, catalog, wire);
+    if (!path || !others.overlaps(path)) continue;
+    delete wire.shaped;
+    reroute.add(id);
+  }
   rerouteWires(draft, catalog, reroute);
 }
 
@@ -325,7 +336,9 @@ export function rerouteWires(
     if (!wire || !from || !to) continue;
     // The corners of a slanted wire stay where they are. Only its ends follow.
     if (!wire.direct) {
-      wire.via = wire.shaped ? stretch(from.at, wire.via, to.at) : router.route(from, to);
+      const kept = wire.shaped && stretch(from.at, wire.via, to.at);
+      const fits = kept && !router.overlaps([from.at, ...kept, to.at]);
+      wire.via = fits ? kept : router.route(from, to);
     }
     router.addPath([from.at, ...wire.via, to.at]);
   }
@@ -354,7 +367,13 @@ function stretch(from: Point, via: readonly Point[], to: Point): Point[] {
 const cornerBetween = (a: Point, b: Point): Point[] =>
   a.x === b.x || a.y === b.y ? [] : [{ x: b.x, y: a.y }];
 
-/** Slides one straight piece of a wire sideways. The ends stay where they are connected. */
+/** How far a wire moves aside to not lie on another one. */
+const ASIDE = [0, 1, -1, 2, -2, 3, -3];
+
+/**
+ * Slides one straight piece of a wire sideways. The ends stay where they are connected. Where
+ * another wire lies already, it goes next to that one.
+ */
 export function moveSegment(
   draft: CircuitDocument,
   catalog: Catalog,
@@ -368,18 +387,24 @@ export function moveSegment(
   const b = path?.[segment + 1];
   if (!wire || !path || !a || !b) return;
   const horizontal = a.y === b.y;
-  const shifted = (point: Point): Point =>
-    horizontal ? { x: point.x, y: to.y } : { x: to.x, y: point.y };
-  const corners = [
-    ...path.slice(0, segment + 1),
-    shifted(a),
-    shifted(b),
-    ...path.slice(segment + 1),
-  ];
-  // The old corners are only needed where the piece was attached to an end.
-  if (segment + 2 < path.length) corners.splice(segment + 3, 1);
-  if (segment > 0) corners.splice(segment, 1);
-  wire.via = simplifyPath(corners).slice(1, -1);
+  const router = new Router(draft, catalog, new Set([wireId]));
+  const paths = ASIDE.map((aside) => {
+    const shifted = (point: Point): Point =>
+      horizontal ? { x: point.x, y: to.y + aside } : { x: to.x + aside, y: point.y };
+    const corners = [
+      ...path.slice(0, segment + 1),
+      shifted(a),
+      shifted(b),
+      ...path.slice(segment + 1),
+    ];
+    // The old corners are only needed where the piece was attached to an end.
+    if (segment + 2 < path.length) corners.splice(segment + 3, 1);
+    if (segment > 0) corners.splice(segment, 1);
+    return simplifyPath(corners);
+  });
+  const chosen = paths.find((candidate) => !router.overlaps(candidate)) ?? paths[0];
+  if (!chosen) return;
+  wire.via = chosen.slice(1, -1);
   wire.shaped = true;
 }
 
@@ -474,10 +499,12 @@ export function pasteFragment(
   catalog: Catalog,
   fragment: Fragment,
   by: Point,
+  /** The id that a copy gets. */
+  idFor: (original: string) => string = newId,
 ): Set<string> {
   const ids = new Map<string, string>();
   const fresh = (id: string) => {
-    const next = newId();
+    const next = idFor(id);
     ids.set(id, next);
     return next;
   };

@@ -24,6 +24,7 @@ import {
   showValues,
   showVoltage,
 } from '../settings.ts';
+import { attachTyping } from '../typing.ts';
 import { useDocument, useEditor } from './hooks.ts';
 import { HoverCard } from './hover-card.tsx';
 import { WireIcon } from './icons.tsx';
@@ -149,6 +150,16 @@ function run(
     editor.cables.cameraChanged();
   };
 
+  // Instruments glide like the parts, in the layer above them.
+  view.onStir = (offsetOf) => {
+    for (const face of layer.querySelectorAll<HTMLElement>('.ws-face')) {
+      const { x, y } = offsetOf(face.dataset.part ?? '');
+      face.style.translate =
+        x === 0 && y === 0 ? '' : `calc(${x}px * var(--ws-scale)) calc(${y}px * var(--ws-scale))`;
+    }
+    editor.cables.follow(offsetOf);
+  };
+
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const applyOptions = () => {
     editor.cables.reducedMotion = motion.matches;
@@ -200,7 +211,7 @@ function run(
   const observer = new ResizeObserver(() => view.resize(host.clientWidth, host.clientHeight));
   observer.observe(host);
   cleanups.push(() => observer.disconnect());
-  cleanups.push(attachPointer(editor, view, surface));
+  cleanups.push(attachPointer(editor, view, surface), attachTyping(editor));
 
   let last = performance.now();
   let sincePulse = 0;
@@ -310,11 +321,26 @@ function Zoom() {
 /** What the pointer does next, while it does something special. */
 function ModeHint() {
   const mode = useObservable(useEditor().mode);
+  const stop = useShortcut('workspace.escape');
+  const turn = useShortcut('workspace.rotate');
+  const mirror = useShortcut('workspace.mirror');
+  const again = useShortcut('workspace.keepPlacing');
+  const stops = stop && `${stop} stops.`;
   const text = {
     select: null,
-    'wire-start': 'Click a terminal or a wire to begin. Esc stops.',
-    wire: 'Click to turn a corner, or a terminal or wire to connect. Double-click ends it here.',
-    place: 'Click to put it down. R turns it, M mirrors it, Shift keeps adding.',
-  }[mode.kind];
+    'wire-start': ['Click a terminal or a wire to begin.', stops],
+    wire: [
+      'Click to turn a corner, or a terminal or wire to connect. Double-click ends it here.',
+      stops,
+    ],
+    place: [
+      'Click to put it down.',
+      turn && `${turn} turns it.`,
+      mirror && `${mirror} mirrors it.`,
+      again && `Hold ${again} to place several.`,
+    ],
+  }[mode.kind]
+    ?.filter(Boolean)
+    .join(' ');
   return text ? <p className="ws-mode">{text}</p> : null;
 }

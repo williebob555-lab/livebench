@@ -28,7 +28,7 @@ export function ClipView({ partId, path, repeat }: ClipViewProps) {
   return <p className="audio-note">Reading the file…</p>;
 }
 
-function useClip(path: string): AudioClip | null {
+export function useClip(path: string): AudioClip | null {
   const { core } = useBench();
   const status = useObservable(core.status);
   const [clip, setClip] = useState<AudioClip | null>(null);

@@ -69,6 +69,8 @@ export interface CommandContribution {
    */
   shortcut?: string | string[];
   menu?: { name: MenuName; group: number };
+  /** The heading among the keys that the user can change. The name of its menu if left out. */
+  group?: string;
   /** Evaluated whenever the command is shown or run. */
   enabled?(context: BenchContext): boolean;
   run(context: BenchContext): void | Promise<void>;
