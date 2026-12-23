@@ -63,6 +63,31 @@ test('a name keeps its value for the lines below, and its letter says what it is
   expect(last('V = 9V\n5V')).toBe('5 V');
 });
 
+test('a name from above is never taken for a unit without a word', () => {
+  expect(last('R = 10k\n2 R')).toBe('20 kΩ');
+  expect(last('R = 10k\nC = 100n\n1/(2 R C)')).toBe('500 Hz');
+  expect(last('I = 20m\nR = 1k\nI^2 R')).toBe('400 mW');
+  expect(last('I = 20m\nR = 1k\nI^2R')).toBe('400 mW');
+  expect(last('V = 3V\nR = 1k\nV^2 / R')).toBe('9 mW');
+  // These could be either.
+  for (const name of ['V', 'A', 'W', 's', 'm']) expect(last(`${name} = 3\n2 ${name}`)).toBe('?');
+  expect(last('R = 10k\n2R')).toBe('?');
+  // These could not.
+  expect(last('m = 3\n20mA')).toBe('20 mA');
+  expect(last('2 V')).toBe('2 V');
+  expect(last('47R')).toBe('47 Ω');
+});
+
+test.each([
+  ['1,000', '1000'],
+  ['10,000 * 2', '20000'],
+  ['1,234,567', '1.234567 M'],
+  ['1,000.5', '1000.5'],
+  ['4,7k', '4.7 k'],
+  ['0,001', '0.001'],
+  ['1,0000', '1'],
+])('reads the comma in %s', (line, result) => expect(last(line)).toBe(result));
+
 test('a label may stand before a calculation', () => {
   expect(last('cut-off: 2 * 50Hz')).toBe('100 Hz');
 });
