@@ -43,11 +43,20 @@ async function replaceFile(from: string, to: string): Promise<void> {
   }
 }
 
-/** A small JSON file that this app owns. Writes are queued, so they never overlap. */
+interface Write {
+  text: string;
+  done: Promise<void>;
+}
+
+/**
+ * A small JSON file that this app owns. Writes never overlap. While one runs, only the newest
+ * value waits behind it, so that a burst of changes is on disk after two writes.
+ */
 export class JsonFile<T> {
   readonly #path: string;
   readonly #accepts: (value: unknown) => value is T;
   #writing: Promise<void> = Promise.resolve();
+  #waiting: Write | null = null;
 
   constructor(path: string, accepts: (value: unknown) => value is T) {
     this.#path = path;
@@ -64,10 +73,21 @@ export class JsonFile<T> {
     }
   }
 
+  /** Resolves when this value, or a newer one, is on disk. */
   write(value: T): Promise<void> {
     const text = JSON.stringify(value, null, 2);
-    this.#writing = this.#writing.catch(() => {}).then(() => writeFileAtomic(this.#path, text));
-    return this.#writing;
+    if (this.#waiting) {
+      this.#waiting.text = text;
+      return this.#waiting.done;
+    }
+    const start = () => {
+      this.#waiting = null;
+      return writeFileAtomic(this.#path, write.text);
+    };
+    const write: Write = { text, done: this.#writing.catch(() => {}).then(start) };
+    this.#waiting = write;
+    this.#writing = write.done;
+    return write.done;
   }
 
   /** Resolves when everything written so far is on disk. */
