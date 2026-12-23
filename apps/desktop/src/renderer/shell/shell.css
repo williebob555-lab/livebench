@@ -371,6 +371,9 @@ body {
 /* Panels */
 .panels {
   position: relative;
+
+  /* Menus, dialogs and tooltips open above floating panels. */
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   padding: 0 10px;
@@ -409,6 +412,21 @@ body {
   box-shadow:
     0 0 0 1px rgb(0 0 0 / 0.55),
     0 1px 0 1px rgb(255 255 255 / 0.12);
+}
+
+/* What lies on the bench stays below the panels that float above it. */
+.dockview-livebench .dv-content-container {
+  isolation: isolate;
+}
+.dockview-livebench .dv-resize-container {
+  padding: 0 6px 6px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--frame);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 0 0 1px rgb(0 0 0 / 0.5),
+    var(--shadow);
 }
 
 /* Time: the keys of a tape deck, and a display behind glass. */

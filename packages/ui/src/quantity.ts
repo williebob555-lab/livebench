@@ -51,6 +51,12 @@ const EXPONENTS: Record<string, number> = {
   f: -15,
 };
 
+/** '1,000' is a thousand, but '4,7' and '0,001' have a decimal comma. */
+export const plainDigits = (digits: string): string =>
+  /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(digits)
+    ? digits.replaceAll(',', '')
+    : digits.replace(',', '.');
+
 /**
  * Reads what people type for component values: '4.7k', '4k7', '4,7 kΩ', '100n', '2R2', '1e-6',
  * '10 kohm'. Returns null if it is not a value.
@@ -59,7 +65,11 @@ const EXPONENTS: Record<string, number> = {
  * except the common 'meg'.
  */
 export function parseQuantity(text: string, unit: string): number | null {
-  let input = text.trim().replaceAll(MINUS, '-').replace(/\s+/g, '').replace(',', '.');
+  let input = text
+    .trim()
+    .replaceAll(MINUS, '-')
+    .replace(/\s+/g, '')
+    .replace(/[\d.,]+/, plainDigits);
   if (unit) {
     const names = [unit, ...(UNIT_NAMES[unit] ?? [])];
     const name = names.find((candidate) => input.toLowerCase().endsWith(candidate.toLowerCase()));

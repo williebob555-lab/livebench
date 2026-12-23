@@ -164,11 +164,15 @@ export const commands: CommandContribution[] = [
   {
     id: 'workspace.paste',
     title: 'Paste',
-    description: 'Picks up what was copied, to put it down with a click.',
+    description:
+      'Picks up copied parts, to put them down with a click. A copied value such as 4.7 kΩ goes into the selected part.',
     icon: ClipboardPaste,
     shortcut: 'Mod+V',
     menu: { name: 'Edit', group: 3 },
-    enabled: (context) => hasCircuit(context) && editorFor(context).canPaste.get(),
+    enabled: (context) => {
+      const editor = editorFor(context);
+      return hasCircuit(context) && (editor.canPaste.get() || editor.valued !== undefined);
+    },
     run: act((editor) => editor.paste()),
   },
   {
