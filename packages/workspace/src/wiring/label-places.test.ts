@@ -1,5 +1,5 @@
 import { catalog } from '@livebench/catalog';
-import { addPart, createDocument, type Rotation } from '@livebench/document';
+import { addPart, addWire, createDocument, type Rotation } from '@livebench/document';
 import { expect, test } from 'vitest';
 import { boxesOverlap } from './geometry.ts';
 import { placeLabels, visibleBox } from './label-places.ts';
@@ -64,4 +64,18 @@ test('text in a tall stack goes into one line between the parts', () => {
         expect(boxesOverlap(box, visibleBox(part, definition))).toBe(false);
     }
   }
+});
+
+test('text beside a potentiometer makes room for the wire to its slider', () => {
+  const { circuit, ids } = circuitWith(['potentiometer', 0, 0, 90], ['resistor', -3, 0, 90]);
+  const [part = '', neighbor = ''] = ids;
+  const slider = catalog.get('potentiometer')?.terminals.find(({ id }) => id === 'wiper');
+  expect(slider).toBeDefined();
+  addWire(circuit, { part, terminal: 'wiper' }, { part: neighbor, terminal: 'a' }, [
+    { x: 5, y: 0 },
+    { x: 5, y: -6 },
+    { x: -3, y: -6 },
+  ]);
+  const place = placeLabels(circuit, catalog).get(part);
+  expect(place?.boxes.some(({ y, height }) => y < 0 && y + height > 0)).toBe(false);
 });

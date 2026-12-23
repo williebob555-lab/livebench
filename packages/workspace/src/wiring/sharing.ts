@@ -2,6 +2,7 @@ import type { Catalog, Point } from '@livebench/catalog';
 import {
   type CircuitDocument,
   type Endpoint,
+  type Lead,
   newId,
   placedLeads,
   sameEndpoint,
@@ -9,15 +10,28 @@ import {
   type Wire,
 } from '@livebench/document';
 import { isBoard } from './boards.ts';
-import { endpointId, pointKey, simplifyPath, stepKey, stepsOf, wirePath } from './geometry.ts';
+import {
+  endpointId,
+  nearestOnPath,
+  pointKey,
+  simplifyPath,
+  stepKey,
+  stepsOf,
+  wirePath,
+} from './geometry.ts';
 
-/** The wires that an end is connected with through nothing but other wires. */
+/**
+ * The wires that an end is connected with through nothing but other wires. Pins in one hole of a
+ * breadboard do not count: they part again when one is pulled out, and their wires must too.
+ */
 export function wiresOf(
   document: CircuitDocument,
   start: Endpoint,
   except?: string,
 ): ReadonlySet<string> {
-  const wires = Object.values(document.wires).filter(({ id }) => id !== except);
+  const wires = Object.values(document.wires).filter(
+    ({ id, plugged }) => id !== except && !plugged,
+  );
   const found = new Set<string>();
   const reached = new Set([endpointId(start)]);
   for (let isGrowing = true; isGrowing; ) {
@@ -176,8 +190,31 @@ export function shareWay(draft: CircuitDocument, catalog: Catalog, id: string): 
     if (!lead.on || !('wire' in lead.on) || draft.wires[lead.on.wire]) continue;
     const [wire] = owners.get(lead.on.wire) ?? [];
     if (wire) lead.on = { wire };
+    // The piece it was on is gone, but the connection is not.
+    else clipToNearest(draft, catalog, lead, new Set([...owners.values()].flat()));
   }
   tidyJunctions(draft);
+}
+
+/** Puts a lead on whichever of these wires is closest to its tip, or on none if there are none. */
+export function clipToNearest(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  lead: Lead,
+  wires: ReadonlySet<string>,
+): void {
+  let nearest = Number.POSITIVE_INFINITY;
+  const { x, y } = lead.at;
+  delete lead.on;
+  for (const id of wires) {
+    const wire = draft.wires[id];
+    const path = wire && wirePath(draft, catalog, wire);
+    const hit = path && nearestOnPath(path, { x, y });
+    if (!hit || hit.distance >= nearest) continue;
+    nearest = hit.distance;
+    lead.at = hit.at;
+    lead.on = { wire: id };
+  }
 }
 
 /** The same for every connection of a circuit. */
@@ -200,7 +237,8 @@ interface Spot {
 
 const edgeKey = (a: string, b: string): string => (a < b ? `${a} ${b}` : `${b} ${a}`);
 
-const lengthOf = (path: readonly Point[]): number =>
+/** Of a path with right angles only. */
+export const lengthOf = (path: readonly Point[]): number =>
   path.slice(1).reduce((sum, { x, y }, index) => {
     const last = path[index] as Point;
     return sum + Math.abs(x - last.x) + Math.abs(y - last.y);

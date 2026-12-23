@@ -48,7 +48,6 @@ export const componentTester: PartDefinition = {
       at: { x: LEFT + column, y: 4.3 },
     })),
     rails: [],
-    channel: { x: 0, y: 0, width: 0, height: 0 },
   },
   screen,
   controls: [

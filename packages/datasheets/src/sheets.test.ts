@@ -4,7 +4,15 @@ import { isOnBench, sheetFor, sheets } from './library.ts';
 import { measuredValues } from './measured.ts';
 
 /** Things of the kit that are tools, not components. */
-const TOOLS = new Set(['breadboard', 'hantek-dso2d15', 'korad-u202', 'lcr-t4', 'multimeter']);
+const TOOLS = new Set([
+  'breadboard',
+  'breadboard-full',
+  'breadboard-mini',
+  'hantek-dso2d15',
+  'korad-u202',
+  'lcr-t4',
+  'multimeter',
+]);
 
 /**
  * Where the simulated part is known to miss the maker's limits. The sheet marks these values. Take
@@ -15,7 +23,7 @@ const KNOWN: [part: RegExp, row: string][] = [];
 it('has a sheet for every part of the kit', () => {
   const missing = kitParts.filter((key) => {
     const [type = '', preset] = key.split('/');
-    return !TOOLS.has(type) && !sheetFor(type, preset);
+    return !TOOLS.has(type) && !type.startsWith('perfboard-') && !sheetFor(type, preset);
   });
   expect(missing).toEqual([]);
 });

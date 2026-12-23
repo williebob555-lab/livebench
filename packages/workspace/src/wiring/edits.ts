@@ -11,6 +11,7 @@ import {
   type Part,
   placedLeads,
   type Rotation,
+  removeItems,
   rotatePoint,
   sameEndpoint,
   splitWire,
@@ -35,7 +36,7 @@ import {
   withoutLoops,
 } from './geometry.ts';
 import { Router } from './routing.ts';
-import { shareWay, wayOf } from './sharing.ts';
+import { lengthOf, shareWay, wayOf } from './sharing.ts';
 
 /** Grid units around a corner that still count as on it. */
 const CORNER_REACH = 0.7;
@@ -340,6 +341,46 @@ function changeKeepingWires(
     reroute.add(id);
   }
   rerouteWires(draft, catalog, reroute);
+  settleWires(draft, catalog);
+}
+
+/**
+ * Puts right-angled wires in order whose ends are no longer where they were laid to, or that were
+ * joined from two and now run back over themselves. A part changes size when it goes onto a
+ * breadboard or off it, so its pins move even if the part itself does not.
+ */
+export function settleWires(draft: CircuitDocument, catalog: Catalog): void {
+  const courseOf = (wire: Wire) =>
+    (!wire.direct && !wire.plugged && wirePath(draft, catalog, wire)) || [];
+  const isSlanted = (path: readonly Point[]) =>
+    path.some((at, index) => {
+      const next = path[index + 1];
+      return next !== undefined && next.x !== at.x && next.y !== at.y;
+    });
+  const slanted = Object.values(draft.wires).filter((wire) => isSlanted(courseOf(wire)));
+  rerouteWires(draft, catalog, new Set(slanted.map(({ id }) => id)));
+  for (const id of Object.keys(draft.wires)) {
+    const wire = draft.wires[id];
+    const path = wire ? courseOf(wire) : [];
+    if (!wire || wire.direct || wire.plugged) continue;
+    const straight = withoutLoops(path);
+    if (lengthOf(straight) === lengthOf(path)) continue;
+    wire.via = straight.slice(1, -1);
+    shareWay(draft, catalog, id);
+  }
+}
+
+/** Removes items and everything that depended on them, and joins up the wires that are left. */
+export function removeAndSettle(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  ids: ReadonlySet<string>,
+): void {
+  removeItems(draft, ids);
+  // Parts whose board is gone turn back into symbols.
+  const stranded = Object.values(draft.parts).filter((part) => part.onBoard);
+  plugIn(draft, catalog, new Set(stranded.map((part) => part.id)));
+  settleWires(draft, catalog);
 }
 
 export function rerouteWires(
@@ -791,6 +832,7 @@ export function connect(
   // Before joints are tidied, because that can make one wire of the new one and another.
   if (wire) shareWay(draft, catalog, wire.id);
   tidyJunctions(draft);
+  settleWires(draft, catalog);
   return wire !== undefined;
 }
 
