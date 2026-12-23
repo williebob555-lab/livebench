@@ -3,8 +3,10 @@ import { Container, Sprite, Texture } from 'pixi.js';
 
 const MOST = 140;
 /** Seconds a puff lasts. */
-const LIFE = 1.9;
+const LIFE = 2.6;
 const PIXELS = 64;
+/** Seconds that the spark lasts with which a part breaks. */
+const SPARK = 0.28;
 
 interface Puff {
   sprite: Sprite;
@@ -24,6 +26,7 @@ export class SmokeLayer {
   readonly container = new Container();
   readonly #puffs: Puff[] = [];
   readonly #texture = puffTexture();
+  readonly #sparks: { sprite: Sprite; age: number }[] = [];
   readonly #owed = new Map<string, number>();
   #tint = 0xc4c8ce;
 
@@ -36,12 +39,17 @@ export class SmokeLayer {
     const owed = (this.#owed.get(id) ?? 0) + rate * seconds;
     const count = Math.floor(owed);
     this.#owed.set(id, owed - count);
-    for (let index = 0; index < count; index += 1) this.#puff(at, 0.55);
+    for (let index = 0; index < count; index += 1) this.#puff(at, 0.75);
   }
 
   /** The cloud at the moment a part breaks. */
   burst(at: Point): void {
-    for (let index = 0; index < 16; index += 1) this.#puff(at, 1);
+    const sprite = new Sprite({ texture: this.#texture, anchor: 0.5, tint: 0xffb765 });
+    sprite.position.set(at.x, at.y);
+    sprite.blendMode = 'add';
+    this.container.addChild(sprite);
+    this.#sparks.push({ sprite, age: 0 });
+    for (let index = 0; index < 22; index += 1) this.#puff(at, 1);
   }
 
   #puff(at: Point, strength: number): void {
@@ -57,14 +65,14 @@ export class SmokeLayer {
       age: Math.random() * 0.1,
       from: { x: at.x + away * 1.1, y: at.y + (Math.random() - 0.5) * 0.4 },
       drift: away * 1.6 + 0.3,
-      rise: (1.7 + Math.random() * 1.3) * (0.7 + 0.5 * strength),
+      rise: (2.4 + Math.random() * 2) * (0.7 + 0.5 * strength),
       size: (1.1 + Math.random() * 0.8) * (0.7 + 0.5 * strength),
       strength: strength * (0.6 + 0.4 * Math.random()),
     });
   }
 
-  /** Moves on by some seconds, or back by negative ones. Returns whether there is any smoke. */
-  update(seconds: number): boolean {
+  /** Moves on by some seconds, or back by negative ones. */
+  update(seconds: number): void {
     for (let index = this.#puffs.length - 1; index >= 0; index -= 1) {
       const puff = this.#puffs[index] as Puff;
       puff.age += seconds;
@@ -79,19 +87,32 @@ export class SmokeLayer {
       const sway = 0.22 * Math.sin(3.2 * puff.age + puff.drift * 9) * t;
       puff.sprite.position.set(puff.from.x + puff.drift * t + sway, puff.from.y - height);
       puff.sprite.scale.set((puff.size * (0.45 + 1.5 * t)) / PIXELS);
-      puff.sprite.alpha = 0.5 * puff.strength * Math.min(1, t * 9) * (1 - t) ** 1.4;
+      puff.sprite.alpha = 0.6 * puff.strength * Math.min(1, t * 9) * (1 - t) ** 1.4;
     }
-    return this.#puffs.length > 0;
+    for (let index = this.#sparks.length - 1; index >= 0; index -= 1) {
+      const spark = this.#sparks[index] as { sprite: Sprite; age: number };
+      spark.age += seconds;
+      const t = spark.age / SPARK;
+      if (t >= 1 || t < 0) {
+        spark.sprite.destroy();
+        this.#sparks.splice(index, 1);
+        continue;
+      }
+      spark.sprite.scale.set((3 + 2.5 * t) / PIXELS);
+      spark.sprite.alpha = (1 - t) ** 2;
+    }
   }
 
   clear(): void {
+    for (const { sprite } of this.#sparks) sprite.destroy();
+    this.#sparks.length = 0;
     for (const { sprite } of this.#puffs) sprite.destroy();
     this.#puffs.length = 0;
     this.#owed.clear();
   }
 
   get isEmpty(): boolean {
-    return this.#puffs.length === 0;
+    return this.#puffs.length + this.#sparks.length === 0;
   }
 }
 

@@ -1,7 +1,8 @@
 import type { ParamValue, PartDefinition } from '@livebench/catalog';
-import { formatQuantity } from '@livebench/ui';
+import { formatQuantity } from '@livebench/ui/quantity';
 import { bandsOf } from './bands.ts';
-import { around, type Brush, box, circle, type Extent, rounded, tone } from './light.ts';
+import { around, type Brush, box, circle, type Extent, rounded } from './light.ts';
+import type { Bend, Model, Stuff } from './model.ts';
 
 type Params = Record<string, ParamValue>;
 
@@ -11,9 +12,13 @@ export interface Look {
   extent: Extent;
   /** How far it stands above the bench, which decides its shadow. */
   height: number;
-  paint(brush: Brush): void;
+  /** Either as a solid thing, or as a flat drawing with painted light. */
+  build?(model: Model): void;
+  paint?(brush: Brush): void;
+  /** Its metal legs reach the terminals, so no conductor is drawn there. */
+  hasLegs?: boolean;
   /** A piece that moves with a reading, painted around the origin and drawn on top. */
-  moving?: { reading: string; extent: Extent; paint(brush: Brush): void };
+  moving?: { reading: string; extent: Extent; build(model: Model): void };
   /** Where it glows on its own while it runs, such as a tube's heater. */
   glow?: { x: number; y: number; radius: number; color: string };
 }
@@ -33,25 +38,606 @@ const num = (params: Params, id: string): number => Number(params[id] ?? 0);
 const edge = (brush: Brush, path: Path2D, width = 0.045): void =>
   brush.line(path, 'rgb(6 8 10 / 0.85)', width);
 
-/** Symmetric about the x axis: pairs of position and half height, joined smoothly. */
-function lathe(profile: readonly (readonly [number, number])[]): Path2D {
-  const path = new Path2D();
-  const line = (points: readonly (readonly [number, number])[], sign: number) => {
-    points.forEach(([x, half], index) => {
-      const before = points[index - 1];
-      if (!before) {
-        if (sign < 0) path.moveTo(x, -half);
-        else path.lineTo(x, half);
-        return;
-      }
-      const middle = (before[0] + x) / 2;
-      path.bezierCurveTo(middle, sign * before[1], middle, sign * half, x, sign * half);
-    });
+const TINNED: Stuff = { color: '#d4d6d6', metal: 1, rough: 0.3 };
+const STEEL_STUFF: Stuff = { color: '#d9dadb', metal: 1, rough: 0.22 };
+const BRASS: Stuff = { color: '#d9b45c', metal: 1, rough: 0.3 };
+const MOULDED: Stuff = { color: '#2a2c30', rough: 0.55, grain: 0.5 };
+/** Legs are this thick. */
+const LEG = 0.075;
+
+const smooth = (from: number, to: number, value: number): number => {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** A quarter of a circle, for the rounded end of a body: 0 at the end, 1 after `length`. */
+const roundEnd = (distance: number, length: number): number => {
+  const t = Math.min(1, Math.max(0, distance / length));
+  return Math.sqrt(1 - (1 - t) ** 2);
+};
+
+/** A leg that leaves a lying body at `from`, in the height of its middle, and comes down to the bench. */
+function axialLegs(model: Model, from: number, axis: number): void {
+  for (const side of [-1, 1]) {
+    const run = 2 - from;
+    const bends: Bend[] = [[side * (from - 0.1), 0, axis]];
+    for (let step = 0; step <= 8; step += 1) {
+      const t = step / 8;
+      bends.push([
+        side * (from + run * (0.2 + 0.62 * t)),
+        0,
+        LEG + (axis - LEG) * (1 - smooth(0, 1, t)),
+      ]);
+    }
+    bends.push([side * 2, 0, LEG]);
+    model.wire(bends, LEG, TINNED);
+  }
+}
+
+/** A leg from under a body, or out of its side, to a terminal. */
+function leg(model: Model, from: Bend, to: { x: number; y: number }): void {
+  const [x, y, z] = from;
+  const bends: Bend[] = [];
+  for (let step = 0; step <= 8; step += 1) {
+    const t = step / 8;
+    bends.push([
+      x + (to.x - x) * t,
+      y + (to.y - y) * t,
+      LEG + (z - LEG) * (1 - smooth(0.1, 0.8, t)),
+    ]);
+  }
+  model.wire(bends, LEG, TINNED);
+}
+
+function resistor(params: Params): Look {
+  const ohms = num(params, 'resistance');
+  const watts = num(params, 'power_rating');
+  if (watts >= 3) return powerResistor(ohms, watts);
+  const { colors, digits } = bandsOf(ohms);
+  const size = watts >= 1 ? 1.25 : 1;
+  const half = 1.14 * size;
+  const bulge = 0.43 * size;
+  const waist = 0.335 * size;
+  const radius = (x: number) => {
+    const fromEnd = half - Math.abs(x);
+    const body = waist + (bulge - waist) * (1 - smooth(0.42 * size, 0.68 * size, fromEnd));
+    return 0.1 + (body - 0.1) * roundEnd(fromEnd, 0.24 * size);
   };
-  line(profile, -1);
-  line([...profile].reverse(), 1);
+  return {
+    extent: box(-2.1, -bulge - 0.05, 4.2, 2 * bulge + 0.1),
+    height: 2 * bulge,
+    hasLegs: true,
+    build(model) {
+      axialLegs(model, half, bulge);
+      model.turned(
+        -half,
+        half,
+        0,
+        bulge,
+        { color: digits === 2 ? '#d8b27c' : '#5f9fc4', rough: 0.34, grain: 0.12 },
+        radius,
+      );
+      const count = colors.length;
+      colors.forEach((color, index) => {
+        const isLast = index === count - 1;
+        const step = digits === 2 ? 0.42 : 0.35;
+        const x = isLast
+          ? half - 0.32 * size
+          : -half + 0.32 * size + index * step * size + (index > 0 ? 0.06 : 0);
+        const isMetal = color === '#c8a04a' || color === '#c3c8cd';
+        model.ink(
+          rounded(box(x - 0.085 * size, -1, 0.17 * size, 2), 0),
+          color,
+          isMetal ? { rough: 0.35, metal: 0.8 } : { rough: 0.3 },
+        );
+      });
+    },
+  };
+}
+
+function capacitor(params: Params): Look {
+  const farads = num(params, 'capacitance');
+  const volts = num(params, 'max_voltage');
+  if (farads < 2.2e-9) {
+    const picofarads = farads * 1e12;
+    const power = Math.max(0, Math.floor(Math.log10(picofarads)) - 1);
+    const code =
+      picofarads < 10 ? `${picofarads}` : `${Math.round(picofarads / 10 ** power)}${power}`;
+    return {
+      extent: box(-2.1, -0.95, 4.2, 1.9),
+      height: 0.5,
+      hasLegs: true,
+      build(model) {
+        for (const side of [-1, 1]) leg(model, [side * 0.7, 0, 0.2], { x: side * 2, y: 0 });
+        // Dipped in lacquer, which runs down the legs a little.
+        for (const side of [-1, 1])
+          model.dome({ x: side * 0.86, y: 0 }, 0.22, { color: '#c97327', rough: 0.3 }, 0.04, 0.26);
+        model.dome({ x: 0, y: 0 }, 0.92, { color: '#cf7a2b', rough: 0.3, grain: 0.15 }, 0.06, 0.42);
+        model.print(code, { x: 0, y: 0 }, 0.62, '#2c1405');
+      },
+    };
+  }
+  // Film capacitors: small ones red, larger ones yellow, as many makers do it.
+  const isSmall = farads <= 1.2e-7;
+  const ink = isSmall ? '#f7e6de' : '#33270a';
+  const area = box(-1.32, -0.84, 2.64, 1.68);
+  return {
+    extent: box(-2.1, -0.9, 4.2, 1.8),
+    height: 0.95,
+    hasLegs: true,
+    build(model) {
+      for (const side of [-1, 1]) leg(model, [side * 1.2, 0, 0.3], { x: side * 2, y: 0 });
+      model.slab(
+        rounded(area, 0.1),
+        area,
+        { color: isSmall ? '#b3231f' : '#d9a514', rough: 0.38, grain: 0.3 },
+        { top: 0.95, edge: 0.1, crown: 0.025 },
+      );
+      model.print(
+        text(farads, 'F').replace('µF', 'µ').replace('nF', 'n'),
+        { x: 0, y: -0.2 },
+        0.72,
+        ink,
+      );
+      model.print(`${text(volts, 'V')}  MKT`, { x: 0, y: 0.42 }, 0.32, ink);
+    },
+  };
+}
+
+function electrolytic(params: Params): Look {
+  const half = 1.42;
+  const can = 0.84;
+  const radius = (x: number) => {
+    // The sleeve is crimped into a groove near the plus end, and rounded at both ends.
+    const groove = 0.09 * Math.exp(-(((x + 1.08) / 0.075) ** 2));
+    return can * (0.86 + 0.14 * roundEnd(half - Math.abs(x), 0.16)) - groove;
+  };
+  return {
+    extent: box(-2.1, -can - 0.05, 4.2, 2 * can + 0.1),
+    height: 1.7,
+    hasLegs: true,
+    build(model) {
+      axialLegs(model, half, can * 0.55);
+      model.turned(-half, half, 0, can, { color: '#23498f', rough: 0.24 }, radius);
+      // The pale stripe with minus signs marks the negative side.
+      model.ink(rounded(box(0.66, -1, 0.44, 2), 0), '#c6cfdd', { rough: 0.28 });
+      for (const y of [-0.52, 0, 0.52])
+        model.line(new Path2D(`M.88 ${y - 0.12}V${y + 0.12}`), '#1d2f5a', 0.1);
+      // Bare aluminium shows at both ends of the sleeve.
+      for (const x of [-half, half - 0.13]) {
+        model.ink(rounded(box(x, -1, 0.13, 2), 0), '#d5d8da', { metal: 1, rough: 0.3 });
+      }
+      const ink = '#e6ecf7';
+      model.print(text(num(params, 'capacitance'), 'F'), { x: -0.18, y: -0.17 }, 0.48, ink, 1.4);
+      model.print(text(num(params, 'max_voltage'), 'V'), { x: -0.18, y: 0.33 }, 0.35, ink, 1.4);
+      model.line(new Path2D('M-1.29 -.5H-1.13M-1.21 -.58V-.42'), ink, 0.045);
+    },
+  };
+}
+
+function led(color: string): Look {
+  const middle = { x: 0, y: 0 };
+  // The flat side is the cathode.
+  const flange = new Path2D();
+  flange.arc(0, 0, 0.98, 0.5, 2 * Math.PI - 0.5);
+  flange.closePath();
+  return {
+    extent: box(-2.1, -1, 4.2, 2),
+    height: 1.5,
+    hasLegs: true,
+    build(model) {
+      for (const side of [-1, 1]) leg(model, [side * 0.6, 0, 0.2], { x: side * 2, y: 0 });
+      model.slab(
+        flange,
+        around(middle, 0.98),
+        { color: dim(color, 0.62), rough: 0.18 },
+        { top: 0.42, edge: 0.07 },
+      );
+      model.dome(middle, 0.8, { color: dim(color, 0.8), rough: 0.05 }, 0.42, 0.95);
+      const { pen } = model;
+      // The cup and the wire inside, seen through the lens, and the light that the lens gathers.
+      const inside = pen.createRadialGradient(0, 0, 0.05, 0, 0, 0.5);
+      inside.addColorStop(0, dim(color, 0.95));
+      inside.addColorStop(0.45, dim(color, 0.5));
+      inside.addColorStop(0.6, dim(color, 0.36));
+      inside.addColorStop(1, `${dim(color, 0.6)}00`);
+      model.ink(circle(middle, 0.5), inside);
+      model.line(new Path2D('M.3 .02L.02 0'), dim(color, 0.25), 0.05);
+      const gathered = model.towardsLamp(middle, -0.42);
+      const glow = pen.createRadialGradient(
+        gathered.x,
+        gathered.y,
+        0,
+        gathered.x,
+        gathered.y,
+        0.46,
+      );
+      glow.addColorStop(0, 'rgb(255 220 200 / 0.6)');
+      glow.addColorStop(1, 'rgb(255 220 200 / 0)');
+      model.ink(circle(middle, 0.8), glow);
+    },
+  };
+}
+
+function toggle(position: number, vertical = false): Look {
+  const area = vertical ? box(-1.3, -1.6, 2.6, 3.2) : box(-1.3, -0.88, 2.6, 1.76);
+  const middle = { x: 0, y: 0 };
+  return {
+    extent: vertical ? box(-2.1, -1.7, 4.2, 3.4) : box(-2.1, -1, 4.2, 2),
+    height: 2,
+    hasLegs: true,
+    build(model) {
+      leg(model, [-1.2, 0, 0.35], { x: -2, y: 0 });
+      if (vertical) for (const y of [-1, 1]) leg(model, [1.2, y, 0.35], { x: 2, y });
+      else leg(model, [1.2, 0, 0.35], { x: 2, y: 0 });
+      // A plastic body, a steel cover folded over it, and the threaded neck with its nut.
+      model.slab(
+        rounded(area, 0.12),
+        area,
+        { color: '#1f6b5b', rough: 0.45, grain: 0.35 },
+        { top: 0.8, edge: 0.07 },
+      );
+      const cover = vertical ? box(-1.08, -1.38, 2.16, 2.76) : box(-1.08, -0.72, 2.16, 1.44);
+      model.slab(
+        rounded(cover, 0.06),
+        cover,
+        { color: '#b9bdbf', metal: 1, rough: 0.42, grain: 0.15 },
+        { top: 0.88, edge: 0.05 },
+      );
+      model.slab(hexagon(0.66), around(middle, 0.66), STEEL_STUFF, { top: 1.08, edge: 0.05 });
+      model.disc(
+        middle,
+        0.46,
+        { color: '#c8cbcc', metal: 1, rough: 0.35 },
+        { top: 1.24, edge: 0.05 },
+      );
+      model.disc(middle, 0.33, { color: '#17181a', rough: 0.7 }, { top: 1.12, edge: 0.03 });
+      // The bat leans over to the side that it connects.
+      const end = vertical ? { x: 0, y: 0.86 * position } : { x: 0.86 * position, y: 0 };
+      const length = 0.86;
+      const along = (x: number, y: number) =>
+        Math.min(1.12, Math.max(0, (x * end.x + y * end.y) / length / length));
+      const body = new Path2D(`M0 0L${end.x} ${end.y}`);
+      const thick = (t: number) => 0.13 + 0.13 * smooth(0.1, 1, t);
+      model.solid(
+        body,
+        box(
+          Math.min(0, end.x) - 0.28,
+          Math.min(0, end.y) - 0.28,
+          Math.abs(end.x) + 0.56,
+          Math.abs(end.y) + 0.56,
+        ),
+        STEEL_STUFF,
+        (x, y) => {
+          const t = along(x, y);
+          const off = Math.hypot(x - end.x * Math.min(1, t), y - end.y * Math.min(1, t));
+          const r = thick(t);
+          return 1.24 + 0.55 * t + Math.sqrt(Math.max(0, r * r - off * off));
+        },
+        0.5,
+      );
+    },
+  };
+}
+
+/** A drop of solder where wires meet, 1 unit wide so that it can be scaled. */
+export const solderLook = (seed: number): Look => ({
+  extent: around({ x: 0, y: 0 }, 0.56),
+  height: 0.3,
+  build(model) {
+    // Never quite round, because it froze around the wires.
+    const reach = (angle: number) =>
+      0.46 *
+      (1 + 0.09 * Math.sin(2 * angle + seed * 1.7) + 0.06 * Math.sin(3 * angle + seed * 2.9));
+    const path = new Path2D();
+    for (let step = 0; step < 72; step += 1) {
+      const angle = (step * Math.PI) / 36;
+      path.lineTo(reach(angle) * Math.cos(angle), reach(angle) * Math.sin(angle));
+    }
+    path.closePath();
+    const top = { x: 0.07 * Math.sin(seed * 3.1), y: 0.07 * Math.cos(seed * 2.3) };
+    model.solid(
+      path,
+      around({ x: 0, y: 0 }, 0.54),
+      { color: '#c9cbcb', metal: 0.9, rough: 0.34, grain: 0.1 },
+      (x, y) => {
+        const share = Math.min(1, Math.hypot(x, y) / reach(Math.atan2(y, x)));
+        const tilt = 0.12 * (x * top.x + y * top.y);
+        return 0.05 + 0.3 * (1 - share ** 2.2) ** 0.8 + tilt;
+      },
+    );
+  },
+});
+
+const hexagon = (radius: number): Path2D => {
+  const path = new Path2D();
+  for (let index = 0; index < 6; index += 1) {
+    const angle = ((index + 0.3) * Math.PI) / 3;
+    path.lineTo(radius * Math.cos(angle), radius * Math.sin(angle));
+  }
   path.closePath();
   return path;
+};
+
+function transistor(preset = ''): Look {
+  if (METAL_CASE.test(preset)) return metalPowerTransistor(preset);
+  if (POWER_CASE.test(preset)) return powerTransistor(preset);
+  if (CAN_CASE.test(preset)) return canTransistor(preset);
+  // A small plastic case lying on its round side, with the flat, printed one up.
+  const area = box(-0.72, -1.05, 2.1, 2.1);
+  return {
+    extent: box(-2.1, -2.1, 3.7, 4.2),
+    height: 0.9,
+    hasLegs: true,
+    build(model) {
+      leg(model, [-0.6, 0, 0.45], { x: -2, y: 0 });
+      for (const side of [-1, 1]) {
+        model.wire(
+          [
+            [0.55, side * 0.9, 0.45],
+            [0.7, side * 1.2, 0.4],
+            [0.92, side * 1.48, 0.2],
+            [1, side * 1.7, LEG],
+            [1, side * 2, LEG],
+          ],
+          LEG,
+          TINNED,
+        );
+      }
+      const outline = rounded(area, [0.12, 0.2, 0.2, 0.12]);
+      model.solid(outline, area, MOULDED, (_, y) => {
+        // The round back slopes away at the sides, and the flat face is a little sunk.
+        const rest = Math.max(0, Math.abs(y) - 0.74) / 0.31;
+        return 0.86 - 0.62 * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, rest) ** 2)));
+      });
+      const face = box(-0.6, -0.74, 1.86, 1.48);
+      model.slab(
+        rounded(face, 0.05),
+        face,
+        { color: '#2e3034', rough: 0.62, grain: 0.6 },
+        { top: 0.88, edge: 0.03 },
+      );
+      const [, letters = preset, digits = ''] = /^(\w*?[A-Z]+)(\d.*)$/.exec(preset) ?? [];
+      model.print(letters, { x: 0.33, y: digits ? -0.27 : 0 }, 0.5, '#c9ccd0', 1.6);
+      model.print(digits, { x: 0.33, y: 0.29 }, 0.5, '#c9ccd0', 1.6);
+    },
+  };
+}
+
+function battery(params: Params, preset = ''): Look {
+  const volts = text(num(params, 'voltage'), 'V');
+  if (/coin/.test(preset)) {
+    const middle = { x: 0, y: 0 };
+    return {
+      extent: box(-2.1, -1, 4.2, 2),
+      height: 0.35,
+      hasLegs: true,
+      build(model) {
+        for (const side of [-1, 1]) {
+          const tab = box(side < 0 ? -1.75 : 0.6, -0.16, 1.15, 0.32);
+          model.slab(rounded(tab, 0.05), tab, TINNED, { top: 0.12, edge: 0.03 });
+          leg(model, [side * 1.6, 0, 0.12], { x: side * 2, y: 0 });
+        }
+        model.disc(middle, 0.97, STEEL_STUFF, { top: 0.36, edge: 0.09 });
+        model.disc(
+          middle,
+          0.76,
+          { color: '#cfd2d3', metal: 1, rough: 0.4, grain: 0.2 },
+          { top: 0.4, edge: 0.03 },
+        );
+        model.print('+', { x: 0, y: -0.34 }, 0.6, '#3c4148');
+        model.print(volts, { x: 0, y: 0.24 }, 0.42, '#3c4148');
+      },
+    };
+  }
+  if (/^AA|18650/.test(preset)) {
+    const isLithium = preset.includes('18650');
+    const can = 0.66;
+    return {
+      extent: box(-2.1, -0.7, 4.2, 1.4),
+      height: 1.32,
+      hasLegs: true,
+      build(model) {
+        axialLegs(model, 1.55, can);
+        model.turned(-1.6, -1.3, 0, can, STEEL_STUFF, (x) => 0.24 * roundEnd(x + 1.6, 0.08));
+        const stuff: Stuff = { color: isLithium ? '#1f7d52' : '#23262b', rough: 0.2 };
+        model.turned(
+          -1.4,
+          1.55,
+          0,
+          can,
+          stuff,
+          (x) => can * (0.8 + 0.2 * roundEnd(Math.min(x + 1.4, 1.55 - x), 0.1)),
+        );
+        if (!isLithium)
+          model.ink(rounded(box(-1.36, -1, 0.95, 2), 0), '#c97d28', { rough: 0.3, metal: 0.75 });
+        model.ink(rounded(box(1.44, -1, 0.2, 2), 0), STEEL_STUFF.color, STEEL_STUFF);
+        model.print(volts, { x: 0.5, y: 0 }, 0.52, PRINT);
+        model.print('+', { x: -0.92, y: 0 }, 0.62, isLithium ? PRINT : '#241503');
+      },
+    };
+  }
+  // A 9 V block, or for higher voltages a bigger one of the same kind.
+  const area = box(-1.16, -0.95, 2.66, 1.9);
+  return {
+    extent: box(-2.1, -1, 4.2, 2),
+    height: 1.25,
+    hasLegs: true,
+    build(model) {
+      for (const [y, half] of [
+        [-0.45, 0.19],
+        [0.45, 0.27],
+      ] as const) {
+        model.turned(-1.62, -1.1, y, 0.62, STEEL_STUFF, (x) => half * (x < -1.42 ? 1 : 0.72));
+      }
+      // The snaps are joined by a clip, with one lead on each side.
+      leg(model, [-1.55, 0, 0.5], { x: -2, y: 0 });
+      leg(model, [1.3, 0, 0.5], { x: 2, y: 0 });
+      const plate = box(-1.42, -0.8, 0.14, 1.6);
+      model.slab(
+        rounded(plate, 0.05),
+        plate,
+        { color: '#17181b', rough: 0.6 },
+        { top: 0.95, edge: 0.05 },
+      );
+      model.slab(
+        rounded(area, 0.1),
+        area,
+        { color: '#23262b', rough: 0.26, metal: 0.1 },
+        { top: 1.25, edge: 0.2, crown: 0.03 },
+      );
+      model.ink(rounded(box(-0.42, -1, 2, 2), 0), '#cf7c1f', { rough: 0.28, metal: 0.45 });
+      model.line(new Path2D('M-.42 -.95V.95M1.28 -.95V.95'), '#f3d9ab', 0.05);
+      model.print(volts, { x: 0.46, y: 0 }, 0.82, '#1e1102', 1.5);
+      model.print('+', { x: -0.78, y: -0.45 }, 0.55, PRINT);
+      model.print('−', { x: -0.78, y: 0.45 }, 0.55, PRINT);
+    },
+  };
+}
+
+function loudspeaker(): Look {
+  const middle = { x: 0, y: 0 };
+  const ring = (radius: number) => circle(middle, radius);
+  return {
+    extent: box(-2.15, -2, 4.15, 4),
+    height: 1.1,
+    hasLegs: true,
+    build(model) {
+      for (const y of [-1, 1]) leg(model, [-1.6, y, 0.5], { x: -2, y });
+      model.disc(
+        middle,
+        1.95,
+        { color: '#2c2f33', metal: 0.7, rough: 0.5, grain: 0.35 },
+        { top: 0.9, edge: 0.08 },
+      );
+      for (let index = 0; index < 4; index += 1) {
+        const angle = ((index + 0.5) * Math.PI) / 2;
+        const at = { x: 1.76 * Math.cos(angle), y: 1.76 * Math.sin(angle) };
+        model.disc(at, 0.13, { color: '#0b0c0d', rough: 0.9 }, { top: 0.6, edge: 0.02 });
+        model.dome(at, 0.1, STEEL_STUFF, 0.74, 0.06);
+      }
+      // A rubber roll holds the cone.
+      model.solid(ring(1.6), around(middle, 1.6), { color: '#1b1c1e', rough: 0.42 }, (x, y) => {
+        const off = (Math.hypot(x, y) - 1.42) / 0.17;
+        return 0.82 + 0.2 * Math.sqrt(Math.max(0, 1 - off * off));
+      });
+      model.solid(
+        ring(1.27),
+        around(middle, 1.27),
+        { color: '#0d0e0f', rough: 0.8 },
+        (x, y) => 0.25 + 0.4 * Math.hypot(x, y),
+      );
+    },
+    moving: {
+      reading: 'displacement',
+      extent: around(middle, 1.32),
+      build(model) {
+        // Paper, pressed into a cone with a few rings that keep it stiff.
+        model.solid(
+          ring(1.29),
+          around(middle, 1.29),
+          { color: '#4a4540', rough: 0.85, grain: 0.7 },
+          (x, y) => {
+            const r = Math.hypot(x, y);
+            return 0.18 + 0.5 * r + 0.014 * Math.cos(r * 34) * smooth(0.5, 0.7, r);
+          },
+        );
+        model.dome(middle, 0.5, { color: '#2a2826', rough: 0.5, grain: 0.3 }, 0.38, 0.26);
+      },
+    },
+  };
+}
+
+/** The ideal sources do not exist as such, so they are small modules that do the same job. */
+function sourceModule(kind: 'voltage' | 'current' | 'signal', legend: string): Look {
+  const area = box(-1.6, -1.12, 3.2, 2.24);
+  const color = { voltage: '#8f231e', current: '#1d4a93', signal: '#145f43' }[kind];
+  return {
+    extent: box(-2.1, -1.2, 4.2, 2.4),
+    height: 0.9,
+    hasLegs: true,
+    build(model) {
+      for (const side of [-1, 1]) leg(model, [side * 1.45, 0, 0.28], { x: side * 2, y: 0 });
+      model.slab(
+        rounded(area, 0.12),
+        area,
+        { color, rough: 0.3, grain: 0.12 },
+        { top: 0.22, edge: 0.03 },
+      );
+      // Copper tracks show through the lacquer.
+      model.line(
+        new Path2D('M-1.38 0H-.9M1.38 0H.9M-1.38 0V.55H-.7M1.38 0V.55H.7'),
+        'rgb(255 255 255 / 0.12)',
+        0.14,
+      );
+      for (const x of [-1.38, 1.38]) {
+        for (const y of [-0.9, 0.9]) {
+          model.ink(circle({ x, y }, 0.14), BRASS.color, BRASS);
+          model.ink(circle({ x, y }, 0.08), DARK, { rough: 1 });
+        }
+        // Solder rises along the leg.
+        model.solid(
+          circle({ x, y: 0 }, 0.24),
+          around({ x, y: 0 }, 0.24),
+          { ...TINNED, rough: 0.16 },
+          (px, py) => {
+            const r = Math.hypot(px - x, py) / 0.24;
+            return 0.22 + 0.24 * (1 - Math.min(1, r)) ** 1.6;
+          },
+        );
+      }
+      if (kind === 'signal') {
+        // A crystal in its metal can sets the pitch.
+        const flange = box(-0.98, -0.8, 1.96, 1);
+        model.slab(rounded(flange, 0.5), flange, STEEL_STUFF, { top: 0.3, edge: 0.03 });
+        const can = box(-0.88, -0.7, 1.76, 0.8);
+        model.slab(
+          rounded(can, 0.4),
+          can,
+          { ...STEEL_STUFF, rough: 0.3, grain: 0.1 },
+          { top: 0.85, edge: 0.12 },
+        );
+        model.line(
+          new Path2D('M-.5 -.3C-.33 -.66 -.17 -.66 0 -.3S.33 .06 .5 -.3'),
+          '#3c4148',
+          0.055,
+        );
+      } else if (kind === 'voltage') {
+        // Binding posts, red for plus.
+        for (const [x, post] of [
+          [-0.52, '#c22b22'],
+          [0.52, '#25282d'],
+        ] as const) {
+          const at = { x, y: -0.26 };
+          model.disc(at, 0.46, { color: post, rough: 0.3 }, { top: 0.6, edge: 0.06 });
+          model.disc(at, 0.36, { color: post, rough: 0.3 }, { top: 0.95, edge: 0.08 });
+          model.disc(at, 0.2, BRASS, { top: 1.02, edge: 0.03 });
+          model.disc(at, 0.12, { color: '#120d05', rough: 0.9 }, { top: 0.6, edge: 0.02 });
+          model.print(x < 0 ? '+' : '−', { x, y: 0.4 }, 0.36, PRINT);
+        }
+      } else {
+        // A heat sink, because all the excess has to go somewhere.
+        const base = box(-0.95, -0.82, 1.9, 1);
+        model.slab(
+          rounded(base, 0.03),
+          base,
+          { color: '#34383d', metal: 0.6, rough: 0.5 },
+          { top: 0.4, edge: 0.02 },
+        );
+        for (let index = 0; index < 7; index += 1) {
+          const fin = box(-0.95 + index * 0.297, -0.82, 0.12, 1);
+          model.slab(
+            rounded(fin, 0.02),
+            fin,
+            { color: '#4a4f55', metal: 0.7, rough: 0.42 },
+            { top: 1, edge: 0.02 },
+          );
+        }
+        model.line(new Path2D('M-.45 .42H.4M.2 .3L.42 .42L.2 .54'), PRINT, 0.06);
+      }
+      model.print(legend, { x: 0, y: 0.8 }, 0.42, PRINT, 2.1);
+    },
+  };
 }
 
 /** A band around a body that lies along x. */
@@ -62,44 +648,6 @@ function band(brush: Brush, body: Path2D, x: number, width: number, radius: numb
       gloss: 0.5,
     });
   });
-}
-
-function resistor(params: Params): Look {
-  const ohms = num(params, 'resistance');
-  const watts = num(params, 'power_rating');
-  if (watts >= 3) return powerResistor(ohms, watts);
-  const { colors, digits } = bandsOf(ohms);
-  const size = watts >= 1 ? 1.25 : 1;
-  const half = 1.12 * size;
-  const bulge = 0.43 * size;
-  const waist = 0.35 * size;
-  const surface = { color: digits === 2 ? '#d9b685' : '#6fa9c9', gloss: 0.55 };
-  const body = lathe([
-    [-half - 0.08, 0.12],
-    [-half + 0.12, bulge],
-    [-half + 0.42, bulge],
-    [-half + 0.62, waist],
-    [half - 0.62, waist],
-    [half - 0.42, bulge],
-    [half - 0.12, bulge],
-    [half + 0.08, 0.12],
-  ]);
-  return {
-    extent: box(-half - 0.2, -bulge - 0.1, 2 * half + 0.4, 2 * bulge + 0.2),
-    height: 0.45 * size,
-    paint(brush) {
-      edge(brush, body);
-      brush.cylinder(body, 'x', 0, bulge, surface);
-      const count = colors.length;
-      colors.forEach((color, index) => {
-        const isLast = index === count - 1;
-        const first = -half + 0.29;
-        const step = digits === 2 ? 0.44 : 0.36;
-        const x = isLast ? half - 0.29 : first + index * step * size + (index > 0 ? 0.08 : 0);
-        band(brush, body, x, 0.17 * size, bulge, color);
-      });
-    },
-  };
 }
 
 /** From a few watts on, they come as a white block of cement. */
@@ -120,82 +668,6 @@ function powerResistor(ohms: number, watts: number): Look {
         2.6,
       );
       brush.print('CEMENT', { x: 0, y: 0.32 }, 0.26, '#6a6d72');
-    },
-  };
-}
-
-function capacitor(params: Params): Look {
-  const farads = num(params, 'capacitance');
-  const volts = num(params, 'max_voltage');
-  if (farads < 2.2e-9) {
-    const picofarads = farads * 1e12;
-    const power = Math.max(0, Math.floor(Math.log10(picofarads)) - 1);
-    const code =
-      picofarads < 10 ? `${picofarads}` : `${Math.round(picofarads / 10 ** power)}${power}`;
-    return {
-      extent: around({ x: 0, y: 0 }, 1),
-      height: 0.35,
-      paint(brush) {
-        const disc = circle({ x: 0, y: 0 }, 0.92);
-        edge(brush, disc);
-        brush.dome({ x: 0, y: 0 }, 0.92, { color: '#d98236', gloss: 0.5 }, 0.55);
-        brush.print(code, { x: 0, y: 0 }, 0.62, '#3a1c08');
-      },
-    };
-  }
-  // Film capacitors: small ones red, larger ones yellow, as many makers do it.
-  const color = farads <= 1.2e-7 ? '#c8322e' : '#e3b51f';
-  const ink = farads <= 1.2e-7 ? '#fbeee8' : '#3a2c05';
-  const area = box(-1.35, -0.85, 2.7, 1.7);
-  const body = rounded(area, 0.14);
-  return {
-    extent: area,
-    height: 0.7,
-    paint(brush) {
-      edge(brush, body);
-      brush.slab(body, area, { color, gloss: 0.7 }, 0.15);
-      brush.print(
-        text(farads, 'F').replace('µF', 'µ').replace('nF', 'n'),
-        { x: 0, y: -0.2 },
-        0.72,
-        ink,
-      );
-      brush.print(`${text(volts, 'V')}  MKT`, { x: 0, y: 0.42 }, 0.32, ink);
-    },
-  };
-}
-
-function electrolytic(params: Params): Look {
-  const area = box(-1.5, -0.88, 3, 1.76);
-  const can = rounded(area, 0.16);
-  return {
-    extent: area,
-    height: 0.95,
-    paint(brush) {
-      const { pen } = brush;
-      edge(brush, can);
-      brush.cylinder(can, 'x', 0, 0.88, { color: '#2d4f8f', gloss: 0.6 });
-      brush.within(can, () => {
-        // The pale stripe with minus signs marks the negative side.
-        const stripe = rounded(box(0.72, -0.88, 0.5, 1.76), 0);
-        brush.cylinder(stripe, 'x', 0, 0.88, { color: '#c9d3e2', gloss: 0.5 });
-        for (const y of [-0.5, 0, 0.5]) {
-          brush.line(new Path2D(`M.97 ${y - 0.12}V${y + 0.12}`), '#22335a', 0.11);
-        }
-        // Bare aluminium shows at both ends of the sleeve.
-        for (const x of [-1.5, 1.38]) {
-          brush.cylinder(rounded(box(x, -0.88, 0.12, 1.76), 0), 'x', 0, 0.88, STEEL);
-        }
-        const groove = pen.createLinearGradient(-1.26, 0, -1.02, 0);
-        groove.addColorStop(0, 'rgb(0 0 0 / 0)');
-        groove.addColorStop(0.5, 'rgb(0 0 0 / 0.5)');
-        groove.addColorStop(1, 'rgb(255 255 255 / 0.12)');
-        brush.fill(rounded(box(-1.26, -0.88, 0.24, 1.76), 0), groove);
-      });
-      const ink = '#e9eef8';
-      brush.print(text(num(params, 'capacitance'), 'F'), { x: -0.2, y: -0.18 }, 0.5, ink, 1.5);
-      brush.print(text(num(params, 'max_voltage'), 'V'), { x: -0.2, y: 0.32 }, 0.36, ink, 1.5);
-      brush.line(new Path2D('M-1.36 -.62H-1.16M-1.26 -.72V-.52'), ink, 0.05);
     },
   };
 }
@@ -289,28 +761,6 @@ function diode(preset = ''): Look {
   };
 }
 
-function led(color: string): Look {
-  const middle = { x: 0, y: 0 };
-  const lens = new Path2D();
-  // The flat side is the cathode.
-  lens.arc(0, 0, 0.98, 0.6, 2 * Math.PI - 0.6);
-  lens.closePath();
-  return {
-    extent: around(middle, 1.02),
-    height: 0.9,
-    paint(brush) {
-      edge(brush, lens);
-      brush.slab(lens, around(middle, 0.98), { color: dim(color, 0.55), gloss: 0.6 }, 0.12);
-      brush.dome(middle, 0.78, { color: dim(color, 0.82), gloss: 0.95 }, 0.9);
-      brush.pen.globalAlpha = 0.45;
-      brush.line(new Path2D('M-.3 .28V-.02L-.08 -.2M.28 .3V-.1'), dim(color, 0.3), 0.13);
-      brush.pen.globalAlpha = 1;
-      const spot = brush.towardsLamp(middle, 0.4);
-      brush.fill(circle(spot, 0.13), 'rgb(255 255 255 / 0.85)');
-    },
-  };
-}
-
 /** A darker version that stays a plain #rrggbb, for shading. */
 function dim(color: string, share: number): string {
   const value = Number.parseInt(color.slice(1), 16);
@@ -321,33 +771,6 @@ function dim(color: string, share: number): string {
 const POWER_CASE = /BD139|BD140|TIP|IRF|IRL/;
 const METAL_CASE = /2N3055|MJ2955/;
 const CAN_CASE = /AC128|2N2222|2N2907/;
-
-function transistor(preset = ''): Look {
-  if (METAL_CASE.test(preset)) return metalPowerTransistor(preset);
-  if (POWER_CASE.test(preset)) return powerTransistor(preset);
-  if (CAN_CASE.test(preset)) return canTransistor(preset);
-  // A small plastic case lying on its round side, with the flat, printed one up.
-  const area = box(-0.95, -1.12, 2.45, 2.24);
-  const body = rounded(area, [0.5, 0.18, 0.18, 0.5]);
-  const face = box(-0.72, -0.92, 2, 1.84);
-  return {
-    extent: area,
-    height: 0.8,
-    paint(brush) {
-      edge(brush, body);
-      brush.cylinder(body, 'x', 0, 1.12, EPOXY);
-      brush.slab(
-        rounded(face, [0.36, 0.1, 0.1, 0.36]),
-        face,
-        { color: '#3b4048', gloss: 0.3 },
-        0.08,
-      );
-      const [, letters = preset, digits = ''] = /^(\w*?[A-Z]+)(\d.*)$/.exec(preset) ?? [];
-      brush.print(letters, { x: 0.3, y: digits ? -0.28 : 0 }, 0.52, PRINT, 1.7);
-      brush.print(digits, { x: 0.3, y: 0.3 }, 0.52, PRINT, 1.7);
-    },
-  };
-}
 
 function canTransistor(preset: string): Look {
   const middle = { x: 0.25, y: 0 };
@@ -562,42 +985,6 @@ function potentiometer(params: Params): Look {
   };
 }
 
-function toggle(position: number, vertical = false): Look {
-  const area = vertical ? box(-1.4, -1.6, 2.8, 3.2) : box(-1.35, -0.88, 2.7, 1.76);
-  const middle = { x: 0, y: 0 };
-  return {
-    extent: vertical ? area : box(-1.4, -0.95, 2.8, 1.9),
-    height: 0.9,
-    paint(brush) {
-      const plate = rounded(area, 0.16);
-      edge(brush, plate);
-      brush.slab(plate, area, { color: '#2f7d6b', gloss: 0.5 }, 0.12);
-      const nut = new Path2D();
-      for (let index = 0; index < 6; index += 1) {
-        const angle = (index * Math.PI) / 3;
-        nut.lineTo(0.72 * Math.cos(angle), 0.72 * Math.sin(angle));
-      }
-      nut.closePath();
-      edge(brush, nut);
-      brush.slab(nut, around(middle, 0.72), STEEL, 0.1);
-      brush.hollow(circle(middle, 0.42), around(middle, 0.42), '#1b1e22', 0.09);
-      // The bat leans over to the side that it connects.
-      const end = vertical ? { x: 0.35, y: 0.95 * position } : { x: 0.95 * position, y: 0 };
-      const bat = new Path2D(`M0 0L${end.x} ${end.y}`);
-      brush.line(new Path2D(`M.1 .16L${end.x + 0.16} ${end.y + 0.26}`), 'rgb(0 0 0 / 0.4)', 0.42);
-      brush.line(bat, DARK, 0.42);
-      brush.line(bat, '#8f969e', 0.34);
-      const shine = brush.towardsLamp({ x: 0, y: 0 }, 0.07);
-      brush.line(
-        new Path2D(`M${shine.x} ${shine.y}L${end.x + shine.x} ${end.y + shine.y}`),
-        '#eef1f4',
-        0.12,
-      );
-      brush.dome(end, 0.3, STEEL);
-    },
-  };
-}
-
 function pushButton(isDown: boolean): Look {
   const area = box(-1.2, -0.95, 2.4, 1.9);
   const middle = { x: 0, y: 0 };
@@ -731,146 +1118,6 @@ function transformer(preset = ''): Look {
           brush.slab(rounded(lug, 0.04), lug, TIN, 0.05);
         }
       }
-    },
-  };
-}
-
-function battery(params: Params, preset = ''): Look {
-  const volts = text(num(params, 'voltage'), 'V');
-  if (/coin/.test(preset)) {
-    const middle = { x: 0, y: 0 };
-    return {
-      extent: around(middle, 1),
-      height: 0.35,
-      paint(brush) {
-        const cell = circle(middle, 0.97);
-        edge(brush, cell);
-        brush.slab(cell, around(middle, 0.97), STEEL, 0.1);
-        brush.slab(
-          circle(middle, 0.74),
-          around(middle, 0.74),
-          { color: '#c9ced4', gloss: 0.6 },
-          0.04,
-        );
-        brush.print('+', { x: 0, y: -0.34 }, 0.6, '#454b53');
-        brush.print(volts, { x: 0, y: 0.24 }, 0.42, '#454b53');
-      },
-    };
-  }
-  if (/^AA|18650/.test(preset)) {
-    const isLithium = preset.includes('18650');
-    const area = box(-1.55, -0.66, 3.1, 1.32);
-    const body = rounded(box(-1.38, -0.66, 2.93, 1.32), 0.1);
-    return {
-      extent: area,
-      height: 0.7,
-      paint(brush) {
-        const nub = rounded(box(-1.58, -0.24, 0.3, 0.48), 0.07);
-        edge(brush, nub);
-        brush.cylinder(nub, 'x', 0, 0.24, STEEL);
-        edge(brush, body);
-        const sleeve = isLithium ? '#2f8f62' : '#2c3036';
-        brush.cylinder(body, 'x', 0, 0.66, { color: sleeve, gloss: 0.8 });
-        if (!isLithium) band(brush, body, -0.88, 1, 0.66, '#c98732');
-        band(brush, body, 1.49, 0.12, 0.66, STEEL.color);
-        brush.print(volts, { x: 0.45, y: 0 }, 0.52, PRINT);
-        brush.print('+', { x: -0.95, y: 0 }, 0.62, isLithium ? PRINT : '#2a1a05');
-      },
-    };
-  }
-  // A 9 V block, or for higher voltages a bigger one of the same kind.
-  const isBig = /lead/.test(preset);
-  const area = box(-1.2, -0.95, 2.65, 1.9);
-  const top = box(-1.55, -0.88, 0.4, 1.76);
-  return {
-    extent: box(-1.75, -0.98, 3.2, 1.96),
-    height: 1,
-    paint(brush) {
-      for (const [y, half] of [
-        [-0.45, 0.2],
-        [0.45, 0.28],
-      ] as const) {
-        const snap = rounded(box(-1.75, y - half, 0.28, 2 * half), 0.06);
-        edge(brush, snap);
-        brush.cylinder(snap, 'x', y, half, STEEL);
-      }
-      const lid = rounded(top, [0.1, 0, 0, 0.1]);
-      edge(brush, lid);
-      brush.slab(lid, top, { color: '#23262b', gloss: 0.4 }, 0.08);
-      const body = rounded(area, 0.12);
-      edge(brush, body);
-      brush.slab(body, area, { color: isBig ? '#3b414a' : '#23272e', gloss: 0.7 }, 0.13);
-      const label = box(-0.45, -0.95, 1.9, 1.9);
-      brush.within(body, () => {
-        brush.fill(rounded(label, 0), brush.across(label, '#f0a63c', '#b9661a'));
-        brush.line(new Path2D('M-.45 -.95V.95'), 'rgb(255 236 200 / 0.6)', 0.05);
-      });
-      brush.within(body, () => {
-        brush.pen.lineWidth = 0.22;
-        brush.pen.strokeStyle = brush.across(
-          area,
-          'rgb(255 255 255 / 0.4)',
-          'rgb(0 0 0 / 0.5)',
-          'rgb(0 0 0 / 0)',
-        );
-        brush.pen.stroke(body);
-      });
-      brush.print(volts, { x: 0.52, y: 0 }, 0.82, '#241503', 1.6);
-      brush.print('+', { x: -0.82, y: -0.45 }, 0.55, PRINT);
-      brush.print('−', { x: -0.82, y: 0.45 }, 0.55, PRINT);
-    },
-  };
-}
-
-function loudspeaker(): Look {
-  const middle = { x: 0, y: 0 };
-  return {
-    extent: around(middle, 2),
-    height: 1.1,
-    paint(brush) {
-      const frame = circle(middle, 1.95);
-      edge(brush, frame);
-      brush.slab(frame, around(middle, 1.95), { color: '#3e444c', gloss: 0.6 }, 0.14);
-      for (let index = 0; index < 8; index += 1) {
-        const angle = ((index + 0.5) * Math.PI) / 4;
-        const screw = { x: 1.76 * Math.cos(angle), y: 1.76 * Math.sin(angle) };
-        brush.dome(screw, 0.1, TIN);
-      }
-      brush.hollow(circle(middle, 1.6), around(middle, 1.6), '#101215', 0.14);
-      // The rubber surround is a ring that bulges upwards.
-      for (let step = 0; step <= 8; step += 1) {
-        const t = step / 8 - 0.5;
-        const radius = 1.43 + t * 0.26;
-        brush.line(circle(middle, radius), tone('#30353c', 0.3 * (0.5 - Math.abs(t)) - 0.12), 0.05);
-      }
-      brush.pen.globalAlpha = 0.5;
-      brush.line(
-        circle(middle, 1.43),
-        brush.across(around(middle, 1.5), '#aab3bd', '#000000', '#30353c'),
-        0.06,
-      );
-      brush.pen.globalAlpha = 1;
-    },
-    moving: {
-      reading: 'displacement',
-      extent: around(middle, 1.35),
-      paint(brush) {
-        // A cone goes down towards the middle, so its far side catches the light.
-        const cone = brush.pen.createRadialGradient(0, 0, 0.3, 0, 0, 1.3);
-        cone.addColorStop(0, '#15171a');
-        cone.addColorStop(0.55, '#3b3a38');
-        cone.addColorStop(1, '#5b5853');
-        brush.fill(circle(middle, 1.3), cone);
-        brush.fill(
-          circle(middle, 1.3),
-          brush.across(around(middle, 1.3), 'rgb(0 0 0 / 0.5)', 'rgb(255 240 215 / 0.24)'),
-        );
-        for (let radius = 0.6; radius < 1.28; radius += 0.115) {
-          brush.line(circle(middle, radius), 'rgb(0 0 0 / 0.22)', 0.028);
-        }
-        brush.fill(circle({ x: 0.05, y: 0.09 }, 0.5), 'rgb(0 0 0 / 0.45)');
-        brush.dome(middle, 0.46, { color: '#4b4f55', gloss: 0.8 }, 0.8);
-      },
     },
   };
 }
@@ -1016,60 +1263,6 @@ function tube(preset: string, isPower: boolean): Look {
         isPower ? '#e8d6b8' : '#3b3c40',
         1.9,
       );
-    },
-  };
-}
-
-/** The ideal sources do not exist as such, so they are small modules that do the same job. */
-function sourceModule(kind: 'voltage' | 'current' | 'signal', legend: string): Look {
-  const area = box(-1.6, -1.12, 3.2, 2.24);
-  const color = { voltage: '#a3312c', current: '#2b5da8', signal: '#1f7a5a' }[kind];
-  return {
-    extent: area,
-    height: 0.8,
-    paint(brush) {
-      const board = rounded(area, 0.14);
-      edge(brush, board);
-      brush.slab(board, area, { color, gloss: 0.55 }, 0.09);
-      for (const x of [-1.38, 1.38]) {
-        for (const y of [-0.88, 0.88]) {
-          brush.fill(circle({ x, y }, 0.13), '#d6b25a');
-          brush.fill(circle({ x, y }, 0.07), DARK);
-        }
-        const pad = { x, y: 0 };
-        brush.dome(pad, 0.2, TIN, 0.6);
-      }
-      const shadow = (path: Path2D) => brush.fill(path, 'rgb(0 0 0 / 0.4)');
-      if (kind === 'signal') {
-        // A crystal in its metal can sets the pitch.
-        shadow(rounded(box(-0.88, -0.62, 1.9, 0.92), 0.44));
-        const can = box(-0.95, -0.76, 1.9, 0.92);
-        const path = rounded(can, 0.44);
-        edge(brush, path);
-        brush.slab(path, can, STEEL, 0.12);
-        brush.line(new Path2D('M-.6 -.3C-.4 -.75 -.2 -.75 0 -.3S.4 .15 .6 -.3'), '#4a515a', 0.07);
-      } else if (kind === 'voltage') {
-        // Binding posts, red for plus.
-        for (const [x, post] of [
-          [-0.55, '#e2463d'],
-          [0.55, '#33383f'],
-        ] as const) {
-          const at = { x, y: -0.28 };
-          shadow(circle({ x: x + 0.09, y: -0.14 }, 0.44));
-          brush.dome(at, 0.43, { color: post, gloss: 0.7 }, 0.5);
-          brush.dome(at, 0.22, STEEL, 0.6);
-          brush.print(x < 0 ? '+' : '−', { x: x * 0.05 + x, y: 0.34 }, 0.34, PRINT);
-        }
-      } else {
-        // A heat sink, because all the excess has to go somewhere.
-        shadow(rounded(box(-0.88, -0.66, 1.9, 0.96), 0.06));
-        for (let x = -0.95; x < 0.9; x += 0.27) {
-          const fin = box(x, -0.8, 0.2, 0.96);
-          brush.slab(rounded(fin, 0.03), fin, { color: '#59616b', gloss: 0.6 }, 0.05);
-        }
-        brush.line(new Path2D('M-.45 .36H.4M.2 .24L.42 .36L.2 .48'), PRINT, 0.06);
-      }
-      brush.print(legend, { x: 0, y: 0.76 }, 0.42, PRINT, 2.2);
     },
   };
 }

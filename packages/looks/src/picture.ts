@@ -1,11 +1,9 @@
 import { effectiveParams, type ParamValue, type PartDefinition } from '@livebench/catalog';
 import { Brush, type Extent, type Pen } from './light.ts';
+import { Model, type Turn } from './model.ts';
 import { type Look, lookOf } from './parts.ts';
 
-export interface Turn {
-  rotation?: number;
-  mirrored?: boolean;
-}
+export type { Turn };
 
 /** The look of a part with these settings, or undefined if only its symbol makes sense. */
 export function partLook(
@@ -61,7 +59,7 @@ export function turnedExtent({ x, y, width, height }: Extent, turn: Turn): Exten
 }
 
 export interface Picture {
-  canvas: OffscreenCanvas;
+  canvas: OffscreenCanvas | ImageBitmap;
   /** Where it goes, in grid units around the part's origin. */
   extent: Extent;
 }
@@ -74,12 +72,60 @@ export interface PartPictures {
 
 /** Paints a part and its shadow, turned as it lies on the bench, at `unit` pixels per grid unit. */
 export function paintPart(look: Look, turn: Turn, unit: number): PartPictures {
+  return look.build ? buildPart(look, turn, unit) : drawFlat(look, turn, unit);
+}
+
+/** Small pictures are made larger and then reduced, so that edges stay smooth. */
+const FINE = 50;
+
+function buildPart(look: Look, turn: Turn, unit: number): PartPictures {
+  const fine = unit < FINE ? 2 : 1;
+  const build = (extent: Extent, make: (model: Model) => void) => {
+    const placed = grown(turnedExtent(extent, turn), 0.08);
+    const model = new Model(placed, turn, unit * fine);
+    make(model);
+    return {
+      model,
+      picture: { canvas: reduced(model.render(), placed, unit, fine), extent: placed },
+    };
+  };
+  const { model, picture: art } = build(look.extent, (model) => look.build?.(model));
+  const extent = grown(art.extent, shadowRoom(look.height));
+  const coarse = fine * (unit > 40 ? 2 : 1);
+  const { moving } = look;
+  return {
+    art,
+    shadow: { canvas: model.renderShadow(extent, coarse), extent },
+    ...(moving && { moving: build(moving.extent, (piece) => moving.build(piece)).picture }),
+  };
+}
+
+function reduced(
+  canvas: OffscreenCanvas,
+  extent: Extent,
+  unit: number,
+  fine: number,
+): OffscreenCanvas {
+  if (fine === 1) return canvas;
+  const { canvas: small, pen } = makeCanvas(extent, unit);
+  pen.imageSmoothingQuality = 'high';
+  pen.drawImage(
+    canvas,
+    extent.x,
+    extent.y,
+    canvas.width / (unit * fine),
+    canvas.height / (unit * fine),
+  );
+  return small;
+}
+
+function drawFlat(look: Look, turn: Turn, unit: number): PartPictures {
   const paint = (piece: Pick<Look, 'extent' | 'paint'>): Picture => {
     const extent = grown(turnedExtent(piece.extent, turn), 0.08);
     const { canvas, pen } = makeCanvas(extent, unit);
     pen.rotate(((turn.rotation ?? 0) * Math.PI) / 180);
     if (turn.mirrored) pen.scale(-1, 1);
-    piece.paint(new Brush(pen, turn.rotation, turn.mirrored));
+    piece.paint?.(new Brush(pen, turn.rotation, turn.mirrored));
     return { canvas, extent };
   };
   const art = paint(look);
@@ -104,7 +150,6 @@ export function paintPart(look: Look, turn: Turn, unit: number): PartPictures {
   return {
     art,
     shadow: { canvas: shadow.canvas, extent },
-    ...(look.moving && { moving: paint(look.moving) }),
   };
 }
 
@@ -121,6 +166,17 @@ export function drawPart(
 ): boolean {
   const look = partLook(definition, params, preset);
   if (!look) return false;
+  const { unit } = fit(definition, look, size);
+  placePart(pen, definition, look, size, paintPart(look, {}, unit));
+  return true;
+}
+
+/** How large a part with its wire ends can be in a box, and where its origin comes to lie. */
+export function fit(
+  definition: PartDefinition,
+  look: Look,
+  size: { width: number; height: number },
+) {
   const { bounds } = definition.symbol;
   const { extent } = look;
   const left = Math.min(bounds.x, extent.x) - 0.15;
@@ -129,18 +185,30 @@ export function drawPart(
   const bottom =
     Math.max(extent.y + extent.height, ...definition.terminals.map(({ at }) => at.y)) + 0.55;
   const unit = Math.min(size.width / (right - left), size.height / (bottom - top));
-  const { art, shadow, moving } = paintPart(look, {}, unit);
+  return {
+    unit,
+    x: size.width / 2 - (unit * (left + right)) / 2,
+    y: size.height / 2 - (unit * (top + bottom)) / 2,
+  };
+}
+
+/** Puts painted pictures of a part, and wires for its terminals, into a box. */
+export function placePart(
+  pen: CanvasRenderingContext2D,
+  definition: PartDefinition,
+  look: Look,
+  size: { width: number; height: number },
+  { art, shadow, moving }: PartPictures,
+): void {
+  const { unit, x, y } = fit(definition, look, size);
   pen.save();
-  pen.translate(
-    size.width / 2 - (unit * (left + right)) / 2,
-    size.height / 2 - (unit * (top + bottom)) / 2,
-  );
+  pen.translate(x, y);
   pen.scale(unit, unit);
   const place = ({ canvas, extent: at }: Picture) =>
     pen.drawImage(canvas, at.x, at.y, at.width, at.height);
   place(shadow);
   const brush = new Brush(pen);
-  for (const conductor of definition.symbol.conductors ?? []) {
+  for (const conductor of look.hasLegs ? [] : (definition.symbol.conductors ?? [])) {
     const wire = new Path2D(conductor.d);
     brush.line(wire, '#0b0d10', 0.2);
     brush.line(wire, '#9aa2ab', 0.14);
@@ -152,5 +220,4 @@ export function drawPart(
   place(art);
   if (moving) place(moving);
   pen.restore();
-  return true;
 }

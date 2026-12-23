@@ -11,14 +11,18 @@ export {
   type Surface,
   tone,
 } from './light.ts';
-export { type Look, lookOf } from './parts.ts';
+export { type Bend, Model, type Stuff } from './model.ts';
+export { type PaintRequest, paintLater } from './painter.ts';
+export { type Look, lookOf, solderLook } from './parts.ts';
 export {
   drawPart,
+  fit,
   makeCanvas,
   type PartPictures,
   type Picture,
   paintPart,
   partLook,
+  placePart,
   shadowRoom,
   type Turn,
   turnedExtent,

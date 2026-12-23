@@ -284,7 +284,10 @@ export class Editor {
     this.#fresh.clear();
     this.select(ids);
     if (again) this.previewPlacing(pointer);
-    else this.mode.set({ kind: 'select' });
+    else {
+      this.mode.set({ kind: 'select' });
+      this.clearPreview();
+    }
   }
 
   #put(draft: CircuitDocument, cargo: Cargo, pointer: Point): Set<string> {

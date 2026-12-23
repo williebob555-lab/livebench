@@ -10,7 +10,7 @@ import {
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
-import { Application, Container, Text } from 'pixi.js';
+import { Application, Container, Sprite, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
@@ -28,7 +28,7 @@ import {
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
 import { FOLLOW, Pose, share, Trace, tieEnds, VANISH } from './motion.ts';
-import { detailFor } from './part-textures.ts';
+import { detailFor, solderJoint } from './part-textures.ts';
 import { FONT, PartView } from './part-view.ts';
 import { roundCorners } from './polyline.ts';
 import { type Ribbon, RibbonLayer, type RibbonState } from './ribbons.ts';
@@ -40,6 +40,8 @@ const WIRE_HALF_WIDTH = 0.105;
 /** Seconds the pointer rests on a part before its case turns to glass, and how long that takes. */
 const REST = 0.18;
 const FADE = 0.16;
+/** Seconds without zooming until parts are painted for the new size. */
+const SETTLED = 0.12;
 const READOUT_INTERVAL = 0.12;
 /** Fluttering this many times a second is still seen as movement. */
 const VISIBLE_SHAKE = 7;
@@ -52,9 +54,8 @@ const RING = 0.32;
 const FLASH = 0.3;
 /** More rings than this at once would only be noise. */
 const MOST_RINGS = 24;
-/** Damage from which a part smokes, and the temperature down to which a broken one goes on. */
-const SMOKES_FROM = 0.12;
-const SMOKES_TO = 75;
+/** In °C. An overloaded part smokes once it is this hot, and a broken one until it has cooled. */
+const SMOKES_FROM = 65;
 
 export interface ViewOptions {
   voltage: boolean;
@@ -98,7 +99,7 @@ type RibbonSource =
 interface Ring {
   at: Point;
   t: number;
-  kind: 'joined' | 'plugged' | 'broken';
+  kind: 'joined' | 'plugged';
 }
 
 /** What the user holds: it follows the hand between the points of the grid. */
@@ -130,6 +131,7 @@ export class BenchView {
   readonly #bodies = new Container();
   readonly #shadows = new Container();
   readonly #covers = new Container();
+  readonly #joints = new Container();
   readonly #marks = new Shapes();
   readonly #lights = new Container();
   readonly #texts = new Container();
@@ -191,6 +193,8 @@ export class BenchView {
   #hoveredEnd: string | null = null;
   #rested = 0;
   #shake = 0;
+  /** Seconds since the camera moved, until every part is painted for the new zoom. */
+  #sinceZoom = Number.POSITIVE_INFINITY;
   #faulty: { parts: ReadonlySet<string>; nets: ReadonlySet<number> } = {
     parts: new Set(),
     nets: new Set(),
@@ -212,7 +216,7 @@ export class BenchView {
   /** Called when the display scales change, for the legend. */
   onScales: (scales: Scales) => void = () => {};
   /** Called when parts are drawn away from their place, with a way to look up how far. */
-  onStir: (offsetOf: (part: string) => Point | undefined) => void = () => {};
+  onStir: (offsetOf: (part: string) => Point) => void = () => {};
   scales: Scales = { voltage: 1, current: 1e-3 };
 
   static async create(host: HTMLElement, catalog: Catalog): Promise<BenchView> {
@@ -252,6 +256,7 @@ export class BenchView {
       this.#bodies,
       this.#ribbons.mesh,
       this.#covers,
+      this.#joints,
       this.#marks.graphics,
       this.#raisedShadows,
       this.#raised,
@@ -289,7 +294,7 @@ export class BenchView {
     this.#palette = readCanvasPalette();
     const palette = this.#palette;
     this.#app.renderer.background.color = palette.bench;
-    this.#grid.setColor(palette['bench-grid']);
+    this.#grid.setColors(palette.bench, palette['bench-grid'], dark);
     this.#ribbons.setStyle(
       {
         negative: palette['voltage-negative'],
@@ -541,6 +546,9 @@ export class BenchView {
   #addPart(view: PartView): void {
     view.setResolution(this.#textResolution());
     view.setDetail(detailFor(this.camera.scale * window.devicePixelRatio));
+    view.onRepaint = () => {
+      this.#dirty = true;
+    };
     const { id } = view.part;
     view.setInside(this.#insides.get(id) ?? (this.#options.symbols ? 1 : 0));
     this.#parts.set(view.part.id, view);
@@ -702,7 +710,13 @@ export class BenchView {
     this.#drawOutlines();
     this.#drawOverlay();
     this.#drawFootprints();
-    this.onStir((part) => this.#poses.get(part));
+    this.onStir((id) => {
+      const pose = this.#poses.get(id);
+      const part = pose && document.parts[id];
+      if (!part) return { x: 0, y: 0 };
+      const { x, y } = pose.apply(part.at, part.at);
+      return { x: x - part.at.x, y: y - part.at.y };
+    });
     this.#isStirring = isMoving;
   }
 
@@ -780,23 +794,19 @@ export class BenchView {
   #feedSmoke(seconds: number): void {
     for (const [id, { condition, box }] of this.#parts) {
       if (!condition) continue;
-      const { damage, temperature } = condition;
+      const { damage, temperature, stress } = condition;
       const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       const isBroken = damage >= 1;
       if (isBroken && !this.#failed.has(id)) {
         this.#failed.add(id);
         this.#smoke.burst(at);
-        this.#ringing.push({ at, t: 0, kind: 'broken' });
         const pose = this.#poses.get(id) ?? new Pose();
         pose.kick(16);
         this.#poses.set(id, pose);
         this.#isStirring = true;
       }
-      const rate = isBroken
-        ? 9 * Math.min(1, Math.max(0, (temperature - SMOKES_TO) / 80))
-        : damage > SMOKES_FROM
-          ? 2 + 12 * damage
-          : 0;
+      const heat = Math.min(1, Math.max(0, (temperature - SMOKES_FROM) / 70));
+      const rate = isBroken ? 11 * heat : stress > 0.97 ? Math.min(14, 8 * stress) * heat : 0;
       if (rate > 0) this.#smoke.smoulder(id, at, rate, seconds);
     }
   }
@@ -807,15 +817,8 @@ export class BenchView {
     for (const { at, t, kind } of this.#ringing) {
       const out = 1 - (1 - t) ** 3;
       const alpha = (1 - t) ** 1.5;
-      if (kind === 'broken') {
-        shapes.circle(at, 0.6 + 1.9 * out).fill({ color: 0xffd9a0, alpha: 0.75 * alpha });
-        shapes.circle(at, 0.3 + 0.9 * out).fill({ color: 0xffffff, alpha: 0.9 * alpha });
-      } else {
-        const radius = kind === 'plugged' ? 0.3 + 0.4 * out : 0.3 + 0.95 * out;
-        shapes
-          .circle(at, radius)
-          .stroke({ width: 0.11 * (1 - 0.6 * t), color: palette.good, alpha });
-      }
+      const radius = kind === 'plugged' ? 0.3 + 0.4 * out : 0.3 + 0.95 * out;
+      shapes.circle(at, radius).stroke({ width: 0.11 * (1 - 0.6 * t), color: palette.good, alpha });
     }
   }
 
@@ -873,9 +876,8 @@ export class BenchView {
     this.#ribbons.setView(Math.max(WIRE_HALF_WIDTH, 1 / scale), this.#options.voltage);
     const resolution = this.#textResolution();
     const labels = scale >= 11;
-    const detail = detailFor(scale * window.devicePixelRatio);
+    this.#sinceZoom = 0;
     for (const view of this.#parts.values()) {
-      view.setDetail(detail);
       view.setResolution(resolution);
       view.setLabelsVisible(labels);
     }
@@ -918,10 +920,21 @@ export class BenchView {
       this.#applyCamera();
       this.#cameraMoved = false;
     }
+    this.#sharpen(seconds);
     if (!this.#dirty) return false;
     this.#dirty = false;
     this.#app.render();
     return true;
+  }
+
+  /** Has parts painted for the present zoom once it rests. */
+  #sharpen(seconds: number): void {
+    if (this.#sinceZoom === Number.POSITIVE_INFINITY) return;
+    this.#sinceZoom += seconds;
+    if (this.#sinceZoom < SETTLED) return;
+    const detail = detailFor(this.camera.scale * window.devicePixelRatio);
+    for (const view of this.#parts.values()) view.setDetail(detail);
+    this.#sinceZoom = Number.POSITIVE_INFINITY;
   }
 
   /** Turns the case of the part under the pointer to glass, and the others back. */
@@ -1075,6 +1088,7 @@ export class BenchView {
         {
           temperature: value('temperature')?.now ?? 0,
           damage: Math.max(value('damage')?.now ?? 0, value('failed')?.now ?? 0),
+          stress: value('stress')?.now ?? 0,
           light: light ? (value(light.reading)?.mean ?? 0) : 0,
         },
         this.#options.heat,
@@ -1241,16 +1255,14 @@ export class BenchView {
         .stroke({ width: hovered ? 0.12 : 0.08, color: palette['bench-ink'] });
     };
     this.#drawStrips();
-    const solder = (at: Point, radius: number) => {
-      shapes
-        .circle(at, radius + 0.045)
-        .fill(palette['wire-edge'])
-        .circle(at, radius)
-        .fill(0x9aa3ad)
-        .circle({ x: at.x - 0.16 * radius, y: at.y - 0.22 * radius }, 0.7 * radius)
-        .fill(0xc9d0d7)
-        .circle({ x: at.x - 0.32 * radius, y: at.y - 0.42 * radius }, 0.27 * radius)
-        .fill(0xffffff);
+    for (const joint of this.#joints.removeChildren()) joint.destroy();
+    // The seed is where it belongs, so a joint keeps its looks while it moves.
+    const solder = (at: Point, width: number, seed: Point) => {
+      const { texture, extent } = solderJoint(Math.round(seed.x * 7 + seed.y * 13));
+      const joint = new Sprite({ texture, anchor: 0.5 });
+      joint.setSize(extent.width * width, extent.height * width);
+      joint.position.set(at.x, at.y);
+      this.#joints.addChild(joint);
     };
     for (const [id, view] of this.#parts) {
       if (view.definition.board) continue;
@@ -1261,9 +1273,7 @@ export class BenchView {
         const wires = joined.get(key) ?? 0;
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(drawn(terminal.at), hovered);
-        else if (wires > 1) {
-          solder(drawn(terminal.at), 0.25);
-        }
+        else solder(drawn(terminal.at), wires > 1 ? 0.52 : 0.38, terminal.at);
       }
       const handle = slideHandle(view.part, view.definition);
       if (handle) {
@@ -1277,7 +1287,7 @@ export class BenchView {
       const hovered = junction.id === this.#hoveredEnd;
       const at = this.#drawnEnd(document, { junction: junction.id }) ?? junction.at;
       if (hovered || joined.get(junction.id) === 1) ring(at, hovered);
-      else solder(at, 0.27);
+      else solder(at, 0.56, junction.at);
     }
   }
 

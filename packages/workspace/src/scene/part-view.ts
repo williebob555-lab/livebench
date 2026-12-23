@@ -7,7 +7,7 @@ import { labelLines } from '../labels.ts';
 import { type Box, labelLayout, partBox, symbolOf } from '../wiring/geometry.ts';
 import { drawBreadboard } from './breadboard.ts';
 import { LIFT, type Pose } from './motion.ts';
-import { type PartTextures, partTextures, type Shared } from './part-textures.ts';
+import { type Appearance, appearanceOf, type PartTextures } from './part-textures.ts';
 import { DETAIL, flattenPath, roundCorners } from './polyline.ts';
 import type { Ribbon } from './ribbons.ts';
 
@@ -38,6 +38,8 @@ const BURNT = 0x5a4f49;
 export interface PartCondition {
   temperature: number;
   damage: number;
+  /** The worst rating in use, as a fraction of its limit. */
+  stress: number;
   light: number;
 }
 
@@ -60,8 +62,11 @@ export class PartView {
   readonly cover = new Container();
   readonly #art = new Sprite();
   readonly #moving = new Sprite();
-  #textures: Shared<PartTextures> | null = null;
-  #unit = 0;
+  readonly #appearance: Appearance | undefined;
+  readonly #leave: (() => void) | undefined;
+  #excursion = 0;
+  /** Called when there are sharper pictures to show. */
+  onRepaint: () => void = () => {};
   #inside = 0;
   #burnt = false;
   readonly heat = new Container();
@@ -105,6 +110,9 @@ export class PartView {
       painted.addChild(this.#art, this.#moving);
       painted.position.set(part.at.x, part.at.y);
       this.cover.addChild(painted);
+      this.#appearance = appearanceOf(this.look, definition, part);
+      this.#leave = this.#appearance.use(() => this.#showPictures());
+      this.#showPictures();
     }
 
     const moving = (isOn ? symbol.states?.on : symbol.states?.off) ?? [];
@@ -114,7 +122,9 @@ export class PartView {
         ribbon: { points: points.map((point) => partToBench(part, point)) },
         from: conductor.from,
         to: conductor.to,
-        covered: this.look && coveredPart(points, this.look.extent),
+        covered: this.look?.hasLegs
+          ? ([-1, Number.MAX_SAFE_INTEGER] as [number, number])
+          : this.look && coveredPart(points, this.look.extent),
       };
     });
     if (definition.board) this.#drawBoard(definition.board);
@@ -378,13 +388,14 @@ export class PartView {
     }
   }
 
-  /** Paints the part finely enough for `unit` pixels per grid unit. */
+  /** Asks for pictures that are sharp at `unit` pixels per grid unit. */
   setDetail(unit: number): void {
-    if (!this.look || unit === this.#unit) return;
-    this.#unit = unit;
-    const old = this.#textures;
-    this.#textures = partTextures(this.look, this.definition, this.part, unit);
-    const { art, shadow, moving } = this.#textures.value;
+    this.#appearance?.want(unit);
+  }
+
+  #showPictures(): void {
+    if (!this.#appearance) return;
+    const { art, shadow, moving } = this.#appearance.textures;
     const place = (sprite: Sprite, { texture, extent }: PartTextures['art']) => {
       sprite.texture = texture;
       sprite.position.set(extent.x, extent.y);
@@ -398,13 +409,13 @@ export class PartView {
     if (moving) {
       this.#moving.texture = moving.texture;
       this.#moving.anchor.set(0.5);
-      this.#moving.setSize(moving.extent.width, moving.extent.height);
       this.#moving.position.set(
         moving.extent.x + moving.extent.width / 2,
         moving.extent.y + moving.extent.height / 2,
       );
+      this.setExcursion(this.#excursion);
     }
-    old?.release();
+    this.onRepaint();
   }
 
   /** 0 shows the part as an object, 1 its symbol and the current inside a case like glass. */
@@ -430,7 +441,8 @@ export class PartView {
 
   /** Moves the cone of a loudspeaker: positive is towards the viewer. */
   setExcursion(share: number): void {
-    const extent = this.#textures?.value.moving?.extent;
+    this.#excursion = share;
+    const extent = this.#appearance?.textures.moving?.extent;
     if (!extent) return;
     const size = 1 + 0.07 * share;
     this.#moving.setSize(extent.width * size, extent.height * size);
@@ -463,7 +475,7 @@ export class PartView {
   destroy(): void {
     this.shadow.destroy({ children: true });
     this.cover.destroy({ children: true });
-    this.#textures?.release();
+    this.#leave?.();
     this.body.destroy({ children: true });
     this.heat.destroy({ children: true });
     this.light.destroy({ children: true });

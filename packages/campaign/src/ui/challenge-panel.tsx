@@ -15,8 +15,8 @@ export function ChallengePanel() {
   const skill = useObservable(campaign.current);
   if (!skill?.challenge) {
     return (
-      <div className="challenge">
-        <div className="challenge-empty">
+      <div className="challenge lb-paper">
+        <div className="challenge-empty lb-paper">
           <p>This circuit is free of rules. Challenges are part of the campaign.</p>
           <Button onClick={() => campaign.show('tree')}>
             <GraduationCap aria-hidden /> Skill tree
@@ -37,7 +37,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
   const outdated = check.kind === 'done' && check.outdated;
   const winnings = check.kind === 'done' ? check.winnings : null;
   return (
-    <div className="challenge">
+    <div className="challenge lb-paper">
       <div className="challenge-scroll">
         <h2>{skill.title}</h2>
         <Prose text={challenge.brief} />

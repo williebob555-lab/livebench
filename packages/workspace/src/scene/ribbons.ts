@@ -55,7 +55,7 @@ const FLOATS = TEXELS * 4;
 /** The outline around a selected wire needs this much room, as a multiple of the half width. */
 const REACH = 2.6;
 /** Where the shadow of a wire falls, in grid units. The lamp stands at the upper left. */
-const SHADOW = { x: 0.11, y: 0.19 };
+const SHADOW = { x: 0.055, y: 0.08 };
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 aPosition;
@@ -145,12 +145,12 @@ void main() {
   // Round insulation, lit by the lamp at the upper left.
   float side = clamp(vAcross / uHalfWidth, -1.0, 1.0);
   vec3 facing = vec3(normalize(vNormal) * side, sqrt(1.0 - min(0.98, side * side)));
-  float light = max(0.0, dot(facing, vec3(-0.42, -0.6, 0.68)));
-  float shine = pow(max(0.0, 2.0 * light * facing.z - 0.68), 14.0);
+  float light = max(0.0, dot(facing, vec3(-0.37, -0.51, 0.776)));
+  float shine = pow(max(0.0, 2.0 * light * facing.z - 0.776), 26.0);
 
   // Darkened a little while it is live, so that the bright marks stand out.
   vec3 wire = mix(lit, mix(uEdge, lit, mix(0.9, 0.78, uDark)), b.w);
-  wire = wire * (0.34 + 0.86 * light) + 0.55 * shine;
+  wire = wire * (0.2 + 0.95 * light * light) + 0.4 * shine;
   vec3 markColor = mix(uEdge, mix(lit, uCore, 0.8), uDark);
   vec3 color = mix(wire, markColor, mark);
 
@@ -185,8 +185,8 @@ uniform float uHalfWidth;
 void main() {
   vec4 d = texelFetch(uState, ivec2(3, vRow), 0);
   float inside = step(d.x, vAlong.x) * step(vAlong.x, d.y);
-  float soft = 1.0 - smoothstep(uHalfWidth * 0.4, uHalfWidth * 2.5, abs(vAcross));
-  finalColor = vec4(0.0, 0.0, 0.0, 0.5 * soft * (1.0 - inside) * d.w);
+  float soft = 1.0 - smoothstep(uHalfWidth * 0.5, uHalfWidth * 2.1, abs(vAcross));
+  finalColor = vec4(0.0, 0.0, 0.0, 0.72 * soft * (1.0 - inside) * d.w);
 }`;
 
 /** Draws every wire and conducting path in a single draw call. State changes only touch a texture. */

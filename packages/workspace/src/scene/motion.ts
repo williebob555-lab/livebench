@@ -2,7 +2,7 @@ import type { Point } from '@livebench/catalog';
 import { simplifyPath } from '../wiring/geometry.ts';
 
 /** Seconds in which a thing covers about two thirds of the way to where it belongs. */
-export const FOLLOW = { held: 0.028, settling: 0.05, wire: 0.05, pulled: 0.026 };
+export const FOLLOW = { held: 0.009, settling: 0.045, wire: 0.045, pulled: 0.018 };
 /** How a part in the hand looks: it comes towards the lamp, and its shadow falls further away. */
 export const LIFT = {
   body: { x: -0.1, y: -0.3 },
