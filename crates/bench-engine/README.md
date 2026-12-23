@@ -36,13 +36,13 @@ it has to start, settle, run, and have terminal currents that sum to zero.
 
 `tests/reference` holds results from ngspice and the script that made them.
 `tests/noise.rs` measures the parts' noise.
+`tests/parts.rs` measures real parts against their data sheets.
 `tests/bench.rs` checks whole circuits against theory, `tests/time.rs` checks
 moving through time. Run them with `--release`.
 `cargo run --release --example speed` measures speed as a multiple of real time.
 
 ## Limits
 
-- No noise from the parts themselves, and no tolerance between parts.
 - Op-amps and regulators are behavioural: right in gain, bandwidth, slew rate,
   clipping, current limits and supply current, but without internal transistors.
 - A capacitor that fails becomes a plain resistor; parts do not affect their
