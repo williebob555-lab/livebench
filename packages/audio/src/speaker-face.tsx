@@ -2,6 +2,7 @@ import { useBench } from '@livebench/module';
 import { type AudioLevels, SAFETY_LIMITS, SILENT_DB } from '@livebench/protocol';
 import { formatQuantity, IconButton, Segmented, useObservable } from '@livebench/ui';
 import { Volume2, VolumeX } from 'lucide-react';
+import { Cone } from './cone.tsx';
 import { Face, FullScaleField } from './face.tsx';
 import { Fader } from './fader.tsx';
 import { HoldNotice } from './hold-notice.tsx';
@@ -14,6 +15,7 @@ import { useReading } from './use-reading.ts';
 /** The computer's speakers as a device on the bench. */
 export function SpeakerFace({ partId }: { partId: string }) {
   const { audio } = useBench();
+  const slot = useSlot(partId);
   const settings = useObservable(audio.settings);
   const status = useObservable(audio.status);
   const controls = usePart(partId);
@@ -26,9 +28,10 @@ export function SpeakerFace({ partId }: { partId: string }) {
     <Face
       controls={controls}
       title="Speakers"
+      body={<Cone slot={slot} muted={muted} />}
       actions={
         <>
-          <InputLevel partId={partId} fullScale={Number(values.full_scale)} />
+          <InputLevel slot={slot} fullScale={Number(values.full_scale)} />
           <IconButton
             title={muted ? `Unmute ${part.name}` : `Mute ${part.name}`}
             description="Silences this output. The circuit keeps running."
@@ -81,13 +84,17 @@ export function SpeakerFace({ partId }: { partId: string }) {
   );
 }
 
-/** The true peak voltage at this output, before volume and protection. */
-function InputLevel({ partId, fullScale }: { partId: string; fullScale: number }) {
+/** The place of this output in the levels that the core reports. */
+function useSlot(partId: string): number {
   const { live } = useBench();
   const devices = useObservable(live)?.compiled.netlist.devices ?? [];
-  const slot = devices
+  return devices
     .filter((device) => device.model === 'audio_output')
     .findIndex((device) => device.id === partId);
+}
+
+/** The true peak voltage at this output, before volume and protection. */
+function InputLevel({ slot, fullScale }: { slot: number; fullScale: number }) {
   const peak = useReading((levels: AudioLevels) => {
     const value = levels.output.sourcePeak[slot] ?? 0;
     return value > 1e-4 ? Number(value.toPrecision(2)) : 'idle';

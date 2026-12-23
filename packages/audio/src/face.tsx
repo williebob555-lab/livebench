@@ -1,4 +1,5 @@
 import { catalog, type NumberParam } from '@livebench/catalog';
+import { type DeviceType, HOODS } from '@livebench/looks';
 import { NumberField, Tooltip } from '@livebench/ui';
 import type { ReactNode } from 'react';
 import type { PartControls } from './use-part.ts';
@@ -9,14 +10,21 @@ interface FaceProps {
   subtitle?: string;
   /** Buttons at the end of the title. */
   actions?: ReactNode;
+  /** What is painted under the controls. */
+  body: ReactNode;
   children: ReactNode;
 }
 
 /** The case that every audio device on the bench shares. */
-export function Face({ controls: { part }, title, subtitle, actions, children }: FaceProps) {
+export function Face({ controls: { part }, title, subtitle, actions, body, children }: FaceProps) {
   return (
     <div className="audio-device-frame">
-      <article className="audio-face" aria-label={part.name}>
+      <article
+        className="audio-face lb-paper"
+        aria-label={part.name}
+        style={{ '--hood': HOODS[part.type as DeviceType] } as React.CSSProperties}
+      >
+        {body}
         <header>
           <strong>{title}</strong>
           <span title={subtitle}>{subtitle}</span>

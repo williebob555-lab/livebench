@@ -43,11 +43,10 @@
   gap: var(--space-2);
   height: 100%;
   position: relative;
-  padding-bottom: calc(40 * var(--unit));
+  isolation: isolate;
+  padding: calc((var(--hood) + 6) * var(--unit)) calc(8 * var(--unit)) calc(48 * var(--unit));
   overflow: hidden;
-  border: calc(1.5 * var(--unit)) solid var(--block-line);
-  border-radius: var(--radius-lg);
-  background: var(--block);
+  background: none;
   color: var(--ink);
   font-size: var(--text-md);
 }
@@ -62,14 +61,40 @@
   display: flex;
   gap: var(--space-2);
   align-items: center;
-  height: calc(34 * var(--unit));
-  padding: 0 var(--space-3);
-  margin: 0;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel-raised);
+  height: calc(30 * var(--unit));
 }
 .audio-face header strong {
-  font-weight: 650;
+  font-family: var(--font-label);
+  font-size: calc(17 * var(--unit));
+  font-weight: 600;
+}
+/* The painted device, under everything that is operated. */
+.audio-face > .audio-body,
+.audio-tape {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  pointer-events: none;
+}
+.audio-body canvas {
+  position: absolute;
+}
+.audio-body {
+  z-index: -1;
+}
+/* Tape wound on the reels: many thin layers. */
+.audio-tape i {
+  position: absolute;
+  top: calc(var(--at) * var(--unit));
+  width: calc(2 * var(--reel) * var(--unit));
+  height: calc(2 * var(--reel) * var(--unit));
+  border-radius: 50%;
+  background: repeating-radial-gradient(#4b2f20 0 1px, #3d2518 1px 2px);
+  box-shadow: calc(1 * var(--unit)) calc(2 * var(--unit)) calc(3 * var(--unit)) #000;
+  translate: -50% -50%;
+}
+.audio-tape:not([data-loaded]) i {
+  display: none;
 }
 .audio-face header > span {
   flex: 1;
@@ -86,7 +111,8 @@
   margin: 0;
   border: calc(4 * var(--unit)) solid;
   border-radius: 50%;
-  background: var(--panel-sunken);
+  background: #0c0d0e;
+  box-shadow: calc(1 * var(--unit)) calc(1.5 * var(--unit)) calc(2 * var(--unit)) rgb(0 0 0 / 0.5);
   translate: -50% -50%;
 }
 .audio-socket span {
@@ -169,6 +195,19 @@
 .audio-meter {
   position: relative;
 }
+/* Lamps behind dark glass, on any surface. */
+.audio-meter canvas,
+.audio-waveform canvas {
+  --line: #1f2b28;
+  --line-strong: #4e6f69;
+  --ink: #fbfff8;
+  --level-good: #4ade80;
+  --level-hot: #facc15;
+  --level-clip: #ef4444;
+  /* Round corners also keep the surface below from being drawn in pieces with thin gaps. */
+  border-radius: var(--radius-sm);
+  background: #061614;
+}
 .audio-meter canvas {
   display: block;
   height: calc(21 * var(--unit, 1px));
@@ -236,8 +275,6 @@
   display: block;
   height: calc(64 * var(--unit, 1px));
   width: 100%;
-  border-radius: var(--radius-sm);
-  background: var(--panel-sunken);
 }
 .audio-waveform span {
   display: block;

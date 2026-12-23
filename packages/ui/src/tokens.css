@@ -193,7 +193,7 @@
   --voltage-negative: #6a35b5;
   --voltage-positive: #96540a;
 
-  background: var(--fibre), linear-gradient(115deg, #e6dabf, #d6c8a8);
-  background-blend-mode: soft-light, normal;
+  background: var(--fibre), #dfd2b6;
+  background-blend-mode: soft-light;
   color: var(--ink);
 }
