@@ -38,8 +38,9 @@ const P_TMAX: Param =
     fixed("max_temperature", "°C", 150.0, (0.0, 1e3), "Junction temperature it survives.");
 
 const BJT_PARAMS: &[Param] = &[
-    fixed("is", "A", 1e-14, (1e-30, 1.0), "Saturation current. Sets the base-emitter voltage."),
-    fixed("bf", "", 200.0, (0.1, 1e5), "Current gain (beta, hFE)."),
+    fixed("is", "A", 1e-14, (1e-30, 1.0), "Saturation current. Sets the base-emitter voltage.")
+        .varies(Spread::Relative(0.4)),
+    fixed("bf", "", 200.0, (0.1, 1e5), "Current gain (beta, hFE).").varies(Spread::Relative(0.6)),
     fixed("nf", "", 1.0, (0.5, 5.0), "Forward emission coefficient."),
     fixed("vaf", "V", 100.0, (0.1, 1e9), "Early voltage. Sets the output resistance."),
     fixed("ikf", "A", 0.1, (1e-9, 1e9), "Collector current where the gain starts to fall."),
@@ -88,8 +89,10 @@ const BJT_PARAMS: &[Param] = &[
 const FET_REGION: &[StateInfo] = REGION;
 
 const JFET_PARAMS: &[Param] = &[
-    fixed("vto", "V", -2.0, (-100.0, 0.0), "Gate voltage that shuts it off (pinch-off)."),
-    fixed("beta", "A/V²", 1e-3, (1e-9, 1e3), "Transconductance coefficient."),
+    fixed("vto", "V", -2.0, (-100.0, 0.0), "Gate voltage that shuts it off (pinch-off).")
+        .varies(Spread::Relative(0.5)),
+    fixed("beta", "A/V²", 1e-3, (1e-9, 1e3), "Transconductance coefficient.")
+        .varies(Spread::Relative(0.2)),
     fixed(
         "lambda",
         "1/V",
@@ -111,8 +114,10 @@ const JFET_PARAMS: &[Param] = &[
 ];
 
 const MOS_PARAMS: &[Param] = &[
-    fixed("vto", "V", 2.0, (-20.0, 20.0), "Gate voltage where it starts to conduct (threshold)."),
-    fixed("kp", "A/V²", 0.2, (1e-9, 1e4), "Transconductance coefficient."),
+    fixed("vto", "V", 2.0, (-20.0, 20.0), "Gate voltage where it starts to conduct (threshold).")
+        .varies(Spread::Relative(0.3)),
+    fixed("kp", "A/V²", 0.2, (1e-9, 1e4), "Transconductance coefficient.")
+        .varies(Spread::Relative(0.2)),
     fixed("lambda", "1/V", 5e-3, (0.0, 1.0), "Channel-length modulation."),
     fixed("ksub", "V", 0.05, (1e-3, 1.0), "Width of the soft turn-on below the threshold."),
     fixed("rd", "Ω", 0.5, POS, "Drain resistance."),

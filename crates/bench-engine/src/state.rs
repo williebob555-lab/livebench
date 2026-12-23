@@ -192,7 +192,7 @@ impl State {
             cur: vec![0.0; c.ncur],
             src: vec![0.0; c.isources.len()],
             g: Vec::new(),
-            ctl: c.defaults.clone(),
+            ctl: (0..c.defaults.len()).map(|i| c.actual(i, c.defaults[i])).collect(),
             target: c.defaults.clone(),
             aux: vec![0.0; c.naux],
             par: vec![0.0; c.npar],
@@ -249,7 +249,7 @@ impl State {
             cur: vec![0.0; new.ncur],
             src: vec![0.0; new.isources.len()],
             g: Vec::new(),
-            ctl: new.defaults.clone(),
+            ctl: (0..new.defaults.len()).map(|i| new.actual(i, new.defaults[i])).collect(),
             target: new.defaults.clone(),
             aux: vec![0.0; new.naux],
             par: vec![0.0; new.npar],
@@ -294,7 +294,8 @@ impl State {
             s.damage[d] = self.damage[o];
             s.stress[d] = self.stress[o];
             for (i, p) in info.spec.params.iter().enumerate() {
-                if p.change == crate::spec::Change::Smooth {
+                // Knobs go on gliding, unless this is another part altogether.
+                if p.change == crate::spec::Change::Smooth && old.spread == new.spread {
                     s.ctl[info.ctl + i] = self.ctl[was.ctl + i];
                 }
             }

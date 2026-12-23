@@ -10,7 +10,8 @@ use std::f64::consts::TAU;
 const POS: (f64, f64) = (0.0, 1e12);
 
 const REG_PARAMS: &[Param] = &[
-    fixed("voltage", "V", 5.0, (0.5, 1e3), "Voltage it holds between output and common terminal."),
+    fixed("voltage", "V", 5.0, (0.5, 1e3), "Voltage it holds between output and common terminal.")
+        .varies(Spread::Relative(0.04)),
     fixed("dropout", "V", 2.0, (0.01, 10.0), "Input must exceed the output by this much."),
     fixed("current_limit", "A", 1.5, (1e-3, 1e3), "Current at which it protects itself."),
     fixed("output_resistance", "Ω", 0.015, (1e-6, 10.0), "Residual output resistance."),
@@ -52,7 +53,15 @@ pub const MODELS: &[ModelSpec] = &[
                 "Frequency at which the gain has fallen to 1.",
             ),
             fixed("slew_rate", "V/s", 13e6, (1.0, 1e12), "Fastest change of the output."),
-            fixed("offset", "V", 0.0, (-0.1, 0.1), "Input offset voltage."),
+            fixed("offset", "V", 0.0, (-0.1, 0.1), "Input offset voltage.")
+                .varies(Spread::Within("max_offset")),
+            fixed(
+                "max_offset",
+                "V",
+                5e-3,
+                (0.0, 0.1),
+                "Largest offset it leaves the factory with. Counts when tolerances are on.",
+            ),
             fixed("input_resistance", "Ω", 1e12, (1.0, 1e15), "Resistance between the inputs."),
             fixed("input_capacitance", "F", 3e-12, (0.0, 1e-9), "Capacitance between the inputs."),
             fixed("bias_current", "A", 30e-12, (-1e-3, 1e-3), "Current into each input."),
@@ -135,6 +144,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 1.8e-8),
                     ("noise_current", 1e-14),
                     ("noise_corner", 200.0),
+                    ("max_offset", 10e-3),
                 ],
             ),
             preset(
@@ -153,6 +163,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 5e-9),
                     ("noise_current", 7e-13),
                     ("noise_corner", 50.0),
+                    ("max_offset", 4e-3),
                 ],
             ),
             preset(
@@ -171,6 +182,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 2.2e-8),
                     ("noise_current", 5e-13),
                     ("noise_corner", 200.0),
+                    ("max_offset", 6e-3),
                 ],
             ),
             preset(
@@ -191,6 +203,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 4e-8),
                     ("noise_current", 2e-13),
                     ("noise_corner", 20.0),
+                    ("max_offset", 7e-3),
                 ],
             ),
             preset(
@@ -208,6 +221,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 7e-9),
                     ("noise_current", 1.5e-13),
                     ("noise_corner", 30.0),
+                    ("max_offset", 6e-3),
                 ],
             ),
             preset(
@@ -227,6 +241,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 8e-9),
                     ("noise_current", 3e-15),
                     ("noise_corner", 50.0),
+                    ("max_offset", 2e-3),
                 ],
             ),
             preset(
@@ -247,6 +262,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 2.8e-8),
                     ("noise_current", 6e-16),
                     ("noise_corner", 500.0),
+                    ("max_offset", 4.5e-3),
                 ],
             ),
             preset(
@@ -269,6 +285,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 1.7e-8),
                     ("noise_current", 5e-13),
                     ("noise_corner", 50.0),
+                    ("max_offset", 10e-3),
                 ],
             ),
             preset(
@@ -291,6 +308,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("noise_voltage", 2e-8),
                     ("noise_current", 5.4e-13),
                     ("noise_corner", 50.0),
+                    ("max_offset", 20e-3),
                 ],
             ),
         ],

@@ -6,7 +6,7 @@ use crate::devices::{Bases, CommitCtx, Equations, EvalCtx, Instance, Nonlinear};
 use crate::error::{EngineError, Warning};
 use crate::netlist::{Net, Netlist};
 use crate::noise::{self, Density, Place, Source};
-use crate::spec::{COMMON_STATES, Change, ModelSpec};
+use crate::spec::{COMMON_STATES, Change, ModelSpec, Spread};
 use crate::state::State;
 use crate::wave::Wave;
 use serde::Serialize;
@@ -233,7 +233,13 @@ pub struct Circuit {
     pub(crate) taps: Vec<Tap>,
     /// Parameters that glide when changed.
     pub(crate) smooth: Vec<usize>,
+    /// Parameters as the netlist states them.
     pub(crate) defaults: Vec<f64>,
+    /// How this particular part differs from its stated values: a factor and
+    /// an amount added after it.
+    pub(crate) stray: Vec<(f64, f64)>,
+    /// Which draw of parts this is, or `None` if all are exactly as stated.
+    pub(crate) spread: Option<u64>,
     pub(crate) entries: Vec<(u32, u32)>,
     /// Entries before this one belong to linear elements.
     pub(crate) linear_entries: usize,
@@ -293,11 +299,13 @@ pub(crate) struct Failed {
 
 impl Circuit {
     /// Compiles `netlist`. Devices in `failed` are replaced by what is left of
-    /// them. `port_index` gives each audio input a stable number.
+    /// them. `port_index` gives each audio input a stable number. With `spread`,
+    /// parts stray from their stated values; the number picks how.
     pub(crate) fn compile(
         netlist: &Netlist,
         failed: &HashMap<String, Failed>,
         port_index: &mut dyn FnMut(&str) -> usize,
+        spread: Option<u64>,
     ) -> Result<Circuit, EngineError> {
         let mut seen = HashSet::new();
         let mut nets = BTreeMap::new();
@@ -345,6 +353,8 @@ impl Circuit {
                 taps: Vec::new(),
                 smooth: Vec::new(),
                 defaults: Vec::new(),
+                stray: Vec::new(),
+                spread,
                 entries: Vec::new(),
                 linear_entries: 0,
                 q_tolerance: Vec::new(),
@@ -395,6 +405,12 @@ impl Circuit {
             let d = &self.nonlinear[i];
             energy[d.bases().device] += d.commit(ctx) * weight;
         }
+    }
+
+    /// What a live parameter set to `value` really is on this part.
+    pub(crate) fn actual(&self, slot: usize, value: f64) -> f64 {
+        let (factor, offset) = self.stray[slot];
+        value * factor + offset
     }
 
     pub(crate) fn view<'a>(&'a self, s: &'a State) -> View<'a> {
@@ -451,6 +467,25 @@ fn resolve(d: &crate::netlist::Device) -> Result<(&'static ModelSpec, Vec<f64>),
     Ok((spec, values))
 }
 
+/// Factor and offset by which parameter `i` of a part strays. Depends only on
+/// the part's name, the parameter and the draw, so a part stays the same when
+/// something else in the circuit changes.
+fn stray(id: &str, spec: &ModelSpec, params: &[f64], i: usize, draw: u64) -> (f64, f64) {
+    let p = &spec.params[i];
+    let limit = |name: &str| spec.param_index(name).map_or(0.0, |k| params[k]);
+    let luck = || {
+        let h = noise::hash(noise::seed(id) ^ noise::seed(p.name).rotate_left(32), draw);
+        // Two standard deviations to the limit, where parts are sorted out.
+        (0.5 * noise::bell(h)).clamp(-1.0, 1.0)
+    };
+    match p.spread {
+        Spread::None => (1.0, 0.0),
+        Spread::Relative(r) => ((1.0 + r).powf(luck()), 0.0),
+        Spread::Percent(name) => (1.0 + limit(name) / 100.0 * luck(), 0.0),
+        Spread::Within(name) => (1.0, limit(name) * luck()),
+    }
+}
+
 pub(crate) fn check_param(
     id: &str,
     spec: &ModelSpec,
@@ -487,6 +522,12 @@ impl Builder<'_> {
         self.locals = 0;
         let ctl = self.c.defaults.len();
         self.c.defaults.extend(&params);
+        let stray: Vec<(f64, f64)> = match self.c.spread {
+            Some(draw) => (0..params.len()).map(|i| stray(&d.id, spec, &params, i, draw)).collect(),
+            None => vec![(1.0, 0.0); params.len()],
+        };
+        let params = params.iter().zip(&stray).map(|(p, s)| p * s.0 + s.1).collect();
+        self.c.stray.extend(stray);
         for (i, p) in spec.params.iter().enumerate() {
             if p.change == Change::Smooth {
                 self.c.smooth.push(ctl + i);

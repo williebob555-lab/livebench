@@ -755,7 +755,7 @@ fn finish_grid(s: &mut State, c: &Circuit) {
     const GLIDE: f64 = 4e-3;
     let k = lag(dt, GLIDE);
     for &i in &c.smooth {
-        let (now, to) = (s.ctl[i], s.target[i]);
+        let (now, to) = (s.ctl[i], c.actual(i, s.target[i]));
         if now != to {
             let next = now + (to - now) * k;
             let close = (to - next).abs() <= 1e-4 * to.abs().max(1e-9);

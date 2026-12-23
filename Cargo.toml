@@ -29,3 +29,6 @@ opt-level = 2
 
 [profile.dev.package.bench-audio]
 opt-level = 2
+
+[profile.dev.package.bench-engine]
+opt-level = 2

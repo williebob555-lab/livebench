@@ -84,7 +84,7 @@ fn even(h: u64, i: usize) -> f64 {
 }
 
 /// Unit-variance value, close to a normal distribution.
-fn bell(h: u64) -> f64 {
+pub(crate) fn bell(h: u64) -> f64 {
     0.5 * (0..4).map(|i| even(h, i)).sum::<f64>()
 }
 

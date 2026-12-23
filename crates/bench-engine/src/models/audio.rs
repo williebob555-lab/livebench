@@ -48,7 +48,8 @@ pub const MODELS: &[ModelSpec] = &[
             fixed("le", "H", 0.5e-3, (0.0, 1.0), "Inductance of the voice coil."),
             fixed("bl", "T·m", 7.0, (0.01, 1e3), "Force per ampere."),
             fixed("mms", "kg", 0.015, (1e-7, 10.0), "Moving mass, including air."),
-            fixed("fs", "Hz", 50.0, (1.0, 1e5), "Free-air resonance."),
+            fixed("fs", "Hz", 50.0, (1.0, 1e5), "Free-air resonance.")
+                .varies(Spread::Relative(0.15)),
             fixed("qms", "", 3.5, (0.1, 100.0), "Mechanical damping. Higher rings longer."),
             fixed("sd", "m²", 0.022, (1e-6, 1.0), "Cone area."),
             fixed("xmax", "m", 4e-3, (1e-6, 0.1), "Cone travel before it is overdriven."),
@@ -145,7 +146,8 @@ pub const MODELS: &[ModelSpec] = &[
         terminals: &[t("out", "Output and supply."), t("gnd", "Ground, connected to the case.")],
         params: &[
             P_GAIN,
-            fixed("sensitivity", "V", 0.02, (0.0, 1.0), "Capsule voltage for a full-scale sound."),
+            fixed("sensitivity", "V", 0.02, (0.0, 1.0), "Capsule voltage for a full-scale sound.")
+                .varies(Spread::Relative(0.4)),
             fixed("current", "A", 0.3e-3, (1e-6, 0.01), "Current it draws."),
             fixed("max_voltage", "V", 10.0, POS, "Rated supply voltage. 0 for unlimited."),
         ],

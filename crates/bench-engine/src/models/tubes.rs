@@ -10,9 +10,11 @@ const ROOM: f64 = 27.0;
 const POS: (f64, f64) = (0.0, 1e12);
 const CAP: (f64, f64) = (0.0, 1e-9);
 
-const P_MU: Param = fixed("mu", "", 100.0, (1.0, 1e3), "Amplification factor.");
+const P_MU: Param =
+    fixed("mu", "", 100.0, (1.0, 1e3), "Amplification factor.").varies(Spread::Relative(0.1));
 const P_EX: Param = fixed("ex", "", 1.4, (0.5, 3.0), "Exponent of the current law.");
-const P_KG1: Param = fixed("kg1", "", 1060.0, (1.0, 1e6), "Inverse of the plate current scale.");
+const P_KG1: Param = fixed("kg1", "", 1060.0, (1.0, 1e6), "Inverse of the plate current scale.")
+    .varies(Spread::Relative(0.2));
 const P_KP: Param = fixed("kp", "", 600.0, (1.0, 1e5), "Behaviour near cutoff.");
 const P_KVB: Param = fixed("kvb", "V", 300.0, (0.1, 1e5), "Behaviour at low plate voltage.");
 const P_CGK: Param = fixed("cgk", "F", 2.3e-12, CAP, "Grid-cathode capacitance.");
