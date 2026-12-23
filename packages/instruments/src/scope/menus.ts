@@ -1,6 +1,6 @@
 import type { ChoiceParam, NumberParam, ScopeLimits, SwitchParam } from '@livebench/catalog';
 import { oscilloscope } from '@livebench/catalog';
-import { type ScopeParams, usesTwoLevels } from './params.ts';
+import { CHANNELS, type ScopeParams, usesTwoLevels } from './params.ts';
 
 export type MenuId =
   | 'ch1'
@@ -84,6 +84,13 @@ function menuParams(menu: MenuId, p: ScopeParams): string[] {
       return ['secondsPerDiv', 'timeOffset'];
     case 'trigger': {
       const type = p.triggerType;
+      if (type === 'pattern') {
+        const inputs = CHANNELS.flatMap((key) => [
+          `${key}Pattern`,
+          ...(p.channels[key].pattern === 'x' ? [] : [`${key}PatternLevel`]),
+        ]);
+        return ['triggerType', ...inputs, 'triggerMode', 'holdoff'];
+      }
       const timed = !['edge', 'window', 'timeout'].includes(type);
       return [
         'triggerType',

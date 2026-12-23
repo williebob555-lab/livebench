@@ -5,6 +5,7 @@ import { advise } from './advice.ts';
 import {
   AutoSetKey,
   ChannelMenuKey,
+  ForceKey,
   LAMPS,
   LevelKnob,
   MenuKey,
@@ -48,12 +49,6 @@ const UNUSED_KEYS: Pick<FaceKeyProps, 'at' | 'name' | 'look' | 'children'>[] = [
   { at: [1178, 148, 63, 43], name: 'Utility', look: 'dark', children: 'UTILITY' },
   { at: [1281, 217, 42, 42], name: 'Save to USB', look: 'round' },
   { at: [1393, 217, 42, 42], name: 'Decode', look: 'round' },
-  {
-    at: [1529, 389, 63, 43],
-    name: 'Force Trig',
-    look: 'dark',
-    children: twoLines('FORCE', 'TRIG'),
-  },
 ];
 
 /** A working model of the Hantek DSO2D15's front panel. */
@@ -149,6 +144,8 @@ export function Hantek({ instrument }: { instrument: Instrument }) {
       <TimeKnob panel={panel} at={[1391, 522, 98]} />
       <LevelKnob panel={panel} at={[1526, 236, 66]} />
       <MenuKey panel={panel} id="trigger" at={[1529, 324, 63, 43]} look="dark" />
+
+      <ForceKey panel={panel} at={[1529, 389, 63, 43]} look="dark" />
 
       {UNUSED_KEYS.map(({ name, ...key }) => (
         <FaceKey key={name} name={name} help="Not simulated yet." onPress={() => {}} {...key} />

@@ -104,13 +104,28 @@ function StatusBar({ scope, brand }: { scope: Scope; brand: string | undefined }
           <i>D</i> {formatQuantity(params.timeOffset, 's')}
         </span>
       </Tooltip>
-      <Tooltip title="Trigger level" description="The voltage at which each drawing starts.">
+      <Tooltip
+        title="Trigger"
+        description={
+          params.triggerType === 'pattern'
+            ? 'What CH1 and CH2 have to be at the same moment: high, low, or X for either.'
+            : 'The voltage at which each drawing starts.'
+        }
+      >
         <span>
           <i>T</i>{' '}
-          <b data-tint={TRACE_TOKENS[channelIndex(params.triggerSource)]}>
-            {TRIGGER_SIGNS[params.triggerType] ?? SLOPE_SIGNS[params.triggerSlope]}{' '}
-            {formatQuantity(params.triggerLevel, 'V')}
-          </b>
+          {params.triggerType === 'pattern' ? (
+            CHANNELS.map((key) => (
+              <b key={key} data-tint={TRACE_TOKENS[channelIndex(key)]}>
+                {PATTERN_SIGNS[params.channels[key].pattern]}
+              </b>
+            ))
+          ) : (
+            <b data-tint={TRACE_TOKENS[channelIndex(params.triggerSource)]}>
+              {TRIGGER_SIGNS[params.triggerType] ?? SLOPE_SIGNS[params.triggerSlope]}{' '}
+              {formatQuantity(params.triggerLevel, 'V')}
+            </b>
+          )}
         </span>
       </Tooltip>
     </header>
@@ -136,6 +151,7 @@ function AcquisitionState({ params, screen }: { params: ScopeParams; screen: Scr
 }
 
 const SLOPE_SIGNS = { rising: '↗', falling: '↘', either: '↕' };
+const PATTERN_SIGNS = { high: 'H', low: 'L', x: 'X' };
 const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
   pulse: 'Pulse',
   transition: 'Slope',

@@ -11,7 +11,7 @@ import {
   ROWS,
   type ScopeParams,
   screenWidth,
-  usesTwoLevels,
+  triggerLevels,
 } from './params.ts';
 import { type Trace, TraceRenderer } from './trace-renderer.ts';
 
@@ -120,7 +120,6 @@ export function ScopeScreen(props: ScopeScreenProps) {
     const { voltsPerDiv, position } = params.channels[key];
     return Number((((height / 2 - y) / row - position) * voltsPerDiv).toPrecision(3));
   };
-  const source = params.triggerSource;
   const triggerX = width / 2 - (params.timeOffset / params.secondsPerDiv) * column;
 
   return (
@@ -148,30 +147,19 @@ export function ScopeScreen(props: ScopeScreenProps) {
               {key.slice(2)}
             </Marker>
           ))}
-          <Marker
-            kind="level"
-            tint={source === 'ch1' ? 'channel-1' : 'channel-2'}
-            label={`Trigger level: ${formatQuantity(params.triggerLevel, 'V')}`}
-            x={0}
-            y={place(source, params.triggerLevel)}
-            onMove={(_, y) => onTurn('Set trigger level', { triggerLevel: volts(source, y) })}
-          >
-            T
-          </Marker>
-          {usesTwoLevels(params.triggerType) && (
+          {triggerLevels(params).map(({ id, name, channel, volts: level }) => (
             <Marker
+              key={id}
               kind="level"
-              tint={source === 'ch1' ? 'channel-1' : 'channel-2'}
-              label={`Trigger lower level: ${formatQuantity(params.triggerLowerLevel, 'V')}`}
+              tint={channel === 'ch1' ? 'channel-1' : 'channel-2'}
+              label={`${name}: ${formatQuantity(level, 'V')}`}
               x={0}
-              y={place(source, params.triggerLowerLevel)}
-              onMove={(_, y) =>
-                onTurn('Set trigger lower level', { triggerLowerLevel: volts(source, y) })
-              }
+              y={place(channel, level)}
+              onMove={(_, y) => onTurn(`Set ${name}`, { [id]: volts(channel, y) })}
             >
-              t
+              {id === 'triggerLowerLevel' ? 't' : 'T'}
             </Marker>
-          )}
+          ))}
           <Marker
             kind="time"
             label="Trigger point. Drag it to see more before or after."

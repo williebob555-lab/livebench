@@ -1,6 +1,7 @@
 import type { ChoiceParam, NumberParam, ParamValue, SwitchParam } from '@livebench/catalog';
 import { NumberField, Tooltip } from '@livebench/ui';
 import { MENU_TITLES, type MenuId, menuItems, SOFTKEYS } from './menus.ts';
+import { type ScopeParams, triggerLevels } from './params.ts';
 import { step125 } from './scales.ts';
 import type { Scope } from './use-scope.ts';
 
@@ -54,13 +55,19 @@ export function adjustItem(item: MenuItem, steps: number, fine: boolean, scope: 
       item.scale === 'log'
         ? 10 ** (Math.floor(Math.log10(now) + 1e-9) - 1)
         : /Level$/.test(item.id)
-          ? params.channels[params.triggerSource].voltsPerDiv / 20
+          ? levelStep(params, item.id)
           : item.unit === '%'
             ? 1
             : 0.1;
     const next = Number((now + steps * step * (fine ? 0.1 : 1)).toPrecision(8));
     return { [item.id]: Math.min(max, Math.max(min, next)) };
   });
+}
+
+/** A twentieth of a division of the channel that a level belongs to. */
+function levelStep(params: ScopeParams, id: string): number {
+  const level = triggerLevels(params).find((known) => known.id === id);
+  return params.channels[level?.channel ?? params.triggerSource].voltsPerDiv / 20;
 }
 
 interface SideMenuProps {
@@ -143,7 +150,7 @@ function valueText(item: ChoiceParam | SwitchParam, value: ParamValue | undefine
 
 /** 'Trigger slope' is just 'Slope' in the Trigger menu. */
 function shortLabel(item: MenuItem, title: string): string {
-  const prefixes = [title, 'Generator', 'FFT', 'Math'];
+  const prefixes = [title, 'Generator', 'FFT', 'Math', 'Pattern'];
   const prefix = prefixes.find((word) => item.label.startsWith(`${word} `));
   const label = prefix ? item.label.slice(prefix.length + 1) : item.label;
   return label.charAt(0).toUpperCase() + label.slice(1);

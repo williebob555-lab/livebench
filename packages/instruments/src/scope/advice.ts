@@ -9,6 +9,7 @@ import {
   type RunState,
   type ScopeParams,
   sampleRate,
+  triggerLevels,
   usesTwoLevels,
 } from './params.ts';
 import { middle } from './scales.ts';
@@ -61,6 +62,8 @@ export function advise(
   const missed = tooFewSamples(p, limits, screen);
   if (missed) return missed;
 
+  if (p.triggerType === 'pattern' && screen.status !== 'stopped') return advisePattern(p, screen);
+
   const name = p.triggerSource.toUpperCase();
   const m = screen.measurements[channelIndex(p.triggerSource)];
   if (screen.status === 'stopped') {
@@ -111,6 +114,42 @@ export function advise(
         ? `Waiting for a trigger on ${name}.`
         : `No trigger on ${name} yet. Auto mode draws anyway.`,
   };
+}
+
+function advisePattern(p: ScopeParams, screen: ScopeScreen): Advice {
+  const wanted = triggerLevels(p).map((level) => {
+    const m = screen.measurements[channelIndex(level.channel)];
+    const high = p.channels[level.channel].pattern === 'high';
+    const name = level.channel.toUpperCase();
+    return {
+      ...level,
+      text: `${name} is ${high ? 'above' : 'below'} ${volts(level.volts)}`,
+      // Whether the whole signal is on the wrong side.
+      never: m && (high ? m.max <= level.volts : m.min >= level.volts) ? m : null,
+      name,
+    };
+  });
+  if (wanted.length === 0) {
+    return {
+      tone: 'hint',
+      text: 'CH1 and CH2 are both set to X, which means they do not matter, so there is nothing to wait for. Set one to H or L in the Trigger menu.',
+    };
+  }
+  const pattern = wanted.map(({ text }) => text).join(' and ');
+  if (screen.status === 'triggered') {
+    return { tone: 'fine', text: `Each drawing starts at the moment that ${pattern}.` };
+  }
+  for (const { name, id, volts: level, never } of wanted) {
+    // Halfway up a steady voltage is no use as a level.
+    if (!never || never.max - never.min < 1e-3) continue;
+    const better = middle(never.min, never.max);
+    return {
+      tone: 'hint',
+      text: `${name} stays between ${volts(never.min)} and ${volts(never.max)}, so it never gets past its level of ${volts(level)}.`,
+      fix: { label: `Set level to ${volts(better)}`, changes: { [id]: better } },
+    };
+  }
+  return { tone: 'fine', text: `Waiting for the moment that ${pattern}.` };
 }
 
 const MEMORY_STEPS = [4e3, 40e3, 400e3, 4e6];

@@ -4,7 +4,13 @@ import { FaceKey, type FaceKeyProps } from '../shared/face.tsx';
 import { Knob } from '../shared/knob.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import type { MenuId } from './menus.ts';
-import { type ChannelKey, channelIndex, type ScopeParams, screenWidth } from './params.ts';
+import {
+  type ChannelKey,
+  channelIndex,
+  type ScopeParams,
+  screenWidth,
+  triggerLevels,
+} from './params.ts';
 import { middle, step125 } from './scales.ts';
 import { adjustItem, type MenuState, menuPage, pressItem } from './side-menu.tsx';
 import { type Scope, useScope } from './use-scope.ts';
@@ -158,17 +164,24 @@ export function TimePositionKnob({ panel, at }: KnobPlace) {
 
 export function LevelKnob({ panel, at }: KnobPlace) {
   const { params, screen, change } = panel.scope;
+  const levels = triggerLevels(params);
   return (
     <Knob
       at={at}
       label="Trigger level"
       description="The voltage at which each drawing starts."
-      value={formatQuantity(params.triggerLevel, 'V')}
+      value={levels[0] ? formatQuantity(levels[0].volts, 'V') : 'Not used'}
       push={{
         label: 'set it to the middle of the signal',
         run: panel.live(() => {
-          const m = screen?.measurements[channelIndex(params.triggerSource)];
-          if (m) change('Set trigger level to 50%', { triggerLevel: middle(m.min, m.max) });
+          const changes: Record<string, number> = {};
+          for (const { id, channel } of params.triggerType === 'pattern'
+            ? levels
+            : levels.slice(0, 1)) {
+            const m = screen?.measurements[channelIndex(channel)];
+            if (m) changes[id] = middle(m.min, m.max);
+          }
+          if (Object.keys(changes).length > 0) change('Set trigger level to 50%', changes);
         }),
       }}
       onTurn={(steps, fine) => moveLevel(panel, steps * (fine ? 0.2 : 1))}
@@ -180,8 +193,10 @@ export function LevelKnob({ panel, at }: KnobPlace) {
 export function moveLevel({ scope }: Panel, steps: number): void {
   if (!scope.params.power) return;
   scope.turn('Set trigger level', (p: ScopeParams) => {
-    const step = p.channels[p.triggerSource].voltsPerDiv * 0.05;
-    return { triggerLevel: Number((p.triggerLevel + steps * step).toPrecision(6)) };
+    const [level] = triggerLevels(p);
+    if (!level) return {};
+    const step = p.channels[level.channel].voltsPerDiv * 0.05;
+    return { [level.id]: Number((level.volts + steps * step).toPrecision(6)) };
   });
 }
 
@@ -282,6 +297,21 @@ export function SingleKey({ panel, ...key }: KeyPlace) {
       SINGLE
       <br />
       SEQ
+    </FaceKey>
+  );
+}
+
+export function ForceKey({ panel, ...key }: KeyPlace) {
+  return (
+    <FaceKey
+      {...key}
+      name="Force Trig"
+      help="Draws once from this moment, even if the trigger never comes. Useful in Normal mode and after Single."
+      onPress={panel.live(panel.scope.force)}
+    >
+      FORCE
+      <br />
+      TRIG
     </FaceKey>
   );
 }

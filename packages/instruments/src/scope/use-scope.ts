@@ -18,7 +18,7 @@ import { type RunState, readScope, type ScopeParams, scopeRequest } from './para
 
 /** Run state survives closing the scope's panel, but not the app. */
 const runStates = new Map<string, Observable<RunState>>();
-const RUNNING: RunState = { stoppedAt: null, armedAt: null };
+const RUNNING: RunState = { stoppedAt: null, armedAt: null, forcedAt: null };
 
 function runState(partId: string): Observable<RunState> {
   let state = runStates.get(partId);
@@ -50,6 +50,8 @@ export interface Scope {
   turn(label: string, next: (params: ScopeParams) => Record<string, ParamValue>): void;
   runStop(): void;
   single(): void;
+  /** Triggers once, now, whatever the signal does. */
+  force(): void;
   findSignal(): Promise<void>;
   reset(): void;
 }
@@ -88,7 +90,8 @@ export function useScope({ part, set, turn }: Instrument): Scope {
     turn: (label, next) => turn(label, (current) => next(readScope(current))),
     runStop: () =>
       state.set(screen?.status === 'stopped' ? RUNNING : { ...RUNNING, stoppedAt: now() }),
-    single: () => state.set({ stoppedAt: null, armedAt: now() }),
+    single: () => state.set({ ...RUNNING, armedAt: now() }),
+    force: () => state.set({ ...run, forcedAt: now() }),
     findSignal: async () => {
       const probe = `${key}:autoset`;
       const { inputs, channels } = scopeRequest(part.id, params, limits, RUNNING, 1);

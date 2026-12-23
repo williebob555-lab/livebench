@@ -81,14 +81,47 @@ pub struct FrequencyRequest {
     pub settings: SpectrumSettings,
 }
 
+/// What the pattern trigger wants of one input.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PatternInput {
+    /// Whether the input has to be above `level` or below it.
+    pub high: bool,
+    pub level: f64,
+    pub volts_per_div: f64,
+}
+
 /// What the user interface asks of one oscilloscope.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScopeRequest {
     pub settings: ScopeSettings,
     pub channels: Vec<ChannelInput>,
+    /// Trigger on several inputs at once instead of on `trigger_channel`. `None` for an input that
+    /// does not matter. The trigger then sees by how many divisions the input that is furthest off
+    /// meets its condition, so the pattern begins where that rises through 0.
+    #[serde(default)]
+    pub pattern: Option<Vec<Option<PatternInput>>>,
     pub math: Option<MathInput>,
     pub spectrum: Option<FrequencyRequest>,
+}
+
+impl ScopeRequest {
+    /// The inputs that the trigger listens to, by channel.
+    fn trigger_inputs(&self) -> Vec<(usize, ChannelInput, Option<PatternInput>)> {
+        let input = |i: usize| self.channels.get(i).map(ChannelInput::before_converter);
+        match &self.pattern {
+            None => {
+                let i = self.settings.trigger_channel;
+                input(i).map(|c| (i, c, None)).into_iter().collect()
+            }
+            Some(pattern) => pattern
+                .iter()
+                .enumerate()
+                .filter_map(|(i, p)| Some((i, input(i)?, Some((*p)?))))
+                .collect(),
+        }
+    }
 }
 
 pub struct ScopeView {
@@ -113,12 +146,10 @@ impl ScopeView {
     }
 
     pub fn set_request(&mut self, request: ScopeRequest) {
-        let trigger = request.settings.trigger_channel;
-        let seen = |r: &ScopeRequest| r.channels.get(trigger).map(ChannelInput::before_converter);
-        if seen(&self.request) == seen(&request) {
+        if self.request.trigger_inputs() == request.trigger_inputs() {
             self.scope.set_settings(request.settings);
         } else {
-            // The trigger sees a differently scaled signal, so search again.
+            // The trigger sees a different signal, so search again.
             self.scope = Scope::new(request.settings);
         }
         if self.request.channels != request.channels || self.request.math != request.math {
@@ -161,14 +192,24 @@ impl ScopeView {
         if let Some(math) = &math {
             channels.push(math.is_ready().then_some(math as &dyn Source));
         }
-        let trigger = request.settings.trigger_channel;
-        let trigger = inputs
-            .get(trigger)
-            .copied()
-            .flatten()
-            .zip(request.channels.get(trigger))
-            .map(|(source, c)| c.before_converter().read(source, trigger, None));
-        let trigger = trigger.as_ref().map(|t| t as &dyn Source);
+        // Every input that matters has to be there.
+        let listened: Option<Vec<Listened>> = request
+            .trigger_inputs()
+            .into_iter()
+            .map(|(i, input, pattern)| {
+                let source = input.read(inputs.get(i).copied().flatten()?, i, None);
+                Some(Listened { source, pattern })
+            })
+            .collect();
+        let listened = listened.unwrap_or_default();
+        let both = match &listened[..] {
+            [a, b] => Some(Both { a, b }),
+            _ => None,
+        };
+        let trigger = match (&both, listened.first()) {
+            (Some(both), _) => Some(both as &dyn Source),
+            (None, one) => one.map(|t| t as &dyn Source),
+        };
 
         let frame = self.scope.frame(&channels, trigger, now);
         let shown = frame.sweeps.iter().find(|s| s.acquisition.complete).or(frame.sweeps.first());
@@ -329,6 +370,48 @@ impl Source for Scaled<'_> {
             scaled.extend(values.iter().map(|v| v * self.gain as f32));
             visit(times, &scaled);
         });
+    }
+}
+
+/// An input as the trigger sees it.
+struct Listened<'a> {
+    source: Limited<Scaled<'a>>,
+    pattern: Option<PatternInput>,
+}
+
+impl Source for Listened<'_> {
+    fn range(&self) -> Option<(f64, f64)> {
+        self.source.range()
+    }
+
+    fn visit(&self, from: f64, to: f64, visit: &mut dyn FnMut(&[f64], &[f32])) {
+        let Some(p) = self.pattern else {
+            return self.source.visit(from, to, visit);
+        };
+        let scale = if p.high { 1.0 } else { -1.0 } / p.volts_per_div;
+        let mut margins = Vec::new();
+        self.source.visit(from, to, &mut |times, values| {
+            margins.clear();
+            margins.extend(values.iter().map(|&v| ((f64::from(v) - p.level) * scale) as f32));
+            visit(times, &margins);
+        });
+    }
+}
+
+/// How well two inputs meet their conditions at the same time.
+struct Both<'a> {
+    a: &'a Listened<'a>,
+    b: &'a Listened<'a>,
+}
+
+impl Source for Both<'_> {
+    fn range(&self) -> Option<(f64, f64)> {
+        let (a, b) = (self.a.range()?, self.b.range()?);
+        Some((a.0.max(b.0), a.1.min(b.1))).filter(|(from, to)| from <= to)
+    }
+
+    fn visit(&self, from: f64, to: f64, visit: &mut dyn FnMut(&[f64], &[f32])) {
+        Record::lowest(self.a, self.b, from, to).visit(from, to, visit);
     }
 }
 
