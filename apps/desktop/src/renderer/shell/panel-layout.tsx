@@ -113,7 +113,8 @@ function keepWide(app: App, api: DockviewApi): void {
     const widths = group.panels.map(
       ({ id }) => app.panels.find((panel) => panel.id === id)?.minimumWidth ?? 0,
     );
-    const minimumWidth = Math.max(DEFAULT_MINIMUM_WIDTH, ...widths);
+    // The gap to the next panel is taken out of a panel's width.
+    const minimumWidth = Math.max(DEFAULT_MINIMUM_WIDTH, ...widths) + GAP;
     if (group.minimumWidth !== minimumWidth) group.api.setConstraints({ minimumWidth });
     const isFloating = group.api.location.type === 'floating';
     if (!isFloating && group.width < minimumWidth) group.api.setSize({ width: minimumWidth });

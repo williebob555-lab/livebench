@@ -1,5 +1,6 @@
 import type { AudioLink, SettingsStore } from '@livebench/module';
 import type { AudioStatus } from '@livebench/protocol';
+import { OutputDevice } from '../output-device.ts';
 import type { Happening } from './moments.ts';
 import { render, type Version } from './recipes.ts';
 import { benchChoices, benchSoundsOn, benchVolume, choiceOf } from './settings.ts';
@@ -16,24 +17,19 @@ const SOFTEST_DB = 10;
 /** An open sound device costs power and can keep the computer awake. */
 const CLOSE_AFTER = 20_000;
 
-/** Chromium has this, but TypeScript does not know it yet. */
-interface RoutedContext extends AudioContext {
-  setSinkId(id: string): Promise<void>;
-}
-
 /** Plays the sounds of the bench on the same device as circuits, but apart from them. */
 export class BenchPlayer {
   readonly #settings: SettingsStore;
   readonly #audio: AudioLink;
+  readonly #output: OutputDevice;
   readonly #variants = new Map<string, AudioBuffer[]>();
   readonly #recent = new Map<string, { at: number; repeats: number; variant: number }>();
-  #context: RoutedContext | null = null;
-  #device = '';
   #idle: ReturnType<typeof setTimeout> | undefined;
 
   constructor(settings: SettingsStore, audio: AudioLink) {
     this.#settings = settings;
     this.#audio = audio;
+    this.#output = new OutputDevice(audio, 'interactive');
   }
 
   /** Several things at once are heard shortly after one another. */
@@ -65,7 +61,7 @@ export class BenchPlayer {
     const variant = (recent.variant + step) % VARIANTS;
     this.#recent.set(key, { at: now, repeats, variant });
 
-    const context = await this.#open();
+    const context = await this.#output.open();
     const buffer = this.#sounds(context, key, happening, version)[variant];
     // A late sound belongs to nothing any more.
     if (!buffer || performance.now() / 1000 - now > 0.4) return;
@@ -75,7 +71,7 @@ export class BenchPlayer {
     source.connect(gain).connect(context.destination);
     source.start(context.currentTime + delay);
     clearTimeout(this.#idle);
-    this.#idle = setTimeout(() => context.suspend(), CLOSE_AFTER);
+    this.#idle = setTimeout(() => this.#output.close(), CLOSE_AFTER);
   }
 
   #sounds(context: AudioContext, key: string, { moment, detail }: Happening, version: Version) {
@@ -91,32 +87,7 @@ export class BenchPlayer {
     }
     return variants;
   }
-
-  async #open(): Promise<AudioContext> {
-    this.#context ??= new AudioContext({ latencyHint: 'interactive' }) as RoutedContext;
-    const context = this.#context;
-    await this.#followDevice(context);
-    if (context.state !== 'running') await context.resume();
-    return context;
-  }
-
-  /** The user chooses speakers for all of LiveBench. The browser knows them by other ids. */
-  async #followDevice(context: RoutedContext): Promise<void> {
-    const wanted = this.#audio.settings.get().output.name ?? '';
-    if (wanted === this.#device) return;
-    this.#device = wanted;
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    const match = devices.find(
-      ({ kind, label }) => kind === 'audiooutput' && wanted !== '' && isSameDevice(label, wanted),
-    );
-    // Without a match, or if the device is gone, the system's default has to do.
-    await context.setSinkId(match?.deviceId ?? '').catch(() => context.setSinkId(''));
-  }
 }
-
-/** Chromium adds the ids of USB devices to their names. */
-const isSameDevice = (label: string, name: string): boolean =>
-  label === name || label.startsWith(`${name} (`);
 
 /** Sounds of the bench must not get into the circuit through the air. */
 export function microphoneHears(status: AudioStatus | null): boolean {

@@ -17,6 +17,9 @@ export const benchVolume: Setting<number> = {
 export type Choice = Version | 'off';
 export type Choices = Partial<Record<Moment, Choice>>;
 
+/** The version of moments for which the user has not picked one. */
+const USUAL_VERSION: Version = 'soft';
+
 /** The version that the user picked for each moment. */
 export const benchChoices: Setting<Choices> = {
   key: 'sounds.choices',
@@ -27,7 +30,8 @@ export const benchChoices: Setting<Choices> = {
     Object.values(value).every((choice) => choice === 'off' || VERSIONS.includes(choice)),
 };
 
-export const choiceOf = (choices: Choices, moment: Moment): Choice => choices[moment] ?? 'real';
+export const choiceOf = (choices: Choices, moment: Moment): Choice =>
+  choices[moment] ?? USUAL_VERSION;
 
 /** The version that every moment has, or null if they differ. */
 export function commonChoice(choices: Choices): Choice | null {

@@ -1,6 +1,9 @@
 import { Button, IconButton, useObservable } from '@livebench/ui';
+import { Showpiece } from '@livebench/workspace';
 import { FilePlus2, FolderOpen, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { RecentFile, RecoverableWork } from '../../shared/api.ts';
+import { Banner } from './banner.tsx';
 import { FolderSection } from './folder-section.tsx';
 import { useApp } from './shell.tsx';
 import { timeAgo } from './time-ago.ts';
@@ -13,14 +16,18 @@ export function StartScreen() {
   const recent = useObservable(app.session.recent).filter(({ path }) => !listed.has(path));
   const recoverable = useObservable(app.session.recoverable);
   const sections = app.modules.flatMap((module) => module.home ?? []);
+  const { piece, store, shown } = app.menuCircuit;
+  const [fits, setFits] = useState(false);
+  const area = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    shown.set(true);
+    return () => shown.set(false);
+  }, [shown]);
   return (
     <main className="start">
+      <Showpiece store={store} live={app.menuLive} area={area} onFits={setFits} />
+      <Banner />
       <div className="start-column">
-        <h1>Your bench is clear.</h1>
-        <p className="start-lead">
-          Build a circuit, power it up, and stop time whenever you want a closer look. Nothing here
-          can be damaged for good.
-        </p>
         <div className="start-actions">
           <Button variant="primary" onClick={() => app.runCommand('file.new')}>
             <FilePlus2 aria-hidden /> New circuit
@@ -30,11 +37,6 @@ export function StartScreen() {
           </Button>
         </div>
 
-        {sections
-          .filter(({ isBelowFiles }) => !isBelowFiles)
-          .map(({ id, component: Section }) => (
-            <Section key={id} />
-          ))}
         {recoverable.length > 0 && (
           <section>
             <h2 className="lb-section-title">Unsaved work from last time</h2>
@@ -45,7 +47,9 @@ export function StartScreen() {
             </ul>
           </section>
         )}
-        <FolderSection />
+        {sections.map(({ id, component: Section }) => (
+          <Section key={id} />
+        ))}
         {recent.length > 0 && (
           <section>
             <h2 className="lb-section-title">Recent circuits</h2>
@@ -56,12 +60,14 @@ export function StartScreen() {
             </ul>
           </section>
         )}
-        {sections
-          .filter(({ isBelowFiles }) => isBelowFiles)
-          .map(({ id, component: Section }) => (
-            <Section key={id} />
-          ))}
+        <FolderSection />
       </div>
+      <aside className="start-showpiece" aria-label="A running circuit">
+        <div ref={area} className="start-showpiece-area" />
+        <p hidden={!fits}>
+          <strong>{piece.title}</strong> {piece.hint}
+        </p>
+      </aside>
     </main>
   );
 }

@@ -91,6 +91,47 @@ export interface Debrief {
   real?: string;
 }
 
+/**
+ * One optional step of working a circuit out: what a part is there for, the law behind it, and how
+ * to use that law with the values of this challenge.
+ */
+export interface TheoryStep {
+  /** Kept in the progress of players, so it never changes. */
+  id: string;
+  title: string;
+  /** What the part does here, and what would go wrong without it. Prose, as in a brief. */
+  purpose: string;
+  /** The general law, in the notation of model/formula.ts. */
+  law?: { name: string; formula: string };
+  sum?: Sum;
+  /** For rules that are not numbers, such as what a gate answers. */
+  table?: { head: string[]; rows: string[][] };
+  /** What to do with it on the bench. */
+  use: string;
+}
+
+/** A calculation with the values of the challenge, which the learner can do or look at. */
+export interface Sum {
+  question: string;
+  /** The law, solved for what is asked. Default: the law as it is. */
+  formula?: string;
+  gives: [meaning: string, unit: string];
+  /** Everything in the formula, by name, in the order in which to list it. In SI units. */
+  known: Record<string, [value: number, unit: string, meaning: string]>;
+  /** The standard value to take, in the unit of the result. One of the solutions uses it. */
+  choose?: number;
+  /** A goal that measures the same. Tests hold the formula against the simulation. */
+  measuredBy?: Prediction;
+}
+
+export interface Prediction {
+  goal: string;
+  /** The bonus that the goal belongs to. */
+  bonus?: string;
+  /** How far simulation and formula may be apart, as a share of the measured value. */
+  within: number;
+}
+
 /** A speaker output that the learner can add with one click. */
 export interface Listening {
   signal: TerminalName;

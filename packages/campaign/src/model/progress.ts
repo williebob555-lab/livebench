@@ -9,6 +9,7 @@ export type CampaignEvent = { id: string; at: number } & (
   | { kind: 'bonus'; skill: string; bonus: string; reward: number }
   | { kind: 'bought'; equipment: string; price: number }
   | { kind: 'destroyed'; skill: string; parts: { type: string; price: number }[] }
+  | { kind: 'studied'; skill: string; step: string }
 );
 
 export interface Progress {
@@ -17,9 +18,13 @@ export interface Progress {
   /** '<skill>/<bonus>' */
   bonuses: ReadonlySet<string>;
   equipment: ReadonlySet<string>;
+  /** Steps of the theory that are done: '<skill>/<step>' */
+  studied: ReadonlySet<string>;
 }
 
 export type SkillState = 'locked' | 'open' | 'passed';
+
+export const stepKey = (skill: string, step: string): string => `${skill}/${step}`;
 
 export const bonusKey = (skill: string, bonus: string): string => `${skill}/${bonus}`;
 
@@ -32,6 +37,7 @@ export function summarize(events: Iterable<CampaignEvent>, startingMoney: number
   const passed = new Set<string>();
   const bonuses = new Set<string>();
   const equipment = new Set<string>();
+  const studied = new Set<string>();
   let cents = Math.round(startingMoney * 100);
   /** Passing or buying the same thing on two devices before they synced counts once. */
   const first = (set: Set<string>, key: string) => !set.has(key) && set.add(key);
@@ -51,9 +57,12 @@ export function summarize(events: Iterable<CampaignEvent>, startingMoney: number
       case 'destroyed':
         for (const part of event.parts) cents -= Math.round(part.price * 100);
         break;
+      case 'studied':
+        studied.add(stepKey(event.skill, event.step));
+        break;
     }
   }
-  return { money: cents / 100, passed, bonuses, equipment };
+  return { money: cents / 100, passed, bonuses, equipment, studied };
 }
 
 export function skillState(skill: Skill, progress: Progress): SkillState {
@@ -90,6 +99,8 @@ const isEvent = (value: unknown): value is CampaignEvent => {
       return typeof event.equipment === 'string' && Number.isFinite(event.price);
     case 'destroyed':
       return Array.isArray(event.parts) && event.parts.every((p) => Number.isFinite(p?.price));
+    case 'studied':
+      return typeof event.skill === 'string' && typeof event.step === 'string';
     default:
       return false;
   }

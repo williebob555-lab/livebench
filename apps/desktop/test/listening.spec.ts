@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './app.ts';
@@ -116,6 +116,49 @@ test('the bench is heard on the chosen speakers, unless it is off or the microph
   // Listening to one on purpose still works.
   const listen = page.getByRole('button', { name: 'Listen to: A capacitor bursts' });
   expect(await loudest(() => listen.click())).toBeGreaterThan(0.01);
+});
+
+test('music follows the user, and makes room for a circuit', async ({ launch, folder }) => {
+  const music = join(folder, 'data/bench/Music');
+  await mkdir(music, { recursive: true });
+  await writeFile(join(music, 'Menu.wav'), tone(300, 60));
+  await writeFile(join(music, 'Workspace 1.wav'), tone(500, 60));
+  await writeFile(join(music, 'Workspace 2.wav'), tone(700, 60));
+  await writeFile(join(music, 'Demo.wav'), tone(100, 1));
+  const recording = join(folder, 'A5.wav');
+  await writeFile(recording, tone(880, 5));
+  const path = join(folder, 'Player.livebench');
+  await writeFile(path, circuit({ type: 'audio-file', params: { file: recording } }));
+
+  const { page, chooseFile, command } = await launch();
+  await listenOnSecondSpeakers(page);
+  await expect.poll(() => heard(), { timeout: 15_000 }).toBeCloseTo(300, -1);
+
+  await chooseFile(path);
+  await page.keyboard.press('Control+o');
+  await expect(page.getByRole('article', { name: 'OUT1' })).toBeVisible();
+  const inWorkspace = async () => {
+    const pitch = Math.round((await heard()) / 10) * 10;
+    return [500, 700].includes(pitch) ? pitch : 0;
+  };
+  await expect.poll(inWorkspace, { timeout: 15_000 }).toBeGreaterThan(0);
+  const first = await inWorkspace();
+  await command('Next track');
+  await expect.poll(inWorkspace, { timeout: 15_000 }).toBe(1200 - first);
+
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect.poll(() => heard(), { timeout: 15_000 }).toBeCloseTo(880, -1);
+  await page.waitForTimeout(1000);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  // The circuit is quiet at once, and the music has not returned yet.
+  await expect.poll(() => heard(), { timeout: 3000 }).toBe(0);
+  await expect.poll(inWorkspace, { timeout: 15_000 }).toBe(1200 - first);
+
+  await page.keyboard.press('Control+,');
+  await expect(page.getByText(`Playing Workspace ${first === 500 ? 2 : 1}`)).toBeVisible();
+  await expect(page.getByText(/does not say where: Demo.wav/)).toBeVisible();
+  await page.getByRole('switch', { name: 'Music' }).click();
+  await expect.poll(() => heard(), { timeout: 15_000 }).toBe(0);
 });
 
 /** The highest level on the second speakers while something is done and shortly after, 1 being full. */

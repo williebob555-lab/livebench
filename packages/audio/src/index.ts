@@ -1,11 +1,13 @@
 import './audio.css';
 import type { BenchContext, BenchModule } from '@livebench/module';
 import { SILENT_DB } from '@livebench/protocol';
-import { AudioLines, Bell, Mic, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { AudioLines, Bell, Mic, Music, SkipForward, Volume1, Volume2, VolumeX } from 'lucide-react';
 import { BenchSection } from './bench/bench-section.tsx';
 import { startBenchSounds } from './bench/bench-sounds.ts';
 import { benchSoundsOn } from './bench/settings.ts';
 import { MicrophoneFace } from './microphone-face.tsx';
+import { musicOf, musicOn, startMusic } from './music/music.ts';
+import { MusicSection } from './music/music-section.tsx';
 import { PlayerFace } from './player-face.tsx';
 import { SoundSettings } from './sound-settings.tsx';
 import { SoundStatus } from './sound-status.tsx';
@@ -23,6 +25,7 @@ export const audioModule: BenchModule = {
   settings: [
     { id: 'audio', title: 'Sound', component: SoundSettings },
     { id: 'audio.bench', title: 'Bench sounds', component: BenchSection },
+    { id: 'audio.music', title: 'Music', component: MusicSection },
   ],
   status: [{ id: 'audio', side: 'right', component: SoundStatus }],
   commands: [
@@ -67,6 +70,24 @@ export const audioModule: BenchModule = {
       run: ({ settings }) => settings.set(benchSoundsOn, !settings.get(benchSoundsOn)),
     },
     {
+      id: 'audio.music',
+      title: 'Turn the music on or off',
+      description: 'Music for the start screen and the workspace. The circuit stays audible.',
+      icon: Music,
+      keywords: ['soundtrack', 'song', 'silence'],
+      menu: { name: 'View', group: 9 },
+      run: ({ settings }) => settings.set(musicOn, !settings.get(musicOn)),
+    },
+    {
+      id: 'audio.nextTrack',
+      title: 'Next track',
+      description: 'Goes on with other music for where you are.',
+      icon: SkipForward,
+      keywords: ['music', 'skip', 'song'],
+      enabled: (bench) => musicOf(bench).player.playing.get() !== null,
+      run: (bench) => musicOf(bench).player.next(),
+    },
+    {
       id: 'audio.microphone',
       title: 'Turn the microphone on or off',
       description: 'Lets circuits hear your microphone or line input.',
@@ -84,7 +105,7 @@ export const audioModule: BenchModule = {
     },
   ],
   start: (bench) => {
-    const stops = [startBenchSounds(bench), announceHolds(bench)];
+    const stops = [startBenchSounds(bench), startMusic(bench), announceHolds(bench)];
     return () => {
       for (const stop of stops) stop();
     };

@@ -27,7 +27,10 @@
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
   gap: var(--space-4);
 }
-.examples-more {
+.examples-first {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.examples-first + .lb-button {
   margin-top: var(--space-3);
 }
 .example {

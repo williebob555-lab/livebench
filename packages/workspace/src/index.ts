@@ -5,6 +5,8 @@ import { BenchPanel } from './panels/bench-panel.tsx';
 import { InspectorPanel } from './panels/inspector-panel.tsx';
 import { PartsPanel } from './panels/parts-panel.tsx';
 
+export { Showpiece } from './panels/showpiece.tsx';
+
 /** Building and watching circuits: the bench, the list of parts, and the inspector. */
 export const workspaceModule: BenchModule = {
   id: 'workspace',

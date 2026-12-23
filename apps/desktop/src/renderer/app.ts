@@ -11,6 +11,7 @@ import {
   type DeviceLogs,
   type FileRequest,
   fullAccess,
+  type LiveCircuit,
   type Notice,
   type PanelContribution,
   Pins,
@@ -18,7 +19,7 @@ import {
   type ScreenContribution,
   SettingsStore,
 } from '@livebench/module';
-import { Observable } from '@livebench/ui';
+import { Observable, type Readable } from '@livebench/ui';
 import { CORE_PORT_MESSAGE, type DesktopApi, type UpdateState } from '../shared/api.ts';
 import { CircuitSession } from './circuit-session.ts';
 import { StatusWatch } from './circuit-status.ts';
@@ -26,6 +27,7 @@ import { CircuitSync } from './circuit-sync.ts';
 import { appCommands } from './commands/app-commands.ts';
 import { CommandRegistry, commandControl } from './commands/registry.ts';
 import { transportCommands } from './commands/transport-commands.ts';
+import { MenuCircuit } from './menu-circuit.ts';
 import { partDrawSetting, realPartsSetting } from './settings.ts';
 import { TimelineMarks } from './shell/timeline-marks.ts';
 import { timelineGestures } from './shell/timeline-surface.ts';
@@ -59,6 +61,12 @@ export class App implements BenchContext {
   readonly selection = new Observable<ReadonlySet<string>>(new Set());
   readonly access = new Observable<BenchAccess>(fullAccess);
   readonly logs: DeviceLogs;
+  /** Where the open circuit is running, once it does. */
+  readonly live: Readable<LiveCircuit | null>;
+  /** Runs in place of an open circuit while the start screen is in view. */
+  readonly menuCircuit: MenuCircuit;
+  readonly menuLive: Readable<LiveCircuit | null>;
+  readonly music: BenchContext['music'];
   /** The screen that covers the bench, if any. */
   readonly screen = new Observable<ScreenContribution | null>(null);
   readonly controls: Controls;
@@ -84,6 +92,8 @@ export class App implements BenchContext {
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
+  /** What the core simulates. */
+  readonly #running = new Observable<DocumentStore | null>(null);
   readonly #sync: CircuitSync;
   readonly #status: StatusWatch;
   readonly #theme: ThemeController;
@@ -94,6 +104,7 @@ export class App implements BenchContext {
     this.modules = modules;
     this.panels = modules.flatMap((module) => module.panels ?? []);
     this.logs = desktop.logs;
+    this.music = desktop.music;
     this.faces = Object.assign({}, ...modules.map((module) => module.faces));
     this.insights = Object.assign({}, ...modules.map((module) => module.insights));
     this.pictures = Object.assign({}, ...modules.map((module) => module.pictures));
@@ -113,9 +124,18 @@ export class App implements BenchContext {
     this.theme = this.#theme.effective;
     this.materials = this.#theme.materials;
     this.session = new CircuitSession(desktop, this.circuit, (notice) => this.notify(notice));
-    this.#sync = new CircuitSync(this.core, this.circuit);
+    this.menuCircuit = new MenuCircuit(this.settings);
+    // The menu must not move the speakers of the user, who has not asked for any sound.
+    this.#sync = new CircuitSync(
+      this.core,
+      this.#running,
+      (circuit) => circuit === this.menuCircuit.store,
+    );
+    this.live = this.#sync.liveOf(this.circuit);
+    this.menuLive = this.#sync.liveOf(new Observable(this.menuCircuit.store));
     this.#status = new StatusWatch(
       this.core,
+      () => this.circuit.get() !== null,
       (device) => this.#partName(device),
       (notice) => this.notify(notice),
       (title) => this.notices.set(this.notices.get().filter((notice) => notice.title !== title)),
@@ -174,10 +194,6 @@ export class App implements BenchContext {
     this.commands = new CommandRegistry(this, commands, this.controls);
   }
 
-  get live() {
-    return this.#sync.live;
-  }
-
   get status() {
     return this.#status.status;
   }
@@ -192,6 +208,13 @@ export class App implements BenchContext {
     this.#connectCore();
     this.audio.start();
     this.#chooseParts();
+    this.menuCircuit.start(this.core, this.menuLive);
+    const chooseRunning = () => {
+      const inMenu = this.menuCircuit.shown.get() ? this.menuCircuit.store : null;
+      this.#running.set(this.circuit.get() ?? inMenu);
+    };
+    this.circuit.subscribe(chooseRunning);
+    this.menuCircuit.shown.subscribe(chooseRunning);
     this.#sync.start();
     this.#status.start();
     this.marks.start();

@@ -67,6 +67,7 @@ test('a wire dropped in the open offers a part, which it runs into', async ({ la
   const inspector = page.locator('.ws-inspector');
   await bench.add('resistor', -4, -3);
   await bench.drag([-2, -3], [2, -3]);
+  await expect(page.locator('.ws-popup input')).toBeFocused();
   await page.keyboard.type('capacitor');
   await page.keyboard.press('Enter');
   await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('C1');
@@ -243,7 +244,8 @@ test('with real tolerances a resistor shows what it really is', async ({ launch 
 
 test('switches on the bench drive a gate, whose truth table follows', async ({ launch }) => {
   const { page } = await launch();
-  const bench = await openBench(page);
+  // The circuit is wider than the bench of a small window.
+  const bench = await openBench(page, { withParts: false });
   await bench.add('AND gate', 4, 0);
   await bench.add('logic switch', -6, -5);
   await bench.add('logic switch', -6, 2);
