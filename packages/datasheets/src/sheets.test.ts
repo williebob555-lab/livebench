@@ -4,7 +4,7 @@ import { isOnBench, sheetFor, sheets } from './library.ts';
 import { measuredValues } from './measured.ts';
 
 /** Things of the kit that are tools, not components. */
-const TOOLS = new Set(['breadboard', 'hantek-dso2d15', 'korad-u202', 'multimeter']);
+const TOOLS = new Set(['breadboard', 'hantek-dso2d15', 'korad-u202', 'lcr-t4', 'multimeter']);
 
 /**
  * Where the simulated part is known to miss the maker's limits. The sheet marks these values. Take

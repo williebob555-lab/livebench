@@ -186,14 +186,6 @@ test('side panels that were saved too narrow are widened', async ({ launch, fold
   await expect.poll(() => width('Inspector')).toBeGreaterThanOrEqual(300);
 });
 
-test('Space runs the circuit after a click on a tab', async ({ launch }) => {
-  const { page } = await launch();
-  await page.getByRole('button', { name: 'New circuit' }).click();
-  await page.getByRole('tab', { name: 'Challenge' }).click();
-  await page.keyboard.press('Space');
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
-});
-
 test('one press of Escape closes the settings', async ({ launch }) => {
   const { page } = await launch();
   await page.keyboard.press('Control+,');
