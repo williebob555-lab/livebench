@@ -7,7 +7,15 @@ export const resistor: PartDefinition = {
   name: 'Resistor',
   prefix: 'R',
   category: 'passive',
-  keywords: ['ohm', 'resistance', 'limit current'],
+  keywords: [
+    'ohm',
+    'resistance',
+    'limit current',
+    'metal film',
+    'carbon film',
+    'pull-up',
+    'pull-down',
+  ],
   terminals: plainEnds,
   ...fromModel('resistor', {
     resistance: {
@@ -43,7 +51,17 @@ export const capacitor: PartDefinition = {
   name: 'Capacitor',
   prefix: 'C',
   category: 'passive',
-  keywords: ['farad', 'filter', 'coupling', 'decoupling', 'smoothing'],
+  keywords: [
+    'farad',
+    'filter',
+    'coupling',
+    'decoupling',
+    'bypass',
+    'film',
+    'ceramic',
+    'mylar',
+    'disc',
+  ],
   terminals: plainEnds,
   ...fromModel('capacitor', {
     capacitance: {
@@ -77,7 +95,7 @@ export const electrolyticCapacitor: PartDefinition = {
   name: 'Electrolytic capacitor',
   prefix: 'C',
   category: 'passive',
-  keywords: ['farad', 'polarized', 'smoothing', 'reservoir', 'coupling', 'can'],
+  keywords: ['farad', 'polarized', 'smoothing', 'reservoir', 'coupling', 'can', 'elko'],
   terminals: acrossTerminals({ id: 'plus', label: 'Plus' }, { id: 'minus', label: 'Minus' }),
   ...fromModel('electrolytic_capacitor', {
     capacitance: {

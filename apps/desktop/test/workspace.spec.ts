@@ -312,8 +312,11 @@ test('a part dragged back into the parts list is deleted', async ({ launch }) =>
   // Out over the list and back again changes nothing.
   await bench.move(-4, -3);
   await page.mouse.down();
-  await page.mouse.move(...over, { steps: 6 });
-  await expect(page.getByText('Let go to delete R1')).toBeVisible();
+  // Again if needed: the machine's own pointer appears when another test's window closes.
+  await expect(async () => {
+    await page.mouse.move(...over, { steps: 6 });
+    await expect(page.getByText('Let go to delete R1')).toBeVisible({ timeout: 500 });
+  }).toPass();
   await bench.move(-4, -3);
   await page.mouse.up();
   await page.keyboard.press('Escape');

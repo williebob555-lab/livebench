@@ -33,6 +33,11 @@ const OWN = 4;
 /** Just enough to decide between two equally good ways. */
 const PREFER = 0.5;
 const MARGIN = 8;
+/**
+ * A step along a wire that it is connected with. So cheap that a wire goes to the nearest point of
+ * its connection and branches off there, as one would draw it by hand.
+ */
+const ALONG = 0.05;
 
 const DIRECTIONS: readonly Point[] = [
   { x: 1, y: 0 },
@@ -49,7 +54,7 @@ export interface RouteEnd {
   prefers?: Point | undefined;
 }
 
-const NO_WAY: Way = { steps: new Set(), points: new Set() };
+const NO_WAY: Way = { steps: new Set(), points: new Set(), places: [] };
 
 /** One of several places where a wire may arrive. */
 export interface Goal extends RouteEnd {
@@ -72,7 +77,7 @@ export class Router {
   readonly #ends = new Map<string, RouteEnd>();
   readonly #document: CircuitDocument;
   readonly #catalog: Catalog;
-  readonly #except: string | undefined;
+  readonly #ignored: ReadonlySet<WireId>;
   #way: { key: string; way: Way } | null = null;
 
   constructor(
@@ -82,7 +87,7 @@ export class Router {
   ) {
     this.#document = document;
     this.#catalog = catalog;
-    [this.#except] = ignore;
+    this.#ignored = ignore;
     const used = new Set(
       Object.values(document.wires).flatMap(({ from, to }) => [endpointId(from), endpointId(to)]),
     );
@@ -155,7 +160,7 @@ export class Router {
     });
     const key = ends.map(endpointId).join(' ');
     if (this.#way?.key !== key) {
-      const way = wayOf(this.#document, this.#catalog, ends, this.#except);
+      const way = wayOf(this.#document, this.#catalog, ends, this.#ignored);
       this.#way = { key, way };
     }
     return this.#way.way;
@@ -188,7 +193,8 @@ export class Router {
     const goals = new Map(ends.map((end) => [pointKey(end.at), end]));
     if (goals.has(pointKey(start))) return [start, start];
     const target = boxAround(ends.map(({ at }) => at));
-    const area = boxAround([start, ...ends.map(({ at }) => at)]);
+    // What it may follow has to be in the area too, or it would take a second way beside it.
+    const area = boxAround([start, ...ends.map(({ at }) => at), ...mates.places]);
     if (!target || !area) return undefined;
 
     const left = area.x - MARGIN;
@@ -217,6 +223,7 @@ export class Router {
     const estimate = (x: number, y: number) => {
       const dx = Math.max(target.x - x, 0, x - target.x - target.width);
       const dy = Math.max(target.y - y, 0, y - target.y - target.height);
+      if (mates.steps.size > 0) return ALONG * (dx + dy);
       return dx + dy + (dx > 0 && dy > 0 ? BEND : 0);
     };
 
@@ -235,6 +242,7 @@ export class Router {
       const x = (index % width) + left;
       const y = Math.floor(index / width) + top;
       const soFar = cost[state] as number;
+      const ahead = DIRECTIONS[direction] as Point;
       if (goals.has(pointKey({ x, y }))) return this.#trace(state, parent, width, left, top);
 
       for (let next = 0; next < 4; next += 1) {
@@ -245,13 +253,17 @@ export class Router {
         if (nx < left || ny < top || nx >= left + width || ny >= top + height) continue;
         const nextCell = cell(nx, ny);
         const kind = blocked[nextCell] as number;
-        let price = soFar + 1 + (CELL[kind] as number);
-        if (next !== direction && index !== cell(start.x, start.y)) {
-          const key = pointKey({ x, y });
-          price += this.#passed.has(key) && !mates.points.has(key) ? BEND + TOUCH : BEND;
-        } else if (next !== direction) continue;
         const unit = stepKey({ x, y }, { x: nx, y: ny });
         const isShared = mates.steps.has(unit);
+        let price = soFar + (isShared ? ALONG : 1) + (CELL[kind] as number);
+        if (next !== direction && index !== cell(start.x, start.y)) {
+          const key = pointKey({ x, y });
+          const before = stepKey({ x, y }, { x: x - ahead.x, y: y - ahead.y });
+          // Around a corner of the other wire it costs nothing.
+          if (!isShared || !mates.steps.has(before)) {
+            price += this.#passed.has(key) && !mates.points.has(key) ? BEND + TOUCH : BEND;
+          }
+        } else if (next !== direction) continue;
         if (this.#steps.has(unit) && !isShared) price += OVERLAP;
         const there = pointKey({ x: nx, y: ny });
         const arrives = goals.get(there);

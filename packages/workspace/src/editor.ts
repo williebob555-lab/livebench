@@ -531,10 +531,18 @@ export class Editor {
     const corners = joins ? this.#wirePath(mode, to).slice(1, -1) : [];
     this.cancel();
     if (!joins) return;
+    const before = this.document;
     this.store?.edit('Add wire', (draft) => {
       if (mode.replaces) dropWire(draft, mode.replaces);
       connect(draft, this.catalog, mode.from, to, corners, this.#wireStyle(mode));
     });
+    if (this.document === before) {
+      this.context.notify({
+        tone: 'info',
+        title: 'Already connected',
+        detail: 'These two points are joined by other wires, so a new one would change nothing.',
+      });
+    }
   }
 
   /** Ends the wire in the open. It can be continued later. Returns the loose end. */

@@ -350,6 +350,8 @@ export function rerouteWires(
   if (ids.size === 0) return;
   const router = new Router(draft, catalog, ids);
   const rerouted: string[] = [];
+  /** They still have their path from before. */
+  const waiting = new Set(ids);
   for (const id of ids) {
     const wire = draft.wires[id];
     const from = wire && router.end(wire.from);
@@ -361,12 +363,13 @@ export function rerouteWires(
       const fits = kept && router.isClear([from.at, ...kept, to.at]);
       if (!fits && branchElsewhere(draft, catalog, router, wire, ids)) continue;
       if (!fits) {
-        const mates = wayOf(draft, catalog, [wire.from, wire.to], id);
+        const mates = wayOf(draft, catalog, [wire.from, wire.to], waiting);
         wire.via = router.route(from, to, [], mates);
         rerouted.push(id);
       } else wire.via = kept;
     }
     router.addPath([from.at, ...wire.via, to.at]);
+    waiting.delete(id);
   }
   for (const id of rerouted) shareWay(draft, catalog, id);
 }

@@ -1,5 +1,5 @@
 import { catalog, type Point } from '@livebench/catalog';
-import { addPart, type CircuitDocument, createDocument } from '@livebench/document';
+import { addPart, addWire, type CircuitDocument, createDocument } from '@livebench/document';
 import { expect, test } from 'vitest';
 import { areOnOneWire, drawWire, takeWire } from './drawing.ts';
 import {
@@ -13,6 +13,7 @@ import {
 } from './edits.ts';
 import { placedTerminals, samePoint, wirePath, withoutLoops } from './geometry.ts';
 import { Router } from './routing.ts';
+import { shareWay, wiresOf } from './sharing.ts';
 
 /** The same numbers in every run, so that a failure can be looked at again. */
 function dice(seed: number) {
@@ -83,7 +84,17 @@ function buildRandomly(seed: number): void {
       if (areOnOneWire(circuit, hand.from, to)) continue;
       const path = drawWire(hand, to, router);
       expect(samePoint(path.at(-1) as Point, to.at)).toBe(true);
+      const expected = structuredClone(circuit);
+      if (hand.from.kind === 'end' && to.kind === 'end') addWire(expected, hand.from.end, to.end);
       connect(circuit, catalog, hand.from, to, path.slice(1, -1), { shaped: hand.shaped });
+      expect(connections(circuit)).toBe(connections(expected));
+      // The wires of this connection meet in joints and nowhere else.
+      for (const end of to.kind === 'end' ? [to.end] : []) {
+        const [any] = wiresOf(circuit, end);
+        const known = JSON.stringify(circuit.wires);
+        if (any) shareWay(circuit, catalog, any);
+        expect(JSON.stringify(circuit.wires)).toBe(known);
+      }
     } else {
       const before = connections(circuit);
       if (action === 2) {
