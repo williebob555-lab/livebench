@@ -61,6 +61,9 @@ moving through time. Run them with `--release`.
 
 ## Limits
 
+- Comparators, the TL431, the ULN2003, optocouplers and the UC3842 follow their
+  data sheets from outside, without internal transistors. Inputs of op-amps and
+  comparators work at any voltage, not only within the range the sheet allows.
 - Op-amps and regulators are behavioural: right in gain, bandwidth, slew rate,
   clipping, current limits and supply current, but without internal transistors.
 - A capacitor that fails becomes a plain resistor; parts do not affect their
