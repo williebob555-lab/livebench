@@ -41,8 +41,8 @@ export function createMainWindow(settings: Settings): BrowserWindow {
     backgroundColor: dark ? '#2a190f' : '#d9bf92',
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: dark ? '#1d2026' : '#eef0f4',
-      symbolColor: dark ? '#d6dae2' : '#14161a',
+      color: dark ? '#2a190f' : '#d9bf92',
+      symbolColor: dark ? '#f3e9d8' : '#24170d',
       height: TITLE_BAR_HEIGHT,
     },
     webPreferences: {
