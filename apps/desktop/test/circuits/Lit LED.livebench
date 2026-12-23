@@ -1,0 +1,179 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "lit-led",
+  "title": "Lit LED",
+  "parts": {
+    "v": {
+      "id": "v",
+      "type": "voltage-source",
+      "name": "V1",
+      "at": {
+        "x": -12,
+        "y": 0
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "voltage": 9
+      }
+    },
+    "r1": {
+      "id": "r1",
+      "type": "resistor",
+      "name": "R1",
+      "at": {
+        "x": -6,
+        "y": -8
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {
+        "resistance": 470
+      }
+    },
+    "d": {
+      "id": "d",
+      "type": "led",
+      "name": "D1",
+      "at": {
+        "x": 0,
+        "y": 0
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {}
+    },
+    "r2": {
+      "id": "r2",
+      "type": "resistor",
+      "name": "R2",
+      "at": {
+        "x": 10,
+        "y": 0
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "resistance": 1000
+      }
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": {
+        "x": 0,
+        "y": 8
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    }
+  },
+  "junctions": {},
+  "wires": {
+    "a": {
+      "id": "a",
+      "from": {
+        "part": "v",
+        "terminal": "plus"
+      },
+      "to": {
+        "part": "r1",
+        "terminal": "a"
+      },
+      "via": [
+        {
+          "x": -12,
+          "y": -8
+        }
+      ]
+    },
+    "b": {
+      "id": "b",
+      "from": {
+        "part": "r1",
+        "terminal": "b"
+      },
+      "to": {
+        "part": "d",
+        "terminal": "anode"
+      },
+      "via": [
+        {
+          "x": 0,
+          "y": -8
+        }
+      ]
+    },
+    "c": {
+      "id": "c",
+      "from": {
+        "part": "d",
+        "terminal": "cathode"
+      },
+      "to": {
+        "part": "g",
+        "terminal": "gnd"
+      },
+      "via": []
+    },
+    "e": {
+      "id": "e",
+      "from": {
+        "part": "v",
+        "terminal": "minus"
+      },
+      "to": {
+        "part": "g",
+        "terminal": "gnd"
+      },
+      "via": [
+        {
+          "x": -12,
+          "y": 8
+        }
+      ]
+    },
+    "f": {
+      "id": "f",
+      "from": {
+        "part": "v",
+        "terminal": "plus"
+      },
+      "to": {
+        "part": "r2",
+        "terminal": "a"
+      },
+      "via": [
+        {
+          "x": -12,
+          "y": -12
+        },
+        {
+          "x": 10,
+          "y": -12
+        }
+      ]
+    },
+    "h": {
+      "id": "h",
+      "from": {
+        "part": "r2",
+        "terminal": "b"
+      },
+      "to": {
+        "part": "g",
+        "terminal": "gnd"
+      },
+      "via": [
+        {
+          "x": 10,
+          "y": 8
+        }
+      ]
+    }
+  },
+  "notes": {}
+}

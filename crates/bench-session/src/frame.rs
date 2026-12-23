@@ -12,7 +12,12 @@ impl Bench {
         self.watch_status();
         let running = self.running.as_mut()?;
         let mut floats = Vec::new();
-        let (nets, readings) = running.averages.take(&mut running.view, &running.sim, &mut floats);
+        let (nets, readings) = running.averages.write(
+            &mut running.view,
+            &running.sim,
+            self.transport.speed,
+            &mut floats,
+        );
         let columns = self.probes.write_taps(&running.sim, &mut floats);
 
         self.sequence = self.sequence.wrapping_add(1);
