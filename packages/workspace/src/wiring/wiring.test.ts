@@ -610,6 +610,16 @@ describe('wires of one connection', () => {
     expect(Object.keys(circuit.wires)).toHaveLength(3);
   });
 
+  test('a column of resistors is joined by one straight line', () => {
+    const column = [0, 2, 4, 6, 8].map((y) => place('resistor', 0, y));
+    for (const [index, below] of column.slice(1).entries()) {
+      draw(at(column[index] as string, 'b'), at(below, 'b'));
+    }
+    const corners = Object.keys(circuit.wires).flatMap((id) => pathOf(id));
+    expect(new Set(corners.map(({ x }) => x))).toEqual(new Set([2, 3]));
+    expect(Object.keys(circuit.junctions)).toHaveLength(3);
+  });
+
   test('a terminal that lies on a wire is joined to it', () => {
     const left = place('resistor', 0, 0);
     const right = place('resistor', 12, 0);
