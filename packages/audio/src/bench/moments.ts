@@ -69,6 +69,8 @@ function findOperated(
     if (!was || was.params === part.params) continue;
     const definition = catalog.get(part.type);
     for (const control of definition?.controls ?? []) {
+      // This kind changes nothing in the circuit.
+      if (control.kind === 'press') continue;
       const moment = SOUNDS[control.kind];
       if (!moment) continue;
       const standard = definition?.params.find(({ id }) => id === control.param)?.default;
