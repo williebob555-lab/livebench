@@ -333,6 +333,8 @@ export interface PartDefinition {
         earthed: string[];
         /** Pure. Runs again whenever a parameter changes. */
         devices(params: Record<string, ParamValue>): ModelDevice[];
+        /** Whether it tests a part with a current of its own, which then needs no ground. */
+        testsParts?(params: Record<string, ParamValue>): boolean;
       }
     | { kind: 'ground' }
     | { kind: 'none' };

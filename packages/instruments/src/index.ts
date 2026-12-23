@@ -1,6 +1,7 @@
 import { logicAnalyzer, multimeter, oscilloscope, powerSupply } from '@livebench/catalog';
 import type { BenchModule } from '@livebench/module';
 import './instruments.css';
+import { MeterInsight } from './meter/insight.tsx';
 import { displays, LogicAnalyzerFace, MeterFace, ScopeFace, SupplyFace } from './models.tsx';
 import { pictureOf } from './picture.tsx';
 import { SupplyInsight } from './supply/insight.tsx';
@@ -28,6 +29,7 @@ export const instruments: BenchModule = {
   displays,
   insights: {
     [powerSupply.type]: SupplyInsight,
+    [multimeter.type]: MeterInsight,
     [TESTER]: TesterInsight,
   },
   devices: {

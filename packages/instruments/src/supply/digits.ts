@@ -30,6 +30,15 @@ export function nextDigit(knob: SupplyKnob, digit: number): number {
   return all[(all.indexOf(digit) + 1) % all.length] ?? digit;
 }
 
+/**
+ * A setting after its knob is turned `by` so much. The whole number changes, not only the digit, so
+ * going past 9 carries into the digit before it, and going below 0 borrows from it.
+ */
+export function turned(value: number, by: number, step: number, min: number, max: number): number {
+  const next = value + Math.sign(by) * Math.max(Math.abs(by), step);
+  return Number(Math.min(max, Math.max(min, next)).toFixed(4));
+}
+
 class Digits {
   readonly state = new Observable(AT_FIRST);
   #timer = 0;

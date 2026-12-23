@@ -1,5 +1,5 @@
 /** Moments worth hearing that are not visible in the circuit. */
-export type Cue = 'passed' | 'notPassed' | 'bought';
+export type Cue = 'passed' | 'notPassed' | 'bought' | 'continuity';
 
 /** Carries cues from the features that know about them to the one that makes sounds. */
 export class Cues {

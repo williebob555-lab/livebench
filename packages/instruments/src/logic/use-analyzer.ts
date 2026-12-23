@@ -3,7 +3,7 @@ import { useBench } from '@livebench/module';
 import type { Frame, ScopeScreen } from '@livebench/protocol';
 import { useObservable } from '@livebench/ui';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { averagesRequest } from '../shared/averages.ts';
+import { listen } from '../shared/listen.ts';
 import type { Menus } from '../shared/menu.tsx';
 import { RUNNING, type RunState, runState } from '../shared/run-state.ts';
 import { ScopeFeed } from '../shared/scope-feed.ts';
@@ -11,9 +11,6 @@ import { type Instrument, useReading } from '../shared/use-instrument.ts';
 import { autoset } from './autoset.ts';
 import { type LogicMenu, MENU_TITLES, menuItems } from './menus.ts';
 import { type LogicParams, logicRequest, logicValues, readLogic } from './params.ts';
-
-/** Long enough to find the rhythm of anything from 5 Hz up. */
-const AUTOSET_WINDOW = 0.5;
 
 export interface Analyzer {
   params: LogicParams;
@@ -80,9 +77,8 @@ export function useAnalyzer({ part, set, turn }: Instrument): Analyzer {
     findSignals: async () => {
       const { inputs, channels } = logicRequest(part.id, params, RUNNING, 1);
       const gains = channels.map(({ gain }) => gain);
-      const request = averagesRequest(inputs, gains, AUTOSET_WINDOW);
-      const answer = await feed.once(`${key}:autoset`, request);
-      const changes = answer && autoset(answer.measurements);
+      const measured = await listen(feed, `${key}:autoset`, inputs, gains);
+      const changes = measured && autoset(measured);
       if (changes) {
         state.set(RUNNING);
         set('Auto set', changes);

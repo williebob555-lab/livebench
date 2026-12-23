@@ -844,8 +844,19 @@
   color: #15190f;
 }
 .lb-meter-lcd small {
+  display: flex;
+  justify-content: space-between;
   font-weight: 650;
   font-size: calc(28 * var(--u));
+}
+.lb-meter-lcd strong {
+  margin: 0 calc(-12 * var(--u)) calc(-6 * var(--u));
+  background: #15190f;
+  color: #b0bba8;
+  font-weight: 700;
+  font-size: calc(38 * var(--u));
+  line-height: 1.25;
+  text-align: center;
 }
 .lb-meter-lcd output {
   align-self: center;
@@ -1177,6 +1188,10 @@ footer.lb-pocket-line {
 .lb-insight p {
   margin: 0;
   color: var(--ink-2);
+}
+.lb-insight p[data-tone='problem'] {
+  color: var(--ink);
+  font-weight: 600;
 }
 .lb-operating-point {
   margin: 0;

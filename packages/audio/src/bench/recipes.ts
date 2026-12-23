@@ -15,6 +15,7 @@ export const MOMENTS = [
   'passed',
   'notPassed',
   'bought',
+  'continuity',
 ] as const;
 export type Moment = (typeof MOMENTS)[number];
 
@@ -45,6 +46,7 @@ const LEVELS: Record<Moment, number> = {
   passed: -21,
   notPassed: -25,
   bought: -23,
+  continuity: -27,
 };
 
 // Materials
@@ -380,6 +382,15 @@ const RECIPES: Record<Moment, Record<Version, Recipe>> = {
       new Sketch(0.5, random)
         .tone({ hz: D5, seconds: 0.14, overtones: WOOD })
         .tone({ at: 0.08, hz: G5, seconds: 0.35, overtones: WOOD }),
+  },
+  continuity: {
+    // The piezo disc of a multimeter.
+    real: (random) =>
+      new Sketch(0.3, random).tone({ hz: 2400, seconds: 0.28, attack: 0.002, overtones: [0, 0.3] }),
+    soft: (random) =>
+      new Sketch(0.35, random).tone({ hz: A4 * 2, seconds: 0.32, attack: 0.015, overtones: [0.1] }),
+    tuned: (random) =>
+      new Sketch(0.35, random).tone({ hz: G5, seconds: 0.3, attack: 0.004, overtones: WOOD }),
   },
 };
 

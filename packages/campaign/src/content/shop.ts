@@ -15,7 +15,7 @@ export const equipment: Equipment[] = [
     instrument: 'multimeter',
     grade: 1,
     name: 'Yellow bargain meter',
-    summary: 'Volts and DC amps, give or take a little. Good enough to find most mistakes.',
+    summary: 'Volts, DC amps and ohms, give or take a little. Good enough to find most mistakes.',
     price: 10,
     limits: limitsOf('multimeter', 'bargain'),
     specs: [

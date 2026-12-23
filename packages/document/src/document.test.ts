@@ -264,6 +264,22 @@ describe('netlist', () => {
     expect(problems().map(({ kind }) => kind)).toContain('no-ground');
   });
 
+  test('a part that is tested with a multimeter needs no ground', () => {
+    const meter = place('multimeter');
+    const chain = [place('resistor'), place('resistor'), place('resistor')] as const;
+    connect(meter, 'volts', chain[0], 'a');
+    connect(chain[0], 'b', chain[1], 'a');
+    connect(chain[1], 'b', chain[2], 'a');
+    connect(chain[2], 'b', meter, 'common');
+    const kinds = () => compileNetlist(store.get(), catalog).problems.map(({ kind }) => kind);
+    expect(kinds()).toEqual(['no-ground']);
+    store.edit('Turn', (draft) => {
+      const part = draft.parts[meter];
+      if (part) part.params.mode = 'ohms';
+    });
+    expect(kinds()).toEqual([]);
+  });
+
   test('reports a missing ground and loose terminals', () => {
     place('resistor');
     const { problems } = compileNetlist(store.get(), catalog);

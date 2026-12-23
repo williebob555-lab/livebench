@@ -5,6 +5,7 @@ import type { RunState } from '../shared/run-state.ts';
 import { type BusParams, busChannels, hasClock, usesBus } from './bus.ts';
 import {
   CHANNELS,
+  COLUMNS_ACROSS,
   channelIndex,
   memoryDepth,
   ROWS,
@@ -23,6 +24,7 @@ export interface Advice {
 }
 
 const volts = (value: number) => formatQuantity(value, 'V');
+const screenTime = (p: ScopeParams) => formatQuantity(COLUMNS_ACROSS * p.secondsPerDiv, 's');
 
 /** Says in words what the scope is doing and, if the picture misleads, why and what to do. */
 export function advise(
@@ -102,7 +104,7 @@ export function advise(
     if (swing < 0.2 * p.channels[p.triggerSource].voltsPerDiv) {
       return {
         tone: 'hint',
-        text: `${name} is steady at ${volts(m.mean)}, so there is nothing to trigger on.`,
+        text: `${name} stays at ${volts(m.mean)} for all of the ${screenTime(p)} on the screen, so there is nothing to trigger on. A slow signal needs more time per division.`,
       };
     }
     if (p.triggerLevel >= m.max || p.triggerLevel <= m.min) {
@@ -206,7 +208,7 @@ function onlyNoise(p: ScopeParams, limits: ScopeLimits, screen: ScopeScreen): Ad
   }
   return {
     tone: 'hint',
-    text: `${p.triggerSource.toUpperCase()} is steady at ${volts(m.mean)}. The fuzz on the trace is this scope's own noise.`,
+    text: `${p.triggerSource.toUpperCase()} stays at ${volts(m.mean)} for all of the ${screenTime(p)} on the screen. The fuzz on the trace is this scope's own noise.`,
   };
 }
 
