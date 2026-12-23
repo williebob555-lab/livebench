@@ -1,6 +1,6 @@
 import type { BoardDefinition, PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
 import { type Part, packageOf, partToBench } from '@livebench/document';
-import { type Look, partLook, turnedExtent } from '@livebench/looks';
+import { type Look, packageLook, partLook, turnedExtent } from '@livebench/looks';
 import type { CanvasPalette } from '@livebench/ui';
 import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text } from 'pixi.js';
 import { labelLines } from '../labels.ts';
@@ -98,9 +98,9 @@ export class PartView {
     this.#palette = palette;
     this.#box = partBox(part, definition);
     const symbol = symbolOf(definition, part);
-    // Its painted look has the pins of the symbol, not those of the real package.
-    this.look = packageOf(part, definition)
-      ? undefined
+    const real = packageOf(part, definition);
+    this.look = real
+      ? packageLook(real, part.params, part.preset)
       : partLook(definition, part.params, part.preset);
     this.#outline = this.box;
     if (this.look) {
@@ -191,7 +191,7 @@ export class PartView {
 
   /** Draws it away from its place, turned or lifted. */
   setPose(pose: Pose, opacity = 1): void {
-    const { lift, flip, angle } = pose;
+    const { lift, flip, angle, rides } = pose;
     const { at } = this.#part;
     const size = 1 + LIFT.size * lift;
     const place = (layer: Container, shift: Point, width: number, height: number) => {
@@ -206,10 +206,11 @@ export class PartView {
     }
     // Text stays upright and readable while the part turns.
     place(this.text, LIFT.body, 1, 1);
-    const wide = 1 + LIFT.shadowSize * lift;
-    place(this.shadow, LIFT.shadow, flip * wide, wide);
+    // On a board that is carried, the shadow still falls right beside it.
+    const wide = rides ? size : 1 + LIFT.shadowSize * lift;
+    place(this.shadow, rides ? LIFT.body : LIFT.shadow, flip * wide, wide);
     this.shadow.angle = angle;
-    this.shadow.alpha *= 1 - LIFT.shadowAlpha * Math.max(0, lift);
+    if (!rides) this.shadow.alpha *= 1 - LIFT.shadowAlpha * Math.max(0, lift);
   }
 
   #drawBoard(board: BoardDefinition): void {

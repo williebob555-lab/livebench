@@ -377,6 +377,7 @@ export class BenchView {
 
   /** Which parts and junctions are in the hand, and how far that is from where they would land. */
   hold(ids: ReadonlySet<string> | null, by: Point = { x: 0, y: 0 }): void {
+    if (ids) this.#rested = 0;
     this.#hold = ids ? { ids, by } : NOBODY;
     this.#isStirring = true;
   }
@@ -613,7 +614,7 @@ export class BenchView {
       const start = this.#drawnEnd(document, wire.from);
       const end = this.#drawnEnd(document, wire.to);
       const points = start && end ? tieEnds(trace.points, start, end) : trace.points;
-      ribbons.push({ points: roundCorners(simplifyPath([...points]), CORNER) });
+      ribbons.push({ points: roundCorners(simplifyPath([...points]), CORNER), isWire: true });
     }
     for (const [id, view] of this.#parts) {
       const pose = this.#poses.get(id);
@@ -626,7 +627,8 @@ export class BenchView {
     for (const { points } of this.#leavingWires) {
       ribbons.push({ points: roundCorners(points, CORNER) });
     }
-    if (this.#pulled) ribbons.push({ points: roundCorners(this.#pulled.points, CORNER) });
+    if (this.#pulled)
+      ribbons.push({ points: roundCorners(this.#pulled.points, CORNER), isWire: true });
     this.#ribbons.setRibbons(ribbons);
   }
 
@@ -664,9 +666,11 @@ export class BenchView {
       isMoving ||= !pose.isStill;
       return pose;
     };
+    const carriesBoard = [...ids].some((id) => this.#parts.get(id)?.definition.board);
     for (const [id, view] of this.#parts) {
       const pose = advance(id, this.#poses);
       if (!pose) continue;
+      if (ids.has(id)) pose.rides = carriesBoard && view.part.onBoard === true;
       view.setPose(pose);
       const isRaised = ids.has(id) && view.look !== undefined;
       (isRaised ? this.#raised : this.#covers).addChild(view.cover);
@@ -945,7 +949,11 @@ export class BenchView {
     for (const [id, view] of this.#parts) {
       if (!view.look) continue;
       const target =
-        symbols || (id === this.#hovered && !this.#hoveredEnd && this.#rested >= REST) ? 1 : 0;
+        symbols ||
+        // What is in the hand stays the thing it is.
+        (id === this.#hovered && !this.#hoveredEnd && this.#rested >= REST && this.#hold === NOBODY)
+          ? 1
+          : 0;
       if (view.inside === target) continue;
       const step = reducedMotion ? 1 : seconds / FADE;
       const inside =

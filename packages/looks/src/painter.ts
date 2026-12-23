@@ -7,6 +7,8 @@ export interface PaintRequest {
   params: Record<string, ParamValue>;
   preset?: string | undefined;
   turn: Turn;
+  /** As the real package it has on a breadboard. */
+  isPackage?: boolean;
   /** Pixels per grid unit. */
   unit: number;
 }

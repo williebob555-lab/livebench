@@ -39,6 +39,8 @@ export class Pose {
   /** 0 on the bench, 1 in the hand. */
   lift = 0;
   #speed = 0;
+  /** It lies on something that is being carried. */
+  rides = false;
   /** From 0 to 1 while it comes into view. */
   shown = 1;
 
