@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+
+- Parts lift, follow the pointer and settle, and their wires move with them.
+- Type a value right after placing a part. Common parts have a key of their own.
+- Change what the mouse does on the bench, under "Keys and mouse".
+- Turn or mirror a part while you are moving it.
+- Wires never run on top of each other, and labels keep clear of their neighbours.
+- The display layers moved from 1 to 5 to Alt 1 to Alt 5, because digits now type a value.
+
 ## 0.1.0
 
 The first version to try.
