@@ -74,7 +74,10 @@ test('finds actions by related words and remembers the theme', async ({ launch }
   await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
-test('changes what the workbench is made of, as a theme or one by one', async ({ launch }) => {
+test('changes what the workbench is made of, as a theme or one by one', async ({
+  launch,
+  folder,
+}) => {
   const { page, crash } = await launch();
   const html = page.locator('html');
   const look = (attribute: string, value: string) =>
@@ -87,8 +90,10 @@ test('changes what the workbench is made of, as a theme or one by one', async ({
   await look('frame', 'vinyl');
   await look('mat', 'black');
   await expect(page.getByText('This is your own mix.')).toBeVisible();
-  // Settings are written shortly after they change.
-  await page.waitForTimeout(500);
+  // Settings are written one after the other, which takes a slow disk a moment.
+  await expect
+    .poll(() => readFile(join(folder, 'data', 'settings.json'), 'utf8'))
+    .toContain('"appearance.mat": "black"');
   await crash();
 
   const again = await launch();
