@@ -43,7 +43,7 @@ export const amplifiers: Skill[] = [
     title: 'Small moves big',
     summary: 'In a transistor, a small current controls a large one.',
     after: ['let-the-music-through'],
-    at: { x: 0, y: 0 },
+    at: { x: 0, y: -6 },
     glyph: 'M3 12h7M10 6v12M10 9l7-4M10 15l7 4M17 5V2M17 19v3M13 19l4 0-2-3.5',
     parts: ['npn', 'voltage-source'],
     challenge: {
@@ -191,7 +191,7 @@ export const amplifiers: Skill[] = [
     title: 'Gain you can trust',
     summary: 'An op-amp with feedback amplifies by exactly what two resistors say.',
     after: ['let-the-music-through'],
-    at: { x: 0, y: 1 },
+    at: { x: 5, y: -5 },
     glyph: 'M6 4v16l13-8zM2 8h4M2 16h4M19 12h3',
     parts: ['opamp', 'voltage-source'],
     challenge: {
@@ -332,7 +332,7 @@ export const amplifiers: Skill[] = [
     title: 'Make it bigger',
     summary: 'Hold a transistor halfway open, and it copies a small wave as a large one.',
     after: ['small-moves-big'],
-    at: { x: 1, y: 0 },
+    at: { x: 0, y: -11 },
     glyph: 'M2 12c1-2 2-2 3 0s2 2 3 0M10 12h2M13 12c1.5-9 3-9 4.5 0s3 9 4.5 0',
     parts: ['npn', 'pnp'],
     challenge: {
@@ -423,7 +423,7 @@ export const amplifiers: Skill[] = [
     title: 'Push harder',
     summary: 'A follower adds no voltage, only the strength to drive a real load.',
     after: ['small-moves-big', 'gain-you-can-trust'],
-    at: { x: 1, y: 1 },
+    at: { x: 5, y: -10 },
     glyph: 'M3 8h10M3 12h16M3 16h10M15 8l4 4-4 4',
     parts: ['npn', 'opamp', 'voltage-source'],
     challenge: {
@@ -540,7 +540,7 @@ export const amplifiers: Skill[] = [
     title: 'Build: headphone amp',
     summary: 'Clean, quiet and strong enough for 32 Ω. Plug your own music into it.',
     after: ['make-it-bigger', 'push-harder'],
-    at: { x: 2, y: 0.5 },
+    at: { x: 3, y: -15 },
     glyph: 'M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z',
     parts: ['npn', 'pnp', 'opamp', 'diode', 'loudspeaker'],
     challenge: {

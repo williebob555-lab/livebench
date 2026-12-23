@@ -1,5 +1,6 @@
 import { Button, useObservable } from '@livebench/ui';
 import { Check, Circle, Gift, Lock, Star } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { equipment, paths, skillById } from '../content/index.ts';
 import { bonusKey, skillState } from '../model/progress.ts';
 import type { Skill } from '../model/types.ts';
@@ -18,7 +19,11 @@ export function SkillDetails() {
   const gift = equipment.find(({ id }) => id === skill.gift);
   const { challenge } = skill;
   return (
-    <aside className="skill" key={skill.id}>
+    <aside
+      className="skill"
+      key={skill.id}
+      style={path && ({ '--mask': path.mask } as CSSProperties)}
+    >
       <div className="skill-scroll">
         <p className="skill-path">{path ? path.title : 'Introduction'}</p>
         <h2>{skill.title}</h2>

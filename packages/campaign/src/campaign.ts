@@ -66,6 +66,8 @@ export class Campaign {
   readonly current = new Observable<Skill | null>(null);
 
   readonly #bench: BenchContext;
+  /** Passed, but not seen on the map yet. */
+  #news: Winnings | null = null;
   #own: CampaignEvent[] = [];
   #others: CampaignEvent[] = [];
   /** Counts circuits and edits, so that a late result is not mistaken for a current one. */
@@ -105,6 +107,13 @@ export class Campaign {
 
   owned(): Equipment[] {
     return ownedEquipment(this.progress.get(), skills, equipment);
+  }
+
+  /** What the map has to show, once. */
+  takeNews(): Winnings | null {
+    const news = this.#news;
+    this.#news = null;
+    return news;
   }
 
   /** What to suggest: the first skill that can be started now. */
@@ -220,7 +229,7 @@ export class Campaign {
     this.#record(...events);
     const after = this.progress.get();
     const had = new Set(skills.filter((s) => before.passed.has(s.id)).flatMap((s) => s.parts));
-    return {
+    const winnings: Winnings = {
       skill,
       money: after.money - before.money,
       parts: wasPassed ? [] : skill.parts.filter((part) => !had.has(part)),
@@ -229,6 +238,8 @@ export class Campaign {
         (s) => stateBefore.get(s.id) === 'locked' && skillState(s, after) === 'open',
       ),
     };
+    if (!wasPassed) this.#news = winnings;
+    return winnings;
   }
 
   async #load(): Promise<void> {

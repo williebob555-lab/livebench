@@ -10,6 +10,10 @@ export interface Path {
   promise: string;
   /** The device that the last challenge builds. */
   build: string;
+  /** Where its name is printed on the map, on the same grid as the skills. */
+  sign: Point;
+  /** Colour of its region on the map, like the solder mask of a circuit board. */
+  mask: string;
 }
 
 /** One stop on the skill tree: an idea, the parts it needs, and a challenge that proves it. */
@@ -22,7 +26,10 @@ export interface Skill {
   summary: string;
   /** Opens as soon as one of these is passed. Empty for the very first skill. */
   after: string[];
-  /** Column and row on the tree. Rows are relative to the path. */
+  /**
+   * Place on the map. The centre is 0, 0, where the introduction ends and the paths begin. Leave
+   * three or more units to the neighbours. Everything else on the map follows from this.
+   */
   at: Point;
   /** Line drawing in a 24 by 24 box. */
   glyph: string;

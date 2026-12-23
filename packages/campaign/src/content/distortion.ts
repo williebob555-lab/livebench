@@ -110,7 +110,7 @@ export const distortion: Skill[] = [
     title: 'Clip the tops',
     summary: 'Cut the peaks off a wave, and new notes appear above it.',
     after: ['let-the-music-through'],
-    at: { x: 0, y: 0.5 },
+    at: { x: 8, y: -1 },
     glyph: 'M2 12l2-5h5l3 5 2 5h5l3-5M2 4h20M2 20h20',
     parts: ['diode'],
     challenge: {
@@ -230,7 +230,7 @@ export const distortion: Skill[] = [
     title: 'Clip one side',
     summary: 'Uneven clipping adds even harmonics, which sound warmer.',
     after: ['clip-the-tops'],
-    at: { x: 1, y: 0 },
+    at: { x: 13, y: -4 },
     glyph: 'M2 12l2-4h5l3 4c2 9 5 9 8 0h2M2 4h20',
     parts: ['diode', 'led'],
     challenge: {
@@ -362,7 +362,7 @@ export const distortion: Skill[] = [
     title: 'Bend it softly',
     summary: 'Diodes in the feedback of an op-amp round the peaks off instead of cutting them.',
     after: ['clip-the-tops'],
-    at: { x: 1, y: 1 },
+    at: { x: 13, y: 0 },
     glyph: 'M2 12c1-6 8-6 10 0s9 6 10 0',
     parts: ['opamp', 'diode', 'voltage-source'],
     challenge: {
@@ -484,7 +484,7 @@ export const distortion: Skill[] = [
     title: 'Glow',
     summary: 'A vacuum tube bends the wave gently on one side and hard on the other.',
     after: ['clip-one-side', 'bend-it-softly'],
-    at: { x: 2, y: 0 },
+    at: { x: 18, y: -6 },
     glyph: 'M7 20V9a5 5 0 0 1 10 0v11zM9 9h6M9 13h2M13 13h2M10 17h4',
     parts: ['triode', 'voltage-source'],
     challenge: {
@@ -596,7 +596,7 @@ export const distortion: Skill[] = [
     title: 'Build: overdrive pedal',
     summary: 'Drive, tone and level, from a 9 V battery. Play your guitar through it.',
     after: ['clip-one-side', 'bend-it-softly'],
-    at: { x: 2, y: 1 },
+    at: { x: 18, y: -1 },
     glyph: 'M6 2h12v20H6zM9 6h1M14 6h1M12 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
     parts: ['opamp', 'diode', 'potentiometer'],
     challenge: {
