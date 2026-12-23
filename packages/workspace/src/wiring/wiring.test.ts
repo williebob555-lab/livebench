@@ -31,7 +31,8 @@ import {
   targetOnWire,
   type WireTarget,
 } from './edits.ts';
-import { partBox, placedTerminals, wirePath } from './geometry.ts';
+import { partBox, placedTerminals, stepsOf, wirePath } from './geometry.ts';
+import { labelBoxes } from './label-places.ts';
 import { Router } from './routing.ts';
 import { shareWays } from './sharing.ts';
 
@@ -571,6 +572,19 @@ describe('a branch', () => {
       }
     }
   });
+});
+
+test('a wire goes around the name of a part if that is not far', () => {
+  const left = place('resistor', -8, -2);
+  const right = place('resistor', 8, -2);
+  // Its name lies above it, right on the straight line between the two.
+  place('resistor', 0, 0);
+  const names = labelBoxes(circuit, catalog);
+  const path = route(at(left, 'b'), at(right, 'a'));
+  const crosses = stepsOf(path).some(([{ x, y }]) =>
+    names.some((box) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height),
+  );
+  expect(crosses).toBe(false);
 });
 
 describe('wires of one connection', () => {

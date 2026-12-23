@@ -14,6 +14,7 @@ import {
   stepsOf,
   wirePath,
 } from './geometry.ts';
+import { labelBoxes } from './label-places.ts';
 import { type Way, wayOf } from './sharing.ts';
 
 const BEND = 3;
@@ -30,6 +31,8 @@ const TOUCH = 6;
 const CELL = [0, 0.4, 100, 1000, 300];
 /** The kind of a cell on the path that the same wire already has. */
 const OWN = 4;
+/** Running through the name of a part makes both hard to read, but is no reason for a long detour. */
+const TEXT = 1.5;
 /** Just enough to decide between two equally good ways. */
 const PREFER = 0.5;
 const MARGIN = 8;
@@ -74,6 +77,8 @@ export class Router {
   readonly #steps = new Set<string>();
   readonly #passed = new Set<string>();
   readonly #corners = new Set<string>();
+  /** Points under the text beside parts. */
+  readonly #texts = new Set<string>();
   readonly #ends = new Map<string, RouteEnd>();
   readonly #document: CircuitDocument;
   readonly #catalog: Catalog;
@@ -106,6 +111,13 @@ export class Router {
       for (const terminal of placedTerminals(part, definition)) {
         this.#posts.add(pointKey(terminal.at));
         this.#ends.set(`${part.id}/${terminal.end.terminal}`, terminal);
+      }
+    }
+    for (const { x, y, width, height } of labelBoxes(document, catalog)) {
+      for (let row = Math.ceil(y); row <= y + height; row += 1) {
+        for (let column = Math.ceil(x); column <= x + width; column += 1) {
+          this.#texts.add(pointKey({ x: column, y: row }));
+        }
       }
     }
     for (const junction of Object.values(document.junctions)) {
@@ -270,6 +282,7 @@ export class Router {
         const isMate = mates.points.has(there);
         if (!arrives && !isMate && this.#corners.has(there)) price += TOUCH;
         else if (!arrives && !isShared && this.#passed.has(there)) price += CROSSING;
+        if (!isShared && this.#texts.has(there)) price += TEXT;
         if (arrives) {
           price += turnCost(arrives.leaves, { x: -step.x, y: -step.y }) + (arrives.extra ?? 0);
         }
