@@ -277,6 +277,8 @@ export interface PartDefinition {
   /** The real part a new one starts as. */
   defaultPreset?: string;
   controls?: PartControl[];
+  /** All there is to see is on its face, such as a display. Its case does not turn to glass. */
+  readFromOutside?: boolean;
   face?: FaceDefinition;
   /** Other front panels, for the simpler models of an instrument. Read them with `faceOf`. */
   models?: Record<string, FaceDefinition>;

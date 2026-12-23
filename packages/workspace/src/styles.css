@@ -544,10 +544,12 @@
 }
 .ws-tabs button {
   display: grid;
-  flex: 0 1 6.25rem;
+  /* Long names keep more of the room when it is short. */
+  flex: 1 1 auto;
   place-items: center;
   min-height: 1.25rem;
-  padding: 0;
+  max-height: 6.25rem;
+  padding: 4px 0;
   overflow: hidden;
   border: 0;
   border-left: 3px solid var(--category);

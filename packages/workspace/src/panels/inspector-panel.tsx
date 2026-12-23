@@ -11,6 +11,7 @@ import { bridgedParts } from '../wiring/boards.ts';
 import { useDocument, useEditor, useLive } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
 import { PartPicture } from './part-symbol.tsx';
+import { RealValues } from './real-values.tsx';
 import { TruthTableSection } from './truth-table.tsx';
 
 /** Everything about what is selected: readings now, settings, and how it works. */
@@ -51,7 +52,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
         <PartPicture definition={definition} params={part.params} preset={part.preset} />
         <div>
           <NameField part={part} />
-          <small>{definition.name}</small>
+          <small>{editor.nameOf(part) ?? definition.name}</small>
           <Ownership part={part} definition={definition} />
         </div>
       </header>
@@ -61,6 +62,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
         <TruthTableSection part={part} definition={definition} truth={definition.truth} />
       )}
       <PartReadings part={part} definition={definition} />
+      {definition.simulation.kind === 'model' && <RealValues part={part} definition={definition} />}
       {Insight && <Insight partId={part.id} />}
       {(basic.length > 0 || definition.presets || editor.modelsFor(part.type).length > 1) && (
         <section>
@@ -352,7 +354,7 @@ function CircuitDetails() {
           type="button"
           className="ws-problem"
           disabled={error.devices.length === 0}
-          onClick={() => show(error.devices)}
+          onClick={() => show(error.devices.map(partOfDevice))}
         >
           <TriangleAlert aria-hidden="true" />
           {error.message}
