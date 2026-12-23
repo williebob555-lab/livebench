@@ -29,7 +29,19 @@ export const diode: PartDefinition = {
       max_current: { label: 'Rated current', range: [0.01, 100] },
       bv: { label: 'Breakdown voltage', range: [10, 1000] },
     },
-    { presets: ['1N4148', '1N4001', '1N4007', '1N5404', '1N34A'] },
+    {
+      presets: [
+        '1N4148',
+        '1N4001',
+        '1N4007',
+        '1N5399',
+        '1N5404',
+        '1N5408',
+        'FR107',
+        'FR207',
+        '1N34A',
+      ],
+    },
   ),
   symbol: symbol('M.55 -.65V.65'),
   explanation: {
@@ -51,7 +63,7 @@ export const zener: PartDefinition = {
   ...fromModel(
     'zener',
     { voltage: { label: 'Zener voltage', range: [2.4, 75], series: 'E24' } },
-    { presets: ['BZX55C5V1', 'BZX55C3V3', 'BZX55C4V7', 'BZX55C9V1', 'BZX55C12', '1N4742A'] },
+    { usual: 'BZX55C5V1' },
   ),
   symbol: symbol('M.3 -.85L.55 -.65V.65L.8 .85'),
   explanation: {
@@ -76,7 +88,7 @@ export const schottky: PartDefinition = {
       max_current: { label: 'Rated current', range: [0.01, 100] },
       bv: { label: 'Breakdown voltage', range: [10, 200] },
     },
-    { presets: ['1N5819', 'BAT85'] },
+    { presets: ['1N5819', '1N5822', 'BAT85'] },
   ),
   symbol: symbol('M.3 -.45V-.65H.55V.65H.8V.45'),
   explanation: {

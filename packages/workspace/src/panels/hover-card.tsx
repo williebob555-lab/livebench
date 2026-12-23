@@ -17,6 +17,7 @@ export function HoverCard() {
   return (
     <div className="ws-hover" style={{ left: hover.screen.x + 16, top: hover.screen.y + 18 }}>
       <strong>{content.title}</strong>
+      {content.text && <p>{content.text}</p>}
       {content.rows.map(([label, value]) => (
         <span key={label} className="ws-hover-row">
           {label}
@@ -34,7 +35,7 @@ function describe(
   editor: Editor,
   hit: HitOf,
   live: ReturnType<typeof useLive>,
-): { title: string; rows: [string, string][]; hint?: string } | null {
+): { title: string; text?: string; rows: [string, string][]; hint?: string } | null {
   const document = editor.document;
   if (!document) return null;
   if (hit.kind === 'terminal') {
@@ -52,6 +53,7 @@ function describe(
     const isHole = editor.catalog.get(part.type)?.board !== undefined;
     return {
       title: isHole ? terminal.label : `${part.name}: ${terminal.label}`,
+      ...(terminal.help && { text: terminal.help }),
       rows,
       hint: isHole ? 'The lit holes are connected. Drag for a wire' : 'Drag to draw a wire',
     };

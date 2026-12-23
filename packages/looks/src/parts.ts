@@ -984,11 +984,11 @@ const EIGHT = [2, -1].flatMap((y) => [-1, 0, 1, 2].map((x) => ({ x, y })));
  */
 function chipBoard(
   definition: PartDefinition,
-  { half, color, label, names }: ChipBoard,
+  { half, tall = half, color, label, names }: ChipBoard,
   params: Params,
   preset?: string,
 ): Look {
-  const area = around({ x: 0, y: 0 }, half);
+  const area = box(-half, -tall, 2 * half, 2 * tall);
   const real = definition.packageFor?.(params, preset);
   const scale = half > 3 ? 0.84 : 0.72;
   const legs = (real?.legs ?? EIGHT).map(({ x, y }) => ({ x: x - 0.5, y: y - 0.5 }));
@@ -1001,10 +1001,9 @@ function chipBoard(
     build(model) {
       const pads = definition.terminals.map(({ id, at, leaves }) => {
         const isSide = leaves === 'left' || leaves === 'right';
-        const inset = half - 0.32;
         const pad = isSide
-          ? { x: Math.sign(at.x) * inset, y: at.y }
-          : { x: at.x, y: Math.sign(at.y) * inset };
+          ? { x: Math.sign(at.x) * (half - 0.32), y: at.y }
+          : { x: at.x, y: Math.sign(at.y) * (tall - 0.32) };
         leg(model, [pad.x, pad.y, 0.26], at);
         return { id, pad, isSide };
       });
@@ -1040,9 +1039,10 @@ function chipBoard(
           : { x: pad.x + (pad.x > 0 ? 0.62 : -0.62), y: pad.y };
         model.print(name, place, /^\w/.test(name) ? 0.36 : 0.56, '#f1ece0');
       }
-      for (const x of [-1, 1]) {
+      // A long board has no room for holes beside its pads.
+      for (const x of tall === half ? [-1, 1] : []) {
         for (const y of [-1, 1]) {
-          const at = { x: x * (half - 0.3), y: y * (half - 0.3) };
+          const at = { x: x * (half - 0.3), y: y * (tall - 0.3) };
           model.ink(circle(at, 0.15), '#0f1512', { rough: 1 });
         }
       }
@@ -1053,10 +1053,32 @@ function chipBoard(
 }
 
 interface ChipBoard {
+  /** From its middle to its edges. */
   half: number;
+  tall?: number;
   color: string;
   label: string;
   names: Record<string, string>;
+}
+
+/** A board as long as its chip has legs, with every leg brought out straight to the side. */
+function pinoutBoard(
+  definition: PartDefinition,
+  color: string,
+  label: string,
+  params: Params,
+  preset?: string,
+): Look {
+  const names = Object.fromEntries(definition.terminals.map(({ id }) => [id, padName(id)]));
+  const tall = definition.symbol.bounds.height / 2 - 0.15;
+  return chipBoard(definition, { half: 3.1, tall, color, label, names }, params, preset);
+}
+
+/** What is printed beside a pad. Each amplifier of a chip has its letter at its output. */
+function padName(id: string): string {
+  const [, kind, letter = ''] = /^(in\+|in-|out)_(\w)$/.exec(id) ?? [];
+  if (kind) return { 'in+': '+', 'in-': '−', out: letter.toUpperCase() }[kind] ?? id;
+  return id.toUpperCase().replace('-', '−');
 }
 
 const OPAMP_NAMES = { 'in+': '+', 'in-': '−', out: 'out', 'v+': 'V+', 'v-': 'V−' };
@@ -1627,6 +1649,9 @@ export function lookOf(
         params,
         preset,
       );
+    case 'opamp-dual':
+    case 'opamp-quad':
+      return pinoutBoard(definition, '#1f3f7d', preset ?? '', params, preset);
     case 'lm386':
       return chipBoard(
         definition,

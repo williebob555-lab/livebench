@@ -46,8 +46,10 @@ type Main =
   | { label: string; help: string; kind: 'choice'; options: string[] };
 
 interface Options {
-  /** Only these presets, for models that serve as more than one part. The first is the default. */
+  /** Only these presets, for models that serve as more than one part. */
   presets?: string[];
+  /** What a new part is. The first preset if left out. */
+  usual?: string;
   /** Parameters that mean nothing for this part. */
   hide?: string[];
 }
@@ -56,7 +58,7 @@ interface Options {
 export function fromModel(
   name: string,
   main: Record<string, Main>,
-  { presets: chosen, hide = [] }: Options = {},
+  { presets: chosen, usual, hide = [] }: Options = {},
 ): Pick<PartDefinition, 'params' | 'presets' | 'defaultPreset' | 'simulation'> {
   const model = engineModel(name);
   const known = new Map(model.params.map((param) => [param.name, param]));
@@ -76,7 +78,7 @@ export function fromModel(
   return {
     params,
     simulation: { kind: 'model', model: name },
-    ...(presets[0] && { presets, defaultPreset: presets[0].id }),
+    ...(presets[0] && { presets, defaultPreset: usual ?? presets[0].id }),
   };
 }
 

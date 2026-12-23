@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { catalog, commonStates, defaultParams, engineModel } from './index.ts';
+import { catalog, commonStates, defaultParams, engineModel, kitParts, partKey } from './index.ts';
 
 describe.each(catalog.all())('$type', (definition) => {
   test('has unique terminals on whole grid points', () => {
@@ -74,4 +74,11 @@ describe.each(catalog.all())('$type', (definition) => {
       expect(value).not.toBeNaN();
     }
   });
+});
+
+test('the kit has only parts that exist', () => {
+  const keys = catalog
+    .all()
+    .flatMap(({ type, presets = [] }) => [type, ...presets.map(({ id }) => partKey(type, id))]);
+  expect(kitParts.filter((key) => !keys.includes(key))).toEqual([]);
 });

@@ -13,6 +13,7 @@ export type PartCategory =
   | 'passive'
   | 'semiconductor'
   | 'integrated'
+  | 'logic'
   | 'electromechanical'
   | 'audio'
   | 'instrument';
@@ -22,6 +23,8 @@ export interface TerminalDefinition {
   id: string;
   /** Shown to the user. */
   label: string;
+  /** What it does, in one sentence. */
+  help?: string;
   /** Relative to the part's origin, before rotation. */
   at: Point;
   /** Direction in which a wire naturally leaves the terminal. */
@@ -200,6 +203,19 @@ export interface ModelDevice {
   params: Record<string, ParamValue>;
 }
 
+/** H and L are high and low, X is either, and an arrow is the moment a clock changes. */
+export type LogicCell = 'H' | 'L' | 'X' | '↑' | '↓';
+
+/** What a digital part does, as in its data sheet. */
+export interface TruthTable {
+  /** Headings of the inputs and of what comes out. */
+  inputs: string[];
+  results: string[];
+  rows: { inputs: LogicCell[]; results: string[] }[];
+  /** The gates or flip-flops in the chip that all work like this, with their input terminals. */
+  units: { name: string; inputs: string[] }[];
+}
+
 export interface PartDefinition {
   type: string;
   name: string;
@@ -231,6 +247,8 @@ export interface PartDefinition {
    * A part changes to it while it is on a breadboard. Undefined if it does not fit on one.
    */
   packageFor?(params: Record<string, ParamValue>, preset?: string): PackageDefinition | undefined;
+  /** For digital parts: what their outputs do. The inspector marks where the part is right now. */
+  truth?: TruthTable;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.

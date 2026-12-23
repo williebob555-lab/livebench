@@ -258,6 +258,11 @@
 .ws-hover strong {
   font-weight: 600;
 }
+.ws-hover p {
+  max-width: 15rem;
+  margin: 0;
+  color: var(--ink-2);
+}
 .ws-hover-row {
   display: flex;
   justify-content: space-between;
@@ -429,7 +434,27 @@
   height: 100%;
   background: var(--panel-sunken);
 }
+.ws-parts-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: var(--space-2);
+}
+.ws-own {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.ws-own input {
+  margin: 0;
+  accent-color: var(--accent);
+}
 .ws-search {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);

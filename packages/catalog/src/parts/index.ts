@@ -8,6 +8,7 @@ import { diode, led, schottky, zener } from './diodes.ts';
 import { ground } from './ground.ts';
 import { multimeter, oscilloscope, powerSupply } from './instruments.ts';
 import { lm386, negativeRegulator, regulator, timer555 } from './integrated.ts';
+import { dualOpamp, quadOpamp } from './op-amp-chips.ts';
 import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
 import { dynamicMicrophone, electretMicrophone, guitarPickup } from './pickups.ts';
 import { battery, currentSource, signalSource, voltageSource } from './sources.ts';
@@ -37,6 +38,8 @@ export const catalog = new Catalog([
   njfet,
   pjfet,
   opamp,
+  dualOpamp,
+  quadOpamp,
   regulator,
   negativeRegulator,
   timer555,

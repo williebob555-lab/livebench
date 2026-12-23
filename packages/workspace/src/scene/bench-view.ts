@@ -1317,7 +1317,7 @@ export class BenchView {
     const document = this.#document;
     if (!document) return;
     const strips = [...(this.#overlay.strips ?? [])];
-    const [part, terminal] = this.#hoveredEnd?.split('/') ?? [];
+    const [part, terminal] = splitEnd(this.#hoveredEnd);
     if (part && terminal) {
       const own = Object.values(document.wires).find(
         (wire) =>
@@ -1429,3 +1429,9 @@ const lengthOf = (points: readonly Point[]): number =>
     const before = points[index - 1];
     return before ? sum + Math.hypot(x - before.x, y - before.y) : 0;
   }, 0);
+
+/** Names of terminals can have a slash as well, such as '/clr'. */
+function splitEnd(end: string | null): [part?: string, terminal?: string] {
+  const at = end?.indexOf('/') ?? -1;
+  return end && at >= 0 ? [end.slice(0, at), end.slice(at + 1)] : [];
+}
