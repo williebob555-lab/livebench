@@ -96,7 +96,7 @@ export function BenchSection() {
             </p>
           )}
           <Fader
-            label="Volume of the bench"
+            label="Bench level"
             value={volume}
             min={QUIETEST_DB}
             max={0}
