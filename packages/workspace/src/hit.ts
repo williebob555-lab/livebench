@@ -10,6 +10,9 @@ import {
   wirePath,
 } from './wiring/geometry.ts';
 
+/** Holes are one step apart, so that leaves a little of the board to take hold of. */
+const HOLE_REACH = 0.46;
+
 /** What the pointer is on. */
 export type Hit =
   | { kind: 'terminal'; end: Extract<Endpoint, { part: string }>; at: Point }
@@ -34,7 +37,9 @@ export function hitTest(
     nearest.hit = hit;
     nearest.distance = distance;
   };
-  const parts = Object.values(document.parts).reverse();
+  const all = Object.values(document.parts).reverse();
+  const boards = all.filter((part) => catalog.get(part.type)?.board);
+  const parts = all.filter((part) => !boards.includes(part));
   for (const part of parts) {
     const definition = catalog.get(part.type);
     if (!definition) continue;
@@ -75,6 +80,18 @@ export function hitTest(
     const path = wirePath(document, catalog, wire);
     const found = path && nearestOnPath(simplifyPath(path), at);
     if (found) offer({ kind: 'wire', id: wire.id, at: found.at }, found.distance, reach);
+  }
+  const wire = nearest.distance;
+  for (const board of boards) {
+    const definition = catalog.get(board.type);
+    if (!definition || !boxContains(partBox(board, definition), at)) continue;
+    for (const { end, at: hole } of placedTerminals(board, definition)) {
+      const distance = Math.hypot(hole.x - at.x, hole.y - at.y);
+      // Near its middle a hole wins, and between holes the wire that lies there.
+      if (distance > (wire < 0.25 ? 0.25 : HOLE_REACH)) continue;
+      return { kind: 'terminal', end, at: hole };
+    }
+    return nearest.hit ?? { kind: 'part', id: board.id };
   }
   if (nearest.hit) return nearest.hit;
   for (const note of Object.values(document.notes)) {

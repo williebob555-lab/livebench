@@ -2,6 +2,7 @@ import type { Catalog, Point } from '@livebench/catalog';
 import type { CircuitDocument, Endpoint, WireId } from '@livebench/document';
 import {
   type Box,
+  endpointId,
   partBox,
   placedTerminals,
   pointKey,
@@ -48,9 +49,20 @@ export class Router {
     catalog: Catalog,
     ignore: ReadonlySet<WireId> = new Set(),
   ) {
+    const used = new Set(
+      Object.values(document.wires).flatMap(({ from, to }) => [endpointId(from), endpointId(to)]),
+    );
     for (const part of Object.values(document.parts)) {
       const definition = catalog.get(part.type);
       if (!definition) continue;
+      if (definition.board) {
+        // Wires lie on top of a breadboard, and over its empty holes, without being connected there.
+        for (const { end, at } of placedTerminals(part, definition)) {
+          if (used.has(endpointId(end))) this.#posts.add(pointKey(at));
+          this.#ends.set(`${part.id}/${end.terminal}`, { at });
+        }
+        continue;
+      }
       this.#boxes.push(partBox(part, definition));
       for (const terminal of placedTerminals(part, definition)) {
         this.#posts.add(pointKey(terminal.at));

@@ -2,6 +2,7 @@ import { Catalog } from '../catalog.ts';
 import { opamp, pentode, triode } from './amplifiers.ts';
 import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from './audio.ts';
 import { audioFile, audioInput, audioOutput } from './audio-io.ts';
+import { breadboard } from './breadboard.ts';
 import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
 import { diode, led, schottky, zener } from './diodes.ts';
 import { ground } from './ground.ts';
@@ -54,6 +55,7 @@ export const catalog = new Catalog([
   lm386,
   triode,
   pentode,
+  breadboard,
   powerSupply,
   oscilloscope,
   multimeter,
