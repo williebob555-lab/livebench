@@ -9,8 +9,13 @@
 - Every challenge can be worked out step by step: what each part is for, the formula behind it, and a calculation with the values of the challenge. Try it yourself or let LiveBench show you, change the values to see what they do, and copy the result into a part. All of it is optional.
 - More boards: a full-size and a mini breadboard, and perfboards in four sizes.
 - Wires go around the names of parts, and wires in a breadboard no longer vanish or join when parts share a hole.
-- Crystals behave like real ones, and part values follow the data sheets of their makers more closely.
+- Crystals from 32.768 kHz to 48 MHz are in the parts list, with their data sheets.
+- Part values follow the data sheets of their makers more closely.
 - A voltage regulator without power goes to 0 V.
+- The timeline can be zoomed and moved while time is stopped.
+- Notices appear in the corner and no longer cover the circuit.
+- The name LiveBench at the top left leads back to the main menu.
+- Challenges save themselves while you work, and stay out of the lists of recent and unsaved circuits.
 
 ## 0.4.0
 

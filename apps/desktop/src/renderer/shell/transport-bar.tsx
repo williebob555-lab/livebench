@@ -143,11 +143,15 @@ function Speed() {
         onWheel={(event) => choose(nearest - Math.sign(event.deltaY))}
       />
       <output className="lb-reading" htmlFor="speed">
-        {describeSpeed(speed)}
         {limited !== null ? (
-          <span className="speed-limited">running at {formatQuantity(limited, 's', 2)} per s</span>
+          <span className="speed-limited">
+            only {formatQuantity(limited, 's', 2)} per second here
+          </span>
         ) : (
-          speed < 1 && <span>{formatQuantity(speed, 's', 2)} per second</span>
+          <>
+            {describeSpeed(speed)}
+            {speed < 1 && <span>{formatQuantity(speed, 's', 2)} per second</span>}
+          </>
         )}
       </output>
     </>

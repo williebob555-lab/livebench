@@ -48,6 +48,8 @@ export interface FileEvents {
   replaced(path: string): void;
   /** The folder shared between devices, if there is one. */
   sharedFolder(): string | null;
+  /** Challenges are opened from the campaign, and not from the list of recent files. */
+  isChallenge(path: string): boolean;
 }
 
 interface Version {
@@ -164,7 +166,8 @@ export class CircuitFiles {
   }
 
   async recent(): Promise<RecentFile[]> {
-    return (await this.#recent.read()) ?? [];
+    const files = (await this.#recent.read()) ?? [];
+    return files.filter(({ path }) => !this.#events.isChallenge(path));
   }
 
   async forget(path: string): Promise<RecentFile[]> {
@@ -174,6 +177,7 @@ export class CircuitFiles {
   }
 
   async #remember(path: string): Promise<void> {
+    if (this.#events.isChallenge(path)) return;
     const entry = {
       path,
       name: displayName(path),

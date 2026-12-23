@@ -57,7 +57,7 @@ test('the notepad calculates, and its results go into parts', async ({ launch })
 test('the notepad keeps its page and its place', async ({ launch }) => {
   const { electron, page } = await launch();
   await page.getByRole('button', { name: 'New circuit' }).click();
-  await page.getByRole('button', { name: 'Calculator' }).click();
+  await page.getByRole('button', { name: 'Notepad', exact: true }).click();
   const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
   await notes.fill('Order more 10k resistors');
   const handle = page.locator('.dv-floating-titlebar, .dv-void-container').last();
@@ -79,9 +79,9 @@ test('the notepad keeps its page and its place', async ({ launch }) => {
   expect(covered).toBe(true);
   await page.getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: 'Calculator' }).click();
+  await page.getByRole('button', { name: 'Notepad', exact: true }).click();
   await expect(notes).toBeHidden();
-  await page.getByRole('button', { name: 'Calculator' }).click();
+  await page.getByRole('button', { name: 'Notepad', exact: true }).click();
   await expect(notes).toHaveValue('Order more 10k resistors');
   const again = await notes.boundingBox();
   expect(Math.abs((again?.x ?? 0) - (place?.x ?? 0))).toBeLessThan(3);

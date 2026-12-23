@@ -55,7 +55,10 @@ interface Colors {
   font: string;
 }
 
-/** Draws the timeline and answers to the pointer. Works on a canvas, as it changes with every frame. */
+/**
+ * Draws the timeline and answers to the pointer. Works on a canvas, as it changes with every frame.
+ * Frames stop coming when time stands still, so it also draws for what happens in the view itself.
+ */
 export class TimelineSurface {
   /** The time to read off: under the pointer while it is dragged, or else the present. */
   onTime: (time: number | null) => void = () => {};
@@ -70,7 +73,8 @@ export class TimelineSurface {
   #height = 0;
   #pointer: { x: number; y: number } | null = null;
   #drag: Drag | null = null;
-  #drawnAt = performance.now();
+  #drawnAt = 0;
+  #next: number | null = null;
 
   constructor(app: App, canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
     this.#app = app;
@@ -91,10 +95,12 @@ export class TimelineSurface {
       this.#draw();
     });
     resize.observe(canvas);
+    const redraw = () => this.#redraw();
     const recolor = () => {
       this.#colors = readColors(canvas);
-      this.#draw();
+      redraw();
     };
+    this.#view.onMove = redraw;
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const setPace = () => {
       this.#view.instant = calm.matches;
@@ -109,6 +115,7 @@ export class TimelineSurface {
       'pointerleave',
       () => {
         if (!this.#drag) this.#pointer = null;
+        redraw();
       },
       options,
     );
@@ -118,13 +125,16 @@ export class TimelineSurface {
       passive: false,
     });
     const unsubscribe = [
-      this.#app.core.frame.subscribe(() => this.#draw()),
+      this.#app.core.frame.subscribe(redraw),
       this.#app.theme.subscribe(recolor),
       this.#app.materials.subscribe(recolor),
     ];
     return () => {
       this.#release();
       stop.abort();
+      this.#view.onMove = () => {};
+      if (this.#next !== null) cancelAnimationFrame(this.#next);
+      this.#next = null;
       resize.disconnect();
       for (const end of unsubscribe) end();
     };
@@ -220,6 +230,7 @@ export class TimelineSurface {
         ? 'grab'
         : 'ew-resize';
     this.#canvas.style.cursor = this.#app.core.frame.get() ? cursor : 'default';
+    this.#redraw();
   }
 
   #recordedAt(x: number): number {
@@ -254,9 +265,21 @@ export class TimelineSurface {
     return { start, scale: (end - start) / this.#width };
   }
 
+  /** Draws once with the next refresh of the screen, however often it is asked for. */
+  #redraw(): void {
+    this.#next ??= requestAnimationFrame(() => {
+      this.#next = null;
+      this.#draw();
+      const hasTime = this.#app.core.frame.get() !== null;
+      if (hasTime && (this.#drag || !this.#view.rests)) this.#redraw();
+      // After a rest, a movement starts from now.
+      else this.#drawnAt = 0;
+    });
+  }
+
   #draw(): void {
     const now = performance.now();
-    const seconds = Math.min(0.1, (now - this.#drawnAt) / 1000);
+    const seconds = this.#drawnAt === 0 ? 1 / 60 : Math.min(0.1, (now - this.#drawnAt) / 1000);
     this.#drawnAt = now;
     this.#fit();
     this.#context.clearRect(0, 0, this.#width, this.#height);

@@ -202,3 +202,11 @@ test('one press of Escape closes the settings', async ({ launch }) => {
   await page.keyboard.press('Escape');
   await expect(settings).toBeHidden();
 });
+
+test('the name of the app leads back to the main menu', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await expect(page.getByRole('button', { name: 'New circuit' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Main menu' })).toBeHidden();
+});

@@ -101,5 +101,7 @@ describe.each(sheets.map((sheet) => [sheet.id, sheet] as const))('%s', (_, sheet
 it('finds the sheet for every class of a part, and for one amplifier out of a chip', () => {
   expect(sheetFor('optocoupler', 'PC817A')?.id).toBe('PC817');
   expect(sheetFor('opamp', 'LM358')?.id).toBe('LM358');
+  expect(sheetFor('crystal', '32.768 kHz')?.id).toBe('Watch crystal');
+  expect(sheetFor('crystal', '16 MHz')?.id).toBe('Quartz crystal');
   expect(sheetFor('npn', '2N3055')).toBeUndefined();
 });

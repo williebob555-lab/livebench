@@ -16,7 +16,7 @@ export function NotepadStatus() {
       side="top"
     >
       <button type="button" className="notepad-open" onClick={() => runCommand(command)}>
-        <Calculator aria-hidden /> Calculator
+        <Calculator aria-hidden /> Notepad
       </button>
     </Tooltip>
   );

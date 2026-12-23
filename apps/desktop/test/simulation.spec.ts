@@ -185,3 +185,18 @@ test('an LED stays lit while the value of another part changes', async ({ launch
   expect(seen.length).toBeGreaterThan(20);
   expect(Math.min(...seen)).toBeGreaterThan(0.9 * Math.max(...seen));
 });
+
+test('the timeline still answers after time has rested', async ({ launch }) => {
+  const { page } = await launch([lowPass]);
+  await record(page);
+  const timeline = page.getByRole('slider', { name: 'Timeline' });
+  // Moving the pointer away also draws, so it stays where it is.
+  await timeline.hover();
+  const picture = () =>
+    timeline.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  // By then, no new frames arrive any more.
+  await page.waitForTimeout(4000);
+  const before = await picture();
+  await page.mouse.wheel(0, -400);
+  await expect.poll(picture).not.toBe(before);
+});
