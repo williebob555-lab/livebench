@@ -40,6 +40,7 @@ export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps
         <ScopeScreen
           params={params}
           readScreen={readScreen}
+          kept={scope.kept}
           highlight={params.measurements.find(({ slot }) => slot === pointedAt) ?? null}
           onColumns={setColumns}
           onTurn={(label, changes) => turn(label, () => changes)}

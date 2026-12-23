@@ -1,11 +1,13 @@
 import type { ChoiceParam, NumberParam, ParamValue, SwitchParam } from '@livebench/catalog';
 import { NumberField, Tooltip } from '@livebench/ui';
-import { MENU_TITLES, type MenuId, menuItems, SOFTKEYS } from './menus.ts';
+import { type ActionItem, MENU_TITLES, type MenuId, menuItems, SOFTKEYS } from './menus.ts';
 import { type ScopeParams, triggerLevels } from './params.ts';
 import { step125 } from './scales.ts';
 import type { Scope } from './use-scope.ts';
 
-export type MenuItem = ChoiceParam | NumberParam | SwitchParam;
+export type MenuItem = ChoiceParam | NumberParam | SwitchParam | ActionItem;
+
+const isAction = (item: MenuItem): item is ActionItem => 'run' in item;
 
 export interface MenuState {
   menu: MenuId;
@@ -15,7 +17,8 @@ export interface MenuState {
 }
 
 export function menuPage(state: MenuState, scope: Scope) {
-  const items = menuItems(state.menu, scope.params, scope.limits);
+  const items: MenuItem[] =
+    state.menu === 'storage' ? scope.storage : menuItems(state.menu, scope.params, scope.limits);
   const pages = Math.max(1, Math.ceil(items.length / SOFTKEYS));
   // Another choice can shorten the menu while a later page is open.
   const page = Math.min(state.page, pages - 1);
@@ -24,6 +27,10 @@ export function menuPage(state: MenuState, scope: Scope) {
 
 /** What a function key does: it switches, or picks the entry for V0 and then steps through it. */
 export function pressItem(item: MenuItem, state: MenuState, scope: Scope): MenuState {
+  if (isAction(item)) {
+    item.run();
+    return state;
+  }
   const value = scope.values[item.id];
   if (item.kind === 'switch') {
     scope.change(item.label, { [item.id]: value !== true });
@@ -39,6 +46,7 @@ export function pressItem(item: MenuItem, state: MenuState, scope: Scope): MenuS
 
 /** Turns the V0 knob for an entry. */
 export function adjustItem(item: MenuItem, steps: number, fine: boolean, scope: Scope): void {
+  if (isAction(item)) return;
   scope.turn(item.label, (params) => {
     const value =
       (params as unknown as Record<string, ParamValue>)[item.id] ?? scope.values[item.id];
@@ -85,6 +93,18 @@ export function SideMenu({ state, scope, onChange }: SideMenuProps) {
     <div className="lb-lcd-menu">
       <h3>{title}</h3>
       {items.map((item) => {
+        if (isAction(item)) {
+          return (
+            <div className="lb-lcd-item" key={item.id}>
+              <Tooltip title={item.label} description={item.help} side="left">
+                <button type="button" disabled={item.text === null} onClick={item.run}>
+                  <span>{item.label}</span>
+                  <b>{item.text ?? '–'}</b>
+                </button>
+              </Tooltip>
+            </div>
+          );
+        }
         const value = values[item.id];
         const focused = state.focus === item.id;
         return (

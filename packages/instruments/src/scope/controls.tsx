@@ -367,12 +367,13 @@ const MENU_KEYS = {
   display: ['Display', 'How long earlier traces keep glowing.'],
   horizontal: ['Horiz Menu', 'Type exact times.'],
   trigger: ['Trig Menu', 'What the scope waits for before it draws.'],
+  storage: ['Save/Recall', 'Stores settings, and keeps a trace on the screen to compare with.'],
 } as const;
 
 /** A key with its name on it, one word to a line. */
 export function MenuKey({ panel, id, ...key }: KeyPlace & { id: keyof typeof MENU_KEYS }) {
   const [name, help] = MENU_KEYS[id];
-  const [first, second] = name.toUpperCase().split(' ');
+  const [first, second] = name.toUpperCase().split(/ |(?<=\/)/);
   return (
     <FaceKey {...key} name={name} help={help} onPress={panel.toggle(id)}>
       {first}
