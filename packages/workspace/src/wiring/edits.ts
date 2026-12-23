@@ -788,8 +788,9 @@ export function connect(
     );
   if (wire && shaped) wire.shaped = true;
   if (wire && direct) wire.direct = true;
-  tidyJunctions(draft);
+  // Before joints are tidied, because that can make one wire of the new one and another.
   if (wire) shareWay(draft, catalog, wire.id);
+  tidyJunctions(draft);
   return wire !== undefined;
 }
 

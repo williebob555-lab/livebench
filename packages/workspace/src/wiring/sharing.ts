@@ -101,6 +101,26 @@ export function shareWay(draft: CircuitDocument, catalog: Catalog, id: string): 
   }
 
   const shape = shapeOf(strands);
+  // A piece that led out and back again now ends nowhere. Ends that were loose before stay.
+  const uses = new Map<string, number>();
+  for (const { path } of strands) {
+    for (const at of [path[0], path.at(-1)] as Point[]) {
+      uses.set(pointKey(at), (uses.get(pointKey(at)) ?? 0) + 1);
+    }
+  }
+  const isMeant = (key: string) => {
+    const end = nodes.get(key);
+    return end !== undefined && ('part' in end || held.has(endpointId(end)) || uses.get(key) === 1);
+  };
+  for (const start of [...shape.keys()]) {
+    for (let key: string | undefined = start; key !== undefined && !isMeant(key); ) {
+      const [next, ...others]: string[] = [...(shape.get(key)?.next.keys() ?? [])];
+      if (next === undefined || others.length > 0) break;
+      shape.delete(key);
+      shape.get(next)?.next.delete(key);
+      key = next;
+    }
+  }
   const stops = new Map<string, Endpoint>();
   for (const [key, spot] of shape) {
     const known = nodes.get(key);
