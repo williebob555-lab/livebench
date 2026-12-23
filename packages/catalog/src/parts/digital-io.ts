@@ -51,6 +51,7 @@ export const logicToggle: PartDefinition = {
   name: 'Logic switch',
   prefix: 'IN',
   category: 'logic',
+  readFromOutside: true,
   keywords: ['input', 'toggle', 'high', 'low', 'bit', 'digital'],
   terminals: signalTerminals,
   ...fromModel('logic_toggle', {
@@ -99,6 +100,7 @@ export const logicClock: PartDefinition = {
   name: 'Clock',
   prefix: 'CLK',
   category: 'logic',
+  readFromOutside: true,
   keywords: ['pulse', 'beat', 'square wave', 'oscillator', 'counter', 'step', 'digital'],
   terminals: signalTerminals,
   ...fromModel('logic_clock', {
@@ -216,6 +218,7 @@ function dipSwitch(count: 4 | 8, words: string): PartDefinition {
     name: `DIP switch, ${words}`,
     prefix: 'S',
     category: 'logic',
+    readFromOutside: true,
     keywords: ['input', 'dil', 'setting', 'bits', 'digital', 'switches'],
     terminals,
     ...fromModel(
@@ -317,6 +320,7 @@ export const ledBar: PartDefinition = {
   name: 'LED bar',
   prefix: 'D',
   category: 'logic',
+  readFromOutside: true,
   keywords: ['light', 'indicator', 'level', 'vu', 'bargraph', 'output', 'digital'],
   terminals: BAR.terminals,
   ...fromModel('led_bar', lampParams),
@@ -387,6 +391,7 @@ function sevenSegment(joined: 'cathode' | 'anode'): PartDefinition {
     name: `Seven-segment display, common ${joined}`,
     prefix: 'DS',
     category: 'logic',
+    readFromOutside: true,
     keywords: ['digit', 'number', '7 segment', 'led', 'output', 'digital', `common ${joined}`],
     terminals: engineModel(model).terminals.map(({ name, about }) => {
       const at = DIGIT_PLACES[name] as Point;
