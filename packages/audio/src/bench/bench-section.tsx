@@ -31,6 +31,7 @@ const TITLES: Record<Moment, string> = {
   passed: 'Challenge passed',
   notPassed: 'Challenge not passed yet',
   bought: 'Buy equipment',
+  continuity: 'Multimeter finds a connection',
 };
 
 /** What to play to show a sound with all it can do. */

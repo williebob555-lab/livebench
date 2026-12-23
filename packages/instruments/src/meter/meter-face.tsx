@@ -1,17 +1,12 @@
-import { effectiveParams, limitsOf, multimeter } from '@livebench/catalog';
-import { deviceId } from '@livebench/document';
-import { useBench } from '@livebench/module';
 import type { Frame, ScopeScreen } from '@livebench/protocol';
-import { formatQuantity, Tooltip } from '@livebench/ui';
-import { type CSSProperties, useEffect, useId, useRef } from 'react';
-import { averagesRequest, DISPLAY_WINDOW } from '../shared/averages.ts';
+import { Tooltip } from '@livebench/ui';
+import { type CSSProperties, useRef } from 'react';
 import { centredAt, Face } from '../shared/face.tsx';
-import { ScopeFeed } from '../shared/scope-feed.ts';
-import { type Instrument, useFrames, useReading } from '../shared/use-instrument.ts';
+import { type Instrument, useFrames } from '../shared/use-instrument.ts';
 import { METER_LOOKS } from './meter-looks.tsx';
-import { type MeterUnit, meterReading, meterResolution } from './reading.ts';
-
-type Mode = 'dcVolts' | 'acVolts' | 'dcAmps' | 'acAmps';
+import { isConnected } from './ohms.ts';
+import { meterReading, meterResolution } from './reading.ts';
+import { ADVICE, type Mode, TREND_COLUMNS, useBeep, useMeter } from './use-meter.ts';
 
 /** Positions of the dial, clockwise in degrees from the top. */
 const POSITIONS: { mode: Mode | 'off'; angle: number; label: string; name: string }[] = [
@@ -20,40 +15,18 @@ const POSITIONS: { mode: Mode | 'off'; angle: number; label: string; name: strin
   { mode: 'acVolts', angle: -14, label: 'V∿', name: 'Voltage, AC' },
   { mode: 'dcAmps', angle: 22, label: 'A⎓', name: 'Current, DC' },
   { mode: 'acAmps', angle: 58, label: 'A∿', name: 'Current, AC' },
+  { mode: 'ohms', angle: 94, label: 'Ω', name: 'Resistance' },
+  { mode: 'continuity', angle: 130, label: '•)))', name: 'Continuity' },
 ];
-const TREND_COLUMNS = 160;
 
 /** A multimeter. The models differ in looks and precision, but work the same. */
 export function Multimeter({ instrument: { part, set } }: { instrument: Instrument }) {
-  const { core } = useBench();
-  const feed = ScopeFeed.of(core);
-  const key = `meter:${part.id}:${useId()}`;
-  const limits = limitsOf('multimeter', part.model);
+  const meter = useMeter(part);
+  useBeep(part.id, meter);
+  const { mode, power, unit, isDc, limits, value, resistance, warning, readScreen } = meter;
   const look = METER_LOOKS[limits.model];
   const { dial } = look;
-  const { mode, power } = effectiveParams(multimeter, part) as {
-    mode: Mode;
-    power: boolean;
-  };
-  const isVolts = mode === 'dcVolts' || mode === 'acVolts';
-  const isDc = mode === 'dcVolts' || mode === 'dcAmps';
-  useEffect(() => {
-    const device = deviceId(part.id, isVolts ? 'volts' : 'amps');
-    const input = { kind: 'state', device, state: 'measured' } as const;
-    feed.set(key, power ? averagesRequest([input], [1], DISPLAY_WINDOW, TREND_COLUMNS) : null);
-  }, [feed, key, part.id, isVolts, power]);
-  useEffect(() => () => feed.set(key, null), [feed, key]);
-
-  // A real meter settles a few times a second; faster digits cannot be read.
-  const screen = useReading((frame) => feed.screen(key, frame), 4);
-  const m = screen?.measurements[0];
-  const unit: MeterUnit = isVolts ? 'V' : 'A';
-  const { digits, prefix } = meterReading(
-    m ? (isDc ? m.mean : m.acRms) : Number.NaN,
-    limits,
-    part.id,
-    unit,
-  );
+  const { digits, prefix } = meterReading(value, limits, part.id, unit);
   const position = POSITIONS.find((entry) => entry.mode === (power ? mode : 'off'));
   const turnTo = (next: Mode | 'off') =>
     set('Turn the dial', next === 'off' ? { power: false } : { power: true, mode: next });
@@ -66,13 +39,25 @@ export function Multimeter({ instrument: { part, set } }: { instrument: Instrume
       {...look.size}
       art={look.art}
     >
-      <Tooltip title="Display" description={hint(m, isDc, unit) ?? ADVICE[mode]} side="right">
+      <Tooltip title="Display" description={meter.text} side="right">
         <div className="lb-meter-lcd" style={centredAt(...look.display)}>
           {power && (
             <>
               <small>
-                {isDc ? 'DC' : look.trend ? 'AC TRUE RMS' : 'AC'}
-                {hint(m, isDc, unit) && <b> !</b>}
+                <span>
+                  {resistance
+                    ? mode === 'continuity' && !resistance.powered && !Number.isNaN(value)
+                      ? isConnected(resistance)
+                        ? '•))) CONNECTED'
+                        : 'NOT CONNECTED'
+                      : 'Ω'
+                    : isDc
+                      ? 'DC'
+                      : look.trend
+                        ? 'AC TRUE RMS'
+                        : 'AC'}
+                </span>
+                {warning && !resistance && <b>!</b>}
               </small>
               <output>
                 {digits}
@@ -81,11 +66,9 @@ export function Multimeter({ instrument: { part, set } }: { instrument: Instrume
                   {unit}
                 </span>
               </output>
-              {look.trend && (
-                <Trend
-                  read={(frame) => feed.screen(key, frame)}
-                  smallest={50 * meterResolution(limits, unit)}
-                />
+              {warning && resistance && <strong>POWER IS ON</strong>}
+              {look.trend && !resistance && (
+                <Trend read={readScreen} smallest={50 * meterResolution(limits, unit)} />
               )}
             </>
           )}
@@ -136,28 +119,6 @@ export function Multimeter({ instrument: { part, set } }: { instrument: Instrume
       </div>
     </Face>
   );
-}
-
-const ADVICE: Record<Mode, string> = {
-  dcVolts:
-    'Average voltage between V and COM. Touch the two sides of a part to see how much it drops.',
-  acVolts: 'True RMS of the changing part, between V and COM. This is how audio levels are given.',
-  dcAmps:
-    'Average current into A and out of COM. The circuit has to be opened so that it flows through the meter.',
-  acAmps: 'True RMS of the changing current, into A and out of COM.',
-};
-
-/** Points out a dial setting that hides most of the signal. */
-function hint(m: ScopeScreen['measurements'][number] | undefined, isDc: boolean, unit: string) {
-  if (!m) return null;
-  const mean = Math.abs(m.mean);
-  if (isDc && m.acRms > 5 * mean && m.acRms > 1e-3) {
-    return `Most of this signal is changing, so its average is near zero. Switch to ${unit}∿ to see ${formatQuantity(m.acRms, unit)}.`;
-  }
-  if (!isDc && mean > 5 * m.acRms && mean > 1e-3) {
-    return `This is almost steady. Switch to ${unit}⎓ to see ${formatQuantity(m.mean, unit)}.`;
-  }
-  return null;
 }
 
 /** The last moments of the signal, which shows at a glance if a reading is steady. */

@@ -887,12 +887,32 @@ export const powerSupply: PartDefinition = {
   },
 };
 
+/** Between the leads of a meter in Ω when they touch nothing. Below what opens a silicon junction. */
+export const METER_TEST_VOLTAGE = 0.3;
+
+/** Whether a multimeter with these settings sends a current of its own through its leads. */
+const testsResistance = ({ power, mode }: Record<string, ParamValue>): boolean =>
+  power === true && (mode === 'ohms' || mode === 'continuity');
+
 export const multimeter: PartDefinition = {
   type: 'multimeter',
   name: 'Multimeter',
   prefix: 'DMM',
   category: 'instrument',
-  keywords: ['dmm', 'voltmeter', 'ammeter', 'meter', 'measure', 'volts', 'amps', 'current'],
+  keywords: [
+    'dmm',
+    'voltmeter',
+    'ammeter',
+    'meter',
+    'measure',
+    'volts',
+    'amps',
+    'current',
+    'ohms',
+    'resistance',
+    'continuity',
+    'ohmmeter',
+  ],
   terminals: [
     socket('amps', 'A socket', -2, true, 6),
     socket('common', 'COM socket', 0, true, 6),
@@ -903,9 +923,16 @@ export const multimeter: PartDefinition = {
     choice({
       id: 'mode',
       label: 'Mode',
-      help: 'What the display shows. DC is the steady part, AC the changing part.',
+      help: 'What the display shows. DC is the steady part, AC the changing part. Ω is resistance, and Beep tells whether two points are connected.',
       default: 'dcVolts',
-      options: options({ dcVolts: 'V DC', acVolts: 'V AC', dcAmps: 'A DC', acAmps: 'A AC' }),
+      options: options({
+        dcVolts: 'V DC',
+        acVolts: 'V AC',
+        dcAmps: 'A DC',
+        acAmps: 'A AC',
+        ohms: 'Ω',
+        continuity: 'Beep',
+      }),
     }),
   ],
   symbol: { bounds: { x: -3, y: -6, width: 6, height: 12 }, strokes: [] },
@@ -942,22 +969,34 @@ export const multimeter: PartDefinition = {
     },
   },
   explanation: {
-    summary: 'Reads one voltage or current as a number.',
+    summary: 'Reads one voltage, current or resistance as a number.',
     howItWorks:
-      'For voltage, connect V and COM across a component: the meter hardly loads the circuit. For current, break the circuit and let it flow through the meter, into A and out of COM.',
+      'For voltage, connect V and COM across a component: the meter hardly loads the circuit. For current, break the circuit and let it flow through the meter, into A and out of COM. For resistance, switch the circuit off and connect V and COM to the two legs of the part.',
     inDepth:
-      'The V socket is 10 MΩ to COM. The A socket is a very low resistance to COM, whatever the dial says. Leaving the lead in A and touching a supply with it is a short circuit, and is what the fuse is for. AC readings are true RMS of the part that changes, so a sine of 1 V peak reads 0.707 V.',
+      'The V socket is 10 MΩ to COM. The A socket is a very low resistance to COM, whatever the dial says. Leaving the lead in A and touching a supply with it is a short circuit, and is what the fuse is for. AC readings are true RMS of the part that changes, so a sine of 1 V peak reads 0.707 V. For Ω and continuity the meter sends a small current of its own through the part, from 0.3 V behind 1 kΩ, and divides voltage by current. Any other current spoils the result, and so does every other path between the two points. 0.3 V is too little to open a silicon diode or transistor, so those hardly count.',
   },
   simulation: {
     kind: 'devices',
     earthed: [],
-    devices: (): ModelDevice[] => [
+    testsParts: testsResistance,
+    devices: (p): ModelDevice[] => [
       {
         id: 'volts',
         model: 'voltmeter',
         terminals: ['volts', 'common'],
-        params: { input_resistance: 10e6 },
+        // In Ω, what its input lets through must not count as part of the resistance.
+        params: { input_resistance: testsResistance(p) ? 1e15 : 10e6 },
       },
+      ...(testsResistance(p)
+        ? [
+            {
+              id: 'test',
+              model: 'voltage_source',
+              terminals: ['volts', 'common'],
+              params: { voltage: METER_TEST_VOLTAGE, resistance: 1e3 },
+            },
+          ]
+        : []),
       {
         id: 'amps',
         model: 'ammeter',

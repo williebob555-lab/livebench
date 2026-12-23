@@ -64,6 +64,8 @@ export interface MeterLimits {
   digits: number;
   /** Largest error as a fraction of the reading. Each meter has its own fixed error. */
   accuracy: number;
+  /** The largest resistance it can show, in ohms. */
+  maxOhms: number;
   /** Values of the `mode` parameter. The first is the fallback. */
   modes: string[];
 }
@@ -125,7 +127,8 @@ export const fullLimits: InstrumentLimits = {
     model: 'bench',
     digits: 5,
     accuracy: 0,
-    modes: ['dcVolts', 'acVolts', 'dcAmps', 'acAmps'],
+    maxOhms: 100e6,
+    modes: ['dcVolts', 'acVolts', 'dcAmps', 'acAmps', 'ohms', 'continuity'],
   },
 };
 
@@ -200,12 +203,14 @@ const simpler: { [T in LimitedPart]: Record<string, InstrumentLimits[T]> } = {
       model: 'bargain',
       digits: 3,
       accuracy: 0.02,
-      modes: ['dcVolts', 'acVolts', 'dcAmps'],
+      maxOhms: 2e6,
+      modes: ['dcVolts', 'acVolts', 'dcAmps', 'ohms', 'continuity'],
     },
     handheld: {
       model: 'handheld',
       digits: 4,
       accuracy: 0.005,
+      maxOhms: 40e6,
       modes: fullLimits.multimeter.modes,
     },
   },
