@@ -65,7 +65,7 @@ const art = (
           {label}
         </text>
       ))}
-      <text x="1005" y="575">
+      <text x="1005" y="590" fontSize="22">
         INPUT 1 MΩ
       </text>
       <text x="350" y="600">
