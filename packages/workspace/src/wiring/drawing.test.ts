@@ -5,12 +5,16 @@ import {
   type CircuitDocument,
   createDocument,
   type Endpoint,
+  parseDocument,
+  serializeDocument,
+  splitWire,
 } from '@livebench/document';
 import { beforeEach, describe, expect, test } from 'vitest';
 import {
   areOnOneWire,
   drawWire,
   dropWire,
+  finishDrawing,
   takeWire,
   type WireInHand,
   withHeading,
@@ -114,6 +118,23 @@ describe('a wire in the hand', () => {
     expect(circuit.wires).toEqual({});
     expect(circuit.junctions).toEqual({});
   });
+});
+
+test('drawing on from a loose branch keeps the joint where it began', () => {
+  const a = place('resistor', 0, 0);
+  const b = place('resistor', 20, 0);
+  const c = place('resistor', 10, 10);
+  const trunk = addWire(circuit, end(a, 'b'), end(b, 'a'))?.id ?? '';
+  const joint = splitWire(circuit, trunk, 0, p(10, 0));
+  const loose = addJunction(circuit, p(10, 5));
+  if (joint) addWire(circuit, joint, loose);
+  const hand = takeWire(circuit, catalog, { kind: 'end', end: loose, at: p(10, 5) });
+  const goal = target(c, 'a');
+  finishDrawing(circuit, catalog, hand, goal, draw(hand, goal).slice(1, -1));
+
+  expect(Object.keys(circuit.wires)).toHaveLength(3);
+  expect(Object.keys(circuit.junctions)).toHaveLength(1);
+  expect(parseDocument(serializeDocument(circuit))).toEqual(circuit);
 });
 
 test('a wire does not join the wire it comes from', () => {

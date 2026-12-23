@@ -39,6 +39,7 @@ import {
   areOnOneWire,
   drawWire,
   dropWire,
+  finishDrawing,
   lastPoint,
   takeWire,
   type WireInHand,
@@ -47,7 +48,6 @@ import {
 import {
   addJunction,
   boxCentre,
-  connect,
   connectLandings,
   copyItems,
   type Fragment,
@@ -533,8 +533,7 @@ export class Editor {
     if (!joins) return;
     const before = this.document;
     this.store?.edit('Add wire', (draft) => {
-      if (mode.replaces) dropWire(draft, mode.replaces);
-      connect(draft, this.catalog, mode.from, to, corners, this.#wireStyle(mode));
+      finishDrawing(draft, this.catalog, mode, to, corners, this.#wireStyle(mode));
     });
     if (this.document === before) {
       this.context.notify({
@@ -560,12 +559,11 @@ export class Editor {
     }
     let junction = '';
     this.store?.edit('Add wire', (draft) => {
-      if (replaces) dropWire(draft, replaces);
       const end = addJunction(draft, at);
       if ('junction' in end) junction = end.junction;
       const corners = path.slice(1, -1);
       const target: WireTarget = { kind: 'end', end, at };
-      connect(draft, this.catalog, mode.from, target, corners, this.#wireStyle(mode));
+      finishDrawing(draft, this.catalog, mode, target, corners, this.#wireStyle(mode));
     });
     return {
       junction,
