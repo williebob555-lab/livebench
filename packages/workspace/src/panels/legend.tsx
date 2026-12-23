@@ -1,7 +1,7 @@
 import { useBench, useSetting } from '@livebench/module';
 import { formatQuantity, useObservable } from '@livebench/ui';
 import { flowDirection, showCurrent, showVoltage } from '../settings.ts';
-import { useEditor, useLive } from './hooks.ts';
+import { useDocument, useEditor, useLive } from './hooks.ts';
 
 /** What the colours and the motion mean right now, with their scales. */
 export function Legend() {
@@ -11,9 +11,13 @@ export function Legend() {
   const [voltage] = useSetting(settings, showVoltage);
   const [current] = useSetting(settings, showCurrent);
   const [flow, setFlow] = useSetting(settings, flowDirection);
-  if (!useLive() || (!voltage && !current)) return null;
+  const isLive = useLive() !== null;
+  const document = useDocument();
+  const isEmpty = !document || Object.keys(document.parts).length === 0;
+  if (isEmpty || (!voltage && !current)) return null;
+  // It holds its place until the circuit runs, so that the view is fitted around it from the start.
   return (
-    <div className="ws-legend">
+    <div className="ws-legend" style={isLive ? undefined : { visibility: 'hidden' }}>
       {voltage && (
         <div className="ws-legend-voltage">
           <span className="lb-reading">{formatQuantity(-scales.voltage, 'V')}</span>
