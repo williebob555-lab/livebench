@@ -58,14 +58,6 @@ jobs:
       - name: Solve every challenge in the real engine
         run: pnpm test:engine
       - run: pnpm build
-      - name: Test the app
-        if: runner.os == 'Linux'
-        run: |
-          sh scripts/test-sound-server.sh
-          sh scripts/with-sound-server.sh xvfb-run -a pnpm test:app
-      - name: Test the app
-        if: runner.os == 'Windows'
-        run: pnpm test:app
       - name: Build the installer
         run: pnpm --filter livebench package --${{ matrix.system }}
       - uses: actions/upload-artifact@v7
@@ -77,6 +69,30 @@ jobs:
             apps/desktop/release/*.exe
             apps/desktop/release/*.blockmap
             apps/desktop/release/latest*.yml
+
+  # Beside the installers and not before them, so that a release does not wait for one after the other.
+  app:
+    name: App (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux, os: ubuntu-latest }
+          - { system: windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm core
+      - run: pnpm build
+      - name: Test the app
+        if: runner.os == 'Linux'
+        run: |
+          sh scripts/test-sound-server.sh
+          sh scripts/with-sound-server.sh xvfb-run -a pnpm test:app
+      - name: Test the app
+        if: runner.os == 'Windows'
+        run: pnpm test:app
       - name: Show what was on the screen
         if: failure()
         shell: bash

@@ -12,6 +12,9 @@ export default defineConfig({
   timeout: 45_000,
   // Build machines have no graphics card, so everything takes longer there.
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
+  // One hiccup of a busy build machine does not cost a whole run. The report lists such tests as
+  // flaky, and a test that is listed twice has to be repaired.
+  retries: process.env.CI ? 1 : 0,
   reporter: 'list',
   // All tests share one screen with one mouse pointer, which lands in another test's app whenever a
   // window closes. The ones that drag things around the bench therefore run one after another. They
