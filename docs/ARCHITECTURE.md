@@ -61,6 +61,7 @@ packages/
   document/         circuit document, edits, undo, file format, netlist extraction.
   catalog/          part definitions: terminals, parameters, symbols, explanations.
   ui/               design tokens and controls.
+  looks/            drawings of the real parts and cables, for the bench, lists and the map.
   module/           the contribution API through which features join the shell.
   workspace/        bench surface: camera, placing, wiring, selection, animation.
   instruments/      fronts of the oscilloscope, power supply and meter.
@@ -73,6 +74,7 @@ Dependencies point one way only:
 
 ```
 apps/desktop ─► workspace, instruments, audio, campaign ─► module ─► ui, document ─► catalog ─► protocol
+workspace, campaign ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
 ```
@@ -268,8 +270,10 @@ LiveBench/
 campaign if its document has `campaign`. All others are free of rules.
 
 - **The map** is painted on canvases (`ui/map`). A skill only states its place on a grid, with the
-  centre at 0, 0. Traces, regions and the size of the board follow from that, so a new skill needs
-  no drawing. Transparent buttons above the canvas serve the pointer, keyboard and screen readers.
+  centre at 0, 0, and the part that stands for it, which `packages/looks` draws. Wires, the places
+  of names and the size of the map follow from that. Only devices that get built have drawings of
+  their own (`ui/map/builds.ts`). A test keeps pictures and names from overlapping. Transparent
+  buttons above the canvas serve the pointer, keyboard and screen readers.
 - **Locking** goes through `BenchContext.access`, which the campaign sets for the open circuit.
   Whatever offers parts asks `access.part(type)`, and instruments ask `access.limits(type)`. Parts
   already in a circuit keep working. Without a campaign circuit, everything is available.

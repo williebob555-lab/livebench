@@ -329,18 +329,30 @@
 .shop-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
+  gap: var(--space-8);
 }
 .offer {
   display: flex;
   flex-direction: column;
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
 }
-.offer[data-in-use] {
-  border-color: var(--accent);
+/* Pictures fill the width that they get and keep their shape. All stand on one line. */
+.offer-picture {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 16rem;
+  margin-bottom: var(--space-3);
+  background: radial-gradient(closest-side at 50% 60%, rgb(255 236 205 / 0.1), transparent);
+  filter: drop-shadow(0 0.7rem 0.6rem rgb(0 0 0 / 0.55));
+}
+.offer-picture > * {
+  width: 100%;
+}
+.offer-picture[data-instrument='multimeter'] > * {
+  width: 7.75rem;
+}
+.offer-picture[data-instrument='korad-u202'] > * {
+  width: 8.75rem;
 }
 .offer h3 {
   font-size: var(--text-lg);
@@ -380,6 +392,9 @@
 .offer-missing,
 .offer-state {
   color: var(--ink-2);
+}
+.offer[data-in-use] .offer-state {
+  color: var(--good);
 }
 
 /* On the start screen */
