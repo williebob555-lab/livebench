@@ -1,6 +1,7 @@
 import { oscilloscope } from '@livebench/catalog';
 import { centredAt, Face, FaceKey } from '../shared/face.tsx';
 import { socketOn } from '../shared/layout.ts';
+import { MenuKnob, NextPageKey, SoftKey } from '../shared/menu.tsx';
 import { Bnc } from '../shared/sockets.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import { advise } from './advice.ts';
@@ -9,14 +10,11 @@ import {
   ChannelMenuKey,
   LevelKnob,
   MenuKey,
-  MenuKnob,
-  NextPageKey,
   PositionKnob,
   PowerKey,
   RunStopKey,
   ScaleKnob,
   SingleKey,
-  SoftKey,
   TimeKnob,
   TimePositionKnob,
   usePanel,

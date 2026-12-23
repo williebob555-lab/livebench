@@ -62,3 +62,8 @@ jobs:
           node scripts/release-notes.mjs "$TAG" > notes.md
           gh release create "$TAG" installers/* --target "$GITHUB_SHA" \
             --title "LiveBench ${TAG#v}" --notes-file notes.md
+
+  update:
+    name: Update the previous version
+    needs: publish
+    uses: ./.github/workflows/update.yml

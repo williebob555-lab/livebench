@@ -36,6 +36,8 @@ export interface ScopeLimits {
   math: boolean;
   spectrum: boolean;
   autoSet: boolean;
+  /** Whether it can test sweeps against limits. */
+  passFail: boolean;
   /** Null for a scope without a signal generator. */
   generator: { maxFrequency: number; maxAmplitude: number } | null;
 }
@@ -96,6 +98,7 @@ export const fullLimits: InstrumentLimits = {
       'window',
       'interval',
       'runt',
+      'video',
       'pattern',
       'serial',
     ],
@@ -104,6 +107,7 @@ export const fullLimits: InstrumentLimits = {
     math: true,
     spectrum: true,
     autoSet: true,
+    passFail: true,
     generator: { maxFrequency: 25e6, maxAmplitude: 7 },
   },
   'korad-u202': {
@@ -143,6 +147,7 @@ const pocketScope: ScopeLimits = {
   math: false,
   spectrum: false,
   autoSet: false,
+  passFail: false,
   generator: null,
 };
 
@@ -273,6 +278,7 @@ const RULES: {
     for (const slot of [1, 2, 3, 4]) {
       if (slot > limits.measurements) result[`measure${slot}`] = 'off';
     }
+    if (!limits.passFail) result.maskOn = false;
     if (!limits.cursors) result.cursors = 'off';
     const allowed = p.math === 'fft' ? limits.spectrum : limits.math && limits.channels === 2;
     if (!allowed) result.math = 'off';

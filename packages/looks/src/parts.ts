@@ -3,6 +3,7 @@ import { formatQuantity } from '@livebench/ui/quantity';
 import { bandsOf } from './bands.ts';
 import { breadboardLook } from './breadboard.ts';
 import { deviceLook } from './devices.ts';
+import { dipSwitchPackage, tactilePackage } from './digital.ts';
 import { around, type Brush, box, circle, type Extent, rounded } from './light.ts';
 import type { Bend, Model, Stuff } from './model.ts';
 
@@ -1036,18 +1037,22 @@ function chipBoard(
         });
         const name = names[id];
         if (!name) continue;
-        const inward = { x: -Math.sign(pad.x), y: -Math.sign(pad.y) };
-        // Beside the pad, clear of its track.
+        const isWord = /\w/.test(name);
+        const size = isWord ? 0.36 : 0.56;
+        // A slash in front means that the leg works while it is low, which print shows as a bar.
+        const word = name.replace(/^\//, '');
+        const reach = isWord ? 0.32 * size * word.length : 0;
+        // Beside the pad, clear of its track, and never over the edge of the board.
         const place = isSide
-          ? { x: pad.x + 0.06 * inward.x, y: pad.y + (pad.y > 0 ? 0.5 : -0.5) }
+          ? {
+              x: Math.sign(pad.x) * Math.min(Math.abs(pad.x) - 0.06, half - 0.12 - reach),
+              y: pad.y + (pad.y > 0 ? 0.5 : -0.5),
+            }
           : { x: pad.x + (pad.x > 0 ? 0.62 : -0.62), y: pad.y };
-        const size = /^\w/.test(name) ? 0.36 : 0.56;
-        model.print(name, place, size, '#f1ece0');
-        if (id.startsWith('/')) {
-          // Works while it is low, which data sheets write with a line above the name.
-          const reach = 0.11 * name.length;
-          const line = `M${place.x - reach} ${place.y - 0.23}h${2 * reach}`;
-          model.line(new Path2D(line), '#f1ece0', 0.04);
+        model.print(word, place, size, '#f1ece0');
+        if (word !== name) {
+          const bar = `M${place.x - reach} ${place.y - 0.22}H${place.x + reach}`;
+          model.line(new Path2D(bar), '#f1ece0', 0.04);
         }
       }
       // A long board has no room for holes beside its pads.
@@ -1089,7 +1094,7 @@ function pinoutBoard(
 function padName(id: string): string {
   const [, kind, letter = ''] = /^(in\+|in-|out)_(\w)$/.exec(id) ?? [];
   if (kind) return { 'in+': '+', 'in-': '−', out: letter.toUpperCase() }[kind] ?? id;
-  return id.replace('/', '').toUpperCase().replace('-', '−');
+  return id.toUpperCase().replace('-', '−');
 }
 
 const OPAMP_NAMES = { 'in+': '+', 'in-': '−', out: 'out', 'v+': 'V+', 'v-': 'V−' };
@@ -1633,34 +1638,20 @@ function logicClock(definition: PartDefinition, params: Params): Look {
 
 const DIP_RED: Stuff = { color: '#b3261f', rough: 0.42, grain: 0.3 };
 
-/** One slider in its slot. `isOn` says whether it is at the end given by `towards`. */
-function slider(
-  model: Model,
-  slot: Extent,
-  isOn: boolean,
-  top: number,
-  towards: 'right' | 'up',
-): void {
+/** One slider in its slot. To the right is on. */
+function slider(model: Model, slot: Extent, isOn: boolean, top: number): void {
   model.slab(
     rounded(slot, 0.05),
     slot,
     { color: '#3a0d0b', rough: 0.9 },
     { top: top - 0.2, edge: 0.02 },
   );
-  const cap =
-    towards === 'right'
-      ? box(
-          slot.x + (isOn ? slot.width / 2 : 0.04),
-          slot.y + 0.05,
-          slot.width / 2 - 0.04,
-          slot.height - 0.1,
-        )
-      : box(
-          slot.x + 0.05,
-          slot.y + (isOn ? 0.04 : slot.height / 2),
-          slot.width - 0.1,
-          slot.height / 2 - 0.04,
-        );
+  const cap = box(
+    slot.x + (isOn ? slot.width / 2 : 0.04),
+    slot.y + 0.05,
+    slot.width / 2 - 0.04,
+    slot.height - 0.1,
+  );
   model.slab(
     rounded(cap, 0.04),
     cap,
@@ -1691,7 +1682,7 @@ function dipSwitch(definition: PartDefinition, params: Params, count: number): L
       model.slab(rounded(area, 0.1), area, DIP_RED, { top: 1, edge: 0.08 });
       for (let row = 0; row < count; row += 1) {
         const y = 2 * row - count + 1;
-        slider(model, box(-0.95, y - 0.42, 1.9, 0.84), params[`on${row + 1}`] === true, 1, 'right');
+        slider(model, box(-0.95, y - 0.42, 1.9, 0.84), params[`on${row + 1}`] === true, 1);
         model.print(`${row + 1}`, { x: -1.45, y }, 0.55, '#f3e6e2');
       }
       model.print('ON', { x: 1.45, y: -count + 0.62 }, 0.4, '#f3e6e2');
@@ -1754,12 +1745,17 @@ function digitDisplay(definition: PartDefinition, lights: readonly Light[]): Loo
   };
 }
 
+/** What is printed on chips that come in one kind only. Logic chips are types of their own. */
+const CHIP_NAMES: Record<string, string> = { 'timer-555': 'NE555', lm386: 'LM386' };
+
 /** How a part looks while it is plugged into a breadboard, standing on its real pins. */
 export function packageLook(
-  { outline, terminals, legs = Object.values(terminals), symbol }: PackageDefinition,
+  definition: PartDefinition,
+  real: PackageDefinition,
   params: Params,
   preset = '',
 ): Look | undefined {
+  const { outline, terminals, legs = Object.values(terminals), symbol } = real;
   const { x, y, width, height } = symbol.bounds;
   const extent = box(x - 0.1, y - 0.1, width + 0.2, height + 0.2);
   switch (outline) {
@@ -1770,7 +1766,7 @@ export function packageLook(
         build(model) {
           dualInLineChip(model, legs, 1, false, 0);
           model.print(
-            preset || 'NE555',
+            preset || CHIP_NAMES[definition.type] || definition.type,
             { x: x + width / 2 + 0.15, y: 0.5 },
             0.55,
             '#d3d6da',
@@ -1779,30 +1775,16 @@ export function packageLook(
         },
       };
     case 'DIP-switch':
-      return {
-        extent,
-        height: 1.2,
-        build(model) {
-          const area = box(x, -0.7, width, 2.4);
-          for (const at of legs) model.dome(at, 0.14, TINNED, 0, 0.1);
-          model.slab(rounded(area, 0.06), area, DIP_RED, { top: 1, edge: 0.07 });
-          const count = legs.length / 2;
-          for (let row = 0; row < count; row += 1) {
-            const middle = terminals[`a${row + 1}`]?.x ?? 0;
-            const isOn = params[`on${row + 1}`] === true;
-            slider(model, box(middle - 0.3, -0.3, 0.6, 1.35), isOn, 1, 'up');
-            model.print(`${row + 1}`, { x: middle, y: 1.36 }, 0.36, '#f3e6e2');
-          }
-          model.print('ON', { x: x + 0.5, y: -0.5 }, 0.28, '#f3e6e2');
-        },
-      };
+      return dipSwitchPackage(real, params);
+    case 'tactile':
+      return tactilePackage(params.pressed === true);
     case 'LED-bar':
       return {
         extent,
         height: 1.1,
         build(model) {
-          for (const at of legs) model.dome(at, 0.14, TINNED, 0, 0.1);
-          litFace(model, box(x, -0.7, width, 2.4), symbol.lights ?? [], 1.1);
+          // It covers its legs.
+          litFace(model, box(x, y, width, height), symbol.lights ?? [], 1.1);
         },
       };
     case 'digit':

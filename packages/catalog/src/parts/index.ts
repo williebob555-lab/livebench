@@ -27,6 +27,7 @@ import {
 import { ground } from './ground.ts';
 import { multimeter, oscilloscope, powerSupply } from './instruments.ts';
 import { lm386, negativeRegulator, regulator, timer555 } from './integrated.ts';
+import { logicAnalyzer } from './logic-analyzer.ts';
 import { logicBlockChips, logicGateChips } from './logic-chips.ts';
 import { dualOpamp, quadOpamp } from './op-amp-chips.ts';
 import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
@@ -98,6 +99,7 @@ export const catalog = new Catalog([
   breadboard,
   powerSupply,
   oscilloscope,
+  logicAnalyzer,
   multimeter,
   audioInput,
   audioFile,

@@ -1,3 +1,4 @@
+import type { ParamValue } from '@livebench/catalog';
 import type {
   BusProtocol,
   BusSettings,
@@ -8,6 +9,30 @@ import type {
 import { CHANNELS, type ChannelKey, channelIndex, type ScopeParams } from './params.ts';
 
 export type BusType = BusProtocol['type'];
+
+/** What a serial line speaks and which part of it is wanted. The parameters of `serialParams`. */
+export interface BusParams {
+  /** One of `BUS_EVENTS` for the protocol. */
+  serialEvent: string;
+  serialId: number;
+  serialData: number;
+  decodeOn: boolean;
+  decodeProtocol: BusType;
+  decodeBaud: number;
+  uartBits: string;
+  uartParity: 'none' | 'odd' | 'even';
+  spiBits: string;
+  spiEdge: 'rising' | 'falling';
+  decodeIdle: 'high' | 'low';
+  decodeFormat: DataFormat;
+}
+
+/** Another protocol may not know what the trigger was waiting for. */
+export function withKnownEvent(values: Record<string, ParamValue>): Record<string, ParamValue> {
+  const events = BUS_EVENTS[values.decodeProtocol as BusType];
+  if (events.includes(String(values.serialEvent))) return values;
+  return { ...values, serialEvent: events[0] ?? 'data' };
+}
 
 /** What the serial trigger can wait for in each protocol. The first is the fallback. */
 export const BUS_EVENTS: Record<BusType, string[]> = {
@@ -31,9 +56,10 @@ export function busChannels(p: ScopeParams): ChannelKey[] {
   return hasClock(p.decodeProtocol) ? [p.decodeSource, ...other] : [p.decodeSource];
 }
 
-export const usesBus = (p: ScopeParams): boolean => p.decodeOn || p.triggerType === 'serial';
+export const usesBus = (p: BusParams & { triggerType: string }): boolean =>
+  p.decodeOn || p.triggerType === 'serial';
 
-function protocol(p: ScopeParams): BusProtocol {
+export function protocol(p: BusParams): BusProtocol {
   const [baud, idleHigh] = [p.decodeBaud, p.decodeIdle === 'high'];
   switch (p.decodeProtocol) {
     case 'uart':
@@ -56,7 +82,7 @@ export function busSettings(p: ScopeParams): BusSettings {
   return { protocol: protocol(p), lines: [first ?? null, second ?? null] };
 }
 
-export function wanted(p: ScopeParams): BusWanted {
+export function wanted(p: BusParams): BusWanted {
   const event = p.serialEvent;
   const i2c = p.decodeProtocol === 'i2c';
   // The lowest bit of an I²C address byte says who talks, and is no part of the address.

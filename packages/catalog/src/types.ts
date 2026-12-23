@@ -85,7 +85,13 @@ export interface FileParam extends ParamBase {
   extensions: string[];
 }
 
-export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam | FileParam;
+/** One cycle of a waveform that was drawn. Read it with `readWave`. */
+export interface WaveParam extends ParamBase {
+  kind: 'wave';
+  default: '';
+}
+
+export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam | FileParam | WaveParam;
 
 /** A path inside a part along which current visibly flows. One continuous SVG path. */
 export interface Conductor {
@@ -128,7 +134,15 @@ export interface Light {
 
 /** The real part seen from above, for use on a breadboard. */
 export interface PackageDefinition {
-  outline: 'TO-92' | 'TO-220' | 'DIP' | 'slide-switch' | 'DIP-switch' | 'LED-bar' | 'digit';
+  outline:
+    | 'TO-92'
+    | 'TO-220'
+    | 'DIP'
+    | 'slide-switch'
+    | 'DIP-switch'
+    | 'LED-bar'
+    | 'digit'
+    | 'tactile';
   /** Pin positions, relative to the part's origin, by terminal. Every terminal has one. */
   terminals: Record<string, Point>;
   /** All legs of a chip in pin order, those the model does not use included. */

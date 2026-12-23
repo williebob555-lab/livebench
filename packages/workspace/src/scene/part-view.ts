@@ -119,7 +119,7 @@ export class PartView {
     this.look = definition.board
       ? undefined
       : real
-        ? packageLook(real, part.params, part.preset)
+        ? packageLook(definition, real, part.params, part.preset)
         : partLook(definition, part.params, part.preset);
     this.#outline = this.box;
     this.#seen = visibleBox(part, definition);
