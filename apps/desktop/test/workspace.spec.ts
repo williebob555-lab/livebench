@@ -27,6 +27,7 @@ async function openBench(page: Page) {
       await page.mouse.move(...at(...to), { steps: 3 });
       await page.mouse.up();
     },
+    move: (x: number, y: number) => page.mouse.move(...at(x, y), { steps: 3 }),
     click: (x: number, y: number) => page.mouse.click(...at(x, y)),
   };
 }
@@ -111,4 +112,87 @@ test('tabs along the parts list lead to each kind of part', async ({ launch }) =
   await tab.click();
   await expect(tab).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('button', { name: 'Guitar pickup' })).toBeInViewport();
+});
+
+test('a circuit is built with keys', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+
+  // A resistor, turned while it is still in hand, with its value typed right after.
+  await bench.move(0, -3);
+  await page.keyboard.press('o');
+  await page.keyboard.press('r');
+  await bench.click(0, -3);
+  await page.keyboard.type('4k7');
+  await page.keyboard.press('Enter');
+  await expect(inspector.getByRole('textbox', { name: 'Resistance' })).toHaveValue('4.7\u202fkΩ');
+
+  // It stands upright, so a ground right below it connects.
+  await page.keyboard.press('g');
+  await bench.click(0, -1);
+  await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('GND1');
+  await page.keyboard.press('Escape');
+  await expect(inspector).toContainText('2 parts on the bench');
+  await expect(inspector).toContainText('R1: A is not connected');
+  await expect(inspector).not.toContainText('R1: B is not connected');
+
+  // Enter opens the value as well, and stays open when it is released.
+  await bench.click(0, -3);
+  await page.keyboard.press('Enter');
+  const value = page.locator('.ws-popup').getByRole('textbox', { name: 'Resistance' });
+  await expect(value).toBeFocused();
+  await page.keyboard.type('220');
+  await page.keyboard.press('Enter');
+  await expect(value).toBeHidden();
+  await expect(inspector.getByRole('textbox', { name: 'Resistance' })).toHaveValue('220\u202fΩ');
+});
+
+test('a part can be turned while it is dragged', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  await bench.add('ground', 4, 2);
+  await bench.add('resistor', -4, 0);
+  await bench.move(-4, 0);
+  await page.mouse.down();
+  await bench.move(0, 0);
+  await page.keyboard.press('r');
+  await bench.move(4, 0);
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await expect(inspector).toContainText('R1: A is not connected');
+  await expect(inspector).not.toContainText('R1: B is not connected');
+  // Moving and turning are one step.
+  await page.keyboard.press('Control+z');
+  await expect(inspector).toContainText('R1: B is not connected');
+});
+
+test('the drag that moves the view can be changed', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  await bench.add('resistor', 0, 0);
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('Control+/');
+  const dialog = page.getByRole('dialog', { name: 'Keys and mouse' });
+  await dialog.getByRole('searchbox').fill('move the view');
+  const row = dialog.getByRole('listitem', { name: 'Move the view', exact: true });
+  await row.getByRole('button', { name: /^Add/ }).click();
+  const field = await row.getByRole('button').last().boundingBox();
+  if (!field) throw new Error('The row has no size');
+  await page.keyboard.down('Alt');
+  await page.mouse.move(field.x + 10, field.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(field.x + 60, field.y + 9, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  await page.keyboard.down('Alt');
+  await bench.drag([-3, 3], [2, 5]);
+  await page.keyboard.up('Alt');
+  await bench.click(5, 2);
+  await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('R1');
 });

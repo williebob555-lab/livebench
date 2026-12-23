@@ -5,6 +5,7 @@ import {
   CopyPlus,
   CornerDownRight,
   FlipHorizontal2,
+  Hash,
   Maximize,
   Plus,
   RotateCcw,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { type Editor, editorFor } from './editor.ts';
 import { WireIcon } from './panels/icons.tsx';
+import { quickPartCommands } from './quick-parts.ts';
 import {
   flowDirection,
   showCurrent,
@@ -221,6 +223,18 @@ export const commands: CommandContribution[] = [
     enabled: hasSelection,
     run: act((editor) => editor.tidyWires()),
   },
+  {
+    id: 'workspace.value',
+    title: 'Change the value',
+    description:
+      'Opens the value of the selected part at the part itself. You can also just type it, such as 4k7.',
+    icon: Hash,
+    keywords: ['edit', 'resistance', 'capacitance', 'set'],
+    shortcut: 'Enter',
+    menu: { name: 'Edit', group: 4 },
+    enabled: (context) => editorFor(context).valued !== undefined,
+    run: act((editor) => editor.openValue()),
+  },
   nudge('left', 'Left', { x: -1, y: 0 }),
   nudge('right', 'Right', { x: 1, y: 0 }),
   nudge('up', 'Up', { x: 0, y: -1 }),
@@ -257,7 +271,7 @@ export const commands: CommandContribution[] = [
   {
     id: 'workspace.zoomIn',
     title: 'Zoom in',
-    description: 'Shows the bench larger. The mouse wheel does the same around the pointer.',
+    description: 'Shows the bench larger.',
     shortcut: ['Plus', '='],
     menu: { name: 'View', group: 2 },
     enabled: hasCircuit,
@@ -276,29 +290,35 @@ export const commands: CommandContribution[] = [
     'showVoltage',
     'Colour by voltage',
     'Colours every wire by its voltage, from negative to positive.',
-    '1',
+    'Alt+1',
     showVoltage,
   ),
   toggle(
     'showCurrent',
     'Moving current',
     'Shows current as moving marks. Faster means more current.',
-    '2',
+    'Alt+2',
     showCurrent,
   ),
-  toggle('showHeat', 'Heat', 'Shows which parts get warm, and how hot they are.', '3', showHeat),
+  toggle(
+    'showHeat',
+    'Heat',
+    'Shows which parts get warm, and how hot they are.',
+    'Alt+3',
+    showHeat,
+  ),
   toggle(
     'showValues',
     'Voltage values',
     'Writes the voltage on every connection.',
-    '4',
+    'Alt+4',
     showValues,
   ),
   toggle(
     'showSymbols',
     'Schematic symbols',
     'Shows the symbol of every part instead of the part itself. Pointing at a part does the same for one.',
-    '5',
+    'Alt+5',
     showSymbols,
   ),
   {
@@ -315,4 +335,5 @@ export const commands: CommandContribution[] = [
         settings.get(flowDirection) === 'conventional' ? 'electrons' : 'conventional',
       ),
   },
+  ...quickPartCommands,
 ];
