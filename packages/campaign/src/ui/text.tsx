@@ -40,6 +40,7 @@ const instrumentNames: Record<Equipment['instrument'], string> = {
   multimeter: 'Multimeter',
   'korad-u202': 'Power supply',
   'hantek-dso2d15': 'Oscilloscope',
+  'logic-analyzer': 'Logic analyzer',
 };
 export const instrumentName = (instrument: Equipment['instrument']): string =>
   instrumentNames[instrument];

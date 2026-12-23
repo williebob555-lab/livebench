@@ -245,6 +245,14 @@ describe('access', () => {
     expect(campaignAccess(bought, undefined, world).limits('hantek-dso2d15')).toBeNull();
     expect(campaignAccess(nothing, undefined, world).part('hantek-dso2d15').available).toBe(false);
   });
+
+  test('sells an instrument that has no grades', () => {
+    const type = 'logic-analyzer';
+    expect(catalog.get(type)?.category).toBe('instrument');
+    expect(campaignAccess(nothing, undefined, world).part(type).available).toBe(false);
+    const bought = having({ equipment: new Set([type]) });
+    expect(campaignAccess(bought, undefined, world).part(type).available).toBe(true);
+  });
 });
 
 describe('the shop', () => {
