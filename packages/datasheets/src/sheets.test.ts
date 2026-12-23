@@ -1,6 +1,6 @@
 import { catalog, kitParts } from '@livebench/catalog';
 import { describe, expect, it } from 'vitest';
-import { isOnBench, sheetFor, sheets, sheetFor } from './library.ts';
+import { isOnBench, sheetFor, sheets } from './library.ts';
 import { measuredValues } from './measured.ts';
 
 /** Things of the kit that are tools, not components. */
