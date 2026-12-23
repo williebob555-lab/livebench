@@ -170,6 +170,7 @@ const causes: Record<DestroyedPart['failure']['cause'], [text: string, unit: str
   reverse_voltage: ['got voltage the wrong way round', 'V'],
   over_current: ['got too much current', 'A'],
   over_travel: ['was pushed too far', 'm'],
+  over_drive: ['was driven too hard', 'W'],
   blown: ['blew', 'A'],
 };
 

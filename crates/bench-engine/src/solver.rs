@@ -10,6 +10,7 @@ use crate::circuit::{Circuit, GMIN, Held, Thermal, View};
 use crate::devices::{CommitCtx, EvalCtx, KELVIN};
 use crate::lu::{FactorError, Plan};
 use crate::noise::{self, Place};
+use crate::resonator::{self, Swing};
 use crate::state::State;
 use crate::wave::{InputPort, Wave};
 use std::collections::HashMap;
@@ -86,6 +87,7 @@ pub struct Workspace {
     tangent: Vec<f64>,
     g: Conductances,
     aux: Vec<f64>,
+    swings: Vec<Swing>,
     cache: Vec<Cached>,
     /// Position in `cache` by step size and conductances.
     cache_index: HashMap<(u64, u64), usize>,
@@ -135,6 +137,7 @@ impl Workspace {
             tangent: vec![],
             g: Conductances::default(),
             aux: vec![],
+            swings: vec![],
             cache: vec![],
             cache_index: HashMap::new(),
             cache_plan: 0,
@@ -154,6 +157,7 @@ impl Workspace {
         self.lim.resize(c.nlim, 0.0);
         self.cur.resize(c.ncur, 0.0);
         self.aux.resize(c.naux, 0.0);
+        self.swings.resize(c.resonators.len(), Swing::default());
         self.tangent.resize(c.tangents, 0.0);
         self.energy.resize(c.devices.len(), 0.0);
     }
@@ -441,6 +445,10 @@ fn linear_rhs(ws: &mut Workspace, s: &State, st: &Stage) {
         b[pos[i.a as usize] as usize] -= v;
         b[pos[i.b as usize] as usize] += v;
     }
+    for (k, swing) in c.resonators.iter().zip(&ws.swings) {
+        b[pos[k.a as usize] as usize] -= swing.given;
+        b[pos[k.b as usize] as usize] += swing.given;
+    }
     for &i in &ws.g.opposed {
         let k = &c.conductors[i as usize];
         let v = ws.g.values[i as usize] * k.emf * st.source_scale;
@@ -607,6 +615,8 @@ fn attempt_firmly(
     ws.lim.copy_from_slice(&s.lim);
     ws.x.copy_from_slice(&s.x);
     ws.hist.copy_from_slice(&s.q);
+    let c = Arc::clone(&s.circuit);
+    resonator::begin(&c, s, &mut ws.swings);
     for (part, end) in [(D, D), (1.0 - D, 1.0)] {
         let a = 1.0 / (part * h);
         let stage = Stage {
@@ -617,8 +627,10 @@ fn attempt_firmly(
             source_scale: 1.0,
             gmin: 0.0,
         };
+        resonator::expect(&c, &ws.x, part * h, &mut ws.swings);
         solve_stage(ws, s, tol, &stage)?;
         commit(ws, s, a, Some(h));
+        resonator::follow(&c, &ws.x, part * h, &mut ws.swings, &mut ws.energy);
         if end < 1.0 {
             ws.hist.copy_from_slice(&ws.q1);
         }
@@ -655,19 +667,24 @@ fn attempt(
     };
     ws.lim.copy_from_slice(&s.lim);
     let restart = s.restart;
+    resonator::begin(&c, s, &mut ws.swings);
     if restart {
         // SDIRK2 needs only charges, not their derivatives.
         ws.hist.copy_from_slice(&s.q);
         ws.x.copy_from_slice(&s.x);
+        resonator::expect(&c, &ws.x, D * h, &mut ws.swings);
         solve_stage(ws, s, tol, &stage(D))?;
         commit(ws, s, a, None);
+        resonator::follow(&c, &ws.x, D * h, &mut ws.swings, &mut ws.energy);
         ws.hist_x.copy_from_slice(&ws.x);
         for k in 0..c.nq {
             ws.mid[k] = ws.i1[k];
             ws.hist[k] = s.q[k] + (1.0 - D) * h * ws.i1[k];
         }
+        resonator::expect(&c, &ws.x, (1.0 - D) * h, &mut ws.swings);
         solve_stage(ws, s, tol, &stage(1.0))?;
         commit(ws, s, a, Some(h));
+        resonator::follow(&c, &ws.x, (1.0 - D) * h, &mut ws.swings, &mut ws.energy);
         let mut error = 0.0f64;
         for k in 0..c.nq {
             let e = 0.2 * D * h * (ws.i1[k] - ws.mid[k]).abs();
@@ -682,8 +699,10 @@ fn attempt(
     for u in 0..=c.n {
         ws.x[u] = s.x[u] + GAMMA * h * s.slope[u];
     }
+    resonator::expect(&c, &ws.x, GAMMA * h, &mut ws.swings);
     solve_stage(ws, s, tol, &stage(GAMMA))?;
     commit(ws, s, a, None);
+    resonator::follow(&c, &ws.x, GAMMA * h, &mut ws.swings, &mut ws.energy);
     let w1 = 1.0 / (GAMMA * (2.0 - GAMMA));
     let w0 = (1.0 - GAMMA) * (1.0 - GAMMA) / (GAMMA * (2.0 - GAMMA));
     let m = 1.0 / (GAMMA * (1.0 - GAMMA));
@@ -696,8 +715,10 @@ fn attempt(
         ws.hist_x[u] = mid;
         ws.x[u] = s.x[u] + (mid - s.x[u]) / GAMMA;
     }
+    resonator::expect(&c, &ws.x, (1.0 - GAMMA) * h, &mut ws.swings);
     solve_stage(ws, s, tol, &stage(1.0))?;
     commit(ws, s, a, Some(h));
+    resonator::follow(&c, &ws.x, (1.0 - GAMMA) * h, &mut ws.swings, &mut ws.energy);
     let mut error = 0.0f64;
     for k in 0..c.nq {
         let e = 2.0 * LTE * h * (s.iq[k] / GAMMA - m * ws.mid[k] + ws.i1[k] / (1.0 - GAMMA)).abs();
@@ -721,6 +742,8 @@ pub(crate) fn step(
     let offset = s.fraction * s.dt;
     let waves = || c.vsources.iter().map(|v| &v.wave).chain(c.isources.iter().map(|i| &i.wave));
     let sine = waves().map(|w| w.fastest_sine(&s.ctl, &s.aux, s.dt)).fold(0.0, f64::max);
+    let sine =
+        c.resonators.iter().filter(|k| k.awake(s)).map(|k| k.frequency()).fold(sine, f64::max);
     let coarsest = (sine * STEPS_PER_CYCLE * s.dt).max(1.0).log2().ceil().min(20.0) as u32;
     let max_level = tol.max_level.max(coarsest + 1);
     let corner = waves()
@@ -770,6 +793,7 @@ pub(crate) fn step(
         }
         // Let latched parts react, close to the moment they really would.
         ws.aux.copy_from_slice(&s.aux);
+        resonator::finish(&c, &ws.x, &ws.swings, &mut ws.aux);
         let mut switched = false;
         for l in &c.latches {
             switched |= l(&ws.x, &s.ctl, &mut ws.aux);
@@ -971,6 +995,7 @@ fn settle(
     ws.fit(&c, &s.plan);
     ws.g.update(s);
     ws.hist.fill(0.0);
+    ws.swings.fill(Swing::default());
     let tol = Tolerances { newton: 1e-7, ..Tolerances::PRECISE };
     let (t, grid_offset) = (s.time(), s.fraction * s.dt);
     let stage =
@@ -1033,6 +1058,9 @@ fn settle(
     s.cur.copy_from_slice(&ws.cur);
     s.g.copy_from_slice(&ws.g.values);
     s.restart = true;
+    for k in &c.resonators {
+        resonator::rest(k, &s.x, &mut s.aux);
+    }
     let mut switched = false;
     for l in &c.latches {
         switched |= l(&s.x, &s.ctl, &mut s.aux);

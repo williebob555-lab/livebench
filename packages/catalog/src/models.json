@@ -495,14 +495,14 @@
           "unit": "Ω"
         },
         {
-          "about": "Resistance of the oxide layer.",
+          "about": "Time in which it loses most of its charge on its own. Any size leaks in proportion.",
           "change": "swap",
-          "default": 5000000.0,
-          "max": 1000000000000000.0,
-          "min": 1.0,
-          "name": "leakage",
+          "default": 1000.0,
+          "max": 1000000000000.0,
+          "min": 0.001,
+          "name": "leakage_time",
           "spread": "none",
-          "unit": "Ω"
+          "unit": "s"
         },
         {
           "about": "Rated voltage. 0 for unlimited.",
@@ -541,6 +541,268 @@
         {
           "about": "Negative lead, marked with a stripe.",
           "name": "minus"
+        }
+      ]
+    },
+    {
+      "about": "A slice of quartz that swings at one exact frequency. Sets the pace of clocks.",
+      "name": "crystal",
+      "params": [
+        {
+          "about": "Frequency printed on it.",
+          "change": "swap",
+          "default": 10000000.0,
+          "max": 60000000.0,
+          "min": 1000.0,
+          "name": "frequency",
+          "spread": {
+            "percent": "tolerance"
+          },
+          "unit": "Hz"
+        },
+        {
+          "about": "Capacitance across it at which it swings at the printed frequency.",
+          "change": "swap",
+          "default": 2e-11,
+          "max": 1e-9,
+          "min": 0.0,
+          "name": "load_capacitance",
+          "spread": "none",
+          "unit": "F"
+        },
+        {
+          "about": "Losses while it swings (ESR).",
+          "change": "swap",
+          "default": 50.0,
+          "max": 10000000.0,
+          "min": 0.1,
+          "name": "series_resistance",
+          "spread": "none",
+          "unit": "Ω"
+        },
+        {
+          "about": "Springiness of the quartz, as a capacitor in series.",
+          "change": "swap",
+          "default": 1.8e-14,
+          "max": 1e-12,
+          "min": 1e-18,
+          "name": "motional_capacitance",
+          "spread": "none",
+          "unit": "F"
+        },
+        {
+          "about": "Capacitance of its electrodes and pins.",
+          "change": "swap",
+          "default": 5e-12,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "shunt_capacitance",
+          "spread": "none",
+          "unit": "F"
+        },
+        {
+          "about": "Power it can take while swinging. 0 for unlimited.",
+          "change": "swap",
+          "default": 0.0005,
+          "max": 1000000000000.0,
+          "min": 0.0,
+          "name": "max_drive",
+          "spread": "none",
+          "unit": "W"
+        },
+        {
+          "about": "How far it may be off its frequency.",
+          "change": "swap",
+          "default": 0.003,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "tolerance",
+          "spread": "none",
+          "unit": "%"
+        }
+      ],
+      "presets": [
+        {
+          "about": "For clocks: halved 15 times it gives exactly one second. A tiny fork that breaks if driven hard.",
+          "name": "32.768 kHz",
+          "params": [
+            [
+              "frequency",
+              32768.0
+            ],
+            [
+              "load_capacitance",
+              1.25e-11
+            ],
+            [
+              "series_resistance",
+              35000.0
+            ],
+            [
+              "motional_capacitance",
+              3.5e-15
+            ],
+            [
+              "shunt_capacitance",
+              1.6e-12
+            ],
+            [
+              "max_drive",
+              1e-6
+            ],
+            [
+              "tolerance",
+              0.002
+            ]
+          ]
+        },
+        {
+          "about": "For slow microcontrollers.",
+          "name": "4 MHz",
+          "params": [
+            [
+              "frequency",
+              4000000.0
+            ],
+            [
+              "series_resistance",
+              100.0
+            ]
+          ]
+        },
+        {
+          "about": "For microcontrollers.",
+          "name": "8 MHz",
+          "params": [
+            [
+              "frequency",
+              8000000.0
+            ],
+            [
+              "series_resistance",
+              50.0
+            ]
+          ]
+        },
+        {
+          "about": "A round frequency, easy to divide down.",
+          "name": "10 MHz",
+          "params": [
+            [
+              "frequency",
+              10000000.0
+            ],
+            [
+              "series_resistance",
+              50.0
+            ]
+          ]
+        },
+        {
+          "about": "Divides evenly into the usual speeds of serial connections.",
+          "name": "11.0592 MHz",
+          "params": [
+            [
+              "frequency",
+              11059200.0
+            ],
+            [
+              "series_resistance",
+              40.0
+            ]
+          ]
+        },
+        {
+          "about": "For USB and microcontrollers.",
+          "name": "12 MHz",
+          "params": [
+            [
+              "frequency",
+              12000000.0
+            ],
+            [
+              "series_resistance",
+              40.0
+            ]
+          ]
+        },
+        {
+          "about": "The one of an Arduino.",
+          "name": "16 MHz",
+          "params": [
+            [
+              "frequency",
+              16000000.0
+            ],
+            [
+              "series_resistance",
+              30.0
+            ]
+          ]
+        },
+        {
+          "about": "For fast microcontrollers.",
+          "name": "20 MHz",
+          "params": [
+            [
+              "frequency",
+              20000000.0
+            ],
+            [
+              "series_resistance",
+              30.0
+            ]
+          ]
+        },
+        {
+          "about": "For USB and video.",
+          "name": "24 MHz",
+          "params": [
+            [
+              "frequency",
+              24000000.0
+            ],
+            [
+              "series_resistance",
+              30.0
+            ]
+          ]
+        },
+        {
+          "about": "For fast digital chips. Many real ones swing at three times their basic frequency, and need a coil to hold them there. This one does not.",
+          "name": "48 MHz",
+          "params": [
+            [
+              "frequency",
+              48000000.0
+            ],
+            [
+              "series_resistance",
+              30.0
+            ]
+          ]
+        }
+      ],
+      "states": [
+        {
+          "about": "Amplitude of the current that moves with the quartz.",
+          "name": "swing",
+          "unit": "A"
+        },
+        {
+          "about": "Power that the swinging quartz turns into heat.",
+          "name": "drive",
+          "unit": "W"
+        }
+      ],
+      "terminals": [
+        {
+          "about": "One end.",
+          "name": "a"
+        },
+        {
+          "about": "The other end.",
+          "name": "b"
         }
       ]
     },
@@ -2989,7 +3251,7 @@
             ],
             [
               "max_temperature",
-              150.0
+              175.0
             ]
           ]
         },
@@ -3039,7 +3301,7 @@
             ],
             [
               "max_temperature",
-              150.0
+              125.0
             ]
           ]
         },
@@ -3085,7 +3347,7 @@
             ],
             [
               "thermal_resistance",
-              80.0
+              40.0
             ],
             [
               "eg",
@@ -3097,7 +3359,7 @@
             ],
             [
               "max_temperature",
-              150.0
+              125.0
             ]
           ]
         }
@@ -3840,6 +4102,14 @@
             [
               "rs",
               4.0
+            ],
+            [
+              "max_reverse",
+              6.0
+            ],
+            [
+              "max_temperature",
+              100.0
             ]
           ]
         },
@@ -3858,6 +4128,14 @@
             [
               "rs",
               6.0
+            ],
+            [
+              "max_reverse",
+              6.0
+            ],
+            [
+              "max_temperature",
+              100.0
             ]
           ]
         },
@@ -3876,6 +4154,14 @@
             [
               "rs",
               7.0
+            ],
+            [
+              "max_reverse",
+              6.0
+            ],
+            [
+              "max_temperature",
+              100.0
             ]
           ]
         },
@@ -5117,7 +5403,7 @@
           ]
         },
         {
-          "about": "Up to 1.5 A, for small loudspeaker amplifiers.",
+          "about": "Up to 1.5 A, for small loudspeaker amplifiers. As the SS8050; some makers' S8050 allows only 0.5 A.",
           "name": "S8050",
           "params": [
             [
@@ -5302,7 +5588,7 @@
             ],
             [
               "rb",
-              50.0
+              18.0
             ],
             [
               "rc",
@@ -5420,7 +5706,7 @@
             ],
             [
               "junction_to_case",
-              1.92
+              1.67
             ],
             [
               "case_to_ambient",
@@ -5498,7 +5784,7 @@
             ],
             [
               "junction_to_case",
-              12.5
+              10.0
             ],
             [
               "case_to_ambient",
@@ -6635,11 +6921,11 @@
             ],
             [
               "max_vbe_reverse",
-              5.0
+              3.0
             ],
             [
               "max_current",
-              0.1
+              0.05
             ],
             [
               "mje",
@@ -6734,7 +7020,7 @@
           ]
         },
         {
-          "about": "Up to 1.5 A. Partner of the S8050.",
+          "about": "Up to 1.5 A. Partner of the S8050, and as the SS8550; some makers' S8550 allows only 0.5 A.",
           "name": "S8550",
           "params": [
             [
@@ -6881,7 +7167,7 @@
             ],
             [
               "junction_to_case",
-              1.92
+              1.67
             ],
             [
               "case_to_ambient",
@@ -6959,7 +7245,7 @@
             ],
             [
               "junction_to_case",
-              12.5
+              10.0
             ],
             [
               "case_to_ambient",
@@ -8822,7 +9108,7 @@
             ],
             [
               "gain_bandwidth",
-              1000000.0
+              700000.0
             ],
             [
               "slew_rate",
@@ -8830,7 +9116,7 @@
             ],
             [
               "bias_current",
-              -4.5e-8
+              -2e-8
             ],
             [
               "input_resistance",
@@ -9680,7 +9966,7 @@
             ],
             [
               "gain_bandwidth",
-              1000000.0
+              700000.0
             ],
             [
               "slew_rate",
@@ -9688,7 +9974,7 @@
             ],
             [
               "bias_current",
-              -4.5e-8
+              -2e-8
             ],
             [
               "input_resistance",
@@ -10503,6 +10789,16 @@
           "unit": "A"
         },
         {
+          "about": "How much smaller a change of the input is at the output.",
+          "change": "swap",
+          "default": 73.0,
+          "max": 200.0,
+          "min": 0.0,
+          "name": "ripple_rejection",
+          "spread": "none",
+          "unit": "dB"
+        },
+        {
           "about": "Rated input voltage. 0 for unlimited.",
           "change": "swap",
           "default": 35.0,
@@ -10567,6 +10863,10 @@
               0.0038
             ],
             [
+              "ripple_rejection",
+              49.0
+            ],
+            [
               "output_resistance",
               0.15
             ],
@@ -10603,6 +10903,10 @@
             [
               "bias_current",
               0.0041
+            ],
+            [
+              "ripple_rejection",
+              44.0
             ],
             [
               "output_resistance",
@@ -10661,6 +10965,10 @@
             [
               "bias_current",
               0.00005
+            ],
+            [
+              "ripple_rejection",
+              65.0
             ],
             [
               "max_input",
@@ -10748,6 +11056,16 @@
           "unit": "A"
         },
         {
+          "about": "How much smaller a change of the input is at the output.",
+          "change": "swap",
+          "default": 73.0,
+          "max": 200.0,
+          "min": 0.0,
+          "name": "ripple_rejection",
+          "spread": "none",
+          "unit": "dB"
+        },
+        {
           "about": "Rated input voltage. 0 for unlimited.",
           "change": "swap",
           "default": 35.0,
@@ -10786,6 +11104,10 @@
             [
               "voltage",
               5.0
+            ],
+            [
+              "ripple_rejection",
+              60.0
             ]
           ]
         },
@@ -10796,6 +11118,10 @@
             [
               "voltage",
               12.0
+            ],
+            [
+              "ripple_rejection",
+              60.0
             ]
           ]
         },
@@ -10806,6 +11132,10 @@
             [
               "voltage",
               15.0
+            ],
+            [
+              "ripple_rejection",
+              60.0
             ]
           ]
         },
@@ -10820,6 +11150,10 @@
             [
               "bias_current",
               0.000065
+            ],
+            [
+              "ripple_rejection",
+              60.0
             ],
             [
               "max_input",
@@ -14535,7 +14869,7 @@
           "role": "input"
         },
         {
-          "about": "Bit 1 to store.",
+          "about": "Input of number 1.",
           "leg": 5,
           "name": "1d",
           "role": "input"
@@ -14577,7 +14911,7 @@
           "role": "input"
         },
         {
-          "about": "Bit 2 to store.",
+          "about": "Input of number 2.",
           "leg": 13,
           "name": "2d",
           "role": "input"
@@ -14699,7 +15033,7 @@
           "role": "input"
         },
         {
-          "about": "Bit d to store.",
+          "about": "Input.",
           "leg": 4,
           "name": "d",
           "role": "input"

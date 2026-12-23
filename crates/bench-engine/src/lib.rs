@@ -38,6 +38,7 @@ mod models;
 mod netlist;
 mod noise;
 mod resample;
+mod resonator;
 mod sim;
 mod solver;
 mod spec;

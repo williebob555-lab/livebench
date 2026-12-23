@@ -219,7 +219,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("tt", 9e-07),
                     ("max_current", 1.0),
                     ("thermal_resistance", 55.0),
-                    ("max_temperature", 150.0),
+                    ("max_temperature", 175.0),
                 ],
             ),
             preset(
@@ -236,7 +236,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("tt", 9e-07),
                     ("max_current", 2.0),
                     ("thermal_resistance", 40.0),
-                    ("max_temperature", 150.0),
+                    ("max_temperature", 125.0),
                 ],
             ),
             preset(
@@ -252,10 +252,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("m", 0.45),
                     ("tt", 0.0),
                     ("max_current", 3.0),
-                    ("thermal_resistance", 80.0),
+                    ("thermal_resistance", 40.0),
                     ("eg", 0.69),
                     ("xti", 2.0),
-                    ("max_temperature", 150.0),
+                    ("max_temperature", 125.0),
                 ],
             ),
         ],
@@ -455,9 +455,39 @@ pub const MODELS: &[ModelSpec] = &[
             "Light output, 1 at the rated current. Follows fast changes.",
         )],
         presets: &[
-            preset("red", "5 mm red.", &[("forward_voltage", 1.85), ("n", 1.9), ("rs", 4.0)]),
-            preset("yellow", "5 mm yellow.", &[("forward_voltage", 2.0), ("n", 2.0), ("rs", 6.0)]),
-            preset("green", "5 mm green.", &[("forward_voltage", 2.1), ("n", 2.1), ("rs", 7.0)]),
+            preset(
+                "red",
+                "5 mm red.",
+                &[
+                    ("forward_voltage", 1.85),
+                    ("n", 1.9),
+                    ("rs", 4.0),
+                    ("max_reverse", 6.0),
+                    ("max_temperature", 100.0),
+                ],
+            ),
+            preset(
+                "yellow",
+                "5 mm yellow.",
+                &[
+                    ("forward_voltage", 2.0),
+                    ("n", 2.0),
+                    ("rs", 6.0),
+                    ("max_reverse", 6.0),
+                    ("max_temperature", 100.0),
+                ],
+            ),
+            preset(
+                "green",
+                "5 mm green.",
+                &[
+                    ("forward_voltage", 2.1),
+                    ("n", 2.1),
+                    ("rs", 7.0),
+                    ("max_reverse", 6.0),
+                    ("max_temperature", 100.0),
+                ],
+            ),
             preset("blue", "5 mm blue.", &[("forward_voltage", 3.1), ("n", 3.0), ("rs", 9.0)]),
             preset("white", "5 mm white.", &[("forward_voltage", 3.1), ("n", 3.0), ("rs", 9.0)]),
             preset(
@@ -505,23 +535,28 @@ fn diode(b: &mut Builder) {
 fn zener(b: &mut Builder) {
     let (a, k) = (b.pin(0), b.pin(1));
     let (v, i, z) = (b.p("voltage"), b.p("test_current"), b.p("impedance"));
-    // Split the dynamic resistance between a soft knee and a series resistor.
-    const VT: f64 = 0.025865;
-    let nbv = (0.7 * z * i / VT).clamp(1.0, 20.0);
-    let rs = (z - nbv * VT / i).max(0.1 * z);
-    let inner = b.behind(a, rs);
-    let d = Diode {
+    let forward = Diode {
         is: b.p("is"),
         n: 1.1,
-        bv: v - rs * i,
+        bv: f64::INFINITY,
         ibv: i,
-        nbv,
+        nbv: 1.0,
         junction: Graded::new(b.p("cj"), b.p("vj"), b.p("m")),
         tt: 0.0,
         eg: 1.11,
         xti: 3.0,
     };
-    junction(b, d, inner, k);
+    let inner = b.behind(a, 0.8);
+    junction(b, forward.clone(), inner, k);
+    // The breakdown has a path of its own, because its resistance does not count forwards. Split
+    // that between a soft knee and a series resistor.
+    const VT: f64 = 0.025865;
+    let nbv = (0.55 * z * i / VT).clamp(1.0, 20.0);
+    let rs = (z - nbv * VT / i).max(0.1 * z);
+    let breakdown =
+        Diode { is: 1e-30, bv: v - rs * i, nbv, junction: Graded::new(0.0, 0.75, 0.33), ..forward };
+    let inner = b.behind(a, rs);
+    junction(b, breakdown, inner, k);
     let (r, t_max) = (b.p("thermal_resistance"), b.p("max_temperature"));
     b.heat_path(0.3 * r, 0.02, 0.7 * r, 8.0, t_max);
     b.fails_short(0, 1, 0.1);

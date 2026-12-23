@@ -16,6 +16,13 @@ const REG_PARAMS: &[Param] = &[
     fixed("current_limit", "A", 1.5, (1e-3, 1e3), "Current at which it protects itself."),
     fixed("output_resistance", "Ω", 0.015, (1e-6, 10.0), "Residual output resistance."),
     fixed("bias_current", "A", 5e-3, (0.0, 1.0), "Current out of the common terminal."),
+    fixed(
+        "ripple_rejection",
+        "dB",
+        73.0,
+        (0.0, 200.0),
+        "How much smaller a change of the input is at the output.",
+    ),
     fixed("max_input", "V", 35.0, POS, "Rated input voltage. 0 for unlimited."),
     fixed("junction_to_case", "K/W", 5.0, (0.001, 1e4), "Heat path from the chip to the case."),
     fixed(
@@ -171,9 +178,9 @@ const LM358: Preset = preset(
     "Works from a single supply, output reaches the negative rail.",
     &[
         ("gain", 100e3),
-        ("gain_bandwidth", 1e6),
+        ("gain_bandwidth", 0.7e6),
         ("slew_rate", 0.3e6),
-        ("bias_current", -45e-9),
+        ("bias_current", -20e-9),
         ("input_resistance", 2e6),
         ("headroom_low", 0.02),
         ("output_resistance", 100.0),
@@ -444,6 +451,7 @@ pub const MODELS: &[ModelSpec] = &[
                 &[
                     ("voltage", 5.0),
                     ("bias_current", 3.8e-3),
+                    ("ripple_rejection", 49.0),
                     ("output_resistance", 0.15),
                     SMALL.0,
                     SMALL.1,
@@ -458,6 +466,7 @@ pub const MODELS: &[ModelSpec] = &[
                 &[
                     ("voltage", 9.0),
                     ("bias_current", 4.1e-3),
+                    ("ripple_rejection", 44.0),
                     ("output_resistance", 0.19),
                     SMALL.0,
                     SMALL.1,
@@ -471,7 +480,12 @@ pub const MODELS: &[ModelSpec] = &[
             preset(
                 "LM317",
                 "Adjustable: holds 1.25 V between out and adjust.",
-                &[("voltage", 1.25), ("bias_current", 50e-6), ("max_input", 40.0)],
+                &[
+                    ("voltage", 1.25),
+                    ("bias_current", 50e-6),
+                    ("ripple_rejection", 65.0),
+                    ("max_input", 40.0),
+                ],
             ),
         ],
         build: regulator_positive,
@@ -483,13 +497,18 @@ pub const MODELS: &[ModelSpec] = &[
         params: REG_PARAMS,
         states: &[st("dropout", "", "1 while the input is not negative enough to regulate.")],
         presets: &[
-            preset("7905", "-5 V.", &[("voltage", 5.0)]),
-            preset("7912", "-12 V.", &[("voltage", 12.0)]),
-            preset("7915", "-15 V.", &[("voltage", 15.0)]),
+            preset("7905", "-5 V.", &[("voltage", 5.0), ("ripple_rejection", 60.0)]),
+            preset("7912", "-12 V.", &[("voltage", 12.0), ("ripple_rejection", 60.0)]),
+            preset("7915", "-15 V.", &[("voltage", 15.0), ("ripple_rejection", 60.0)]),
             preset(
                 "LM337",
                 "Adjustable: holds 1.25 V between adjust and out.",
-                &[("voltage", 1.25), ("bias_current", 65e-6), ("max_input", 40.0)],
+                &[
+                    ("voltage", 1.25),
+                    ("bias_current", 65e-6),
+                    ("ripple_rejection", 60.0),
+                    ("max_input", 40.0),
+                ],
             ),
         ],
         build: regulator_negative,
@@ -659,6 +678,7 @@ fn regulator(b: &mut Builder, sign: f64) {
         i_limit: b.p("current_limit"),
         r_out: b.p("output_resistance"),
         i_bias: b.p("bias_current"),
+        feedthrough: 10f64.powf(-b.p("ripple_rejection") / 20.0),
         t_shutdown: 150.0,
     };
     b.nonlinear(

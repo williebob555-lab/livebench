@@ -18,13 +18,7 @@ const TOOLS = new Set([
  * Where the simulated part is known to miss the maker's limits. The sheet marks these values. Take
  * a line out once the model is right.
  */
-const KNOWN: [part: RegExp, row: string][] = [
-  // The resistance of the breakdown also acts in the forward direction.
-  [/^BZX55/, 'Forward voltage'],
-  [/^C1815$/, 'Base voltage when fully on'],
-  // The limit is that of the RC4558. The simulated one is slower.
-  [/^JRC4558$/, 'Slew rate'],
-];
+const KNOWN: [part: RegExp, row: string][] = [];
 
 it('has a sheet for every part of the kit', () => {
   const missing = kitParts.filter((key) => {

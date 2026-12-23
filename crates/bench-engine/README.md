@@ -44,6 +44,18 @@ chip only adds its logic function and its pins.
 - Contacts that follow latched states use `Builder::held`, which costs nothing
   while those stay the same.
 
+## Crystals
+
+A quartz swings tens of thousands of times before it comes to rest, and the integration method would
+damp it far more than its own losses do. `resonator.rs` therefore advances it with the exact solution
+of its equations. While a crystal may be swinging, every swing takes at least 16 steps, so a circuit
+with one at 16 MHz runs thousands of times slower than real time, and one at 32.768 kHz a few times.
+Without a voltage at its pins it costs nothing.
+
+Gates switch between two states and cannot amplify. The ones a crystal starts with are the exception:
+an inverting gate (NOT, NAND, NOR, 74HC00, 02 and 04) with an input on a crystal is built as an
+amplifier instead.
+
 ## Adding a part
 
 Add a `ModelSpec` in `src/models`. The tests in `tests/models.rs` pick it up:
