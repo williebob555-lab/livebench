@@ -1,4 +1,4 @@
-import type { Catalog, FaceSocket, Point } from '@livebench/catalog';
+import { type Catalog, effectiveParams, type FaceSocket, type Point } from '@livebench/catalog';
 import {
   type CircuitDocument,
   endpointPosition,
@@ -10,11 +10,19 @@ import {
   tidyJunctions,
 } from '@livebench/document';
 import { claimTarget, targetOnWire } from './edits.ts';
-import { boxContains, nearestOnPath, partBox, placedTerminals, wirePath } from './geometry.ts';
+import {
+  type Box,
+  boxContains,
+  labelBox,
+  nearestOnPath,
+  partBox,
+  placedTerminals,
+  wirePath,
+} from './geometry.ts';
 
 /** How far a tip hangs below its instrument while it is not in use, in grid units. */
-const HANG = 3.4;
-const SPACING = 1.7;
+const HANG = 5;
+const SPACING = 1.5;
 
 /** A cable of an instrument as it lies on the bench. */
 export interface PlacedLead {
@@ -22,6 +30,9 @@ export interface PlacedLead {
   terminal: string;
   kind: NonNullable<FaceSocket['lead']>;
   color: string;
+  connector: NonNullable<FaceSocket['connector']>;
+  /** The position of the slide switch on the probe, if it has one. */
+  tenfold: boolean | undefined;
   /** Where the cable begins: the socket, or the probe that a ground clip belongs to. */
   from: Point;
   /** Direction from the tip into its handle, of length 1. */
@@ -30,10 +41,12 @@ export interface PlacedLead {
   /** Hanging at the instrument, not in use. */
   parked: boolean;
   touching: boolean;
+  /** Leaves the handle of a probe instead of a socket. */
+  onProbe: boolean;
 }
 
 /** Length of the handle, from the tip to where the cable enters it. */
-export const HANDLE: Record<PlacedLead['kind'], number> = { probe: 3, clip: 1.5, plug: 1.5 };
+export const HANDLE: Record<PlacedLead['kind'], number> = { probe: 4.2, clip: 2, plug: 2 };
 
 export function placedLeads(
   document: CircuitDocument,
@@ -42,18 +55,21 @@ export function placedLeads(
   /** A tip that is being moved right now. */
   held?: { terminal: string; at: Point } | null,
 ): PlacedLead[] {
-  const face = catalog.get(part.type)?.face;
+  const definition = catalog.get(part.type);
+  const face = definition?.face;
   if (!face) return [];
   const { width, height } = faceSize(part, face);
   const cables = Object.entries(face.sockets)
-    .flatMap(([terminal, { at, lead, color }]) =>
-      lead ? [{ terminal, at, kind: lead, color: color ?? 'var(--ink-2)' }] : [],
+    .flatMap(([terminal, { at, lead, color = '#59616b', connector = 'banana', switch: param }]) =>
+      lead ? [{ terminal, at, kind: lead, color, connector, param }] : [],
     )
     .sort((a, b) => a.at.x - b.at.x || rank(a.kind) - rank(b.kind));
 
+  const values = effectiveParams(definition, part);
+  const obstacles = roomFor(document, catalog);
   const placed: (PlacedLead & { socket: Point })[] = [];
   let nextPark = Number.NEGATIVE_INFINITY;
-  for (const { terminal, at, kind, color } of cables) {
+  for (const { terminal, at, kind, color, connector, param } of cables) {
     const socket = { x: part.at.x + at.x * width, y: part.at.y + at.y * height };
     const park = { x: Math.max(socket.x, nextPark), y: part.at.y + height + HANG };
     nextPark = park.x + SPACING;
@@ -72,11 +88,16 @@ export function placedLeads(
       terminal,
       kind,
       color,
+      connector,
+      tenfold: param === undefined ? undefined : String(values[param]) === '10',
       from,
-      tail: parked ? { x: 0, y: -1 } : tailOf(tip, from),
+      tail: parked
+        ? { x: 0, y: -1 }
+        : freeDirection(tip, from, HANDLE[kind], [...obstacles, ...placed.map(handleOf)]),
       tip,
       parked,
       touching: lead?.on !== undefined,
+      onProbe: Boolean(probe),
       socket,
     });
   }
@@ -92,11 +113,74 @@ export const along = (from: Point, direction: Point, length: number): Point => (
   y: from.y + direction.y * length,
 });
 
-/** Diagonal, so that the handle never covers the wire it touches, and towards the cable. */
-const tailOf = (tip: Point, from: Point): Point => ({
-  x: (from.x < tip.x ? -1 : 1) * Math.SQRT1_2,
-  y: (from.y <= tip.y ? -1 : 1) * Math.SQRT1_2,
+/** Something a handle should not lie across, as boxes, with how much it matters. */
+interface Obstacle {
+  box: Box;
+  weight: number;
+}
+
+/** Parts, the text beside them, and wires. */
+function roomFor(document: CircuitDocument, catalog: Catalog): Obstacle[] {
+  const obstacles: Obstacle[] = [];
+  for (const part of Object.values(document.parts)) {
+    const definition = catalog.get(part.type);
+    if (!definition || definition.face) continue;
+    obstacles.push({ box: partBox(part, definition), weight: 3 });
+    const label = labelBox(part, definition);
+    if (label) obstacles.push({ box: label, weight: 2 });
+  }
+  for (const wire of Object.values(document.wires)) {
+    const path = wirePath(document, catalog, wire) ?? [];
+    for (let index = 0; index + 1 < path.length; index += 1) {
+      const a = path[index] as Point;
+      const b = path[index + 1] as Point;
+      obstacles.push({ box: grown(boxOf(a, b), 0.15), weight: 1 });
+    }
+  }
+  return obstacles;
+}
+
+const handleOf = (lead: PlacedLead): Obstacle => ({
+  box: grown(boxOf(lead.tip, along(lead.tip, lead.tail, HANDLE[lead.kind])), 0.2),
+  weight: 2,
 });
+
+const boxOf = (a: Point, b: Point): Box => ({
+  x: Math.min(a.x, b.x),
+  y: Math.min(a.y, b.y),
+  width: Math.abs(a.x - b.x),
+  height: Math.abs(a.y - b.y),
+});
+
+const grown = (box: Box, by: number): Box => ({
+  x: box.x - by,
+  y: box.y - by,
+  width: box.width + 2 * by,
+  height: box.height + 2 * by,
+});
+
+/** The direction in which a handle covers least of the circuit, preferably towards its cable. */
+function freeDirection(tip: Point, from: Point, length: number, obstacles: Obstacle[]): Point {
+  const near = obstacles.filter(({ box }) => boxContains(box, tip, length + 1));
+  const source = Math.atan2(from.y - tip.y, from.x - tip.x);
+  let best = { x: 0, y: -1 };
+  let least = Number.POSITIVE_INFINITY;
+  for (let step = 0; step < 16; step += 1) {
+    const angle = (step * Math.PI) / 8;
+    const direction = { x: Math.cos(angle), y: Math.sin(angle) };
+    let cost = 0.9 * (1 - Math.cos(angle - source));
+    // The tip itself has to touch, so only the rest counts.
+    for (let reach = 0.8; reach <= length + 0.8; reach += 0.4) {
+      const at = along(tip, direction, reach);
+      for (const { box, weight } of near) if (boxContains(box, at, 0.25)) cost += weight;
+    }
+    if (cost < least - 1e-6) {
+      least = cost;
+      best = direction;
+    }
+  }
+  return best;
+}
 
 /** Where a tip is, following what it touches. */
 function leadPosition(document: CircuitDocument, catalog: Catalog, { at, on }: Lead): Point {
