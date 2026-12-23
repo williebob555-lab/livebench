@@ -6,7 +6,7 @@ import { EXAMPLES_SCREEN, ExamplesHome, ExamplesScreen } from './gallery.tsx';
 export const examplesModule: BenchModule = {
   id: 'examples',
   screens: [{ id: EXAMPLES_SCREEN, title: 'Ready-made circuits', component: ExamplesScreen }],
-  home: [{ id: 'examples.home', component: ExamplesHome }],
+  home: [{ id: 'examples.home', isBelowFiles: true, component: ExamplesHome }],
   commands: [
     {
       id: 'examples.browse',

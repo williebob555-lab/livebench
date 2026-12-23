@@ -198,8 +198,8 @@ test('the drone has three voices, two of them almost alike', async () => {
   const [one = 0, two = 0, three = 0, sound] = await measure(
     'drone',
     [
-      pitch('u.1y', 'g.gnd', 2.5),
-      pitch('u.2y', 'g.gnd', 2.5),
+      pitch('u.6y', 'g.gnd', 2.5),
+      pitch('u.5y', 'g.gnd', 2.5),
       pitch('u.4y', 'g.gnd', 2.5),
       swing('vol.wiper', 'vol.a'),
     ],

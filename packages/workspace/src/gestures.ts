@@ -32,7 +32,8 @@ export const gestures = [
   {
     id: 'workspace.scrollUp',
     title: 'Move the view up and down',
-    description: 'Turns the wheel into up and down.',
+    description:
+      'Turns the wheel into up and down. With a touchpad, map the plain wheel to this to move with two fingers.',
     defaults: ['Alt+Wheel'],
   },
   {

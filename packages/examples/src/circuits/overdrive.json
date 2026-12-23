@@ -454,7 +454,7 @@
   "notes": {
     "overdrive-n1": {
       "id": "overdrive-n1",
-      "at": { "x": 31, "y": -11 },
+      "at": { "x": 32, "y": -11 },
       "text": "The two diodes round off\neverything above 0.6 V.\nTry LEDs here."
     },
     "overdrive-n2": {
@@ -464,7 +464,7 @@
     },
     "overdrive-n3": {
       "id": "overdrive-n3",
-      "at": { "x": 24, "y": 20 },
+      "at": { "x": 28, "y": 20 },
       "text": "Thins out the bass\nbefore it is distorted"
     }
   }

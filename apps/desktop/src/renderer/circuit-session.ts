@@ -7,7 +7,7 @@ import {
 } from '@livebench/document';
 import type { Notice } from '@livebench/module';
 import { Observable } from '@livebench/ui';
-import type { DesktopApi, FolderState, RecentFile, RecoveryCopy } from '../shared/api.ts';
+import type { DesktopApi, FolderState, RecentFile, RecoverableWork } from '../shared/api.ts';
 
 const RECOVERY_DELAY_MS = 2000;
 
@@ -20,7 +20,7 @@ export class CircuitSession {
   readonly recent = new Observable<RecentFile[]>([]);
   /** The LiveBench folder and the circuits in it. */
   readonly folder = new Observable<FolderState | null>(null);
-  readonly recoverable = new Observable<RecoveryCopy[]>([]);
+  readonly recoverable = new Observable<RecoverableWork[]>([]);
   /** Set while the user is being asked what to do with unsaved changes. */
   readonly question = new Observable<{ title: string; answer(choice: LeaveAnswer): void } | null>(
     null,
@@ -143,10 +143,11 @@ export class CircuitSession {
     return true;
   }
 
-  async recover(copy: RecoveryCopy): Promise<void> {
+  async recover(copy: RecoverableWork): Promise<void> {
     if (!(await this.leave())) return;
     try {
       const store = new DocumentStore(parseDocument(copy.text), { saved: false });
+      await this.#desktop.files.claimRecovery(copy);
       this.recoverable.set(this.recoverable.get().filter((other) => other !== copy));
       this.#show(store, copy.path);
     } catch (error) {
@@ -158,9 +159,9 @@ export class CircuitSession {
     }
   }
 
-  async discardRecovery(copy: RecoveryCopy): Promise<void> {
+  async discardRecovery(copy: RecoverableWork): Promise<void> {
     this.recoverable.set(this.recoverable.get().filter((other) => other !== copy));
-    await this.#desktop.files.discardRecovery(copy.documentId);
+    await this.#desktop.files.dropRecovery(copy.key);
   }
 
   async chooseFolder(): Promise<void> {
@@ -202,15 +203,20 @@ export class CircuitSession {
   async #takeOtherVersion(path: string): Promise<void> {
     const store = this.#circuit.get();
     if (!store || path !== this.path.get()) return;
-    if (store.isModified()) {
+    const explain = () =>
       this.#notify({
         tone: 'info',
         title: `"${store.get().title}" was also changed on another device`,
         detail: 'Go on working. When you save, both versions are kept.',
       });
-      return;
-    }
-    if (await this.#load(() => this.#desktop.files.openPath(path), path)) {
+    if (store.isModified()) return explain();
+    // Reading takes a moment, in which the user can go on editing or open something else.
+    const mayReplace = () => {
+      if (this.#circuit.get() !== store) return false;
+      if (store.isModified()) explain();
+      return !store.isModified();
+    };
+    if (await this.#load(() => this.#desktop.files.openPath(path), path, mayReplace)) {
       this.#notify({
         tone: 'info',
         title: 'Updated to the newest version',
@@ -231,13 +237,16 @@ export class CircuitSession {
   async #load(
     read: () => Promise<{ path: string; text: string; name: string } | null>,
     path?: string,
+    mayReplace: () => boolean = () => true,
   ): Promise<boolean> {
     try {
       const file = await read();
       if (!file) return false;
       // The file's name is the title people see in their folders, so it wins.
       const document = { ...parseDocument(file.text), title: file.name };
+      if (!mayReplace()) return false;
       this.#show(new DocumentStore(document), file.path);
+      await this.#desktop.files.accept(file.path);
       this.recent.set(await this.#desktop.files.recent());
       return true;
     } catch (error) {

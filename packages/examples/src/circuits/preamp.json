@@ -321,18 +321,13 @@
   "notes": {
     "preamp-n1": {
       "id": "preamp-n1",
-      "at": { "x": -8, "y": -2 },
+      "at": { "x": -7, "y": -2 },
       "text": "These two hold\nthe base at 1.5 V"
     },
     "preamp-n2": {
       "id": "preamp-n2",
-      "at": { "x": 20, "y": 9 },
-      "text": "Sets the gain: smaller is louder"
-    },
-    "preamp-n3": {
-      "id": "preamp-n3",
-      "at": { "x": 26, "y": 15 },
-      "text": "Take it away, and the\ngain drops to about 6"
+      "at": { "x": 11, "y": 24 },
+      "text": "The 150 Ω resistor sets the gain: smaller is louder.\nWithout the capacitor, the gain drops to about 6."
     }
   }
 }

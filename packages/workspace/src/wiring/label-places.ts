@@ -1,7 +1,7 @@
 import type { Catalog, PartDefinition, Point } from '@livebench/catalog';
 import { type CircuitDocument, type Part, packageOf } from '@livebench/document';
 import { labelLines } from '../labels.ts';
-import { type Box, boxesOverlap, partBox, wirePath } from './geometry.ts';
+import { type Box, boxesOverlap, noteBox, partBox, wirePath } from './geometry.ts';
 
 /**
  * Where a part's text is. 'around' is for large parts: the name above and the value below, on the
@@ -97,6 +97,9 @@ export function placeLabels(
     path.slice(1).forEach((end, index) => {
       taken.push({ box: between(path[index] as Point, end), cost: COST.wire });
     });
+  }
+  for (const note of Object.values(document.notes)) {
+    taken.push({ box: noteBox(note), cost: COST.label });
   }
   const choose = (part: Part, box: Box, lines: readonly string[]): LabelPlace | undefined => {
     const others = [

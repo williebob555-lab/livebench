@@ -27,9 +27,15 @@ export interface DesktopApi {
     recent(): Promise<RecentFile[]>;
     forgetRecent(path: string): Promise<RecentFile[]>;
     /** Keeps a copy of unsaved work, in case the app or computer stops. */
+    /** Tells that the window shows what it has just opened, so that saving may replace it. */
+    accept(path: string): Promise<void>;
+    /** Of the circuit that is open now. */
     keepRecovery(copy: RecoveryCopy): Promise<void>;
     discardRecovery(documentId: string): Promise<void>;
-    recoverable(): Promise<RecoveryCopy[]>;
+    /** Unsaved work from before. Claim it to go on with it, or drop it. */
+    recoverable(): Promise<RecoverableWork[]>;
+    claimRecovery(work: RecoverableWork): Promise<void>;
+    dropRecovery(key: string): Promise<void>;
     /** A file opened from the desktop, including the one that started the app. */
     onOpenRequest(listener: (path: string) => void): () => void;
     /** Another program, such as a sync service, has replaced the open file. */
@@ -150,6 +156,11 @@ export interface RecoveryCopy {
   path: string | null;
   text: string;
   savedAt: number;
+}
+
+export interface RecoverableWork extends RecoveryCopy {
+  /** Tells copies of the same circuit apart. */
+  key: string;
 }
 
 export type UpdateState =

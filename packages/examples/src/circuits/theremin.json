@@ -51,6 +51,15 @@
       "mirrored": false,
       "params": {}
     },
+    "k": {
+      "id": "k",
+      "type": "capacitor",
+      "name": "Steady",
+      "at": { "x": 16, "y": 18 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 1e-8, "max_voltage": 63 }
+    },
     "out": {
       "id": "out",
       "type": "electrolytic-capacitor",
@@ -100,7 +109,8 @@
     "theremin-j5": { "id": "theremin-j5", "at": { "x": 8, "y": 11 } },
     "theremin-j6": { "id": "theremin-j6", "at": { "x": 2, "y": 21 } },
     "theremin-j7": { "id": "theremin-j7", "at": { "x": 8, "y": 21 } },
-    "theremin-j8": { "id": "theremin-j8", "at": { "x": 12, "y": 18 } }
+    "theremin-j8": { "id": "theremin-j8", "at": { "x": 12, "y": 21 } },
+    "theremin-j9": { "id": "theremin-j9", "at": { "x": 16, "y": 21 } }
   },
   "wires": {
     "theremin-w1": {
@@ -195,51 +205,69 @@
     },
     "theremin-w16": {
       "id": "theremin-w16",
+      "from": { "part": "u", "terminal": "control" },
+      "to": { "part": "k", "terminal": "a" },
+      "via": [{ "x": 14, "y": 15 }, { "x": 16, "y": 15 }]
+    },
+    "theremin-w17": {
+      "id": "theremin-w17",
       "from": { "part": "bat", "terminal": "minus" },
       "to": { "junction": "theremin-j6" },
       "via": [{ "x": -6, "y": 21 }]
     },
-    "theremin-w17": {
-      "id": "theremin-w17",
+    "theremin-w18": {
+      "id": "theremin-w18",
       "from": { "junction": "theremin-j6" },
       "to": { "part": "c1", "terminal": "b" },
       "via": []
     },
-    "theremin-w18": {
-      "id": "theremin-w18",
-      "from": { "junction": "theremin-j6" },
-      "to": { "junction": "theremin-j7" },
-      "via": []
-    },
     "theremin-w19": {
       "id": "theremin-w19",
-      "from": { "junction": "theremin-j7" },
-      "to": { "part": "g", "terminal": "gnd" },
+      "from": { "junction": "theremin-j6" },
+      "to": { "junction": "theremin-j7" },
       "via": []
     },
     "theremin-w20": {
       "id": "theremin-w20",
       "from": { "junction": "theremin-j7" },
-      "to": { "junction": "theremin-j8" },
-      "via": [{ "x": 12, "y": 21 }]
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
     },
     "theremin-w21": {
       "id": "theremin-w21",
-      "from": { "junction": "theremin-j8" },
-      "to": { "part": "u", "terminal": "gnd" },
+      "from": { "junction": "theremin-j7" },
+      "to": { "junction": "theremin-j8" },
       "via": []
     },
     "theremin-w22": {
       "id": "theremin-w22",
       "from": { "junction": "theremin-j8" },
+      "to": { "junction": "theremin-j9" },
+      "via": []
+    },
+    "theremin-w23": {
+      "id": "theremin-w23",
+      "from": { "junction": "theremin-j9" },
+      "to": { "part": "k", "terminal": "b" },
+      "via": []
+    },
+    "theremin-w24": {
+      "id": "theremin-w24",
+      "from": { "junction": "theremin-j8" },
+      "to": { "part": "u", "terminal": "gnd" },
+      "via": []
+    },
+    "theremin-w25": {
+      "id": "theremin-w25",
+      "from": { "junction": "theremin-j9" },
       "to": { "part": "vol", "terminal": "a" },
-      "via": [{ "x": 27, "y": 18 }]
+      "via": [{ "x": 27, "y": 21 }]
     }
   },
   "notes": {
     "theremin-n1": {
       "id": "theremin-n1",
-      "at": { "x": -7, "y": -5 },
+      "at": { "x": -7, "y": -7 },
       "text": "Select the photoresistor and change its light\nwhile the circuit runs. On your bench,\nwave your hand over it."
     }
   }

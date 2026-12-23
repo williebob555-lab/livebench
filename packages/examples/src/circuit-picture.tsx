@@ -1,8 +1,8 @@
-import { catalog, effectiveParams, faceOf } from '@livebench/catalog';
+import { catalog, effectiveParams, faceOf, type PartDefinition } from '@livebench/catalog';
 import {
   type CircuitDocument,
   endpointPosition,
-  faceSize,
+  type Part,
   type Point,
   partToBench,
 } from '@livebench/document';
@@ -51,6 +51,10 @@ export function CircuitPicture({ document }: { document: CircuitDocument }) {
     pen.translate(-left, -top);
     drawWires(pen, document, getComputedStyle(target).color);
     for (const { part, definition } of partsOf(document)) {
+      if (definition.simulation.kind === 'ground') {
+        drawSymbol(pen, part, definition);
+        continue;
+      }
       const params = effectiveParams(definition, part);
       paintLater(
         {
@@ -78,6 +82,18 @@ export function CircuitPicture({ document }: { document: CircuitDocument }) {
     };
   }, [document]);
   return <canvas ref={canvas} className="example-picture" />;
+}
+
+/** Ground is no object, so it has no picture but its symbol. */
+function drawSymbol(pen: CanvasRenderingContext2D, part: Part, { symbol }: PartDefinition) {
+  pen.save();
+  pen.translate(part.at.x, part.at.y);
+  pen.rotate((part.rotation * Math.PI) / 180);
+  if (part.mirrored) pen.scale(-1, 1);
+  for (const { d } of [...(symbol.conductors ?? []), ...(symbol.strokes ?? [])]) {
+    pen.stroke(new Path2D(d));
+  }
+  pen.restore();
 }
 
 function drawWires(pen: CanvasRenderingContext2D, document: CircuitDocument, color: string) {

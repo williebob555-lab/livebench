@@ -61,7 +61,10 @@
       "params": {}
     }
   },
-  "junctions": { "dimmer-j1": { "id": "dimmer-j1", "at": { "x": 0, "y": 4 } } },
+  "junctions": {
+    "dimmer-j1": { "id": "dimmer-j1", "at": { "x": 20, "y": -3 } },
+    "dimmer-j2": { "id": "dimmer-j2", "at": { "x": 0, "y": 4 } }
+  },
   "wires": {
     "dimmer-w1": {
       "id": "dimmer-w1",
@@ -84,24 +87,36 @@
     "dimmer-w4": {
       "id": "dimmer-w4",
       "from": { "part": "pot", "terminal": "wiper" },
-      "to": { "part": "led", "terminal": "anode" },
+      "to": { "junction": "dimmer-j1" },
       "via": []
     },
     "dimmer-w5": {
       "id": "dimmer-w5",
-      "from": { "part": "bat", "terminal": "minus" },
-      "to": { "junction": "dimmer-j1" },
+      "from": { "junction": "dimmer-j1" },
+      "to": { "part": "led", "terminal": "anode" },
       "via": []
     },
     "dimmer-w6": {
       "id": "dimmer-w6",
       "from": { "junction": "dimmer-j1" },
-      "to": { "part": "g", "terminal": "gnd" },
-      "via": []
+      "to": { "part": "pot", "terminal": "a" },
+      "via": [{ "x": 23, "y": -3 }, { "x": 23, "y": -6 }]
     },
     "dimmer-w7": {
       "id": "dimmer-w7",
-      "from": { "junction": "dimmer-j1" },
+      "from": { "part": "bat", "terminal": "minus" },
+      "to": { "junction": "dimmer-j2" },
+      "via": []
+    },
+    "dimmer-w8": {
+      "id": "dimmer-w8",
+      "from": { "junction": "dimmer-j2" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "dimmer-w9": {
+      "id": "dimmer-w9",
+      "from": { "junction": "dimmer-j2" },
       "to": { "part": "led", "terminal": "cathode" },
       "via": [{ "x": 20, "y": 4 }]
     }
@@ -109,7 +124,7 @@
   "notes": {
     "dimmer-n1": {
       "id": "dimmer-n1",
-      "at": { "x": 9, "y": -4 },
+      "at": { "x": 8, "y": -3 },
       "text": "Keeps the LED safe,\neven with the knob fully up"
     }
   }

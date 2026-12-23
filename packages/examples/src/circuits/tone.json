@@ -300,7 +300,7 @@
   "notes": {
     "tone-n1": {
       "id": "tone-n1",
-      "at": { "x": -3, "y": 14 },
+      "at": { "x": -11, "y": 14 },
       "text": "Glides from 40 Hz to 10 kHz\nevery four seconds"
     }
   }

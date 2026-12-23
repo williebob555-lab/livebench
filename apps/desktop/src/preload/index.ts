@@ -28,7 +28,10 @@ const api: DesktopApi = {
     forgetRecent: (path) => ipcRenderer.invoke('files:forget-recent', path),
     keepRecovery: (copy) => ipcRenderer.invoke('files:keep-recovery', copy),
     discardRecovery: (id) => ipcRenderer.invoke('files:discard-recovery', id),
+    accept: (path) => ipcRenderer.invoke('files:accept', path),
     recoverable: () => ipcRenderer.invoke('files:recoverable'),
+    claimRecovery: (work) => ipcRenderer.invoke('files:claim-recovery', work),
+    dropRecovery: (key) => ipcRenderer.invoke('files:drop-recovery', key),
     onOpenRequest: (listener) => {
       const stop = listen('files:open-request', listener);
       ipcRenderer.send('files:ready');

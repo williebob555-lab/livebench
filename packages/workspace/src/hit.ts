@@ -4,6 +4,7 @@ import {
   boxContains,
   controlsOf,
   nearestOnPath,
+  noteBox,
   partBox,
   placedTerminals,
   simplifyPath,
@@ -150,12 +151,4 @@ export function slideValue(
   const [low, high] = param.range ?? [param.min, param.max];
   const value = low + (high - low) * Math.min(1, Math.max(0, t));
   return Number(value.toPrecision(3));
-}
-
-const NOTE_LINE = 0.85;
-
-export function noteBox(note: CircuitDocument['notes'][string]) {
-  const lines = note.text.split('\n');
-  const longest = Math.max(4, ...lines.map((line) => line.length));
-  return { x: note.at.x, y: note.at.y, width: longest * 0.36, height: lines.length * NOTE_LINE };
 }

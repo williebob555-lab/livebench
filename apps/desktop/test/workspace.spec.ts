@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './app.ts';
 
@@ -197,6 +198,22 @@ test('the drag that moves the view can be changed', async ({ launch }) => {
   await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('R1');
 });
 
+test('the wheel zooms around the pointer and moves nothing', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  await bench.add('resistor', 0, 0);
+  await page.keyboard.press('Escape');
+  await bench.move(0, 0);
+  // Steps of every size, as smooth wheels send them.
+  for (const step of [-6, -30, -100, -45, -12, -3]) await page.mouse.wheel(0, step);
+  await expect(page.locator('.ws-zoom')).toHaveText('137%');
+  // The resistor is still under the pointer.
+  await bench.click(0, 0);
+  await expect(page.locator('.ws-inspector').getByRole('textbox', { name: 'Name' })).toHaveValue(
+    'R1',
+  );
+});
+
 test('with real tolerances a resistor shows what it really is', async ({ launch }) => {
   const { page, command } = await launch();
   const bench = await openBench(page);
@@ -237,3 +254,54 @@ test('switches on the bench drive a gate, whose truth table follows', async ({ l
   await bench.click(4.3, 0);
   await expect(now).toHaveText('HHH');
 });
+
+for (const scale of [1, 1.25, 1.5]) {
+  test(`a probe points at the cursor on a display scaled to ${100 * scale} %`, async ({
+    launch,
+  }) => {
+    const circuit = join(import.meta.dirname, 'circuits', 'Low-pass filter.livebench');
+    const { page } = await launch([`--force-device-scale-factor=${scale}`, circuit]);
+    const tips = page.locator('.ws-tip');
+    const held = page.locator('.ws-tip[data-held]');
+    await expect(tips.first()).toBeVisible();
+    expect(await page.evaluate(() => window.devicePixelRatio)).toBeCloseTo(scale);
+
+    // The cables of the oscilloscope end in probes and in clips.
+    for (const lead of ['ch1', 'ch1Ground']) {
+      for (const zoom of [-3, 0, 4]) {
+        const canvas = await page.locator('.ws-canvas canvas').first().boundingBox();
+        if (!canvas) throw new Error('The bench has no size');
+        const middle = { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2 };
+        await page.mouse.move(middle.x, middle.y);
+        await page.keyboard.press('Home');
+        const handle = page.locator(`.ws-tip[data-lead="${lead}"] .ws-tip-area`);
+        const area = await handle.boundingBox();
+        if (!area) throw new Error('The probe is not on screen');
+        // Taken by its handle, well away from the tip.
+        await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(middle.x, middle.y, { steps: 5 });
+        for (let step = 0; step < Math.abs(zoom); step += 1) {
+          await page.mouse.wheel(0, zoom > 0 ? -100 : 100);
+        }
+        for (const [dx, dy] of [
+          [37, -61],
+          [-83, 20],
+        ] as const) {
+          const cursor = { x: middle.x + dx, y: middle.y + dy };
+          await page.mouse.move(cursor.x, cursor.y, { steps: 4 });
+          await expect
+            .poll(() =>
+              held.evaluate((tip: SVGGElement, at) => {
+                const place = tip.getScreenCTM();
+                return place ? Math.hypot(place.e - at.x, place.f - at.y) : Number.NaN;
+              }, cursor),
+            )
+            .toBeLessThan(0.6);
+        }
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+      }
+    }
+  });
+}

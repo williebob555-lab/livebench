@@ -129,3 +129,15 @@ test('says why a bus cannot be read', () => {
   const wrong = { ...screen('triggered', [0, 3.3]), symbols: [broken, broken] };
   expect(advise(scope({ decodeOn: true }), limits, run, wrong).text).toContain('baud rate');
 });
+
+test('does not take the noise of a simple scope for a signal', () => {
+  const pocket = limitsOf('hantek-dso2d15', 'pocket');
+  const span = 3 * pocket.noise;
+  const about = (l: typeof limits) =>
+    advise(scope({ ch1Probe: '1', ch1ProbeSwitch: '1' }), l, run, {
+      ...screen('triggered', [-span, span]),
+      triggerRate: 1e9,
+    }).text;
+  expect(about(pocket)).toContain('own noise');
+  expect(about(limits)).toContain('false shape');
+});

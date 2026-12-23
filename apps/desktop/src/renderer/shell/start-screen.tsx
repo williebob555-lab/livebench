@@ -1,6 +1,6 @@
 import { Button, IconButton, useObservable } from '@livebench/ui';
 import { FilePlus2, FolderOpen, X } from 'lucide-react';
-import type { RecentFile, RecoveryCopy } from '../../shared/api.ts';
+import type { RecentFile, RecoverableWork } from '../../shared/api.ts';
 import { FolderSection } from './folder-section.tsx';
 import { useApp } from './shell.tsx';
 import { timeAgo } from './time-ago.ts';
@@ -12,6 +12,7 @@ export function StartScreen() {
   // Those in the LiveBench folder are listed there.
   const recent = useObservable(app.session.recent).filter(({ path }) => !listed.has(path));
   const recoverable = useObservable(app.session.recoverable);
+  const sections = app.modules.flatMap((module) => module.home ?? []);
   return (
     <main className="start">
       <div className="start-column">
@@ -29,8 +30,8 @@ export function StartScreen() {
           </Button>
         </div>
 
-        {app.modules
-          .flatMap((module) => module.home ?? [])
+        {sections
+          .filter(({ isBelowFiles }) => !isBelowFiles)
           .map(({ id, component: Section }) => (
             <Section key={id} />
           ))}
@@ -39,7 +40,7 @@ export function StartScreen() {
             <h2 className="lb-section-title">Unsaved work from last time</h2>
             <ul className="file-list">
               {recoverable.map((copy) => (
-                <RecoveryRow key={copy.documentId} copy={copy} />
+                <RecoveryRow key={copy.key} copy={copy} />
               ))}
             </ul>
           </section>
@@ -55,6 +56,11 @@ export function StartScreen() {
             </ul>
           </section>
         )}
+        {sections
+          .filter(({ isBelowFiles }) => isBelowFiles)
+          .map(({ id, component: Section }) => (
+            <Section key={id} />
+          ))}
       </div>
     </main>
   );
@@ -73,7 +79,7 @@ function RecentRow({ file }: { file: RecentFile }) {
   );
 }
 
-function RecoveryRow({ copy }: { copy: RecoveryCopy }) {
+function RecoveryRow({ copy }: { copy: RecoverableWork }) {
   const { session } = useApp();
   return (
     <li className="recovery-row">

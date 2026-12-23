@@ -8,16 +8,25 @@
       "id": "v",
       "type": "voltage-source",
       "name": "5 V supply",
-      "at": { "x": -8, "y": 8 },
+      "at": { "x": 8, "y": 10 },
       "rotation": 90,
       "mirrored": false,
       "params": { "voltage": 5 }
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 8, "y": 20 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
     },
     "u": {
       "id": "u",
       "type": "74HC14",
       "name": "U1",
-      "at": { "x": 14, "y": 8 },
+      "at": { "x": 20, "y": 8 },
       "rotation": 0,
       "mirrored": false,
       "params": {}
@@ -26,79 +35,106 @@
       "id": "p1",
       "type": "potentiometer",
       "name": "Voice 1",
-      "at": { "x": 2, "y": 0 },
-      "rotation": 0,
-      "mirrored": false,
+      "at": { "x": 31, "y": 1 },
+      "rotation": 90,
+      "mirrored": true,
       "params": { "resistance": 100000, "position": 0.45, "taper": 0 }
     },
     "c1": {
       "id": "c1",
       "type": "capacitor",
       "name": "C1",
-      "at": { "x": -2, "y": 14 },
-      "rotation": 90,
+      "at": { "x": 38, "y": -1 },
+      "rotation": 0,
       "mirrored": false,
       "params": { "capacitance": 1e-7, "max_voltage": 63 }
+    },
+    "h1": {
+      "id": "h1",
+      "type": "ground",
+      "name": "GND2",
+      "at": { "x": 41, "y": 0 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "m1": {
+      "id": "m1",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 46, "y": 3 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "resistance": 22000, "power_rating": 0.25 }
     },
     "p2": {
       "id": "p2",
       "type": "potentiometer",
       "name": "Voice 2",
-      "at": { "x": 14, "y": -6 },
-      "rotation": 0,
-      "mirrored": false,
+      "at": { "x": 31, "y": 10 },
+      "rotation": 90,
+      "mirrored": true,
       "params": { "resistance": 100000, "position": 0.46, "taper": 0 }
     },
     "c2": {
       "id": "c2",
       "type": "capacitor",
       "name": "C2",
-      "at": { "x": 4, "y": 14 },
-      "rotation": 90,
+      "at": { "x": 38, "y": 8 },
+      "rotation": 0,
       "mirrored": false,
       "params": { "capacitance": 1e-7, "max_voltage": 63 }
+    },
+    "h2": {
+      "id": "h2",
+      "type": "ground",
+      "name": "GND3",
+      "at": { "x": 41, "y": 9 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "m2": {
+      "id": "m2",
+      "type": "resistor",
+      "name": "R2",
+      "at": { "x": 46, "y": 12 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "resistance": 22000, "power_rating": 0.25 }
     },
     "p3": {
       "id": "p3",
       "type": "potentiometer",
       "name": "Voice 3",
-      "at": { "x": 27, "y": 20 },
-      "rotation": 0,
-      "mirrored": false,
+      "at": { "x": 31, "y": 19 },
+      "rotation": 90,
+      "mirrored": true,
       "params": { "resistance": 100000, "position": 0.3, "taper": 0 }
     },
     "c3": {
       "id": "c3",
       "type": "capacitor",
       "name": "C3",
-      "at": { "x": 21, "y": 25 },
-      "rotation": 90,
+      "at": { "x": 38, "y": 17 },
+      "rotation": 0,
       "mirrored": false,
       "params": { "capacitance": 1e-7, "max_voltage": 63 }
     },
-    "m1": {
-      "id": "m1",
-      "type": "resistor",
-      "name": "R1",
-      "at": { "x": 32, "y": 0 },
+    "h3": {
+      "id": "h3",
+      "type": "ground",
+      "name": "GND4",
+      "at": { "x": 41, "y": 18 },
       "rotation": 0,
       "mirrored": false,
-      "params": { "resistance": 22000, "power_rating": 0.25 }
-    },
-    "m2": {
-      "id": "m2",
-      "type": "resistor",
-      "name": "R2",
-      "at": { "x": 32, "y": 5 },
-      "rotation": 0,
-      "mirrored": false,
-      "params": { "resistance": 22000, "power_rating": 0.25 }
+      "params": {}
     },
     "m3": {
       "id": "m3",
       "type": "resistor",
       "name": "R3",
-      "at": { "x": 32, "y": 10 },
+      "at": { "x": 46, "y": 21 },
       "rotation": 0,
       "mirrored": false,
       "params": { "resistance": 22000, "power_rating": 0.25 }
@@ -107,16 +143,25 @@
       "id": "cf",
       "type": "capacitor",
       "name": "C4",
-      "at": { "x": 38, "y": 14 },
+      "at": { "x": 52, "y": 17 },
       "rotation": 90,
       "mirrored": false,
       "params": { "capacitance": 1e-8, "max_voltage": 63 }
+    },
+    "h4": {
+      "id": "h4",
+      "type": "ground",
+      "name": "GND5",
+      "at": { "x": 52, "y": 20 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
     },
     "out": {
       "id": "out",
       "type": "capacitor",
       "name": "C5",
-      "at": { "x": 43, "y": 5 },
+      "at": { "x": 56, "y": 12 },
       "rotation": 0,
       "mirrored": false,
       "params": { "capacitance": 0.000001, "max_voltage": 63 }
@@ -125,16 +170,16 @@
       "id": "vol",
       "type": "potentiometer",
       "name": "Volume",
-      "at": { "x": 49, "y": 11 },
+      "at": { "x": 61, "y": 16 },
       "rotation": 90,
       "mirrored": true,
       "params": { "resistance": 100000, "position": 0.6, "taper": 0 }
     },
-    "g": {
-      "id": "g",
+    "h5": {
+      "id": "h5",
       "type": "ground",
-      "name": "GND1",
-      "at": { "x": 14, "y": 30 },
+      "name": "GND6",
+      "at": { "x": 61, "y": 20 },
       "rotation": 0,
       "mirrored": false,
       "params": {}
@@ -143,363 +188,315 @@
       "id": "spk",
       "type": "audio-output",
       "name": "OUT1",
-      "at": { "x": 56, "y": -6 },
+      "at": { "x": 67, "y": -3 },
       "rotation": 0,
       "mirrored": false,
       "params": { "full_scale": 1.5, "side": "both", "muted": false, "input_resistance": 1000000 },
       "leads": {
-        "in": { "at": { "x": 51, "y": 11 }, "on": { "part": "vol", "terminal": "wiper" } },
-        "ref": { "at": { "x": 49, "y": 13 }, "on": { "part": "vol", "terminal": "a" } }
+        "in": { "at": { "x": 63, "y": 16 }, "on": { "part": "vol", "terminal": "wiper" } },
+        "ref": { "at": { "x": 61, "y": 18 }, "on": { "part": "vol", "terminal": "a" } }
       }
     }
   },
   "junctions": {
-    "drone-j1": { "id": "drone-j1", "at": { "x": -1, "y": 5 } },
-    "drone-j2": { "id": "drone-j2", "at": { "x": 6, "y": 0 } },
-    "drone-j3": { "id": "drone-j3", "at": { "x": 6, "y": -3 } },
-    "drone-j4": { "id": "drone-j4", "at": { "x": 7, "y": 6 } },
-    "drone-j5": { "id": "drone-j5", "at": { "x": 24, "y": 5 } },
-    "drone-j6": { "id": "drone-j6", "at": { "x": 18, "y": -6 } },
-    "drone-j7": { "id": "drone-j7", "at": { "x": 21, "y": 20 } },
-    "drone-j8": { "id": "drone-j8", "at": { "x": 27, "y": 14 } },
-    "drone-j9": { "id": "drone-j9", "at": { "x": 27, "y": 16 } },
-    "drone-j10": { "id": "drone-j10", "at": { "x": 35, "y": 5 } },
-    "drone-j11": { "id": "drone-j11", "at": { "x": 38, "y": 5 } },
-    "drone-j12": { "id": "drone-j12", "at": { "x": 38, "y": 10 } },
-    "drone-j13": { "id": "drone-j13", "at": { "x": -2, "y": 17 } },
-    "drone-j14": { "id": "drone-j14", "at": { "x": 4, "y": 17 } },
-    "drone-j15": { "id": "drone-j15", "at": { "x": 9, "y": 14 } },
-    "drone-j16": { "id": "drone-j16", "at": { "x": 7, "y": 17 } },
-    "drone-j17": { "id": "drone-j17", "at": { "x": 14, "y": 28 } },
-    "drone-j18": { "id": "drone-j18", "at": { "x": 21, "y": 28 } },
-    "drone-j19": { "id": "drone-j19", "at": { "x": 38, "y": 17 } },
-    "drone-j20": { "id": "drone-j20", "at": { "x": 19, "y": 28 } },
-    "drone-j21": { "id": "drone-j21", "at": { "x": 19, "y": 8 } }
+    "drone-j1": { "id": "drone-j1", "at": { "x": 8, "y": 14 } },
+    "drone-j2": { "id": "drone-j2", "at": { "x": 14, "y": 14 } },
+    "drone-j3": { "id": "drone-j3", "at": { "x": 14, "y": 10 } },
+    "drone-j4": { "id": "drone-j4", "at": { "x": 14, "y": 6 } },
+    "drone-j5": { "id": "drone-j5", "at": { "x": 31, "y": -2 } },
+    "drone-j6": { "id": "drone-j6", "at": { "x": 31, "y": 5 } },
+    "drone-j7": { "id": "drone-j7", "at": { "x": 34, "y": 3 } },
+    "drone-j8": { "id": "drone-j8", "at": { "x": 31, "y": 7 } },
+    "drone-j9": { "id": "drone-j9", "at": { "x": 31, "y": 13 } },
+    "drone-j10": { "id": "drone-j10", "at": { "x": 34, "y": 12 } },
+    "drone-j11": { "id": "drone-j11", "at": { "x": 31, "y": 15 } },
+    "drone-j12": { "id": "drone-j12", "at": { "x": 31, "y": 22 } },
+    "drone-j13": { "id": "drone-j13", "at": { "x": 34, "y": 21 } },
+    "drone-j14": { "id": "drone-j14", "at": { "x": 49, "y": 12 } },
+    "drone-j15": { "id": "drone-j15", "at": { "x": 52, "y": 12 } }
   },
   "wires": {
     "drone-w1": {
       "id": "drone-w1",
       "from": { "part": "v", "terminal": "plus" },
       "to": { "part": "u", "terminal": "vcc" },
-      "via": [
-        { "x": -8, "y": 3 },
-        { "x": 8, "y": 3 },
-        { "x": 8, "y": -1 },
-        { "x": 19, "y": -1 },
-        { "x": 19, "y": 2 }
-      ]
+      "via": [{ "x": 8, "y": -1 }, { "x": 25, "y": -1 }, { "x": 25, "y": 2 }]
     },
     "drone-w2": {
       "id": "drone-w2",
-      "from": { "part": "u", "terminal": "1a" },
+      "from": { "part": "v", "terminal": "minus" },
       "to": { "junction": "drone-j1" },
-      "via": [{ "x": 9, "y": 2 }, { "x": 9, "y": 5 }]
+      "via": []
     },
     "drone-w3": {
       "id": "drone-w3",
       "from": { "junction": "drone-j1" },
-      "to": { "part": "c1", "terminal": "a" },
-      "via": [{ "x": -2, "y": 5 }]
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
     },
     "drone-w4": {
       "id": "drone-w4",
       "from": { "junction": "drone-j1" },
-      "to": { "part": "p1", "terminal": "a" },
-      "via": [{ "x": -1, "y": 0 }]
+      "to": { "junction": "drone-j2" },
+      "via": []
     },
     "drone-w5": {
       "id": "drone-w5",
-      "from": { "part": "u", "terminal": "1y" },
-      "to": { "junction": "drone-j2" },
-      "via": [{ "x": 6, "y": 4 }]
+      "from": { "junction": "drone-j2" },
+      "to": { "part": "u", "terminal": "gnd" },
+      "via": []
     },
     "drone-w6": {
       "id": "drone-w6",
       "from": { "junction": "drone-j2" },
-      "to": { "part": "p1", "terminal": "b" },
+      "to": { "junction": "drone-j3" },
       "via": []
     },
     "drone-w7": {
       "id": "drone-w7",
-      "from": { "junction": "drone-j2" },
-      "to": { "junction": "drone-j3" },
+      "from": { "junction": "drone-j3" },
+      "to": { "part": "u", "terminal": "3a" },
       "via": []
     },
     "drone-w8": {
       "id": "drone-w8",
       "from": { "junction": "drone-j3" },
-      "to": { "part": "p1", "terminal": "wiper" },
-      "via": [{ "x": 2, "y": -3 }]
-    },
-    "drone-w9": {
-      "id": "drone-w9",
-      "from": { "junction": "drone-j3" },
-      "to": { "part": "m1", "terminal": "a" },
-      "via": [{ "x": 28, "y": -3 }, { "x": 28, "y": 0 }]
-    },
-    "drone-w10": {
-      "id": "drone-w10",
-      "from": { "part": "u", "terminal": "2a" },
       "to": { "junction": "drone-j4" },
       "via": []
     },
+    "drone-w9": {
+      "id": "drone-w9",
+      "from": { "junction": "drone-j4" },
+      "to": { "part": "u", "terminal": "2a" },
+      "via": []
+    },
+    "drone-w10": {
+      "id": "drone-w10",
+      "from": { "junction": "drone-j4" },
+      "to": { "part": "u", "terminal": "1a" },
+      "via": [{ "x": 14, "y": 2 }]
+    },
     "drone-w11": {
       "id": "drone-w11",
-      "from": { "junction": "drone-j4" },
-      "to": { "part": "c2", "terminal": "a" },
-      "via": [{ "x": 4, "y": 6 }]
+      "from": { "part": "u", "terminal": "6a" },
+      "to": { "junction": "drone-j5" },
+      "via": [{ "x": 28, "y": 4 }, { "x": 28, "y": -2 }]
     },
     "drone-w12": {
       "id": "drone-w12",
-      "from": { "junction": "drone-j4" },
-      "to": { "part": "p2", "terminal": "a" },
-      "via": [{ "x": 7, "y": -6 }]
+      "from": { "junction": "drone-j5" },
+      "to": { "part": "p1", "terminal": "b" },
+      "via": []
     },
     "drone-w13": {
       "id": "drone-w13",
-      "from": { "part": "u", "terminal": "2y" },
-      "to": { "junction": "drone-j5" },
-      "via": [{ "x": 8, "y": 8 }, { "x": 8, "y": 17 }, { "x": 24, "y": 17 }]
+      "from": { "junction": "drone-j5" },
+      "to": { "part": "c1", "terminal": "a" },
+      "via": [{ "x": 35, "y": -2 }, { "x": 35, "y": -1 }]
     },
     "drone-w14": {
       "id": "drone-w14",
-      "from": { "junction": "drone-j5" },
-      "to": { "part": "m2", "terminal": "a" },
-      "via": []
+      "from": { "part": "c1", "terminal": "b" },
+      "to": { "part": "h1", "terminal": "gnd" },
+      "via": [{ "x": 41, "y": -1 }]
     },
     "drone-w15": {
       "id": "drone-w15",
-      "from": { "junction": "drone-j5" },
+      "from": { "part": "u", "terminal": "6y" },
       "to": { "junction": "drone-j6" },
-      "via": [{ "x": 24, "y": -6 }]
+      "via": [{ "x": 31, "y": 6 }]
     },
     "drone-w16": {
       "id": "drone-w16",
       "from": { "junction": "drone-j6" },
-      "to": { "part": "p2", "terminal": "b" },
+      "to": { "part": "p1", "terminal": "a" },
       "via": []
     },
     "drone-w17": {
       "id": "drone-w17",
       "from": { "junction": "drone-j6" },
-      "to": { "part": "p2", "terminal": "wiper" },
-      "via": [{ "x": 18, "y": -9 }, { "x": 14, "y": -9 }]
+      "to": { "junction": "drone-j7" },
+      "via": [{ "x": 34, "y": 5 }]
     },
     "drone-w18": {
       "id": "drone-w18",
-      "from": { "part": "u", "terminal": "4a" },
-      "to": { "junction": "drone-j7" },
-      "via": [{ "x": 21, "y": 12 }]
+      "from": { "junction": "drone-j7" },
+      "to": { "part": "p1", "terminal": "wiper" },
+      "via": [{ "x": 34, "y": 1 }]
     },
     "drone-w19": {
       "id": "drone-w19",
       "from": { "junction": "drone-j7" },
-      "to": { "part": "c3", "terminal": "a" },
+      "to": { "part": "m1", "terminal": "a" },
       "via": []
     },
     "drone-w20": {
       "id": "drone-w20",
-      "from": { "junction": "drone-j7" },
-      "to": { "part": "p3", "terminal": "a" },
-      "via": []
+      "from": { "part": "u", "terminal": "5a" },
+      "to": { "junction": "drone-j8" },
+      "via": [{ "x": 28, "y": 8 }, { "x": 28, "y": 7 }]
     },
     "drone-w21": {
       "id": "drone-w21",
-      "from": { "part": "u", "terminal": "4y" },
-      "to": { "junction": "drone-j8" },
+      "from": { "junction": "drone-j8" },
+      "to": { "part": "p2", "terminal": "b" },
       "via": []
     },
     "drone-w22": {
       "id": "drone-w22",
       "from": { "junction": "drone-j8" },
-      "to": { "junction": "drone-j9" },
-      "via": []
+      "to": { "part": "c2", "terminal": "a" },
+      "via": [{ "x": 35, "y": 7 }, { "x": 35, "y": 8 }]
     },
     "drone-w23": {
       "id": "drone-w23",
-      "from": { "junction": "drone-j9" },
-      "to": { "part": "p3", "terminal": "wiper" },
-      "via": []
+      "from": { "part": "c2", "terminal": "b" },
+      "to": { "part": "h2", "terminal": "gnd" },
+      "via": [{ "x": 41, "y": 8 }]
     },
     "drone-w24": {
       "id": "drone-w24",
-      "from": { "junction": "drone-j8" },
-      "to": { "part": "m3", "terminal": "a" },
-      "via": [{ "x": 27, "y": 10 }]
+      "from": { "part": "u", "terminal": "5y" },
+      "to": { "junction": "drone-j9" },
+      "via": [{ "x": 28, "y": 10 }, { "x": 28, "y": 13 }]
     },
     "drone-w25": {
       "id": "drone-w25",
       "from": { "junction": "drone-j9" },
-      "to": { "part": "p3", "terminal": "b" },
-      "via": [{ "x": 30, "y": 16 }, { "x": 30, "y": 20 }]
+      "to": { "part": "p2", "terminal": "a" },
+      "via": []
     },
     "drone-w26": {
       "id": "drone-w26",
-      "from": { "part": "m1", "terminal": "b" },
+      "from": { "junction": "drone-j9" },
       "to": { "junction": "drone-j10" },
-      "via": [{ "x": 35, "y": 0 }]
+      "via": [{ "x": 34, "y": 13 }]
     },
     "drone-w27": {
       "id": "drone-w27",
       "from": { "junction": "drone-j10" },
-      "to": { "part": "m2", "terminal": "b" },
-      "via": []
+      "to": { "part": "p2", "terminal": "wiper" },
+      "via": [{ "x": 34, "y": 10 }]
     },
     "drone-w28": {
       "id": "drone-w28",
       "from": { "junction": "drone-j10" },
-      "to": { "junction": "drone-j11" },
+      "to": { "part": "m2", "terminal": "a" },
       "via": []
     },
     "drone-w29": {
       "id": "drone-w29",
-      "from": { "junction": "drone-j11" },
-      "to": { "part": "out", "terminal": "a" },
-      "via": []
+      "from": { "part": "u", "terminal": "4a" },
+      "to": { "junction": "drone-j11" },
+      "via": [{ "x": 26, "y": 12 }, { "x": 26, "y": 15 }]
     },
     "drone-w30": {
       "id": "drone-w30",
       "from": { "junction": "drone-j11" },
-      "to": { "junction": "drone-j12" },
+      "to": { "part": "p3", "terminal": "b" },
       "via": []
     },
     "drone-w31": {
       "id": "drone-w31",
-      "from": { "junction": "drone-j12" },
-      "to": { "part": "cf", "terminal": "a" },
-      "via": []
+      "from": { "junction": "drone-j11" },
+      "to": { "part": "c3", "terminal": "a" },
+      "via": [{ "x": 35, "y": 15 }, { "x": 35, "y": 17 }]
     },
     "drone-w32": {
       "id": "drone-w32",
-      "from": { "junction": "drone-j12" },
-      "to": { "part": "m3", "terminal": "b" },
-      "via": []
+      "from": { "part": "c3", "terminal": "b" },
+      "to": { "part": "h3", "terminal": "gnd" },
+      "via": [{ "x": 41, "y": 17 }]
     },
     "drone-w33": {
       "id": "drone-w33",
-      "from": { "part": "out", "terminal": "b" },
-      "to": { "part": "vol", "terminal": "b" },
-      "via": [{ "x": 49, "y": 5 }]
+      "from": { "part": "u", "terminal": "4y" },
+      "to": { "junction": "drone-j12" },
+      "via": [{ "x": 25, "y": 14 }, { "x": 25, "y": 22 }]
     },
     "drone-w34": {
       "id": "drone-w34",
-      "from": { "part": "v", "terminal": "minus" },
-      "to": { "junction": "drone-j13" },
-      "via": [{ "x": -8, "y": 17 }]
+      "from": { "junction": "drone-j12" },
+      "to": { "part": "p3", "terminal": "a" },
+      "via": []
     },
     "drone-w35": {
       "id": "drone-w35",
-      "from": { "junction": "drone-j13" },
-      "to": { "part": "c1", "terminal": "b" },
-      "via": []
+      "from": { "junction": "drone-j12" },
+      "to": { "junction": "drone-j13" },
+      "via": [{ "x": 34, "y": 22 }]
     },
     "drone-w36": {
       "id": "drone-w36",
       "from": { "junction": "drone-j13" },
-      "to": { "junction": "drone-j14" },
-      "via": []
+      "to": { "part": "p3", "terminal": "wiper" },
+      "via": [{ "x": 34, "y": 19 }]
     },
     "drone-w37": {
       "id": "drone-w37",
-      "from": { "junction": "drone-j14" },
-      "to": { "part": "c2", "terminal": "b" },
+      "from": { "junction": "drone-j13" },
+      "to": { "part": "m3", "terminal": "a" },
       "via": []
     },
     "drone-w38": {
       "id": "drone-w38",
-      "from": { "junction": "drone-j14" },
-      "to": { "junction": "drone-j16" },
-      "via": []
+      "from": { "part": "m1", "terminal": "b" },
+      "to": { "junction": "drone-j14" },
+      "via": [{ "x": 49, "y": 3 }]
     },
     "drone-w39": {
       "id": "drone-w39",
-      "from": { "junction": "drone-j16" },
-      "to": { "junction": "drone-j15" },
-      "via": [{ "x": 7, "y": 14 }]
+      "from": { "junction": "drone-j14" },
+      "to": { "part": "m2", "terminal": "b" },
+      "via": []
     },
     "drone-w40": {
       "id": "drone-w40",
-      "from": { "junction": "drone-j15" },
-      "to": { "part": "u", "terminal": "gnd" },
+      "from": { "junction": "drone-j14" },
+      "to": { "junction": "drone-j15" },
       "via": []
     },
     "drone-w41": {
       "id": "drone-w41",
       "from": { "junction": "drone-j15" },
-      "to": { "part": "u", "terminal": "3a" },
-      "via": [{ "x": 9, "y": 10 }]
+      "to": { "part": "out", "terminal": "a" },
+      "via": []
     },
     "drone-w42": {
       "id": "drone-w42",
-      "from": { "junction": "drone-j16" },
-      "to": { "junction": "drone-j17" },
-      "via": [{ "x": 7, "y": 28 }]
+      "from": { "junction": "drone-j15" },
+      "to": { "part": "cf", "terminal": "a" },
+      "via": []
     },
     "drone-w43": {
       "id": "drone-w43",
-      "from": { "junction": "drone-j17" },
-      "to": { "part": "g", "terminal": "gnd" },
-      "via": []
+      "from": { "junction": "drone-j14" },
+      "to": { "part": "m3", "terminal": "b" },
+      "via": [{ "x": 49, "y": 21 }]
     },
     "drone-w44": {
       "id": "drone-w44",
-      "from": { "junction": "drone-j17" },
-      "to": { "junction": "drone-j20" },
+      "from": { "part": "cf", "terminal": "b" },
+      "to": { "part": "h4", "terminal": "gnd" },
       "via": []
     },
     "drone-w45": {
       "id": "drone-w45",
-      "from": { "junction": "drone-j20" },
-      "to": { "junction": "drone-j18" },
-      "via": []
+      "from": { "part": "out", "terminal": "b" },
+      "to": { "part": "vol", "terminal": "b" },
+      "via": [{ "x": 61, "y": 12 }]
     },
     "drone-w46": {
       "id": "drone-w46",
-      "from": { "junction": "drone-j18" },
-      "to": { "part": "c3", "terminal": "b" },
+      "from": { "part": "vol", "terminal": "a" },
+      "to": { "part": "h5", "terminal": "gnd" },
       "via": []
-    },
-    "drone-w47": {
-      "id": "drone-w47",
-      "from": { "junction": "drone-j18" },
-      "to": { "junction": "drone-j19" },
-      "via": [{ "x": 38, "y": 28 }]
-    },
-    "drone-w48": {
-      "id": "drone-w48",
-      "from": { "junction": "drone-j19" },
-      "to": { "part": "cf", "terminal": "b" },
-      "via": []
-    },
-    "drone-w49": {
-      "id": "drone-w49",
-      "from": { "junction": "drone-j19" },
-      "to": { "part": "vol", "terminal": "a" },
-      "via": [{ "x": 49, "y": 17 }]
-    },
-    "drone-w50": {
-      "id": "drone-w50",
-      "from": { "junction": "drone-j20" },
-      "to": { "junction": "drone-j21" },
-      "via": []
-    },
-    "drone-w51": {
-      "id": "drone-w51",
-      "from": { "junction": "drone-j21" },
-      "to": { "part": "u", "terminal": "5a" },
-      "via": []
-    },
-    "drone-w52": {
-      "id": "drone-w52",
-      "from": { "junction": "drone-j21" },
-      "to": { "part": "u", "terminal": "6a" },
-      "via": [{ "x": 19, "y": 4 }]
     }
   },
   "notes": {
     "drone-n1": {
       "id": "drone-n1",
-      "at": { "x": 34, "y": -4 },
+      "at": { "x": 27, "y": -7 },
       "text": "Set two voices almost alike,\nand they beat slowly"
     }
   }
