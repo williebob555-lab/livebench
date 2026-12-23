@@ -137,6 +137,8 @@ function ValuePopup({ popup }: { popup: Open<'value'> }) {
   const part = useDocument()?.parts[popup.part];
   const definition = part && editor.catalog.get(part.type);
   const form = useRef<HTMLFieldSetElement>(null);
+  /** Enter can also be the key that opened this, and then its release comes here. */
+  const entered = useRef(false);
   useEffect(() => {
     form.current?.querySelector<HTMLElement>('.lb-number input, select, button')?.focus();
   }, []);
@@ -148,8 +150,13 @@ function ValuePopup({ popup }: { popup: Open<'value'> }) {
       ref={form}
       className="ws-value"
       aria-label={part.name}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.repeat) entered.current = true;
+      }}
       onKeyUp={(event) => {
-        if (event.key === 'Enter') editor.popup.set(null);
+        if (event.key !== 'Enter' || !entered.current) return;
+        editor.popup.set(null);
+        editor.view?.canvas.focus();
       }}
     >
       <strong>{part.name}</strong>

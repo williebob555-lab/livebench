@@ -116,7 +116,7 @@ export const commandControl = (command: CommandContribution): ControlAction => (
   id: command.id,
   title: command.title,
   description: command.description,
-  group: command.menu?.name ?? 'More',
+  group: command.group ?? command.menu?.name ?? 'More',
   kind: 'key',
   defaults: typeof command.shortcut === 'string' ? [command.shortcut] : (command.shortcut ?? []),
 });
