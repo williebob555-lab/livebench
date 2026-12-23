@@ -8,6 +8,7 @@ import {
   mirrorItems,
   moveItems,
   moveSegment,
+  removeAndSettle,
   rotateItems,
   type WireTarget,
 } from './edits.ts';
@@ -19,8 +20,11 @@ import { shareWay, wiresOf } from './sharing.ts';
 function dice(seed: number) {
   let state = seed;
   return (sides: number) => {
-    state = (state * 1103515245 + 12345) % 2147483648;
-    return Math.floor((state / 2147483648) * sides);
+    // Mulberry32. It only repeats after four billion numbers.
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return Math.floor((((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296) * sides);
   };
 }
 
@@ -33,8 +37,9 @@ function connections(circuit: CircuitDocument): string {
   };
   const idOf = (end: CircuitDocument['wires'][string]['from']) =>
     'junction' in end ? end.junction : `${end.part}/${end.terminal}`;
-  for (const { from, to } of Object.values(circuit.wires))
-    parents.set(root(idOf(from)), root(idOf(to)));
+  // Not the pins in the holes of a breadboard, because those change when a part is moved.
+  const drawn = Object.values(circuit.wires).filter(({ plugged }) => !plugged);
+  for (const { from, to } of drawn) parents.set(root(idOf(from)), root(idOf(to)));
   const groups = new Map<string, string[]>();
   for (const part of Object.values(circuit.parts)) {
     for (const { id } of catalog.get(part.type)?.terminals ?? []) {
@@ -59,21 +64,23 @@ function buildRandomly(seed: number): void {
     if (definition)
       addPart(circuit, definition, freeSpot(circuit, catalog, definition, somewhere()));
   }
+  const board = seed % 2 === 0 ? catalog.get('breadboard') : undefined;
+  if (board) addPart(circuit, board, { x: 10, y: 24 });
   const targets = (): WireTarget[] =>
     Object.values(circuit.parts).flatMap((part) => {
       const definition = catalog.get(part.type);
       return definition
-        ? placedTerminals(part, definition).map(
-            ({ end, at }): WireTarget => ({ kind: 'end', end, at }),
-          )
+        ? placedTerminals(part, definition)
+            .filter(() => !definition.board || roll(100) === 0)
+            .map(({ end, at }): WireTarget => ({ kind: 'end', end, at }))
         : [];
     });
   const any = <T>(items: readonly T[]): T => items[roll(items.length)] as T;
   const oneOf = (ids: string[]) => new Set(ids.filter(() => roll(3) === 0));
 
   for (let step = 0; step < 25; step += 1) {
-    const action = roll(4);
-    const wires = Object.values(circuit.wires);
+    const action = roll(5);
+    const wires = Object.values(circuit.wires).filter(({ plugged }) => !plugged);
     if (action <= 1) {
       const router = new Router(circuit, catalog);
       let hand = takeWire(circuit, catalog, any(targets()));
@@ -95,6 +102,8 @@ function buildRandomly(seed: number): void {
         if (any) shareWay(circuit, catalog, any);
         expect(JSON.stringify(circuit.wires)).toBe(known);
       }
+    } else if (action === 4) {
+      if (wires.length > 0) removeAndSettle(circuit, catalog, new Set([any(wires).id]));
     } else {
       const before = connections(circuit);
       if (action === 2) {

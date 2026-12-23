@@ -165,11 +165,16 @@ export interface BoardDefinition {
   holes: BoardHole[];
   /** It is an object of its own, not plain plastic in the colours of the theme. */
   hasOwnLook?: boolean;
+  /** Parts and wires are soldered into its holes, instead of pushed in. */
+  isSoldered?: boolean;
   /** What is plugged in is measured on its own, so it needs no ground. */
   needsNoGround?: boolean;
   labels: { text: string; at: Point }[];
   rails: { sign: 'plus' | 'minus'; from: Point; to: Point }[];
-  channel: { x: number; y: number; width: number; height: number };
+  /** The groove between the halves of a breadboard. */
+  channel?: { x: number; y: number; width: number; height: number };
+  /** Holes for screws. */
+  mounts?: Point[];
 }
 
 interface Pressed {

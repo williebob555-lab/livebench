@@ -1389,6 +1389,7 @@ export class BenchView {
         .fill(palette.bench)
         .stroke({ width: hovered ? 0.12 : 0.08, color: palette['bench-ink'] });
     };
+    const { soldered, covered } = this.#solderedPins(document);
     this.#drawStrips();
     for (const joint of this.#joints.removeChildren()) joint.destroy();
     // The seed is where it belongs, so a joint keeps its looks while it moves.
@@ -1400,14 +1401,23 @@ export class BenchView {
       this.#joints.addChild(joint);
     };
     for (const [id, view] of this.#parts) {
-      if (view.definition.board) continue;
+      const { board } = view.definition;
+      if (board && !board.isSoldered) continue;
       const pose = this.#poses.get(id);
       const drawn = (at: Point) => (pose ? pose.apply(at, view.part.at) : at);
+      if (board) {
+        for (const { end, at } of placedTerminals(view.part, view.definition)) {
+          const key = endpointId(end);
+          if (joined.has(key) && !covered.has(key)) solder(drawn(at), 0.62, at);
+        }
+        continue;
+      }
       for (const terminal of placedTerminals(view.part, view.definition)) {
         const key = `${id}/${terminal.end.terminal}`;
         const wires = joined.get(key) ?? 0;
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(drawn(terminal.at), hovered);
+        else if (soldered.has(key)) continue;
         else if (plugged.has(key)) {
           // A bare leg disappears in the hole. A case that stands on its legs covers them.
           if (packageOf(view.part, view.definition)) continue;
@@ -1434,6 +1444,22 @@ export class BenchView {
       if (hovered || joined.get(junction.id) === 1) ring(at, hovered);
       else solder(at, 0.56, junction.at);
     }
+  }
+
+  /** Pins that are soldered into a board, and the holes of those that stand under their own case. */
+  #solderedPins(document: CircuitDocument): { soldered: Set<string>; covered: Set<string> } {
+    const soldered = new Set<string>();
+    const covered = new Set<string>();
+    for (const { plugged, from, to } of Object.values(document.wires)) {
+      if (!plugged || !('part' in from) || !('part' in to)) continue;
+      const view = this.#parts.get(from.part);
+      if (!view || !this.#parts.get(to.part)?.definition.board?.isSoldered) continue;
+      soldered.add(endpointId(from));
+      const real = packageOf(view.part, view.definition);
+      // Only the legs of a chip come out at its sides.
+      if (real && real.outline !== 'DIP') covered.add(endpointId(to));
+    }
+    return { soldered, covered };
   }
 
   /** Lights up the holes that are connected with the one under the pointer, or with a held part. */

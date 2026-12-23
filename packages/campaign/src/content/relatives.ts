@@ -66,6 +66,12 @@ export const relatives: Readonly<Record<string, string>> = {
 /** Tools rather than parts: they are there from the start. */
 export const alwaysThere: ReadonlySet<string> = new Set([
   'breadboard',
+  'breadboard-full',
+  'breadboard-mini',
+  'perfboard-2x8',
+  'perfboard-3x7',
+  'perfboard-4x6',
+  'perfboard-5x7',
   'lcr-t4',
   'audio-input',
   'audio-file',

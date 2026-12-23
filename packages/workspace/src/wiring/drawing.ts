@@ -2,11 +2,13 @@ import type { Catalog, Point } from '@livebench/catalog';
 import {
   type CircuitDocument,
   type Endpoint,
+  type Lead,
+  placedLeads,
   sameEndpoint,
   tidyJunctions,
   type Wire,
 } from '@livebench/document';
-import { connect, type WireTarget } from './edits.ts';
+import { connect, targetAt, type WireTarget } from './edits.ts';
 import {
   endpointId,
   nearestOnPath,
@@ -17,6 +19,7 @@ import {
   withoutLoops,
 } from './geometry.ts';
 import type { Router } from './routing.ts';
+import { clipToNearest, wiresOf } from './sharing.ts';
 
 /** Grid units beside the wire in the hand that still count as going back along it. */
 const BACK_REACH = 1;
@@ -165,8 +168,35 @@ export function finishDrawing(
   corners: readonly Point[],
   style: { shaped?: boolean; direct?: boolean } = {},
 ): void {
-  if (replaces !== undefined) delete draft.wires[replaces];
-  connect(draft, catalog, from, to, corners, style);
+  const old = replaces === undefined ? undefined : draft.wires[replaces];
+  if (!old) {
+    connect(draft, catalog, from, to, corners, style);
+    return;
+  }
+  // Leads on the old wire, or on its loose end, go on touching the new one.
+  const ends = [old.from, old.to].flatMap((end) => ('junction' in end ? [end.junction] : []));
+  const touching = placedLeads(draft).filter(
+    ({ lead: { on } }) =>
+      on && ('wire' in on ? on.wire === old.id : 'junction' in on && ends.includes(on.junction)),
+  );
+  delete draft.wires[old.id];
+  const direct = style.direct || old.direct;
+  connect(draft, catalog, from, to, corners, { ...style, ...(direct && { direct }) });
+  for (const { lead } of touching) followWire(draft, catalog, lead, from);
+}
+
+/** Puts a lead whose wire was replaced back on the nearest place of the same connection. */
+function followWire(draft: CircuitDocument, catalog: Catalog, lead: Lead, from: WireTarget): void {
+  const { on } = lead;
+  if (!on || 'part' in on) return;
+  const isThere = Object.values(draft.wires).some((wire) =>
+    'wire' in on ? wire.id === on.wire : [wire.from, wire.to].some((end) => sameEndpoint(end, on)),
+  );
+  if (isThere) return;
+  const stays = from.kind === 'end' && 'part' in from.end;
+  const start = stays ? from : targetAt(draft, catalog, from.at);
+  const end = start && (start.kind === 'end' ? start.end : draft.wires[start.wire]?.from);
+  clipToNearest(draft, catalog, lead, end ? wiresOf(draft, end) : new Set());
 }
 
 /** Removes a wire together with its loose end. */

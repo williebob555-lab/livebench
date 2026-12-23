@@ -8,7 +8,7 @@ import {
 } from '@livebench/catalog';
 import { formatQuantity } from '@livebench/ui/quantity';
 import { bandsOf } from './bands.ts';
-import { breadboardLook } from './breadboard.ts';
+import { breadboardLook, perfboardLook } from './breadboard.ts';
 import { deviceLook } from './devices.ts';
 import { dipSwitchPackage, tactilePackage } from './digital.ts';
 import { around, type Brush, box, circle, type Extent, rounded } from './light.ts';
@@ -2212,7 +2212,14 @@ export function lookOf(
     case 'guitar-pickup':
       return guitarPickup(preset);
     case 'breadboard':
+    case 'breadboard-full':
+    case 'breadboard-mini':
       return definition.board && breadboardLook(definition.board, definition.symbol.bounds);
+    case 'perfboard-2x8':
+    case 'perfboard-3x7':
+    case 'perfboard-4x6':
+    case 'perfboard-5x7':
+      return definition.board && perfboardLook(definition.board, definition.symbol.bounds);
     case 'lcr-t4':
       return testerLook(definition);
     case 'audio-input':

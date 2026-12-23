@@ -2,7 +2,7 @@ import { Catalog } from '../catalog.ts';
 import { opamp, pentode, triode } from './amplifiers.ts';
 import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from './audio.ts';
 import { audioFile, audioInput, audioOutput } from './audio-io.ts';
-import { breadboard } from './breadboard.ts';
+import { breadboard, breadboardFull, breadboardMini } from './breadboard.ts';
 import { comparator, dualComparator } from './comparators.ts';
 import { componentTester } from './component-tester.ts';
 import { pinHeader, screwTerminal2, screwTerminal3 } from './connectors.ts';
@@ -41,6 +41,7 @@ import { logicAnalyzer } from './logic-analyzer.ts';
 import { logicBlockChips, logicGateChips } from './logic-chips.ts';
 import { dualOpamp, quadOpamp } from './op-amp-chips.ts';
 import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
+import { perfboards } from './perfboard.ts';
 import { dynamicMicrophone, electretMicrophone, guitarPickup } from './pickups.ts';
 import {
   driverArray,
@@ -125,6 +126,9 @@ export const catalog = new Catalog([
   triode,
   pentode,
   breadboard,
+  breadboardFull,
+  breadboardMini,
+  ...perfboards,
   powerSupply,
   oscilloscope,
   logicAnalyzer,

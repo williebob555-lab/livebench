@@ -24,6 +24,7 @@ import { labelLines } from '../labels.ts';
 import type { Level } from '../live/logic.ts';
 import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
 import {
+  besideMiddle,
   gapOnRight,
   type LabelSide,
   labelSides,
@@ -288,7 +289,7 @@ export class PartView {
     const middle = { x: left + this.#box.width / 2, y: y + height / 2 };
     const last = this.#label.length - 1;
     this.#label.forEach((text, index) => {
-      const row = (index - last / 2) * 0.8;
+      const row = (index - last / 2) * 0.8 + besideMiddle(side, last + 1);
       switch (side) {
         case 'above':
           put(text, 0.5, middle.x, y - 0.6 - (last - index) * 0.8);
@@ -312,9 +313,13 @@ export class PartView {
           break;
         }
         case 'left':
+        case 'left-high':
+        case 'left-low':
           put(text, 1, x - 0.3, middle.y + row);
           break;
         case 'right':
+        case 'right-high':
+        case 'right-low':
           put(text, 0, x + width + gapOnRight(this.#part, this.definition), middle.y + row);
           break;
         case 'around-left':
