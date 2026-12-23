@@ -45,6 +45,15 @@ describe('command search', () => {
     expect(ids('')).toEqual(['a', 'b', 'c']);
     expect(ids('save rewind')).toEqual([]);
   });
+
+  test('puts the exact title first', () => {
+    const similar = [
+      command('long', 'Zoom out on the timeline', '', ['zoom', 'out']),
+      command('exact', 'Zoom out', ''),
+    ];
+    const found = new CommandRegistry({} as BenchContext, similar, controls).search('zoom out');
+    expect(found.map(({ id }) => id)).toEqual(['exact', 'long']);
+  });
 });
 
 describe('parameter changes', () => {

@@ -57,7 +57,7 @@ test('starts over at zero, running or not', async ({ launch }) => {
   await expect.poll(() => time(page)).toBeLessThan(0.9);
   await expect.poll(() => time(page)).toBeGreaterThan(0.1);
   await page.keyboard.press('Space');
-  await page.keyboard.press('Home');
+  await page.keyboard.press('Control+Home');
   await expect.poll(() => time(page)).toBe(0);
   await page.waitForTimeout(200);
   expect(await time(page)).toBe(0);
