@@ -1,5 +1,5 @@
 import { Tooltip } from '@livebench/ui';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
 
 interface FaceProps {
   /** The instrument's name, for screen readers. */
@@ -20,7 +20,13 @@ interface FaceProps {
 export function Face({ label, width, height, art, className, children }: FaceProps) {
   const size = { '--face-width': width, '--face-height': height } as CSSProperties;
   return (
-    <section className={`lb-face ${className}`} aria-label={label} style={size} data-theme="dark">
+    <section
+      className={`lb-face ${className}`}
+      aria-label={label}
+      style={size}
+      data-theme="dark"
+      onMouseDown={keepKeys}
+    >
       <div className="lb-face-content">
         <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
           {art}
@@ -29,6 +35,18 @@ export function Face({ label, width, height, art, className, children }: FacePro
       </div>
     </section>
   );
+}
+
+/**
+ * Whoever clicks a key of an instrument and then presses the space bar wants to start or stop time,
+ * and not to press that key again. So a click does not move the keyboard there. Tab still does.
+ * Knobs take the keyboard, because the arrow keys turn them.
+ */
+function keepKeys(event: MouseEvent) {
+  if ((event.target as Element).closest('[role="spinbutton"]')) return;
+  event.preventDefault();
+  // A field that was being typed in is done, as with a click anywhere else.
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 }
 
 /** A place on the panel, given by its centre. */

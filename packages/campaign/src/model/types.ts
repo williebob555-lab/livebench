@@ -136,7 +136,8 @@ export interface Solution {
   wires: [TerminalName, TerminalName][];
 }
 
-export type InstrumentType = keyof InstrumentLimits;
+/** Instruments in the shop. Those with grades have limits, and the others come in one kind only. */
+export type InstrumentType = keyof InstrumentLimits | 'logic-analyzer';
 
 /** Something in the shop. */
 export interface Equipment<T extends InstrumentType = InstrumentType> {
@@ -147,8 +148,8 @@ export interface Equipment<T extends InstrumentType = InstrumentType> {
   name: string;
   summary: string;
   price: number;
-  /** Null for the grade that matches the real instrument. */
-  limits: InstrumentLimits[T] | null;
+  /** Null for an instrument that can do everything, as the best grade does. */
+  limits: T extends keyof InstrumentLimits ? InstrumentLimits[T] | null : null;
   /** What this grade can do, for comparing. */
   specs: [label: string, value: string][];
 }

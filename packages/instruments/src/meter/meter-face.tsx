@@ -9,7 +9,7 @@ import { centredAt, Face } from '../shared/face.tsx';
 import { ScopeFeed } from '../shared/scope-feed.ts';
 import { type Instrument, useFrames, useReading } from '../shared/use-instrument.ts';
 import { METER_LOOKS } from './meter-looks.tsx';
-import { meterReading } from './reading.ts';
+import { type MeterUnit, meterReading, meterResolution } from './reading.ts';
 
 type Mode = 'dcVolts' | 'acVolts' | 'dcAmps' | 'acAmps';
 
@@ -47,11 +47,12 @@ export function Multimeter({ instrument: { part, set } }: { instrument: Instrume
   // A real meter settles a few times a second; faster digits cannot be read.
   const screen = useReading((frame) => feed.screen(key, frame), 4);
   const m = screen?.measurements[0];
-  const unit = isVolts ? 'V' : 'A';
+  const unit: MeterUnit = isVolts ? 'V' : 'A';
   const { digits, prefix } = meterReading(
     m ? (isDc ? m.mean : m.acRms) : Number.NaN,
     limits,
     part.id,
+    unit,
   );
   const position = POSITIONS.find((entry) => entry.mode === (power ? mode : 'off'));
   const turnTo = (next: Mode | 'off') =>
@@ -80,7 +81,12 @@ export function Multimeter({ instrument: { part, set } }: { instrument: Instrume
                   {unit}
                 </span>
               </output>
-              {look.trend && <Trend read={(frame) => feed.screen(key, frame)} />}
+              {look.trend && (
+                <Trend
+                  read={(frame) => feed.screen(key, frame)}
+                  smallest={50 * meterResolution(limits, unit)}
+                />
+              )}
             </>
           )}
         </div>
@@ -155,7 +161,14 @@ function hint(m: ScopeScreen['measurements'][number] | undefined, isDc: boolean,
 }
 
 /** The last moments of the signal, which shows at a glance if a reading is steady. */
-function Trend({ read }: { read: (frame: Frame | null) => ScopeScreen | null }) {
+function Trend({
+  read,
+  smallest,
+}: {
+  read: (frame: Frame | null) => ScopeScreen | null;
+  /** The strip never spans less, so that noise too small to read stays a flat line. */
+  smallest: number;
+}) {
   const path = useRef<SVGPathElement>(null);
   useFrames((frame) => {
     const columns = read(frame)?.sweeps[0]?.channels[0];
@@ -173,6 +186,7 @@ function Trend({ read }: { read: (frame: Frame | null) => ScopeScreen | null }) 
     // Always include zero, so that a small ripple on a large voltage looks small.
     low = Math.min(low, 0);
     high = Math.max(high, 0);
+    if (high - low < smallest) high = low + smallest;
     const y = (value: number) => 38 - (36 * (value - low)) / (high - low || 1);
     let d = '';
     for (let i = 0; i < columns.length; i += 2) {

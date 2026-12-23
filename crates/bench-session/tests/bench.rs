@@ -493,3 +493,52 @@ fn real_parts_stray_and_stay_through_edits_and_rewinding() {
     rig.load(divider(1e3), false);
     close(middle(&mut rig), first, 1e-3);
 }
+/// A resistor and an LED at an alternating voltage, with another branch beside it.
+fn blinking(frequency: f64, other: f64) -> Json {
+    let params = json!({ "amplitude": 9, "frequency": frequency });
+    json!([
+        device("G", "function_generator", &[1, 0], params),
+        device("R1", "resistor", &[1, 2], json!({ "resistance": 680 })),
+        device("D", "led", &[2, 0], json!({})),
+        device("R2", "resistor", &[1, 3], json!({ "resistance": other })),
+        device("C", "capacitor", &[3, 0], json!({ "capacitance": 1e-7 })),
+    ])
+}
+
+#[test]
+fn steady_signals_read_steadily_while_other_parts_change() {
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Edit {
+        Nothing,
+        Value,
+        Circuit,
+    }
+    for frequency in [50.0, 60.0, 1000.0] {
+        for edit in [Edit::Nothing, Edit::Value, Edit::Circuit] {
+            let mut rig = Rig::new(None);
+            let names = rig.load(blinking(frequency, 1e4), false);
+            let before: usize = names[..2].iter().map(Vec::len).sum();
+            let brightness = before + names[2].iter().position(|n| n == "brightness").unwrap();
+            rig.bench.play(Direction::Forward, 1.0);
+            rig.wait(0.15);
+            let (mut least, mut most) = (f64::INFINITY, 0.0f64);
+            for k in 1..40 {
+                rig.wait(0.007);
+                let other = 1e4 + f64::from(k);
+                match edit {
+                    Edit::Nothing => {}
+                    Edit::Value => {
+                        rig.bench.set_param("R2", "resistance", Value::Number(other)).unwrap();
+                    }
+                    Edit::Circuit => drop(rig.load(blinking(frequency, other), true)),
+                }
+                rig.wait(0.009);
+                let frame = rig.frame();
+                let mean = frame.reading(frame.readings() + brightness);
+                (least, most) = (least.min(mean), most.max(mean));
+            }
+            println!("{frequency} Hz, {edit:?}: {least:.4} to {most:.4}");
+            assert!(least > 0.1 && most / least < 1.02);
+        }
+    }
+}

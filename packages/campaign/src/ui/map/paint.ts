@@ -4,7 +4,7 @@ import type { SkillState } from '../../model/progress.ts';
 import type { PathId, Skill } from '../../model/types.ts';
 import type { Camera, View } from './camera.ts';
 import { lastStep, NAME_SIZE, namePlace, pointAlong, type Wire, wires } from './layout.ts';
-import { spriteOf } from './pictures.ts';
+import { type Sprite, spriteOf } from './pictures.ts';
 
 export interface MapScene {
   /** As it should look now, which can lag behind the truth while an arrival is shown. */
@@ -175,16 +175,21 @@ function paintCurrent(pen: Pen, wire: Wire, scene: MapScene): void {
   }
 }
 
+/** Draws nothing as long as the picture is still being painted. */
+function drawSprite(pen: Pen, sprite: Sprite | undefined, isLit: boolean): void {
+  if (!sprite) return;
+  const { lit, dark, width, height } = sprite;
+  pen.drawImage(isLit ? lit : dark, -width / 2, -height / 2, width, height);
+}
+
 function paintSource(pen: Pen, scene: MapScene, unit: number): void {
   const on = scene.stateOf(lastStep) === 'passed' && !scene.light.has(`${lastStep.id} `);
-  const { lit, dark, width, height } = spriteOf(null, unit);
-  pen.drawImage(on ? lit : dark, -width / 2, -height / 2, width, height);
+  drawSprite(pen, spriteOf(null, unit), on);
 }
 
 function paintSkill(pen: Pen, skill: Skill, scene: MapScene, unit: number): void {
   const state = scene.stateOf(skill);
   const landing = state === 'passed' ? scene.landing(skill) : 1;
-  const { lit, dark, width, height } = spriteOf(skill, unit);
   pen.save();
   pen.translate(skill.at.x, skill.at.y);
 
@@ -192,7 +197,7 @@ function paintSkill(pen: Pen, skill: Skill, scene: MapScene, unit: number): void
   // A part that is put down comes from a little above.
   const size = 1 + 0.35 * (1 - landing) ** 2 + (scene.hovered === skill.id ? 0.04 : 0);
   pen.scale(size, size);
-  pen.drawImage(state === 'locked' ? dark : lit, -width / 2, -height / 2, width, height);
+  drawSprite(pen, spriteOf(skill, unit), state !== 'locked');
   pen.restore();
   if (state === 'passed' && Array.isArray(skill.picture)) {
     for (const { light } of skill.picture) {

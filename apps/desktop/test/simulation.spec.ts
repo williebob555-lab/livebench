@@ -4,6 +4,8 @@ import { expect, test } from './app.ts';
 
 const lowPass = join(import.meta.dirname, 'circuits/Low-pass filter.livebench');
 
+const litLed = join(import.meta.dirname, 'circuits/Lit LED.livebench');
+
 /** The time shown, in seconds. */
 async function time(page: Page): Promise<number> {
   const text = await page.getByLabel('Time in the circuit').innerText();
@@ -61,4 +63,45 @@ test('time controls keep their names in a narrow window', async ({ launch }) => 
   await page.setViewportSize({ width: 1024, height: 740 });
   await expect(page.getByRole('combobox', { name: 'Step' })).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Speed' })).toBeVisible();
+});
+
+test('an LED stays lit while the value of another part changes', async ({ launch }) => {
+  const { page } = await launch([litLed]);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(0.1);
+
+  const canvas = page.locator('.ws-canvas canvas');
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('The bench has no size');
+  await canvas.click({ position: { x: box.width * 0.843, y: box.height * 0.53 } });
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('R2');
+
+  // Notes how red the LED is in every picture that the bench draws.
+  await canvas.evaluate((bench: HTMLCanvasElement) => {
+    const copy = document.createElement('canvas');
+    copy.width = copy.height = 16;
+    const context = copy.getContext('2d', { willReadFrequently: true });
+    const seen: number[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      requestAnimationFrame(look);
+      const [x, y, size] = [bench.width * 0.53, bench.height * 0.53, bench.width * 0.04];
+      context?.clearRect(0, 0, 16, 16);
+      context?.drawImage(bench, x - size / 2, y - size / 2, size, size, 0, 0, 16, 16);
+      const pixels = Array.from(context?.getImageData(0, 0, 16, 16).data ?? []);
+      const red = pixels.reduce((sum, value, i) => (i % 4 === 0 ? sum + value : sum), 0) / 256;
+      // The browser drops the picture once it is on the screen, until the bench draws another.
+      if (red > 0) seen.push(red);
+    };
+    look();
+  });
+  const resistance = page.getByRole('textbox', { name: 'Resistance' });
+  for (let ohms = 1100; ohms <= 2000; ohms += 100) {
+    await resistance.fill(String(ohms));
+    await resistance.press('Enter');
+    await page.waitForTimeout(100);
+  }
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  expect(seen.length).toBeGreaterThan(20);
+  expect(Math.min(...seen)).toBeGreaterThan(0.9 * Math.max(...seen));
 });
