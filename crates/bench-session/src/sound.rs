@@ -1,6 +1,6 @@
 //! Joins the circuit's sound parts to devices and files.
 
-use crate::bench::SAMPLE_RATE;
+use crate::bench::{Recording, SAMPLE_RATE};
 use bench_audio::{
     AudioSystem, ClipState, Demand, InputFrame, InputPort, MAX_SOURCES, OutputPort, Route, Side,
     SourceFrame,
@@ -65,6 +65,8 @@ pub(crate) struct SoundLink {
     inputs: Vec<Input>,
     outputs: Vec<Output>,
     silent_outputs: Vec<String>,
+    /// How often a recording got a new beginning by itself.
+    restarts: u32,
     /// The sample to play next. In reverse, the one before it.
     next: u64,
     frames: Vec<SourceFrame>,
@@ -82,6 +84,7 @@ impl SoundLink {
             inputs: vec![],
             outputs: vec![],
             silent_outputs: vec![],
+            restarts: 0,
             next: 0,
             frames: vec![],
             column: vec![],
@@ -91,6 +94,17 @@ impl SoundLink {
 
     pub fn silent_outputs(&self) -> &[String] {
         &self.silent_outputs
+    }
+
+    pub fn restarts(&self) -> u32 {
+        self.restarts
+    }
+
+    pub fn recordings(&self) -> impl Iterator<Item = Recording> {
+        self.inputs.iter().filter_map(|input| {
+            let began = input.file.as_ref()?.began;
+            Some(Recording { device: input.device.clone(), began })
+        })
     }
 
     /// Joins the sound parts among `devices`, each an id, a model and what it is joined to.
@@ -250,6 +264,11 @@ impl SoundLink {
                 None => self.captured.iter().map(|f| mix(f, input.side)).collect(),
                 Some(file) => {
                     let (count, start) = missing(sim, &input.device);
+                    if start < file.began {
+                        // Chosen later than the moment that time went back to.
+                        file.began = start;
+                        self.restarts += 1;
+                    }
                     file.read(&self.audio, start, count, input.side)
                 }
             };
@@ -272,8 +291,6 @@ impl File {
         if matches!(self.clip, ClipState::Loading) {
             self.clip = audio.clips().get(&self.path);
         }
-        // Chosen later than the moment that time went back to, so it begins here now.
-        self.began = self.began.min(start);
         let ClipState::Ready(clip) = &self.clip else { return vec![0.0; count] };
         let first = ((start - self.began) * SAMPLE_RATE).round() as i64;
         (first..).take(count).map(|i| mix(&clip.frame(i, self.repeat), side)).collect()

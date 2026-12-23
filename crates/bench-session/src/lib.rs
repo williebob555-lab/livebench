@@ -10,7 +10,7 @@ mod readings;
 mod sound;
 mod transport;
 
-pub use bench::{Bench, Broken, Circuit, CircuitDevice, Problem, Status};
+pub use bench::{Bench, Broken, Circuit, CircuitDevice, Problem, Recording, Status};
 pub use probes::{ScopeRequest, Tap, TapSource};
 pub use sound::Sound;
 pub use transport::{Direction, StepUnit};

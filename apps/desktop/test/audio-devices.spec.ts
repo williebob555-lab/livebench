@@ -1,10 +1,11 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from './app.ts';
+import { tone } from './wav.ts';
 
 test('operates the audio devices on the bench', async ({ launch, folder }) => {
   const recording = join(folder, 'Riff.wav');
-  await writeFile(recording, wav(48_000));
+  await writeFile(recording, tone(440, 1));
   const circuit = join(folder, 'Devices.livebench');
   await writeFile(circuit, devices());
   const { page, chooseFile } = await launch([circuit]);
@@ -37,32 +38,11 @@ function devices(): string {
     title: 'Devices',
     parts: Object.fromEntries([
       part('MIC1', 'audio-input', 0),
-      part('FILE1', 'audio-file', 20),
-      part('OUT1', 'audio-output', 40),
+      part('FILE1', 'audio-file', 40),
+      part('OUT1', 'audio-output', 20),
     ]),
     junctions: {},
     wires: {},
     notes: {},
   });
-}
-
-/** A mono recording of a 440 Hz tone, 16 bits at 48 kHz. */
-function wav(frames: number): Buffer {
-  const file = Buffer.alloc(44 + frames * 2);
-  file.write('RIFF', 0);
-  file.writeUInt32LE(36 + frames * 2, 4);
-  file.write('WAVEfmt ', 8);
-  file.writeUInt32LE(16, 16);
-  file.writeUInt16LE(1, 20);
-  file.writeUInt16LE(1, 22);
-  file.writeUInt32LE(48_000, 24);
-  file.writeUInt32LE(96_000, 28);
-  file.writeUInt16LE(2, 32);
-  file.writeUInt16LE(16, 34);
-  file.write('data', 36);
-  file.writeUInt32LE(frames * 2, 40);
-  for (let i = 0; i < frames; i++) {
-    file.writeInt16LE(Math.round(16_000 * Math.sin((2 * Math.PI * 440 * i) / 48_000)), 44 + i * 2);
-  }
-  return file;
 }
