@@ -16,6 +16,9 @@ files:
 extraResources:
   - from: build/core/${os}/bench_core.node
     to: core/bench_core.node
+  - from: music
+    to: music
+    filter: ["**/*", "!README.md"]
 electronLanguages: [en-US]
 npmRebuild: false
 

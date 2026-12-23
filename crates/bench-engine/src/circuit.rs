@@ -202,6 +202,8 @@ pub enum Cause {
 
 pub(crate) struct Rating {
     pub cause: Cause,
+    /// What its data sheet allows for long, which can be well below `limit`.
+    pub rated: f64,
     pub limit: f64,
     pub measure: Read,
     pub law: Law,
@@ -520,6 +522,22 @@ fn resolve(d: &crate::netlist::Device) -> Result<(&'static ModelSpec, Vec<f64>),
         values[i] = v.number();
     }
     Ok((spec, values))
+}
+
+impl Circuit {
+    /// Whether this is the given circuit, with its parameters at `values`.
+    pub(crate) fn is(&self, netlist: &Netlist, values: &[f64]) -> bool {
+        netlist.devices.len() == self.devices.len()
+            && netlist.devices.iter().all(|d| {
+                let Some(info) = self.index.get(&d.id).map(|&i| &self.devices[i]) else {
+                    return false;
+                };
+                info.nets == d.nets
+                    && resolve(d).is_ok_and(|(spec, wanted)| {
+                        spec.name == info.spec.name && values[info.ctl..].starts_with(&wanted)
+                    })
+            })
+    }
 }
 
 /// Factor and offset by which parameter `i` of a part strays. Depends only on
@@ -1024,6 +1042,7 @@ impl Builder<'_> {
         let measure: Read = Box::new(move |v| v.s.tj[d]);
         self.info().ratings.push(Rating {
             cause: Cause::Overheated,
+            rated: limit,
             limit,
             measure,
             law: Law::Heat,
@@ -1038,7 +1057,22 @@ impl Builder<'_> {
     ) {
         if limit > 0.0 {
             let law = Law::Level { margin: 1.15, tau: 0.5 };
-            self.info().ratings.push(Rating { cause, limit, measure: Box::new(measure), law });
+            let measure = Box::new(measure);
+            self.info().ratings.push(Rating { cause, rated: limit, limit, measure, law });
+        }
+    }
+    /// A rating for lasting use, on a quantity that breaks the part at once only at `surge` times
+    /// as much.
+    pub fn surge_rating(
+        &mut self,
+        cause: Cause,
+        rated: f64,
+        surge: f64,
+        measure: impl Fn(&View) -> f64 + Send + Sync + 'static,
+    ) {
+        if rated > 0.0 {
+            self.rating(cause, rated * surge, measure);
+            self.info().ratings.last_mut().expect("just added").rated = rated;
         }
     }
     /// A rating that parts exceed for a while without harm.
@@ -1051,7 +1085,8 @@ impl Builder<'_> {
     ) {
         if limit > 0.0 {
             let law = Law::Level { margin, tau: 2.0 };
-            self.info().ratings.push(Rating { cause, limit, measure: Box::new(measure), law });
+            let measure = Box::new(measure);
+            self.info().ratings.push(Rating { cause, rated: limit, limit, measure, law });
         }
     }
     pub fn fuse_rating(
@@ -1063,6 +1098,7 @@ impl Builder<'_> {
         if limit > 0.0 {
             self.info().ratings.push(Rating {
                 cause: Cause::Blown,
+                rated: limit,
                 limit,
                 measure: Box::new(measure),
                 law: Law::Fuse { tau },

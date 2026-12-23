@@ -1176,7 +1176,7 @@ fn bjt(b: &mut Builder, sign: f64) {
     let (vce, veb, ic) = (b.p("max_vce"), b.p("max_vbe_reverse"), b.p("max_current"));
     b.rating(Cause::OverVoltage, vce, move |v| sign * v.v(c, e));
     b.rating(Cause::ReverseVoltage, veb, move |v| sign * v.v(e, bs));
-    b.rating(Cause::OverCurrent, 2.0 * ic, move |v| v.terminal_current(d, 0).abs());
+    b.surge_rating(Cause::OverCurrent, ic, 2.0, move |v| v.terminal_current(d, 0).abs());
     package(b);
     b.fails_short(0, 2, 0.5);
 }
@@ -1279,7 +1279,7 @@ fn mosfet(b: &mut Builder, sign: f64) {
         (b.p("max_vds"), b.p("max_vgs"), b.p("max_current"), b.device_index());
     b.rating(Cause::OverVoltage, vds, move |v| sign * v.v(d, s));
     b.rating(Cause::OverVoltage, vgs, move |v| v.v(g, s).abs());
-    b.rating(Cause::OverCurrent, 4.0 * id, move |v| v.terminal_current(index, 0).abs());
+    b.surge_rating(Cause::OverCurrent, id, 4.0, move |v| v.terminal_current(index, 0).abs());
     package(b);
     b.fails_short(0, 2, 0.1);
     b.fails_short(1, 2, 10.0);

@@ -1,4 +1,4 @@
-import type { DeviceLogs } from '@livebench/module';
+import type { DeviceLogs, MusicFiles } from '@livebench/module';
 
 /** The complete surface between the sandboxed window and the main process. */
 export interface DesktopApi {
@@ -65,6 +65,7 @@ export interface DesktopApi {
   };
 
   logs: DeviceLogs;
+  music: MusicFiles;
 
   core: {
     /** The port itself arrives as a window message, because ports cannot cross the bridge. */

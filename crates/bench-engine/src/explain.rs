@@ -31,6 +31,18 @@ pub(crate) fn quantity(v: f64, unit: &str) -> String {
 }
 
 impl Failure {
+    fn why_beyond(&self, where_it_was: &str, unit: &str) -> String {
+        let [value, rated, limit] = [self.value, self.rated, self.limit].map(|v| quantity(v, unit));
+        if self.rated < self.limit {
+            format!(
+                "{value} {where_it_was}. It is rated for {rated}, and more than about {limit} \
+                 destroys it at once."
+            )
+        } else {
+            format!("{value} {where_it_was}, and it is made for {limit} at most.")
+        }
+    }
+
     pub fn explain(&self) -> Explanation {
         let d = &self.device;
         let heat = quantity(self.power.max(0.0), "W");
@@ -60,20 +72,12 @@ impl Failure {
             },
             Cause::ReverseVoltage => Explanation {
                 what: format!("{d} was connected backwards."),
-                why: format!(
-                    "It had {} the wrong way round, and tolerates {}.",
-                    quantity(self.value, "V"),
-                    quantity(self.limit, "V")
-                ),
+                why: self.why_beyond("was across it the wrong way round", "V"),
                 remedy: "Check which terminal is positive and turn the part around.".into(),
             },
             Cause::OverCurrent => Explanation {
                 what: format!("{d} carried too much current."),
-                why: format!(
-                    "{} flowed through it, and it is made for {} at most.",
-                    quantity(self.value, "A"),
-                    quantity(self.limit, "A")
-                ),
+                why: self.why_beyond("flowed through it", "A"),
                 remedy: "Look for a short circuit or a load with too little resistance, or limit \
                          the current with a resistor."
                     .into(),

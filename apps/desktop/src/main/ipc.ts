@@ -16,6 +16,7 @@ import type { BenchFolder } from './bench-folder.ts';
 import { type CircuitFiles, isCircuitPath, withCircuitExtension } from './circuit-files.ts';
 import type { CoreHost } from './core-host.ts';
 import type { DeviceLogFiles } from './device-logs.ts';
+import type { MusicLibrary } from './music.ts';
 import type { Settings } from './settings.ts';
 import type { Updates } from './updates.ts';
 import { applyTheme, isThemeChoice } from './window.ts';
@@ -27,6 +28,7 @@ interface Services {
   updates: Updates;
   core: CoreHost;
   logs: DeviceLogFiles;
+  music: MusicLibrary;
   folder: BenchFolder;
   /** The file that the app was started with, once. */
   takeOpenRequest(): string | null;
@@ -47,7 +49,7 @@ const asFileName = (name: string, otherwise: string) =>
 
 /** The main process side of src/shared/api.ts. */
 export function registerApi(services: Services): void {
-  const { window, settings, files, updates, core, logs, folder } = services;
+  const { window, settings, files, updates, core, logs, folder, music } = services;
   const contents = window.webContents;
 
   ipcMain.on('app:initial-settings', (event) => {
@@ -189,6 +191,12 @@ export function registerApi(services: Services): void {
 
   ipcMain.handle('logs:read', (_event, kind: string) => logs.read(kind));
   ipcMain.handle('logs:write', (_event, kind: string, text: string) => logs.write(kind, text));
+
+  ipcMain.handle('music:list', () => music.list());
+  ipcMain.on('music:reveal', async () => {
+    const path = await music.prepare().catch(() => folder.root);
+    shell.openPath(path);
+  });
 
   ipcMain.on('core:connect', () => core.connect(contents));
 

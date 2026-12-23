@@ -6,5 +6,6 @@ export * from './core-client.ts';
 export * from './cues.ts';
 export * from './device-logs.ts';
 export * from './module.ts';
+export * from './music.ts';
 export * from './pins.ts';
 export * from './settings.ts';

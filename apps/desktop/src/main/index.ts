@@ -1,12 +1,13 @@
 import { join } from 'node:path';
 import { sourceUrls } from '@livebench/datasheets/sheets';
 import { APP_ID, PRODUCT_NAME } from '@livebench/protocol';
-import { app, Menu, session, shell } from 'electron';
+import { app, Menu, protocol, session, shell } from 'electron';
 import { BenchFolder } from './bench-folder.ts';
 import { CircuitFiles, isCircuitPath } from './circuit-files.ts';
 import { CoreHost } from './core-host.ts';
 import { DeviceLogFiles, deviceName } from './device-logs.ts';
 import { registerApi } from './ipc.ts';
+import { MUSIC_SCHEME, MusicLibrary } from './music.ts';
 import { Settings } from './settings.ts';
 import { Updates } from './updates.ts';
 import { createMainWindow } from './window.ts';
@@ -17,6 +18,11 @@ app.setAppUserModelId(APP_ID);
 if (process.platform === 'linux') app.setDesktopName('livebench.desktop');
 // Tests use a folder of their own, so they never touch real settings.
 if (process.env.LIVEBENCH_DATA_DIR) app.setPath('userData', process.env.LIVEBENCH_DATA_DIR);
+
+// Has to be known before the app is ready. Streams, because a WAV file can be very large.
+protocol.registerSchemesAsPrivileged([
+  { scheme: MUSIC_SCHEME, privileges: { standard: true, stream: true, corsEnabled: true } },
+]);
 
 const circuitArgument = (argv: string[]): string | null =>
   argv.slice(1).find((argument) => !argument.startsWith('-') && isCircuitPath(argument)) ?? null;
@@ -51,6 +57,12 @@ async function start(): Promise<void> {
   settings.set('device.name', device);
   const logs = new DeviceLogFiles(folder.root, device, () => send('logs:change'));
 
+  const bundledMusic = app.isPackaged
+    ? join(process.resourcesPath, 'music')
+    : join(app.getAppPath(), 'music');
+  const music = new MusicLibrary(bundledMusic, () => folder.root);
+  protocol.handle(MUSIC_SCHEME, music.serve);
+
   let openOnReady = circuitArgument(process.argv);
   const window = createMainWindow(settings);
   registerApi({
@@ -60,6 +72,7 @@ async function start(): Promise<void> {
     updates,
     core,
     logs,
+    music,
     folder,
     takeOpenRequest: () => {
       const path = openOnReady;

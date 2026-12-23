@@ -154,6 +154,9 @@ impl Bench {
     pub fn step(&mut self, direction: Direction, unit: StepUnit) -> Result<(), EngineError> {
         self.halt();
         let backward = direction == Direction::Backward;
+        if !backward {
+            self.take_over()?;
+        }
         let unit = match unit {
             StepUnit::Mark { spacing } => StepUnit::Duration {
                 seconds: self
@@ -252,6 +255,9 @@ impl Bench {
 
     /// Returns whether there is more to compute already.
     fn advance(&mut self, now: Instant, passed: f64) -> Result<bool, EngineError> {
+        if !self.transport.backward {
+            self.take_over()?;
+        }
         let Some(running) = &mut self.running else {
             self.transport.playing = false;
             return Ok(false);

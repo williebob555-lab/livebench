@@ -113,8 +113,6 @@ export interface ScreenContribution {
 
 export interface HomeContribution {
   id: string;
-  /** Under the user's own files instead of above them. */
-  isBelowFiles?: boolean;
   component: FunctionComponent;
 }
 

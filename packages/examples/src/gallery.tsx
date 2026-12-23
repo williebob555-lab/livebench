@@ -20,14 +20,14 @@ export function ExamplesHome() {
   return (
     <section>
       <h2 className="lb-section-title">Ready-made circuits</h2>
-      <div className="examples-row">
+      <div className="examples-row examples-first">
         {examples
           .filter(({ id }) => FIRST.includes(id))
           .map((example) => (
             <Card key={example.id} example={example} />
           ))}
       </div>
-      <Button className="examples-more" onClick={() => bench.showScreen(EXAMPLES_SCREEN)}>
+      <Button onClick={() => bench.showScreen(EXAMPLES_SCREEN)}>
         <LibraryBig aria-hidden /> All {examples.length} circuits
       </Button>
     </section>

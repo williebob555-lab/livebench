@@ -10,6 +10,7 @@ import { useCampaign } from './context.ts';
 import { GoalList } from './goals.tsx';
 import { formatMoney } from './money.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
+import { Steps } from './theory.tsx';
 
 /** Beside the bench: what to build, whether it works, and help on the way. */
 export function ChallengePanel() {
@@ -69,6 +70,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
         <Outcome check={check} />
         {progress.passed.has(skill.id) && <DebriefSection debrief={challenge.debrief} />}
         {challenge.listen && <Listen />}
+        <Steps skill={skill} challenge={challenge} />
         <Hints key={skill.id} hints={challenge.hints} />
         <details className="challenge-lesson">
           <summary>The idea behind it</summary>
@@ -191,7 +193,11 @@ function explainFailure({ name, type, failure, later }: DestroyedPart): string {
       : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.`;
   }
   const time = formatQuantity(failure.time, 's', 2);
-  return `${name} ${text} after ${time}: ${value}, and it can take ${limit}.`;
+  const allowed =
+    failure.rated < failure.limit
+      ? `it is rated for ${formatQuantity(failure.rated, unit)}, and ${limit} destroys it at once`
+      : `it can take ${limit}`;
+  return `${name} ${text} after ${time}: ${value}, and ${allowed}.`;
 }
 
 function DebriefSection({ debrief }: { debrief: Debrief }) {

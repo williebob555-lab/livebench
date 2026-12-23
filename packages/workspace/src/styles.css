@@ -1176,3 +1176,26 @@ button.ws-pinned-tool {
 .ws-reset:hover {
   color: var(--ink);
 }
+
+/* A running circuit beside the main menu. */
+.ws-showpiece {
+  position: absolute;
+  inset: 0;
+}
+.ws-showpiece-controls {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.ws-showpiece-controls button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+.ws-showpiece-controls button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

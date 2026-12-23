@@ -4,8 +4,10 @@ import { catalog } from '@livebench/catalog';
 import type { TrialReport } from '@livebench/protocol';
 import { describe, expect, test } from 'vitest';
 import { applySolution, gradeReport, prepareCheck, startingCircuit } from '../model/check.ts';
+import { calculate } from '../model/theory.ts';
 import type { Challenge, Skill, Solution } from '../model/types.ts';
 import { skillById, skills } from './index.ts';
+import { theory } from './theory/index.ts';
 
 /** The real simulation core. Build it with `pnpm core` first. */
 const core: { runTrial(args: string): Promise<{ ok: boolean; json: string }> } = createRequire(
@@ -76,6 +78,24 @@ describe.concurrent.for(written)('$id', (skill) => {
     expect(result.passed, JSON.stringify(result)).toBe(true);
     for (const [id, bonus] of Object.entries(result.bonuses)) {
       expect(bonus.met, `${id}: ${JSON.stringify(bonus.goals)}`).toBe(true);
+    }
+  });
+
+  const predictions = (theory[skill.id] ?? []).flatMap((step) =>
+    step.sum?.measuredBy ? [{ step, sum: step.sum, by: step.sum.measuredBy }] : [],
+  );
+  test.runIf(predictions.length > 0)('measures what its formulas predict', async ({ expect }) => {
+    const { goals, bonuses } = challenge.solutions;
+    const plain = await attempt(skill, challenge, goals);
+    const better = bonuses ? await attempt(skill, challenge, bonuses) : plain;
+    for (const { step, sum, by } of predictions) {
+      const results = by.bonus ? better.bonuses[by.bonus]?.goals : plain.goals;
+      const measured = results?.[by.goal]?.value ?? Number.NaN;
+      const predicted = calculate(step, sum);
+      const error = Math.abs(predicted / measured - 1);
+      expect
+        .soft(error, `${step.id}: predicted ${predicted}, measured ${measured}`)
+        .toBeLessThan(by.within);
     }
   });
 });

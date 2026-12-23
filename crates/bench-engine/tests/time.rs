@@ -297,3 +297,70 @@ fn a_probe_on_a_terminal_keeps_its_past_through_edits() {
     assert!(out.iter().all(|(low, high)| low.is_finite() && high.is_finite()));
     assert!(sim.record_signal(Signal::Between { plus: pin("C", 2), minus: None }).is_err());
 }
+
+#[test]
+fn a_wire_connected_while_running_ends_like_a_fresh_start() {
+    // A 12 V source, a divider, a zener and a capacitor, with some ends still loose. Nets are
+    // numbered anew at every edit, as the bench does it.
+    let circuit = |zener_end: u32, numbers: [u32; 2], load: Option<f64>| {
+        let [supply, node] = numbers;
+        let mut n = Netlist::new()
+            .with("V1", "voltage_source", &[supply, 0], &[("voltage", 12.0)])
+            .with("R1", "resistor", &[supply, node], &[("resistance", 470.0)])
+            .with("R2", "resistor", &[node, 0], &[("resistance", 1e3)])
+            .with("D1", "zener", &[zener_end, node], &[])
+            .with("C1", "capacitor", &[node, zener_end], &[("capacitance", 1e-6)]);
+        if let Some(ohms) = load {
+            n = n.with("RL", "resistor", &[node, 0], &[("resistance", ohms)]);
+        }
+        n
+    };
+    let stages = [
+        circuit(3, [1, 2], None),
+        circuit(0, [1, 2], None),
+        circuit(0, [2, 1], Some(2.2e3)),
+        circuit(1, [2, 3], None),
+        circuit(2, [3, 1], Some(4.7e3)),
+        circuit(0, [1, 2], None),
+    ];
+    let settings = Config { noise: false, ..Config::live(48_000.0, 4) };
+    let mut running = Simulation::new(&stages[0], settings).unwrap();
+    running.advance(0.05).unwrap();
+    for (k, stage) in stages.iter().enumerate().skip(1) {
+        running.set_netlist(stage).unwrap();
+        assert_eq!(running.voltage(0).unwrap(), 0.0);
+        running.advance(0.1).unwrap();
+        let mut fresh = Simulation::new(stage, settings).unwrap();
+        fresh.advance(0.1).unwrap();
+        assert!(running.failures().is_empty(), "stage {k}: {:?}", running.failures());
+        assert_eq!(running.voltage(0).unwrap(), 0.0);
+        for terminal in 0..2 {
+            for device in ["V1", "R1", "R2"] {
+                let net = stage.device(device).unwrap().nets[terminal];
+                let [a, b] = [&running, &fresh].map(|s| s.voltage(net).unwrap());
+                assert!((a - b).abs() < 0.02, "stage {k}, {device}.{terminal}: {a} V, not {b} V");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_fresh_transistor_works_beside_one_that_is_still_shorted() {
+    let n = Netlist::new()
+        .with("VP", "voltage_source", &[1, 0], &[("voltage", 12.0)])
+        .with("VN", "voltage_source", &[0, 2], &[("voltage", 12.0)])
+        .with("G", "function_generator", &[3, 0], &[("frequency", 1e3), ("amplitude", 4.0)])
+        .with_part("Q1", "npn", "2N3904", &[1, 3, 4], &[])
+        .with_part("Q2", "pnp", "2N3906", &[2, 3, 4], &[])
+        .with("LS", "speaker", &[4, 0], &[]);
+    let mut sim = Simulation::new(&n, Config::live(48_000.0, 4)).unwrap();
+    // Both burn, and then get extremely hot as they short the supplies.
+    sim.advance(4.2).unwrap();
+    assert_eq!(sim.failures().len(), 2);
+    assert!(sim.state("Q1", "temperature").unwrap() > 1000.0);
+    sim.repair("Q1").unwrap();
+    assert!((sim.state("Q1", "temperature").unwrap() - 25.0).abs() < 1.0);
+    sim.repair("Q2").unwrap();
+    sim.advance(0.05).unwrap();
+    assert!(sim.failures().is_empty());
+}

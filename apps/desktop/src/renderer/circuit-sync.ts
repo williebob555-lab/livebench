@@ -12,6 +12,7 @@ export class CircuitSync {
 
   readonly #core: CoreClient;
   readonly #circuit: Readable<DocumentStore | null>;
+  readonly #isSilent: (circuit: DocumentStore) => boolean;
   #store: DocumentStore | null = null;
   #stopWatching: () => void = () => {};
   #updating: Promise<void> | null = null;
@@ -20,9 +21,31 @@ export class CircuitSync {
   /** The circuit in the core belongs to `#store`, so its state is worth keeping. */
   #sameCircuit = false;
 
-  constructor(core: CoreClient, circuit: Readable<DocumentStore | null>) {
+  /** The speakers of circuits that are silent are not heard, and the computer's stay closed. */
+  constructor(
+    core: CoreClient,
+    circuit: Readable<DocumentStore | null>,
+    isSilent: (circuit: DocumentStore) => boolean = () => false,
+  ) {
     this.#core = core;
+    this.#isSilent = isSilent;
     this.#circuit = circuit;
+  }
+
+  /** The running circuit, but only while it is the one that `source` has. */
+  liveOf(source: Readable<DocumentStore | null>): Readable<LiveCircuit | null> {
+    return {
+      get: () => {
+        const live = this.live.get();
+        return live && live.document.id === source.get()?.get().id ? live : null;
+      },
+      subscribe: (listener) => {
+        const stops = [this.live.subscribe(listener), source.subscribe(listener)];
+        return () => {
+          for (const stop of stops) stop();
+        };
+      },
+    };
   }
 
   start(): void {
@@ -47,6 +70,8 @@ export class CircuitSync {
     this.#stopWatching();
     this.#store = this.#circuit.get();
     this.#sameCircuit = false;
+    // What is still shown belongs to the circuit before.
+    this.#core.frame.set(null);
     this.#stopWatching = this.#store?.subscribe(() => this.#update()) ?? (() => {});
     this.#update();
   }
@@ -89,8 +114,11 @@ export class CircuitSync {
         this.#forget();
         this.error.set(null);
         await this.#core.request('circuit.unload', {});
+        this.#core.frame.set(null);
         return;
       }
+
+      if (store && this.#isSilent(store)) compiled.netlist = silenced(compiled.netlist);
 
       const changes =
         this.#sameCircuit && live ? changedParams(live.compiled.netlist, compiled.netlist) : null;
@@ -114,6 +142,17 @@ export class CircuitSync {
       if (store === this.#store) this.error.set(withNames(error.info, document));
     }
   }
+}
+
+const SOUND_OUTPUTS = ['speaker', 'audio_output'];
+
+function silenced(netlist: Netlist): Netlist {
+  const devices = netlist.devices.map((device) =>
+    SOUND_OUTPUTS.includes(device.model)
+      ? { ...device, sound: { kind: 'output', side: 'both', muted: true } as const }
+      : device,
+  );
+  return { ...netlist, devices };
 }
 
 /** The core calls parts by their ids. People know them by name. */

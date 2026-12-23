@@ -23,6 +23,8 @@ const LTE: f64 = 0.040_440_114_519_880_9;
 
 /// Smallest step is `dt / 2^MAX_LEVEL`.
 const MAX_LEVEL: u32 = 24;
+/// Steps that a sine takes at least, or it would come out too small and at another frequency.
+const STEPS_PER_CYCLE: f64 = 16.0;
 /// Multiple of the tolerance beyond which a step that may not shrink any more is
 /// repeated with a sturdier method.
 const HOPELESS: f64 = 30.0;
@@ -717,17 +719,17 @@ pub(crate) fn step(
     ws.g.update(s);
 
     let offset = s.fraction * s.dt;
-    let corner = c
-        .vsources
-        .iter()
-        .map(|v| &v.wave)
-        .chain(c.isources.iter().map(|i| &i.wave))
+    let waves = || c.vsources.iter().map(|v| &v.wave).chain(c.isources.iter().map(|i| &i.wave));
+    let sine = waves().map(|w| w.fastest_sine(&s.ctl, &s.aux, s.dt)).fold(0.0, f64::max);
+    let coarsest = (sine * STEPS_PER_CYCLE * s.dt).max(1.0).log2().ceil().min(20.0) as u32;
+    let max_level = tol.max_level.max(coarsest + 1);
+    let corner = waves()
         .map(|w| w.next_corner(&s.ctl, &s.aux, offset))
         .chain(c.timers.iter().map(|t| t.next(&s.ctl, &s.aux, offset)))
         .fold(f64::INFINITY, f64::min);
 
     let mut last_trouble = None;
-    let mut level = s.level;
+    let mut level = s.level.max(coarsest);
     loop {
         if level > MAX_LEVEL {
             return Err(last_trouble.unwrap_or(Trouble::NoConvergence(1)));
@@ -756,7 +758,7 @@ pub(crate) fn step(
                 continue;
             }
         };
-        if error > 1.0 && level < tol.max_level {
+        if error > 1.0 && level < max_level {
             level += if error > 60.0 { 2 } else { 1 };
             continue;
         }
@@ -772,7 +774,7 @@ pub(crate) fn step(
         for l in &c.latches {
             switched |= l(&ws.x, &s.ctl, &mut ws.aux);
         }
-        let finest = LATCH_LEVEL.min(tol.max_level + 3);
+        let finest = LATCH_LEVEL.min(tol.max_level + 3).max(coarsest);
         // Steps that end on a corner can be short already.
         if switched && level < finest && h * f64::from(1u32 << finest) > s.dt * 1.001 {
             level += 1;
