@@ -388,6 +388,16 @@
   stroke-width: 1.75;
 }
 
+.ws-picture {
+  display: block;
+  width: 4rem;
+  height: 3.25rem;
+}
+.ws-picture canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .ws-symbol {
   display: block;
   width: 100%;
@@ -538,7 +548,8 @@
   color: var(--ink-3);
   cursor: pointer;
 }
-.ws-tile[data-locked] .ws-symbol {
+.ws-tile[data-locked] .ws-symbol,
+.ws-tile[data-locked] .ws-picture {
   opacity: 0.35;
 }
 .ws-lock {
@@ -565,6 +576,7 @@
   position: relative;
 }
 .ws-add-list [data-locked] .ws-symbol,
+.ws-add-list [data-locked] .ws-picture,
 .ws-add-list [data-locked] strong {
   opacity: 0.45;
 }

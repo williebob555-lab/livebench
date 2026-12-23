@@ -428,9 +428,17 @@ const powerTransistor = (preset: string): Look => ({
 });
 
 const regulator = (preset = ''): Look => ({
-  extent: box(-1.4, -1.95, 2.8, 3.4),
+  extent: box(-2.05, -1.95, 4.1, 3.4),
   height: 0.75,
-  paint: (brush) => tabbed(brush, preset || 'REG', 0, ['in', 'out']),
+  paint(brush) {
+    for (const x of [-2, 1.2]) {
+      const leg = box(x, -0.14, 0.8, 0.28);
+      const path = rounded(leg, 0.04);
+      edge(brush, path);
+      brush.slab(path, leg, TIN, 0.07);
+    }
+    tabbed(brush, preset || 'REG', 0, ['in', 'out']);
+  },
 });
 
 /** A black chip whose pins come out where the drawing of its circuit needs them. */
@@ -1012,9 +1020,63 @@ function tube(preset: string, isPower: boolean): Look {
   };
 }
 
+/** The ideal sources do not exist as such, so they are small modules that do the same job. */
+function sourceModule(kind: 'voltage' | 'current' | 'signal', legend: string): Look {
+  const area = box(-1.6, -1.12, 3.2, 2.24);
+  const color = { voltage: '#a3312c', current: '#2b5da8', signal: '#1f7a5a' }[kind];
+  return {
+    extent: area,
+    height: 0.8,
+    paint(brush) {
+      const board = rounded(area, 0.14);
+      edge(brush, board);
+      brush.slab(board, area, { color, gloss: 0.55 }, 0.09);
+      for (const x of [-1.38, 1.38]) {
+        for (const y of [-0.88, 0.88]) {
+          brush.fill(circle({ x, y }, 0.13), '#d6b25a');
+          brush.fill(circle({ x, y }, 0.07), DARK);
+        }
+        const pad = { x, y: 0 };
+        brush.dome(pad, 0.2, TIN, 0.6);
+      }
+      const shadow = (path: Path2D) => brush.fill(path, 'rgb(0 0 0 / 0.4)');
+      if (kind === 'signal') {
+        // A crystal in its metal can sets the pitch.
+        shadow(rounded(box(-0.88, -0.62, 1.9, 0.92), 0.44));
+        const can = box(-0.95, -0.76, 1.9, 0.92);
+        const path = rounded(can, 0.44);
+        edge(brush, path);
+        brush.slab(path, can, STEEL, 0.12);
+        brush.line(new Path2D('M-.6 -.3C-.4 -.75 -.2 -.75 0 -.3S.4 .15 .6 -.3'), '#4a515a', 0.07);
+      } else if (kind === 'voltage') {
+        // Binding posts, red for plus.
+        for (const [x, post] of [
+          [-0.55, '#e2463d'],
+          [0.55, '#33383f'],
+        ] as const) {
+          const at = { x, y: -0.28 };
+          shadow(circle({ x: x + 0.09, y: -0.14 }, 0.44));
+          brush.dome(at, 0.43, { color: post, gloss: 0.7 }, 0.5);
+          brush.dome(at, 0.22, STEEL, 0.6);
+          brush.print(x < 0 ? '+' : '−', { x: x * 0.05 + x, y: 0.34 }, 0.34, PRINT);
+        }
+      } else {
+        // A heat sink, because all the excess has to go somewhere.
+        shadow(rounded(box(-0.88, -0.66, 1.9, 0.96), 0.06));
+        for (let x = -0.95; x < 0.9; x += 0.27) {
+          const fin = box(x, -0.8, 0.2, 0.96);
+          brush.slab(rounded(fin, 0.03), fin, { color: '#59616b', gloss: 0.6 }, 0.05);
+        }
+        brush.line(new Path2D('M-.45 .36H.4M.2 .24L.42 .36L.2 .48'), PRINT, 0.06);
+      }
+      brush.print(legend, { x: 0, y: 0.76 }, 0.42, PRINT, 2.2);
+    },
+  };
+}
+
 /**
- * How a part looks, or undefined for things that do not exist as objects: ground, and the ideal
- * sources. Those keep their symbol.
+ * How a part looks, or undefined for things that do not exist as objects, such as ground. Those keep
+ * their symbol.
  */
 export function lookOf(
   definition: PartDefinition,
@@ -1073,6 +1135,12 @@ export function lookOf(
       return lamp();
     case 'battery':
       return battery(params, preset);
+    case 'voltage-source':
+      return sourceModule('voltage', text(num(params, 'voltage'), 'V'));
+    case 'current-source':
+      return sourceModule('current', text(num(params, 'current'), 'A'));
+    case 'signal-source':
+      return sourceModule('signal', text(num(params, 'frequency'), 'Hz'));
     case 'loudspeaker':
       return loudspeaker();
     case 'electret-microphone':

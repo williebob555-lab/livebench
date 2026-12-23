@@ -1,5 +1,4 @@
 import type { Point } from '@livebench/catalog';
-import type { PlacedLead } from '../wiring/leads.ts';
 import { around, Brush, box, circle, type Pen, rounded, tone } from './light.ts';
 
 const STEEL = { color: '#c3c9d0', gloss: 0.95 };
@@ -14,13 +13,27 @@ function isBlack(color: string): boolean {
 }
 
 /** The outer radius of a cable, in grid units. */
-export function cableRadius(lead: PlacedLead): number {
+/** What has to be known about an instrument's lead to draw it. */
+export interface LeadLook {
+  kind: 'probe' | 'clip' | 'plug';
+  /** As #rrggbb. */
+  color: string;
+  connector: 'bnc' | 'banana';
+  /** The position of the slide switch on the probe, if it has one. */
+  tenfold: boolean | undefined;
+  from: Point;
+  tip: Point;
+  /** Leaves the handle of a probe instead of a socket. */
+  onProbe: boolean;
+}
+
+export function cableRadius(lead: LeadLook): number {
   if (lead.onProbe) return 0.085;
   return lead.connector === 'bnc' && lead.kind === 'probe' ? 0.17 : 0.145;
 }
 
 /** A probe's cable takes a little of its channel's colour, so that it can be followed. */
-export function cableColor(lead: PlacedLead): string {
+export function cableColor(lead: LeadLook): string {
   if (lead.connector !== 'bnc' || lead.kind !== 'probe') return plastic(lead.color);
   return mix(BLACK, lead.color, 0.2);
 }
@@ -98,7 +111,7 @@ function paintRound(pen: Pen, path: Path2D, color: string, radius: number, unit:
 }
 
 /** The plug in the front of an instrument, seen from the front, before its cable. */
-export function paintPlug(pen: Pen, lead: PlacedLead, unit: number): void {
+export function paintPlug(pen: Pen, lead: LeadLook, unit: number): void {
   pen.save();
   pen.translate(lead.from.x, lead.from.y);
   const brush = new Brush(pen);
@@ -135,7 +148,7 @@ export function paintPlug(pen: Pen, lead: PlacedLead, unit: number): void {
 /** The rubber sleeve where the cable leaves its plug, on top of the cable. */
 export function paintSleeve(
   pen: Pen,
-  lead: PlacedLead,
+  lead: LeadLook,
   points: readonly Point[],
   unit: number,
 ): void {
@@ -178,7 +191,7 @@ export function paintSleeve(
 }
 
 /** The loose end of a lead. Its tip is at the origin and its handle points up. */
-export function paintTip(pen: Pen, lead: PlacedLead, angle: number, unit: number): void {
+export function paintTip(pen: Pen, lead: LeadLook, angle: number, unit: number): void {
   pen.save();
   pen.translate(lead.tip.x, lead.tip.y);
   pen.rotate((angle * Math.PI) / 180);
@@ -260,7 +273,7 @@ function clip(brush: Brush, color: string, unit: number): void {
 }
 
 /** An oscilloscope probe: spring hook, finger guard, slide switch and channel ring. */
-function hookProbe(brush: Brush, lead: PlacedLead, unit: number): void {
+function hookProbe(brush: Brush, lead: LeadLook, unit: number): void {
   const { pen } = brush;
   const hook = new Path2D('M.07 -.13A.08 .08 0 1 1 -.06 -.11L-.02 -.42');
   const sleeve = turned([
