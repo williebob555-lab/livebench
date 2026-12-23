@@ -1,0 +1,307 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-tone",
+  "title": "Bass and treble controls",
+  "parts": {
+    "src": {
+      "id": "src",
+      "type": "signal-source",
+      "name": "Sweep",
+      "at": { "x": 0, "y": 8 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "shape": 0,
+        "frequency": 40,
+        "amplitude": 1,
+        "offset": 0,
+        "output_resistance": 50,
+        "sweep": 1,
+        "sweep_stop": 10000,
+        "sweep_time": 4
+      }
+    },
+    "r1": {
+      "id": "r1",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 8, "y": 2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 10000, "power_rating": 0.25 }
+    },
+    "bass": {
+      "id": "bass",
+      "type": "potentiometer",
+      "name": "Bass",
+      "at": { "x": 8, "y": 10 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 100000, "position": 0.5, "taper": 0 }
+    },
+    "r2": {
+      "id": "r2",
+      "type": "resistor",
+      "name": "R2",
+      "at": { "x": 8, "y": 18 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 1000, "power_rating": 0.25 }
+    },
+    "c1": {
+      "id": "c1",
+      "type": "capacitor",
+      "name": "C1",
+      "at": { "x": 14, "y": 7 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 2.2e-8, "max_voltage": 63 }
+    },
+    "c2": {
+      "id": "c2",
+      "type": "capacitor",
+      "name": "C2",
+      "at": { "x": 14, "y": 13 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 2.2e-7, "max_voltage": 63 }
+    },
+    "r3": {
+      "id": "r3",
+      "type": "resistor",
+      "name": "R3",
+      "at": { "x": 20, "y": 10 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "resistance": 10000, "power_rating": 0.25 }
+    },
+    "c3": {
+      "id": "c3",
+      "type": "capacitor",
+      "name": "C3",
+      "at": { "x": 27, "y": 2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 2.2e-9, "max_voltage": 63 }
+    },
+    "treb": {
+      "id": "treb",
+      "type": "potentiometer",
+      "name": "Treble",
+      "at": { "x": 27, "y": 10 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 100000, "position": 0.5, "taper": 0 }
+    },
+    "c4": {
+      "id": "c4",
+      "type": "capacitor",
+      "name": "C4",
+      "at": { "x": 27, "y": 18 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 2.2e-8, "max_voltage": 63 }
+    },
+    "load": {
+      "id": "load",
+      "type": "resistor",
+      "name": "Next stage",
+      "at": { "x": 36, "y": 16 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 1000000, "power_rating": 0.25 }
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 18, "y": 24 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "spk": {
+      "id": "spk",
+      "type": "audio-output",
+      "name": "OUT1",
+      "at": { "x": 43, "y": -4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 0.4, "side": "both", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 36, "y": 14 }, "on": { "part": "load", "terminal": "a" } },
+        "ref": { "at": { "x": 36, "y": 18 }, "on": { "part": "load", "terminal": "b" } }
+      }
+    }
+  },
+  "junctions": {
+    "tone-j1": { "id": "tone-j1", "at": { "x": 8, "y": -1 } },
+    "tone-j2": { "id": "tone-j2", "at": { "x": 8, "y": 5 } },
+    "tone-j3": { "id": "tone-j3", "at": { "x": 14, "y": 10 } },
+    "tone-j4": { "id": "tone-j4", "at": { "x": 8, "y": 15 } },
+    "tone-j5": { "id": "tone-j5", "at": { "x": 31, "y": 13 } },
+    "tone-j6": { "id": "tone-j6", "at": { "x": 8, "y": 21 } },
+    "tone-j7": { "id": "tone-j7", "at": { "x": 18, "y": 21 } },
+    "tone-j8": { "id": "tone-j8", "at": { "x": 27, "y": 21 } }
+  },
+  "wires": {
+    "tone-w1": {
+      "id": "tone-w1",
+      "from": { "part": "src", "terminal": "out" },
+      "to": { "junction": "tone-j1" },
+      "via": [{ "x": 0, "y": -1 }]
+    },
+    "tone-w2": {
+      "id": "tone-w2",
+      "from": { "junction": "tone-j1" },
+      "to": { "part": "r1", "terminal": "a" },
+      "via": []
+    },
+    "tone-w3": {
+      "id": "tone-w3",
+      "from": { "junction": "tone-j1" },
+      "to": { "part": "c3", "terminal": "a" },
+      "via": [{ "x": 27, "y": -1 }]
+    },
+    "tone-w4": {
+      "id": "tone-w4",
+      "from": { "part": "r1", "terminal": "b" },
+      "to": { "junction": "tone-j2" },
+      "via": []
+    },
+    "tone-w5": {
+      "id": "tone-w5",
+      "from": { "junction": "tone-j2" },
+      "to": { "part": "bass", "terminal": "b" },
+      "via": []
+    },
+    "tone-w6": {
+      "id": "tone-w6",
+      "from": { "junction": "tone-j2" },
+      "to": { "part": "c1", "terminal": "a" },
+      "via": [{ "x": 11, "y": 5 }, { "x": 11, "y": 4 }, { "x": 14, "y": 4 }]
+    },
+    "tone-w7": {
+      "id": "tone-w7",
+      "from": { "part": "bass", "terminal": "wiper" },
+      "to": { "junction": "tone-j3" },
+      "via": []
+    },
+    "tone-w8": {
+      "id": "tone-w8",
+      "from": { "junction": "tone-j3" },
+      "to": { "part": "c2", "terminal": "a" },
+      "via": []
+    },
+    "tone-w9": {
+      "id": "tone-w9",
+      "from": { "junction": "tone-j3" },
+      "to": { "part": "c1", "terminal": "b" },
+      "via": []
+    },
+    "tone-w10": {
+      "id": "tone-w10",
+      "from": { "junction": "tone-j3" },
+      "to": { "part": "r3", "terminal": "a" },
+      "via": []
+    },
+    "tone-w11": {
+      "id": "tone-w11",
+      "from": { "part": "bass", "terminal": "a" },
+      "to": { "junction": "tone-j4" },
+      "via": []
+    },
+    "tone-w12": {
+      "id": "tone-w12",
+      "from": { "junction": "tone-j4" },
+      "to": { "part": "r2", "terminal": "a" },
+      "via": []
+    },
+    "tone-w13": {
+      "id": "tone-w13",
+      "from": { "junction": "tone-j4" },
+      "to": { "part": "c2", "terminal": "b" },
+      "via": [{ "x": 11, "y": 15 }, { "x": 11, "y": 16 }, { "x": 14, "y": 16 }]
+    },
+    "tone-w14": {
+      "id": "tone-w14",
+      "from": { "part": "c3", "terminal": "b" },
+      "to": { "part": "treb", "terminal": "b" },
+      "via": []
+    },
+    "tone-w15": {
+      "id": "tone-w15",
+      "from": { "part": "r3", "terminal": "b" },
+      "to": { "junction": "tone-j5" },
+      "via": [{ "x": 24, "y": 10 }, { "x": 24, "y": 13 }]
+    },
+    "tone-w16": {
+      "id": "tone-w16",
+      "from": { "junction": "tone-j5" },
+      "to": { "part": "load", "terminal": "a" },
+      "via": [{ "x": 36, "y": 13 }]
+    },
+    "tone-w17": {
+      "id": "tone-w17",
+      "from": { "junction": "tone-j5" },
+      "to": { "part": "treb", "terminal": "wiper" },
+      "via": [{ "x": 31, "y": 10 }]
+    },
+    "tone-w18": {
+      "id": "tone-w18",
+      "from": { "part": "treb", "terminal": "a" },
+      "to": { "part": "c4", "terminal": "a" },
+      "via": []
+    },
+    "tone-w19": {
+      "id": "tone-w19",
+      "from": { "part": "src", "terminal": "ref" },
+      "to": { "junction": "tone-j6" },
+      "via": [{ "x": 0, "y": 21 }]
+    },
+    "tone-w20": {
+      "id": "tone-w20",
+      "from": { "junction": "tone-j6" },
+      "to": { "part": "r2", "terminal": "b" },
+      "via": []
+    },
+    "tone-w21": {
+      "id": "tone-w21",
+      "from": { "junction": "tone-j6" },
+      "to": { "junction": "tone-j7" },
+      "via": []
+    },
+    "tone-w22": {
+      "id": "tone-w22",
+      "from": { "junction": "tone-j7" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "tone-w23": {
+      "id": "tone-w23",
+      "from": { "junction": "tone-j7" },
+      "to": { "junction": "tone-j8" },
+      "via": []
+    },
+    "tone-w24": {
+      "id": "tone-w24",
+      "from": { "junction": "tone-j8" },
+      "to": { "part": "c4", "terminal": "b" },
+      "via": []
+    },
+    "tone-w25": {
+      "id": "tone-w25",
+      "from": { "junction": "tone-j8" },
+      "to": { "part": "load", "terminal": "b" },
+      "via": [{ "x": 36, "y": 21 }]
+    }
+  },
+  "notes": {
+    "tone-n1": {
+      "id": "tone-n1",
+      "at": { "x": -3, "y": 14 },
+      "text": "Glides from 40 Hz to 10 kHz\nevery four seconds"
+    }
+  }
+}

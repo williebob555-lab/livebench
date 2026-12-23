@@ -1,0 +1,335 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-power-stage",
+  "title": "Push-pull power stage",
+  "parts": {
+    "vp": {
+      "id": "vp",
+      "type": "voltage-source",
+      "name": "+12 V supply",
+      "at": { "x": -8, "y": 0 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "voltage": 12 }
+    },
+    "vn": {
+      "id": "vn",
+      "type": "voltage-source",
+      "name": "−12 V supply",
+      "at": { "x": -8, "y": 12 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "voltage": 12 }
+    },
+    "g0": {
+      "id": "g0",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": -3, "y": 8 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "src": {
+      "id": "src",
+      "type": "signal-source",
+      "name": "Preamp",
+      "at": { "x": 3, "y": 10 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "shape": 0,
+        "frequency": 440,
+        "amplitude": 4,
+        "offset": 0,
+        "output_resistance": 47
+      }
+    },
+    "g1": {
+      "id": "g1",
+      "type": "ground",
+      "name": "GND2",
+      "at": { "x": 3, "y": 14 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "rt": {
+      "id": "rt",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 12, "y": -4 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 470, "power_rating": 0.25 }
+    },
+    "d1": {
+      "id": "d1",
+      "type": "diode",
+      "name": "D1",
+      "at": { "x": 12, "y": 2 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "1N4148",
+      "params": {}
+    },
+    "d2": {
+      "id": "d2",
+      "type": "diode",
+      "name": "D2",
+      "at": { "x": 12, "y": 10 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "1N4148",
+      "params": {}
+    },
+    "rb": {
+      "id": "rb",
+      "type": "resistor",
+      "name": "R2",
+      "at": { "x": 12, "y": 16 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 470, "power_rating": 0.25 }
+    },
+    "q1": {
+      "id": "q1",
+      "type": "npn",
+      "name": "Q1",
+      "at": { "x": 19, "y": -2 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "TIP41C",
+      "params": {}
+    },
+    "e1": {
+      "id": "e1",
+      "type": "resistor",
+      "name": "R3",
+      "at": { "x": 20, "y": 3 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 0.5, "power_rating": 2 }
+    },
+    "e2": {
+      "id": "e2",
+      "type": "resistor",
+      "name": "R4",
+      "at": { "x": 20, "y": 9 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 0.5, "power_rating": 2 }
+    },
+    "q2": {
+      "id": "q2",
+      "type": "pnp",
+      "name": "Q2",
+      "at": { "x": 19, "y": 14 },
+      "rotation": 180,
+      "mirrored": true,
+      "preset": "TIP42C",
+      "params": {}
+    },
+    "ls": {
+      "id": "ls",
+      "type": "loudspeaker",
+      "name": "Speaker",
+      "at": { "x": 29, "y": 7 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "6.5 inch woofer",
+      "params": {}
+    },
+    "g2": {
+      "id": "g2",
+      "type": "ground",
+      "name": "GND3",
+      "at": { "x": 26, "y": 12 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "spk": {
+      "id": "spk",
+      "type": "audio-output",
+      "name": "OUT1",
+      "at": { "x": 36, "y": -4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 4, "side": "both", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 27, "y": 6 }, "on": { "part": "ls", "terminal": "plus" } },
+        "ref": { "at": { "x": 27, "y": 8 }, "on": { "part": "ls", "terminal": "minus" } }
+      }
+    }
+  },
+  "junctions": {
+    "power-stage-j1": { "id": "power-stage-j1", "at": { "x": 12, "y": -7 } },
+    "power-stage-j2": { "id": "power-stage-j2", "at": { "x": -8, "y": 7 } },
+    "power-stage-j3": { "id": "power-stage-j3", "at": { "x": 12, "y": 19 } },
+    "power-stage-j4": { "id": "power-stage-j4", "at": { "x": 12, "y": 7 } },
+    "power-stage-j5": { "id": "power-stage-j5", "at": { "x": 12, "y": -1 } },
+    "power-stage-j6": { "id": "power-stage-j6", "at": { "x": 12, "y": 13 } },
+    "power-stage-j7": { "id": "power-stage-j7", "at": { "x": 20, "y": 6 } }
+  },
+  "wires": {
+    "power-stage-w1": {
+      "id": "power-stage-w1",
+      "from": { "part": "vp", "terminal": "plus" },
+      "to": { "junction": "power-stage-j1" },
+      "via": [{ "x": -8, "y": -7 }]
+    },
+    "power-stage-w2": {
+      "id": "power-stage-w2",
+      "from": { "junction": "power-stage-j1" },
+      "to": { "part": "rt", "terminal": "a" },
+      "via": []
+    },
+    "power-stage-w3": {
+      "id": "power-stage-w3",
+      "from": { "junction": "power-stage-j1" },
+      "to": { "part": "q1", "terminal": "collector" },
+      "via": [{ "x": 20, "y": -7 }]
+    },
+    "power-stage-w4": {
+      "id": "power-stage-w4",
+      "from": { "part": "vp", "terminal": "minus" },
+      "to": { "junction": "power-stage-j2" },
+      "via": []
+    },
+    "power-stage-w5": {
+      "id": "power-stage-w5",
+      "from": { "junction": "power-stage-j2" },
+      "to": { "part": "vn", "terminal": "plus" },
+      "via": []
+    },
+    "power-stage-w6": {
+      "id": "power-stage-w6",
+      "from": { "junction": "power-stage-j2" },
+      "to": { "part": "g0", "terminal": "gnd" },
+      "via": [{ "x": -3, "y": 7 }]
+    },
+    "power-stage-w7": {
+      "id": "power-stage-w7",
+      "from": { "part": "vn", "terminal": "minus" },
+      "to": { "junction": "power-stage-j3" },
+      "via": [{ "x": -8, "y": 19 }]
+    },
+    "power-stage-w8": {
+      "id": "power-stage-w8",
+      "from": { "junction": "power-stage-j3" },
+      "to": { "part": "rb", "terminal": "b" },
+      "via": []
+    },
+    "power-stage-w9": {
+      "id": "power-stage-w9",
+      "from": { "junction": "power-stage-j3" },
+      "to": { "part": "q2", "terminal": "collector" },
+      "via": [{ "x": 20, "y": 19 }]
+    },
+    "power-stage-w10": {
+      "id": "power-stage-w10",
+      "from": { "part": "src", "terminal": "ref" },
+      "to": { "part": "g1", "terminal": "gnd" },
+      "via": []
+    },
+    "power-stage-w11": {
+      "id": "power-stage-w11",
+      "from": { "part": "src", "terminal": "out" },
+      "to": { "junction": "power-stage-j4" },
+      "via": [{ "x": 3, "y": 7 }]
+    },
+    "power-stage-w12": {
+      "id": "power-stage-w12",
+      "from": { "junction": "power-stage-j4" },
+      "to": { "part": "d2", "terminal": "anode" },
+      "via": []
+    },
+    "power-stage-w13": {
+      "id": "power-stage-w13",
+      "from": { "junction": "power-stage-j4" },
+      "to": { "part": "d1", "terminal": "cathode" },
+      "via": []
+    },
+    "power-stage-w14": {
+      "id": "power-stage-w14",
+      "from": { "part": "rt", "terminal": "b" },
+      "to": { "junction": "power-stage-j5" },
+      "via": []
+    },
+    "power-stage-w15": {
+      "id": "power-stage-w15",
+      "from": { "junction": "power-stage-j5" },
+      "to": { "part": "d1", "terminal": "anode" },
+      "via": []
+    },
+    "power-stage-w16": {
+      "id": "power-stage-w16",
+      "from": { "junction": "power-stage-j5" },
+      "to": { "part": "q1", "terminal": "base" },
+      "via": [{ "x": 15, "y": -1 }, { "x": 15, "y": -2 }]
+    },
+    "power-stage-w17": {
+      "id": "power-stage-w17",
+      "from": { "part": "d2", "terminal": "cathode" },
+      "to": { "junction": "power-stage-j6" },
+      "via": []
+    },
+    "power-stage-w18": {
+      "id": "power-stage-w18",
+      "from": { "junction": "power-stage-j6" },
+      "to": { "part": "rb", "terminal": "a" },
+      "via": []
+    },
+    "power-stage-w19": {
+      "id": "power-stage-w19",
+      "from": { "junction": "power-stage-j6" },
+      "to": { "part": "q2", "terminal": "base" },
+      "via": [{ "x": 15, "y": 13 }, { "x": 15, "y": 14 }]
+    },
+    "power-stage-w20": {
+      "id": "power-stage-w20",
+      "from": { "part": "q1", "terminal": "emitter" },
+      "to": { "part": "e1", "terminal": "a" },
+      "via": []
+    },
+    "power-stage-w21": {
+      "id": "power-stage-w21",
+      "from": { "part": "e1", "terminal": "b" },
+      "to": { "junction": "power-stage-j7" },
+      "via": []
+    },
+    "power-stage-w22": {
+      "id": "power-stage-w22",
+      "from": { "junction": "power-stage-j7" },
+      "to": { "part": "e2", "terminal": "a" },
+      "via": []
+    },
+    "power-stage-w23": {
+      "id": "power-stage-w23",
+      "from": { "junction": "power-stage-j7" },
+      "to": { "part": "ls", "terminal": "plus" },
+      "via": []
+    },
+    "power-stage-w24": {
+      "id": "power-stage-w24",
+      "from": { "part": "e2", "terminal": "b" },
+      "to": { "part": "q2", "terminal": "emitter" },
+      "via": []
+    },
+    "power-stage-w25": {
+      "id": "power-stage-w25",
+      "from": { "part": "ls", "terminal": "minus" },
+      "to": { "part": "g2", "terminal": "gnd" },
+      "via": [{ "x": 26, "y": 8 }]
+    }
+  },
+  "notes": {
+    "power-stage-n1": {
+      "id": "power-stage-n1",
+      "at": { "x": -2, "y": -2 },
+      "text": "The diodes keep both\ntransistors just awake.\nBridge them with a wire\nand listen."
+    }
+  }
+}

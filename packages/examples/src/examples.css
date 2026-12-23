@@ -1,0 +1,63 @@
+.examples {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.examples > header {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+}
+.examples-column {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3) max(var(--space-6), calc((100vw - 62rem) / 2)) var(--space-12);
+  overflow-y: auto;
+}
+.examples-lead {
+  max-width: 36rem;
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+}
+.examples section {
+  margin-top: var(--space-8);
+}
+.examples-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--space-4);
+}
+.examples-more {
+  margin-top: var(--space-3);
+}
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.example > span {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.example-picture {
+  width: 100%;
+  margin-bottom: var(--space-1);
+  aspect-ratio: 288 / 168;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bench);
+  color: var(--bench-ink);
+}
+.example:hover > .example-picture {
+  border-color: var(--accent);
+}
+.example:focus-visible {
+  border-radius: var(--radius-md);
+}

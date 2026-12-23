@@ -1,0 +1,421 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-punk",
+  "title": "Atari Punk Console",
+  "parts": {
+    "bat": {
+      "id": "bat",
+      "type": "battery",
+      "name": "Battery",
+      "at": { "x": -6, "y": 8 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "9 V block",
+      "params": {}
+    },
+    "r1": {
+      "id": "r1",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 2, "y": 0 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 10000, "power_rating": 0.25 }
+    },
+    "p1": {
+      "id": "p1",
+      "type": "potentiometer",
+      "name": "Pitch",
+      "at": { "x": 2, "y": 8 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 500000, "position": 0.75, "taper": 0 }
+    },
+    "c1": {
+      "id": "c1",
+      "type": "capacitor",
+      "name": "C1",
+      "at": { "x": 2, "y": 20 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 2.2e-8, "max_voltage": 63 }
+    },
+    "u1": {
+      "id": "u1",
+      "type": "timer-555",
+      "name": "U1",
+      "at": { "x": 13, "y": 10 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "r2": {
+      "id": "r2",
+      "type": "resistor",
+      "name": "R2",
+      "at": { "x": 24, "y": 0 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 10000, "power_rating": 0.25 }
+    },
+    "p2": {
+      "id": "p2",
+      "type": "potentiometer",
+      "name": "Tone",
+      "at": { "x": 24, "y": 8 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 500000, "position": 0.6, "taper": 0 }
+    },
+    "c2": {
+      "id": "c2",
+      "type": "capacitor",
+      "name": "C2",
+      "at": { "x": 24, "y": 20 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 2.2e-8, "max_voltage": 63 }
+    },
+    "u2": {
+      "id": "u2",
+      "type": "timer-555",
+      "name": "U2",
+      "at": { "x": 35, "y": 10 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "out": {
+      "id": "out",
+      "type": "electrolytic-capacitor",
+      "name": "C3",
+      "at": { "x": 43, "y": 10 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 0.00001, "max_voltage": 25 }
+    },
+    "vol": {
+      "id": "vol",
+      "type": "potentiometer",
+      "name": "Volume",
+      "at": { "x": 49, "y": 16 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 10000, "position": 0.5, "taper": 0 }
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 10, "y": 26 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "spk": {
+      "id": "spk",
+      "type": "audio-output",
+      "name": "OUT1",
+      "at": { "x": 56, "y": -2 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 5, "side": "both", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 51, "y": 16 }, "on": { "part": "vol", "terminal": "wiper" } },
+        "ref": { "at": { "x": 49, "y": 18 }, "on": { "part": "vol", "terminal": "a" } }
+      }
+    }
+  },
+  "junctions": {
+    "punk-j1": { "id": "punk-j1", "at": { "x": 2, "y": -3 } },
+    "punk-j2": { "id": "punk-j2", "at": { "x": 12, "y": 5 } },
+    "punk-j3": { "id": "punk-j3", "at": { "x": 12, "y": -3 } },
+    "punk-j4": { "id": "punk-j4", "at": { "x": 24, "y": -3 } },
+    "punk-j5": { "id": "punk-j5", "at": { "x": 34, "y": 5 } },
+    "punk-j6": { "id": "punk-j6", "at": { "x": 2, "y": 4 } },
+    "punk-j7": { "id": "punk-j7", "at": { "x": 8, "y": 10 } },
+    "punk-j8": { "id": "punk-j8", "at": { "x": 8, "y": 12 } },
+    "punk-j9": { "id": "punk-j9", "at": { "x": 2, "y": 12 } },
+    "punk-j10": { "id": "punk-j10", "at": { "x": 30, "y": 8 } },
+    "punk-j11": { "id": "punk-j11", "at": { "x": 27, "y": 8 } },
+    "punk-j12": { "id": "punk-j12", "at": { "x": 24, "y": 11 } },
+    "punk-j13": { "id": "punk-j13", "at": { "x": 2, "y": 23 } },
+    "punk-j14": { "id": "punk-j14", "at": { "x": 10, "y": 23 } },
+    "punk-j15": { "id": "punk-j15", "at": { "x": 12, "y": 23 } },
+    "punk-j16": { "id": "punk-j16", "at": { "x": 24, "y": 23 } },
+    "punk-j17": { "id": "punk-j17", "at": { "x": 34, "y": 19 } }
+  },
+  "wires": {
+    "punk-w1": {
+      "id": "punk-w1",
+      "from": { "part": "bat", "terminal": "plus" },
+      "to": { "junction": "punk-j1" },
+      "via": [{ "x": -6, "y": -3 }]
+    },
+    "punk-w2": {
+      "id": "punk-w2",
+      "from": { "junction": "punk-j1" },
+      "to": { "part": "r1", "terminal": "a" },
+      "via": []
+    },
+    "punk-w3": {
+      "id": "punk-w3",
+      "from": { "junction": "punk-j1" },
+      "to": { "junction": "punk-j3" },
+      "via": []
+    },
+    "punk-w4": {
+      "id": "punk-w4",
+      "from": { "junction": "punk-j3" },
+      "to": { "junction": "punk-j2" },
+      "via": []
+    },
+    "punk-w5": {
+      "id": "punk-w5",
+      "from": { "junction": "punk-j2" },
+      "to": { "part": "u1", "terminal": "vcc" },
+      "via": []
+    },
+    "punk-w6": {
+      "id": "punk-w6",
+      "from": { "junction": "punk-j2" },
+      "to": { "part": "u1", "terminal": "reset" },
+      "via": [{ "x": 14, "y": 5 }]
+    },
+    "punk-w7": {
+      "id": "punk-w7",
+      "from": { "junction": "punk-j3" },
+      "to": { "junction": "punk-j4" },
+      "via": []
+    },
+    "punk-w8": {
+      "id": "punk-w8",
+      "from": { "junction": "punk-j4" },
+      "to": { "part": "r2", "terminal": "a" },
+      "via": []
+    },
+    "punk-w9": {
+      "id": "punk-w9",
+      "from": { "junction": "punk-j4" },
+      "to": { "junction": "punk-j5" },
+      "via": [{ "x": 34, "y": -3 }]
+    },
+    "punk-w10": {
+      "id": "punk-w10",
+      "from": { "junction": "punk-j5" },
+      "to": { "part": "u2", "terminal": "vcc" },
+      "via": []
+    },
+    "punk-w11": {
+      "id": "punk-w11",
+      "from": { "junction": "punk-j5" },
+      "to": { "part": "u2", "terminal": "reset" },
+      "via": [{ "x": 36, "y": 5 }]
+    },
+    "punk-w12": {
+      "id": "punk-w12",
+      "from": { "part": "r1", "terminal": "b" },
+      "to": { "junction": "punk-j6" },
+      "via": []
+    },
+    "punk-w13": {
+      "id": "punk-w13",
+      "from": { "junction": "punk-j6" },
+      "to": { "part": "p1", "terminal": "b" },
+      "via": []
+    },
+    "punk-w14": {
+      "id": "punk-w14",
+      "from": { "junction": "punk-j6" },
+      "to": { "part": "u1", "terminal": "discharge" },
+      "via": [{ "x": 7, "y": 4 }, { "x": 7, "y": 8 }]
+    },
+    "punk-w15": {
+      "id": "punk-w15",
+      "from": { "part": "p1", "terminal": "wiper" },
+      "to": { "junction": "punk-j7" },
+      "via": [{ "x": 6, "y": 8 }, { "x": 6, "y": 10 }]
+    },
+    "punk-w16": {
+      "id": "punk-w16",
+      "from": { "junction": "punk-j7" },
+      "to": { "part": "u1", "terminal": "threshold" },
+      "via": []
+    },
+    "punk-w17": {
+      "id": "punk-w17",
+      "from": { "junction": "punk-j7" },
+      "to": { "junction": "punk-j8" },
+      "via": []
+    },
+    "punk-w18": {
+      "id": "punk-w18",
+      "from": { "junction": "punk-j8" },
+      "to": { "part": "u1", "terminal": "trigger" },
+      "via": []
+    },
+    "punk-w19": {
+      "id": "punk-w19",
+      "from": { "junction": "punk-j8" },
+      "to": { "junction": "punk-j9" },
+      "via": []
+    },
+    "punk-w20": {
+      "id": "punk-w20",
+      "from": { "junction": "punk-j9" },
+      "to": { "part": "p1", "terminal": "a" },
+      "via": []
+    },
+    "punk-w21": {
+      "id": "punk-w21",
+      "from": { "junction": "punk-j9" },
+      "to": { "part": "c1", "terminal": "a" },
+      "via": []
+    },
+    "punk-w22": {
+      "id": "punk-w22",
+      "from": { "part": "u1", "terminal": "out" },
+      "to": { "part": "u2", "terminal": "trigger" },
+      "via": [{ "x": 21, "y": 10 }, { "x": 21, "y": 12 }]
+    },
+    "punk-w23": {
+      "id": "punk-w23",
+      "from": { "part": "r2", "terminal": "b" },
+      "to": { "part": "p2", "terminal": "b" },
+      "via": []
+    },
+    "punk-w24": {
+      "id": "punk-w24",
+      "from": { "part": "p2", "terminal": "wiper" },
+      "to": { "junction": "punk-j11" },
+      "via": []
+    },
+    "punk-w25": {
+      "id": "punk-w25",
+      "from": { "junction": "punk-j11" },
+      "to": { "junction": "punk-j10" },
+      "via": []
+    },
+    "punk-w26": {
+      "id": "punk-w26",
+      "from": { "junction": "punk-j10" },
+      "to": { "part": "u2", "terminal": "discharge" },
+      "via": []
+    },
+    "punk-w27": {
+      "id": "punk-w27",
+      "from": { "junction": "punk-j10" },
+      "to": { "part": "u2", "terminal": "threshold" },
+      "via": [{ "x": 30, "y": 10 }]
+    },
+    "punk-w28": {
+      "id": "punk-w28",
+      "from": { "junction": "punk-j11" },
+      "to": { "junction": "punk-j12" },
+      "via": [{ "x": 27, "y": 11 }]
+    },
+    "punk-w29": {
+      "id": "punk-w29",
+      "from": { "junction": "punk-j12" },
+      "to": { "part": "p2", "terminal": "a" },
+      "via": []
+    },
+    "punk-w30": {
+      "id": "punk-w30",
+      "from": { "junction": "punk-j12" },
+      "to": { "part": "c2", "terminal": "a" },
+      "via": []
+    },
+    "punk-w31": {
+      "id": "punk-w31",
+      "from": { "part": "u2", "terminal": "out" },
+      "to": { "part": "out", "terminal": "plus" },
+      "via": []
+    },
+    "punk-w32": {
+      "id": "punk-w32",
+      "from": { "part": "out", "terminal": "minus" },
+      "to": { "part": "vol", "terminal": "b" },
+      "via": [{ "x": 49, "y": 10 }]
+    },
+    "punk-w33": {
+      "id": "punk-w33",
+      "from": { "part": "bat", "terminal": "minus" },
+      "to": { "junction": "punk-j13" },
+      "via": [{ "x": -6, "y": 23 }]
+    },
+    "punk-w34": {
+      "id": "punk-w34",
+      "from": { "junction": "punk-j13" },
+      "to": { "part": "c1", "terminal": "b" },
+      "via": []
+    },
+    "punk-w35": {
+      "id": "punk-w35",
+      "from": { "junction": "punk-j13" },
+      "to": { "junction": "punk-j14" },
+      "via": []
+    },
+    "punk-w36": {
+      "id": "punk-w36",
+      "from": { "junction": "punk-j14" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "punk-w37": {
+      "id": "punk-w37",
+      "from": { "junction": "punk-j14" },
+      "to": { "junction": "punk-j15" },
+      "via": []
+    },
+    "punk-w38": {
+      "id": "punk-w38",
+      "from": { "junction": "punk-j15" },
+      "to": { "part": "u1", "terminal": "gnd" },
+      "via": []
+    },
+    "punk-w39": {
+      "id": "punk-w39",
+      "from": { "junction": "punk-j15" },
+      "to": { "junction": "punk-j16" },
+      "via": []
+    },
+    "punk-w40": {
+      "id": "punk-w40",
+      "from": { "junction": "punk-j16" },
+      "to": { "part": "c2", "terminal": "b" },
+      "via": []
+    },
+    "punk-w41": {
+      "id": "punk-w41",
+      "from": { "junction": "punk-j16" },
+      "to": { "junction": "punk-j17" },
+      "via": [{ "x": 34, "y": 23 }]
+    },
+    "punk-w42": {
+      "id": "punk-w42",
+      "from": { "junction": "punk-j17" },
+      "to": { "part": "u2", "terminal": "gnd" },
+      "via": []
+    },
+    "punk-w43": {
+      "id": "punk-w43",
+      "from": { "junction": "punk-j17" },
+      "to": { "part": "vol", "terminal": "a" },
+      "via": [{ "x": 49, "y": 19 }]
+    }
+  },
+  "notes": {
+    "punk-n1": {
+      "id": "punk-n1",
+      "at": { "x": 8, "y": 19 },
+      "text": "Runs freely and\nsets the pitch"
+    },
+    "punk-n2": {
+      "id": "punk-n2",
+      "at": { "x": 31, "y": 19 },
+      "text": "Answers each beat with\none pulse. The knob sets\nhow long it is."
+    }
+  }
+}

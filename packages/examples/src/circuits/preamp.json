@@ -1,0 +1,338 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-preamp",
+  "title": "One-transistor preamp",
+  "parts": {
+    "bat": {
+      "id": "bat",
+      "type": "battery",
+      "name": "Battery",
+      "at": { "x": -8, "y": 6 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "9 V block",
+      "params": {}
+    },
+    "src": {
+      "id": "src",
+      "type": "signal-source",
+      "name": "Guitar",
+      "at": { "x": -1, "y": 8 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "shape": 0,
+        "frequency": 440,
+        "amplitude": 0.02,
+        "offset": 0,
+        "output_resistance": 10000
+      }
+    },
+    "cin": {
+      "id": "cin",
+      "type": "capacitor",
+      "name": "C1",
+      "at": { "x": 5, "y": 4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 0.000001, "max_voltage": 63 }
+    },
+    "top": {
+      "id": "top",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 10, "y": -4 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 47000, "power_rating": 0.25 }
+    },
+    "bot": {
+      "id": "bot",
+      "type": "resistor",
+      "name": "R2",
+      "at": { "x": 10, "y": 10 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 10000, "power_rating": 0.25 }
+    },
+    "q": {
+      "id": "q",
+      "type": "npn",
+      "name": "Q1",
+      "at": { "x": 16, "y": 4 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "2N3904",
+      "params": {}
+    },
+    "rc": {
+      "id": "rc",
+      "type": "resistor",
+      "name": "R3",
+      "at": { "x": 17, "y": -4 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 5600, "power_rating": 0.25 }
+    },
+    "re1": {
+      "id": "re1",
+      "type": "resistor",
+      "name": "R4",
+      "at": { "x": 17, "y": 10 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 150, "power_rating": 0.25 }
+    },
+    "re2": {
+      "id": "re2",
+      "type": "resistor",
+      "name": "R5",
+      "at": { "x": 17, "y": 16 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 680, "power_rating": 0.25 }
+    },
+    "by": {
+      "id": "by",
+      "type": "electrolytic-capacitor",
+      "name": "C2",
+      "at": { "x": 23, "y": 16 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 0.0001, "max_voltage": 25 }
+    },
+    "out": {
+      "id": "out",
+      "type": "capacitor",
+      "name": "C3",
+      "at": { "x": 23, "y": 0 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 0.000001, "max_voltage": 63 }
+    },
+    "vol": {
+      "id": "vol",
+      "type": "potentiometer",
+      "name": "Volume",
+      "at": { "x": 29, "y": 6 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 100000, "position": 0.8, "taper": 0 }
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 6, "y": 22 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "spk": {
+      "id": "spk",
+      "type": "audio-output",
+      "name": "OUT1",
+      "at": { "x": 36, "y": -8 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 0.3, "side": "both", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 31, "y": 6 }, "on": { "part": "vol", "terminal": "wiper" } },
+        "ref": { "at": { "x": 29, "y": 8 }, "on": { "part": "vol", "terminal": "a" } }
+      }
+    }
+  },
+  "junctions": {
+    "preamp-j1": { "id": "preamp-j1", "at": { "x": 10, "y": -7 } },
+    "preamp-j2": { "id": "preamp-j2", "at": { "x": 10, "y": 4 } },
+    "preamp-j3": { "id": "preamp-j3", "at": { "x": 17, "y": 0 } },
+    "preamp-j4": { "id": "preamp-j4", "at": { "x": 17, "y": 13 } },
+    "preamp-j5": { "id": "preamp-j5", "at": { "x": -1, "y": 11 } },
+    "preamp-j6": { "id": "preamp-j6", "at": { "x": 6, "y": 13 } },
+    "preamp-j7": { "id": "preamp-j7", "at": { "x": 6, "y": 19 } },
+    "preamp-j8": { "id": "preamp-j8", "at": { "x": 17, "y": 19 } },
+    "preamp-j9": { "id": "preamp-j9", "at": { "x": 23, "y": 19 } }
+  },
+  "wires": {
+    "preamp-w1": {
+      "id": "preamp-w1",
+      "from": { "part": "bat", "terminal": "plus" },
+      "to": { "junction": "preamp-j1" },
+      "via": [{ "x": -8, "y": -7 }]
+    },
+    "preamp-w2": {
+      "id": "preamp-w2",
+      "from": { "junction": "preamp-j1" },
+      "to": { "part": "top", "terminal": "a" },
+      "via": []
+    },
+    "preamp-w3": {
+      "id": "preamp-w3",
+      "from": { "junction": "preamp-j1" },
+      "to": { "part": "rc", "terminal": "a" },
+      "via": [{ "x": 17, "y": -7 }]
+    },
+    "preamp-w4": {
+      "id": "preamp-w4",
+      "from": { "part": "src", "terminal": "out" },
+      "to": { "part": "cin", "terminal": "a" },
+      "via": [{ "x": -1, "y": 4 }]
+    },
+    "preamp-w5": {
+      "id": "preamp-w5",
+      "from": { "part": "cin", "terminal": "b" },
+      "to": { "junction": "preamp-j2" },
+      "via": []
+    },
+    "preamp-w6": {
+      "id": "preamp-w6",
+      "from": { "junction": "preamp-j2" },
+      "to": { "part": "q", "terminal": "base" },
+      "via": []
+    },
+    "preamp-w7": {
+      "id": "preamp-w7",
+      "from": { "junction": "preamp-j2" },
+      "to": { "part": "bot", "terminal": "a" },
+      "via": []
+    },
+    "preamp-w8": {
+      "id": "preamp-w8",
+      "from": { "junction": "preamp-j2" },
+      "to": { "part": "top", "terminal": "b" },
+      "via": []
+    },
+    "preamp-w9": {
+      "id": "preamp-w9",
+      "from": { "part": "rc", "terminal": "b" },
+      "to": { "junction": "preamp-j3" },
+      "via": []
+    },
+    "preamp-w10": {
+      "id": "preamp-w10",
+      "from": { "junction": "preamp-j3" },
+      "to": { "part": "q", "terminal": "collector" },
+      "via": []
+    },
+    "preamp-w11": {
+      "id": "preamp-w11",
+      "from": { "junction": "preamp-j3" },
+      "to": { "part": "out", "terminal": "a" },
+      "via": []
+    },
+    "preamp-w12": {
+      "id": "preamp-w12",
+      "from": { "part": "q", "terminal": "emitter" },
+      "to": { "part": "re1", "terminal": "a" },
+      "via": []
+    },
+    "preamp-w13": {
+      "id": "preamp-w13",
+      "from": { "part": "re1", "terminal": "b" },
+      "to": { "junction": "preamp-j4" },
+      "via": []
+    },
+    "preamp-w14": {
+      "id": "preamp-w14",
+      "from": { "junction": "preamp-j4" },
+      "to": { "part": "re2", "terminal": "a" },
+      "via": []
+    },
+    "preamp-w15": {
+      "id": "preamp-w15",
+      "from": { "junction": "preamp-j4" },
+      "to": { "part": "by", "terminal": "plus" },
+      "via": [{ "x": 23, "y": 13 }]
+    },
+    "preamp-w16": {
+      "id": "preamp-w16",
+      "from": { "part": "out", "terminal": "b" },
+      "to": { "part": "vol", "terminal": "b" },
+      "via": [{ "x": 29, "y": 0 }]
+    },
+    "preamp-w17": {
+      "id": "preamp-w17",
+      "from": { "part": "bat", "terminal": "minus" },
+      "to": { "junction": "preamp-j5" },
+      "via": [{ "x": -8, "y": 11 }]
+    },
+    "preamp-w18": {
+      "id": "preamp-w18",
+      "from": { "junction": "preamp-j5" },
+      "to": { "part": "src", "terminal": "ref" },
+      "via": []
+    },
+    "preamp-w19": {
+      "id": "preamp-w19",
+      "from": { "junction": "preamp-j5" },
+      "to": { "junction": "preamp-j6" },
+      "via": [{ "x": -1, "y": 13 }]
+    },
+    "preamp-w20": {
+      "id": "preamp-w20",
+      "from": { "junction": "preamp-j6" },
+      "to": { "part": "bot", "terminal": "b" },
+      "via": [{ "x": 10, "y": 13 }]
+    },
+    "preamp-w21": {
+      "id": "preamp-w21",
+      "from": { "junction": "preamp-j6" },
+      "to": { "junction": "preamp-j7" },
+      "via": []
+    },
+    "preamp-w22": {
+      "id": "preamp-w22",
+      "from": { "junction": "preamp-j7" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "preamp-w23": {
+      "id": "preamp-w23",
+      "from": { "junction": "preamp-j7" },
+      "to": { "junction": "preamp-j8" },
+      "via": []
+    },
+    "preamp-w24": {
+      "id": "preamp-w24",
+      "from": { "junction": "preamp-j8" },
+      "to": { "part": "re2", "terminal": "b" },
+      "via": []
+    },
+    "preamp-w25": {
+      "id": "preamp-w25",
+      "from": { "junction": "preamp-j8" },
+      "to": { "junction": "preamp-j9" },
+      "via": []
+    },
+    "preamp-w26": {
+      "id": "preamp-w26",
+      "from": { "junction": "preamp-j9" },
+      "to": { "part": "by", "terminal": "minus" },
+      "via": []
+    },
+    "preamp-w27": {
+      "id": "preamp-w27",
+      "from": { "junction": "preamp-j9" },
+      "to": { "part": "vol", "terminal": "a" },
+      "via": [{ "x": 29, "y": 19 }]
+    }
+  },
+  "notes": {
+    "preamp-n1": {
+      "id": "preamp-n1",
+      "at": { "x": -8, "y": -2 },
+      "text": "These two hold\nthe base at 1.5 V"
+    },
+    "preamp-n2": {
+      "id": "preamp-n2",
+      "at": { "x": 20, "y": 9 },
+      "text": "Sets the gain: smaller is louder"
+    },
+    "preamp-n3": {
+      "id": "preamp-n3",
+      "at": { "x": 26, "y": 15 },
+      "text": "Take it away, and the\ngain drops to about 6"
+    }
+  }
+}

@@ -8,6 +8,7 @@
     { "path": "../../packages/ui" },
     { "path": "../../packages/module" },
     { "path": "../../packages/campaign" },
+    { "path": "../../packages/examples" },
     { "path": "../../packages/workspace" }
   ]
 }

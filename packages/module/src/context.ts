@@ -96,6 +96,11 @@ export interface BenchContext {
    * it first if there is none. Resolves to false if the user cancelled or it was not possible.
    */
   openCircuit(path: string, create: () => CircuitDocument): Promise<boolean>;
+  /**
+   * Opens a prepared circuit as a new one that has not been saved. Resolves to false if the user
+   * cancelled.
+   */
+  startCircuit(document: CircuitDocument): Promise<boolean>;
   notify(notice: Notice): void;
   /** Lets the user pick a file on this computer. Returns its path, or null if they cancelled. */
   chooseFile(request: FileRequest): Promise<string | null>;
