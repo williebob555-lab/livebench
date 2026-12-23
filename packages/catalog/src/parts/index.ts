@@ -3,6 +3,7 @@ import { opamp, pentode, triode } from './amplifiers.ts';
 import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from './audio.ts';
 import { audioFile, audioInput, audioOutput } from './audio-io.ts';
 import { breadboard } from './breadboard.ts';
+import { comparator, dualComparator } from './comparators.ts';
 import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
 import {
   dipSwitch4,
@@ -32,6 +33,13 @@ import { logicBlockChips, logicGateChips } from './logic-chips.ts';
 import { dualOpamp, quadOpamp } from './op-amp-chips.ts';
 import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
 import { dynamicMicrophone, electretMicrophone, guitarPickup } from './pickups.ts';
+import {
+  driverArray,
+  multivibrator,
+  optocoupler,
+  shuntReference,
+  switchingController,
+} from './power-chips.ts';
 import { battery, currentSource, signalSource, voltageSource } from './sources.ts';
 import { njfet, nmos, npn, pjfet, pmos, pnp } from './transistors.ts';
 
@@ -61,9 +69,16 @@ export const catalog = new Catalog([
   opamp,
   dualOpamp,
   quadOpamp,
+  comparator,
+  dualComparator,
   regulator,
   negativeRegulator,
+  shuntReference,
   timer555,
+  multivibrator,
+  optocoupler,
+  driverArray,
+  switchingController,
   logicToggle,
   logicClock,
   dipSwitch4,

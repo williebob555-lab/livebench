@@ -2,14 +2,14 @@ import { fromModel } from '../models.ts';
 import { type Inside, pinout } from '../pinout.ts';
 import type { PartDefinition } from '../types.ts';
 
-const amplifiers = (letters: string): Inside[] =>
+export const amplifiers = (letters: string): Inside[] =>
   [...letters].map((letter) => ({
     kind: 'amplifier',
     inputs: [`in-_${letter}`, `in+_${letter}`],
     out: `out_${letter}`,
   }));
 
-const spare = (letters: string): string[] =>
+export const spare = (letters: string): string[] =>
   [...letters].flatMap((letter) => [`in-_${letter}`, `in+_${letter}`, `out_${letter}`]);
 
 const NAMES: Record<string, string> = {
@@ -20,7 +20,7 @@ const NAMES: Record<string, string> = {
   'v-': 'Supply −',
 };
 
-const nameOf = (terminal: string): string => {
+export const nameOf = (terminal: string): string => {
   const [kind = '', letter] = terminal.split('_');
   const name = NAMES[kind] ?? terminal;
   return letter ? `${letter.toUpperCase()}: ${name}` : name;
