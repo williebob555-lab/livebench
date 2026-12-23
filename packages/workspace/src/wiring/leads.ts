@@ -1,4 +1,10 @@
-import { type Catalog, effectiveParams, type FaceSocket, type Point } from '@livebench/catalog';
+import {
+  type Catalog,
+  effectiveParams,
+  type FaceSocket,
+  faceOf,
+  type Point,
+} from '@livebench/catalog';
 import {
   type CircuitDocument,
   endpointPosition,
@@ -56,7 +62,7 @@ export function placedLeads(
   held?: { terminal: string; at: Point } | null,
 ): PlacedLead[] {
   const definition = catalog.get(part.type);
-  const face = definition?.face;
+  const face = definition && faceOf(definition, part.model);
   if (!face) return [];
   const { width, height } = faceSize(part, face);
   const cables = Object.entries(face.sockets)
@@ -214,12 +220,13 @@ export function contactAt(
   for (const part of Object.values(document.parts).reverse()) {
     const definition = catalog.get(part.type);
     if (!definition) continue;
-    if (!definition.face) {
+    const face = faceOf(definition, part.model);
+    if (!face) {
       for (const terminal of placedTerminals(part, definition)) offer(terminal.end, terminal.at);
       continue;
     }
     if (!boxContains(partBox(part, definition), at)) continue;
-    for (const terminal of Object.keys(definition.face.sockets)) {
+    for (const terminal of Object.keys(face.sockets)) {
       if (part.id === ignore?.part && terminal === ignore.terminal) continue;
       const end = { part: part.id, terminal };
       const socket = endpointPosition(document, catalog, end);
@@ -251,7 +258,8 @@ export function putLead(
   const part = draft.parts[partId];
   if (!part) return;
   let on = contact?.on;
-  const kind = catalog.get(part.type)?.face?.sockets[terminal]?.lead;
+  const definition = catalog.get(part.type);
+  const kind = definition && faceOf(definition, part.model)?.sockets[terminal]?.lead;
   if (on && 'wire' in on && kind !== 'probe') {
     const target = targetOnWire(draft, catalog, on.wire, at);
     on = (target && claimTarget(draft, target)) ?? on;

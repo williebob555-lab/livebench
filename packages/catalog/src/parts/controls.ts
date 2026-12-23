@@ -240,8 +240,8 @@ export const relay: PartDefinition = {
     { id: 'coil1', label: 'Coil +', at: { x: -3, y: -2 }, leaves: 'left' },
     { id: 'coil2', label: 'Coil −', at: { x: -3, y: 2 }, leaves: 'left' },
     { id: 'common', label: 'Common', at: { x: 3, y: 0 }, leaves: 'right' },
-    { id: 'nc', label: 'Normally closed', at: { x: 3, y: -2 }, leaves: 'right' },
-    { id: 'no', label: 'Normally open', at: { x: 3, y: 2 }, leaves: 'right' },
+    { id: 'nc', label: 'Normally closed', at: { x: 3, y: -2 }, leaves: 'right', optional: true },
+    { id: 'no', label: 'Normally open', at: { x: 3, y: 2 }, leaves: 'right', optional: true },
   ],
   ...fromModel('relay', {
     coil_voltage: { label: 'Coil voltage', range: [3, 48] },

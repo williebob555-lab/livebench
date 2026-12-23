@@ -205,6 +205,33 @@ const simpler: { [T in LimitedPart]: Record<string, InstrumentLimits[T]> } = {
   },
 };
 
+export interface InstrumentModel {
+  id: string;
+  name: string;
+}
+
+const NAMES: { [T in LimitedPart]: Record<InstrumentLimits[T]['model'], string> } = {
+  'hantek-dso2d15': {
+    pocket: 'Pocket scope',
+    twoChannel: 'Two-channel scope',
+    hantek: 'Hantek DSO2D15',
+  },
+  'korad-u202': {
+    adapter: 'Wall adapter',
+    adjustable: 'Small adjustable supply',
+    korad: 'Korad U202',
+  },
+  multimeter: {
+    bargain: 'Yellow bargain meter',
+    handheld: 'Handheld meter',
+    bench: 'Bench meter',
+  },
+};
+
+/** Every model of an instrument, simplest first. */
+export const modelsOf = (type: LimitedPart): InstrumentModel[] =>
+  Object.entries(NAMES[type]).map(([id, name]) => ({ id, name }));
+
 export const isLimited = (type: string): type is LimitedPart => type in fullLimits;
 
 /** What a model of an instrument can do. Without a model, or with an unknown one, everything. */

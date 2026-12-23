@@ -1,6 +1,7 @@
 import {
   type Catalog,
   effectiveParams,
+  faceOf,
   type PartDefinition,
   type Point,
   type SymbolDefinition,
@@ -46,7 +47,8 @@ export function symbolOf(
 
 /** The part's selection box on the bench. */
 export function partBox(part: Part, definition: PartDefinition): Box {
-  if (definition.face) return { ...part.at, ...faceSize(part, definition.face) };
+  const face = faceOf(definition, part.model);
+  if (face) return { ...part.at, ...faceSize(part, face) };
   const { x, y, width, height } = symbolOf(definition, part).bounds;
   const a = partToBench(part, { x, y });
   const b = partToBench(part, { x: x + width, y: y + height });
