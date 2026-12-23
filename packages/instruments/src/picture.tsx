@@ -122,6 +122,7 @@ function screenOf({ settings, channels }: ScopeRequest, signals: Signal[]): Scop
     phase: Number.NaN,
     averaged: 0,
     triggerRate: Number.NaN,
+    symbols: [],
     spectrum: null,
   };
 }

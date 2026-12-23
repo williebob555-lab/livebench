@@ -4,6 +4,7 @@
 //! the exact, interpolated time of each event. It is small and `Copy`, so its
 //! state can be checkpointed for rewinding.
 
+use crate::bus::Wanted;
 use crate::source::Segment;
 use serde::{Deserialize, Serialize};
 
@@ -61,6 +62,9 @@ pub enum TriggerKind {
     /// A given time passes from one edge to the next in the same direction.
     /// The event is the second edge.
     Interval { slope: Slope, level: f64, time: Condition },
+    /// Something happens on the bus that is being read. A [`Detector`] never finds it, because it
+    /// takes more than one waveform.
+    Bus { wanted: Wanted },
 }
 
 /// Detects a crossing of `level`, ignoring movement smaller than the hysteresis.
@@ -123,6 +127,7 @@ impl Detector {
             TriggerKind::Transition { low, high, .. }
             | TriggerKind::Runt { low, high, .. }
             | TriggerKind::Window { low, high } => (low.min(high), low.max(high)),
+            TriggerKind::Bus { .. } => (0.0, 0.0),
         };
         Self {
             kind,
@@ -134,6 +139,7 @@ impl Detector {
 
     pub fn feed(&mut self, s: Segment, mut event: impl FnMut(f64)) {
         match self.kind {
+            TriggerKind::Bus { .. } => {}
             TriggerKind::Edge { slope, .. } => {
                 if let Some((t, rising)) = self.first.feed(s)
                     && (slope == Slope::Either || (slope == Slope::Rising) == rising)

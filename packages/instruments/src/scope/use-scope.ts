@@ -1,6 +1,5 @@
 import {
   defaultParams,
-  effectiveParams,
   limitsOf,
   oscilloscope,
   type ParamValue,
@@ -15,7 +14,7 @@ import { ScopeFeed } from '../shared/scope-feed.ts';
 import { type Instrument, useReading } from '../shared/use-instrument.ts';
 import { autoset } from './autoset.ts';
 import type { ActionItem } from './menus.ts';
-import { type RunState, readScope, type ScopeParams, scopeRequest } from './params.ts';
+import { type RunState, readScope, type ScopeParams, scopeRequest, scopeValues } from './params.ts';
 import {
   type KeptTrace,
   keepSweep,
@@ -77,7 +76,7 @@ export function useScope({ part, set, turn }: Instrument): Scope {
   const [slot, setSlot] = useState(1);
   const feed = ScopeFeed.of(core);
   const key = `scope:${part.id}:${useId()}`;
-  const values = useMemo(() => effectiveParams(oscilloscope, part), [part]);
+  const values = useMemo(() => scopeValues(part), [part]);
   const params = useMemo(() => readScope(part), [part]);
   const limits = limitsOf('hantek-dso2d15', part.model);
   const state = runState(part.id);
