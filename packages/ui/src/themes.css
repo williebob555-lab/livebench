@@ -1,0 +1,318 @@
+/*
+ * What the workbench is made of. Each choice is an attribute of the page, set from the settings,
+ * and works by day (data-theme="light") and by night. The names are in themes.ts. Equipment that is
+ * dark in either theme sets only data-theme, and gets the first material of each kind.
+ */
+
+/* Oiled walnut, or birch by day. */
+[data-frame='walnut'],
+[data-theme='dark']:not([data-frame]) {
+  --panel: #251a13;
+  --panel-raised: #33241a;
+  --panel-sunken: #140d09;
+  --control: #3d2c20;
+  --control-hover: #4e392a;
+  --line: #4b3728;
+  --line-strong: #7a5c44;
+  --ink: #f3e9d8;
+  --ink-2: #d0bfa8;
+  --ink-3: #ab9881;
+  --accent: #62b4ff;
+  --on-accent: #07182a;
+  --tray: #0d0906;
+  --cap: #e9dfca;
+  --on-cap: #2a1c11;
+  --cap-on: #9b3406;
+  --lamp: #5ff2d6;
+  --frame: url('./textures/walnut-dark.webp') 0 0 / 1200px 480px;
+}
+[data-frame='walnut'][data-theme='light'] {
+  --panel: #efe3cd;
+  --panel-raised: #fbf4e6;
+  --panel-sunken: #dccbab;
+  --control: #fffaf0;
+  --control-hover: #f3e4c8;
+  --line: #cfb993;
+  --line-strong: #9c8159;
+  --ink: #24170d;
+  --ink-2: #553f2b;
+  --ink-3: #6d5640;
+  --accent: #1c62b8;
+  --on-accent: #ffffff;
+  --tray: #fff6e4;
+  --cap: #e9dfca;
+  --on-cap: #2a1c11;
+  --cap-on: #9b3406;
+  --lamp: #5ff2d6;
+  --frame: url('./textures/walnut-light.webp') 0 0 / 1200px 480px;
+}
+
+/* The covering of guitar amplifiers: black, or blonde by day. */
+[data-frame='vinyl'] {
+  --panel: #1c1816;
+  --panel-raised: #2b2522;
+  --panel-sunken: #0d0b0a;
+  --control: #342d29;
+  --control-hover: #443b35;
+  --line: #463c35;
+  --line-strong: #83715f;
+  --ink: #f5ecdc;
+  --ink-2: #d3c6b2;
+  --ink-3: #a99c89;
+  --accent: #62b4ff;
+  --on-accent: #07182a;
+  --tray: #0b0908;
+  --cap: #e9dfca;
+  --on-cap: #2a1c11;
+  --cap-on: #9b3406;
+  --lamp: #ffb347;
+  --frame: url('./textures/vinyl-dark.webp') 0 0 / 320px 320px;
+}
+[data-frame='vinyl'][data-theme='light'] {
+  --panel: #efe2c2;
+  --panel-raised: #fbf3df;
+  --panel-sunken: #dbc799;
+  --control: #fffaea;
+  --control-hover: #f4e6c4;
+  --line: #cbb482;
+  --line-strong: #917844;
+  --ink: #241a0c;
+  --ink-2: #554324;
+  --ink-3: #6a5631;
+  --accent: #1c62b8;
+  --on-accent: #ffffff;
+  --tray: #fff7e2;
+  --cap: #26231f;
+  --on-cap: #efe3c6;
+  --cap-on: #ffb45e;
+  --lamp: #ffb347;
+  --frame: url('./textures/vinyl-light.webp') 0 0 / 320px 320px;
+}
+
+/* The hammered enamel of old laboratory instruments. */
+[data-frame='enamel'] {
+  --panel: #1d3c42;
+  --panel-raised: #28505a;
+  --panel-sunken: #0f2529;
+  --control: #2f5b64;
+  --control-hover: #3a6b75;
+  --line: #3a646c;
+  --line-strong: #76a3aa;
+  --ink: #eef7f3;
+  --ink-2: #c2d8d5;
+  --ink-3: #98b8b7;
+  --accent: #7cc4ff;
+  --on-accent: #06202c;
+  --tray: #0a181a;
+  --cap: #eceae2;
+  --on-cap: #1b2527;
+  --cap-on: #a03208;
+  --lamp: #7dff9b;
+  --frame: url('./textures/enamel-dark.webp') 0 0 / 320px 320px;
+}
+[data-frame='enamel'][data-theme='light'] {
+  --panel: #d3e3de;
+  --panel-raised: #eef6f2;
+  --panel-sunken: #b8cfc8;
+  --control: #fbfefc;
+  --control-hover: #e0eeea;
+  --line: #9dbab2;
+  --line-strong: #5f847b;
+  --ink: #10262a;
+  --ink-2: #2f4d50;
+  --ink-3: #456366;
+  --accent: #125a9e;
+  --on-accent: #ffffff;
+  --tray: #f7fbf8;
+  --cap: #eceae2;
+  --on-cap: #1b2527;
+  --cap-on: #a03208;
+  --lamp: #7dff9b;
+  --frame: url('./textures/enamel-light.webp') 0 0 / 320px 320px;
+}
+
+/* Brushed and anodized aluminium: midnight blue, or bare by day. */
+[data-frame='metal'] {
+  --panel: #16233b;
+  --panel-raised: #20314f;
+  --panel-sunken: #0b1322;
+  --control: #293c5e;
+  --control-hover: #344a72;
+  --line: #31466b;
+  --line-strong: #6b86b5;
+  --ink: #edf3fe;
+  --ink-2: #c0cde4;
+  --ink-3: #93a5c5;
+  --accent: #6cb8ff;
+  --on-accent: #06182c;
+  --tray: #080d17;
+  --cap: #2c4064;
+  --on-cap: #e6eefc;
+  --cap-on: #ffb45e;
+  --lamp: #8fd3ff;
+  --frame: url('./textures/metal-dark.webp') 0 0 / 512px 256px;
+}
+[data-frame='metal'][data-theme='light'] {
+  --panel: #dfe6f0;
+  --panel-raised: #f6f9fd;
+  --panel-sunken: #c3cedd;
+  --control: #ffffff;
+  --control-hover: #e8eef7;
+  --line: #a9b8cd;
+  --line-strong: #667b99;
+  --ink: #111c2e;
+  --ink-2: #33435c;
+  --ink-3: #495a74;
+  --accent: #1558b0;
+  --on-accent: #ffffff;
+  --tray: #f8fafd;
+  --cap: #2c4064;
+  --on-cap: #e6eefc;
+  --cap-on: #ffb45e;
+  --lamp: #8fd3ff;
+  --frame: url('./textures/metal-light.webp') 0 0 / 512px 256px;
+}
+
+/* The mat that circuits lie on. */
+[data-mat='green'],
+[data-theme='dark']:not([data-mat]) {
+  --bench: #1a4340;
+  --bench-grid: #37665f;
+  --block: #1b4744;
+  --block-line: #4b807a;
+  --wire-edge: #061312;
+}
+[data-mat='green'][data-theme='light'] {
+  --bench: #cfe0d6;
+  --bench-grid: #a3c0b3;
+  --block: #e3eee7;
+  --block-line: #7d9c8f;
+  --wire-edge: #f6fbf7;
+}
+[data-mat='blue'] {
+  --bench: #1d3d63;
+  --bench-grid: #41689a;
+  --block: #214469;
+  --block-line: #5a83b4;
+  --wire-edge: #060f1b;
+}
+[data-mat='blue'][data-theme='light'] {
+  --bench: #d0dcec;
+  --bench-grid: #a4b8d3;
+  --block: #e4ecf6;
+  --block-line: #7990b0;
+  --wire-edge: #f7fafe;
+}
+[data-mat='black'] {
+  --bench: #1b1f27;
+  --bench-grid: #48546a;
+  --block: #232933;
+  --block-line: #566377;
+  --wire-edge: #030406;
+}
+[data-mat='black'][data-theme='light'] {
+  --bench: #dfe2e6;
+  --bench-grid: #b3bac4;
+  --block: #eef0f2;
+  --block-line: #87909c;
+  --wire-edge: #fbfcfd;
+}
+[data-mat='red'] {
+  --bench: #4a1c26;
+  --bench-grid: #80444f;
+  --block: #532430;
+  --block-line: #9a5f69;
+  --wire-edge: #170508;
+}
+[data-mat='red'][data-theme='light'] {
+  --bench: #edd5d0;
+  --bench-grid: #cda39d;
+  --block: #f6e6e3;
+  --block-line: #a87870;
+  --wire-edge: #fdf7f6;
+}
+
+/* The one key that matters most, and other small marks of the same importance. */
+[data-highlight='orange'],
+[data-theme='dark']:not([data-highlight]) {
+  --action: #f2783c;
+  --on-action: #230d03;
+}
+[data-highlight='orange'][data-theme='light'] {
+  --action: #e0632a;
+  --on-action: #1f0b02;
+}
+[data-highlight='red'] {
+  --action: #e4483d;
+  --on-action: #220302;
+}
+[data-highlight='red'][data-theme='light'] {
+  --action: #cf3529;
+  --on-action: #ffffff;
+}
+[data-highlight='yellow'] {
+  --action: #f0b93a;
+  --on-action: #241903;
+}
+[data-highlight='yellow'][data-theme='light'] {
+  --action: #b27600;
+  --on-action: #241903;
+}
+[data-highlight='blue'] {
+  --action: #4a9df0;
+  --on-action: #031426;
+}
+[data-highlight='blue'][data-theme='light'] {
+  --action: #2473cf;
+  --on-action: #ffffff;
+}
+
+/* The colour of the pages, for samples of them. */
+[data-pages='cream'] {
+  --page: #dfd2b6;
+}
+[data-pages='white'] {
+  --page: #f4f5f2;
+}
+[data-pages='night'] {
+  --page: color-mix(in srgb, var(--bench-grid) 12%, #0b0e13);
+}
+
+/* What is read at length. Printed things that belong to a device stay as they are. */
+[data-pages='white'] .lb-paper:not([data-fixed]) {
+  --panel: #dfe3e4;
+  --panel-raised: #eef0f0;
+  --panel-sunken: #ffffff;
+  --control: #ffffff;
+  --control-hover: #eaf0f3;
+  --line: #bcc5c8;
+  --line-strong: #7f8c91;
+  --ink: #12191c;
+  --ink-2: #36434a;
+  --ink-3: #4f5d64;
+
+  background: var(--page);
+}
+[data-pages='night'] .lb-paper:not([data-fixed]) {
+  color-scheme: dark;
+
+  --panel: color-mix(in srgb, var(--bench-grid) 20%, #0b0e13);
+  --panel-raised: color-mix(in srgb, var(--bench-grid) 28%, #0b0e13);
+  --panel-sunken: #080a0e;
+  --control: color-mix(in srgb, var(--bench-grid) 36%, #0b0e13);
+  --control-hover: color-mix(in srgb, var(--bench-grid) 46%, #0b0e13);
+  --line: color-mix(in srgb, var(--bench-grid) 40%, #0b0e13);
+  --line-strong: color-mix(in srgb, var(--bench-grid) 70%, #4a5564);
+  --ink: #edf2f8;
+  --ink-2: #c3cddb;
+  --ink-3: #9aa7b9;
+  --accent: #6cb8ff;
+  --on-accent: #06182c;
+  --good: #6fd48a;
+  --caution: #ffc44d;
+  --danger: #ff7a74;
+  --voltage-negative: #cfa8ff;
+  --voltage-positive: #ffb84d;
+
+  background: var(--page);
+}

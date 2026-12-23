@@ -182,7 +182,9 @@ function run(
   applyOptions();
 
   // The theme's variables change with the attribute, one step after the observable.
-  follow(context.theme, () => queueMicrotask(() => view.setTheme(context.theme.get() === 'dark')));
+  const applyTheme = () => queueMicrotask(() => view.setTheme(context.theme.get() === 'dark'));
+  follow(context.theme, applyTheme);
+  follow(context.materials, applyTheme);
 
   let stopStore = () => {};
   follow(context.circuit, () => {

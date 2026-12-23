@@ -13,6 +13,8 @@ const PIVOT_THRESHOLD: f64 = 0.02;
 
 #[derive(Debug)]
 pub struct Plan {
+    /// Tells this order apart from any other.
+    pub id: u64,
     pub n: usize,
     /// Pivots `0..linear` involve no nonlinear device.
     pub linear: usize,
@@ -69,6 +71,49 @@ impl Plan {
         values: &[f64],
         nonlinear: &[bool],
     ) -> Result<Plan, FactorError> {
+        // Eliminating an unknown that many others hang on, such as a supply,
+        // ties all of those together. If they are in the nonlinear core, it can
+        // be cheaper to leave the unknown there too.
+        let mut best = Order::choose(n, entries, values, nonlinear, usize::MAX)?;
+        if best.core_work > 200 {
+            for limit in [36, 16, 6] {
+                if let Ok(o) = Order::choose(n, entries, values, nonlinear, limit)
+                    && o.work() < best.work()
+                {
+                    best = o;
+                }
+            }
+        }
+        Ok(best.plan(n, entries))
+    }
+}
+
+/// An elimination order and the entries it fills in.
+struct Order {
+    rows: Vec<usize>,
+    cols: Vec<usize>,
+    linear: usize,
+    present: Vec<bool>,
+    /// Operations per solution in the linear part and in the core.
+    linear_work: usize,
+    core_work: usize,
+}
+
+impl Order {
+    fn work(&self) -> usize {
+        self.linear_work + self.core_work
+    }
+
+    /// Picks pivots that fill in little. Linear unknowns that would fill in
+    /// more than `limit` entries are left to the core.
+    fn choose(
+        n: usize,
+        entries: &[(u32, u32)],
+        values: &[f64],
+        nonlinear: &[bool],
+        limit: usize,
+    ) -> Result<Order, FactorError> {
+        let (mut linear_work, mut core_work) = (0, 0);
         let w = n + 1;
         let mut a = vec![0.0f64; w * w];
         let mut present = vec![false; w * w];
@@ -123,6 +168,9 @@ impl Plan {
                         continue;
                     }
                     let cost = (row_count[r] - 1) * (count - 1);
+                    if !core_phase && cost > limit {
+                        continue;
+                    }
                     let quality = v / max;
                     if best.is_none_or(|(bc, bq, _, _)| cost < bc || (cost == bc && quality > bq)) {
                         best = Some((cost, quality, r, c));
@@ -140,8 +188,14 @@ impl Plan {
             cols.retain(|&c| c != pc);
             row_order.push(pr);
             col_order.push(pc);
-            if !core_phase {
+            let below = rows.iter().filter(|&&r| present[r * w + pc]).count();
+            let right = cols.iter().filter(|&&c| present[pr * w + c]).count();
+            if core_phase {
+                // Each Newton iteration, about two per solution, does it all.
+                core_work += 2 * (below * (right + 3) + right + 8);
+            } else {
                 linear += 1;
+                linear_work += below + right;
             }
             let inv = 1.0 / a[pr * w + pc];
             for &r in &rows {
@@ -158,6 +212,12 @@ impl Plan {
             }
         }
 
+        Ok(Order { rows: row_order, cols: col_order, linear, present, linear_work, core_work })
+    }
+
+    fn plan(self, n: usize, entries: &[(u32, u32)]) -> Plan {
+        let Order { rows: row_order, cols: col_order, linear, present, .. } = self;
+        let w = n + 1;
         // Number the slots: ground sink, nonlinear core, then the rest.
         let mut slot = vec![0u32; w * w];
         let mut next = 1u32;
@@ -180,6 +240,7 @@ impl Plan {
         slot[0] = 0;
 
         let mut plan = Plan {
+            id: crate::circuit::unique(),
             n,
             linear,
             slots: entries
@@ -226,9 +287,11 @@ impl Plan {
                 dest: d0,
             });
         }
-        Ok(plan)
+        plan
     }
+}
 
+impl Plan {
     /// Eliminates the linear pivots. The result can be reused until a linear
     /// value or the step size changes.
     pub fn factor_linear(&self, vals: &mut [f64]) -> Result<(), FactorError> {

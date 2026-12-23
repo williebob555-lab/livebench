@@ -226,10 +226,10 @@ impl State {
             }
         }
         self.derived_at.clone_from(&self.tj);
-        let mut g = Vec::new();
         self.g = vec![0.0; c.conductors.len()];
-        crate::solver::conductances(self, &mut g);
-        self.g = g;
+        let mut g = crate::solver::Conductances::default();
+        g.update(self);
+        self.g = g.values;
         let a = crate::solver::weight(self.dt);
         self.plan = Arc::new(crate::solver::make_plan(&c, self, &self.g, &self.x, &self.lim, a)?);
         Ok(())

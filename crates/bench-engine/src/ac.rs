@@ -4,7 +4,7 @@ use crate::devices::EvalCtx;
 use crate::error::EngineError;
 use crate::netlist::Net;
 use crate::sim::Simulation;
-use crate::solver::{conductances, stamp_linear};
+use crate::solver::{Conductances, stamp_linear};
 use serde::Serialize;
 use std::f64::consts::TAU;
 use std::ops::{Add, Div, Mul, Sub};
@@ -109,8 +109,9 @@ impl Simulation {
 
         // Conductances and capacitances, collected separately.
         let count = c.entries.len();
-        let mut g = Vec::new();
-        conductances(&s, &mut g);
+        let mut g = Conductances::default();
+        g.update(&s);
+        let g = g.values;
         let slots: Vec<u32> = (1..=count as u32).collect();
         let collect = |a: f64, weight: f64| {
             let mut vals = vec![0.0; count + 1];
