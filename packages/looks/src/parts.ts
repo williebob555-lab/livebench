@@ -1,6 +1,7 @@
 import type { PackageDefinition, ParamValue, PartDefinition } from '@livebench/catalog';
 import { formatQuantity } from '@livebench/ui/quantity';
 import { bandsOf } from './bands.ts';
+import { breadboardLook } from './breadboard.ts';
 import { deviceLook } from './devices.ts';
 import { around, type Brush, box, circle, type Extent, rounded } from './light.ts';
 import type { Bend, Model, Stuff } from './model.ts';
@@ -16,6 +17,9 @@ export interface Look {
   /** Either as a solid thing, or as a flat drawing with painted light. */
   build?(model: Model): void;
   paint?(brush: Brush): void;
+  /** Pixels per grid unit of the first, rough picture and of the finest, for things of unusual size. */
+  quick?: number;
+  finest?: number;
   /** Its metal legs reach the terminals, so no conductor is drawn there. */
   hasLegs?: boolean;
   /** A piece that moves with a reading, painted around the origin and drawn on top. */
@@ -1674,6 +1678,8 @@ export function lookOf(
       return dynamicMicrophone();
     case 'guitar-pickup':
       return guitarPickup(preset);
+    case 'breadboard':
+      return definition.board && breadboardLook(definition.board, definition.symbol.bounds);
     case 'audio-input':
     case 'audio-file':
     case 'audio-output':
