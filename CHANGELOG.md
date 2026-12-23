@@ -2,7 +2,9 @@
 
 ## 0.3.0
 
+- LiveBench now reliably stops the howl when your microphone hears your speakers. Earlier versions missed many of them.
 - Digital parts: the 74HC kit, single gates, DIP switches, a clock, LED bars and seven-segment displays.
+- Campaign: a sixth path, digital logic, with seven challenges from a single gate to an 8-step sequencer.
 
 ## 0.2.0
 
