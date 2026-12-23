@@ -1,6 +1,16 @@
 import { useBench, useSetting } from '@livebench/module';
 import { IconButton, useObservable } from '@livebench/ui';
-import { CornerDownRight, Flame, Hash, Maximize, Minus, Palette, Plus, Waves } from 'lucide-react';
+import {
+  CircuitBoard,
+  CornerDownRight,
+  Flame,
+  Hash,
+  Maximize,
+  Minus,
+  Palette,
+  Plus,
+  Waves,
+} from 'lucide-react';
 import { type ComponentType, useEffect, useRef, useState } from 'react';
 import { attachPointer } from '../pointer.ts';
 import { BenchView } from '../scene/bench-view.ts';
@@ -10,6 +20,7 @@ import {
   rightAngles,
   showCurrent,
   showHeat,
+  showSymbols,
   showValues,
   showVoltage,
 } from '../settings.ts';
@@ -101,6 +112,7 @@ export function BenchPanel() {
         <LayerButton id="showCurrent" setting={showCurrent} icon={Waves} />
         <LayerButton id="showHeat" setting={showHeat} icon={Flame} />
         <LayerButton id="showValues" setting={showValues} icon={Hash} />
+        <LayerButton id="showSymbols" setting={showSymbols} icon={CircuitBoard} />
         <span className="ws-divider" />
         <Zoom />
       </div>
@@ -149,11 +161,12 @@ function run(
       current: context.settings.get(showCurrent),
       heat: context.settings.get(showHeat),
       values: context.settings.get(showValues),
+      symbols: context.settings.get(showSymbols),
       flow: context.settings.get(flowDirection),
       reducedMotion: motion.matches,
     });
   };
-  for (const setting of [showVoltage, showCurrent, showHeat, showValues]) {
+  for (const setting of [showVoltage, showCurrent, showHeat, showValues, showSymbols]) {
     cleanups.push(context.settings.watch(setting).subscribe(applyOptions));
   }
   cleanups.push(context.settings.watch(flowDirection).subscribe(applyOptions));
@@ -267,6 +280,11 @@ const layerTexts: Record<string, { title: string; description: string; shortcut:
     title: 'Voltage values',
     description: 'Writes the voltage on every connection.',
     shortcut: '4',
+  },
+  showSymbols: {
+    title: 'Schematic symbols',
+    description: 'Symbols instead of the parts themselves. Point at a part to see its symbol.',
+    shortcut: '5',
   },
 };
 

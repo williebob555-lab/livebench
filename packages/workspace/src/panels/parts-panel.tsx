@@ -5,7 +5,7 @@ import { Lock, Search } from 'lucide-react';
 import { type CSSProperties, useMemo, useRef, useState } from 'react';
 import { categoryNames, categoryTabs, type Found, searchParts } from '../search.ts';
 import { useDocument, useEditor } from './hooks.ts';
-import { PartSymbol } from './part-symbol.tsx';
+import { PartPicture } from './part-symbol.tsx';
 
 /** Pixels a section may still be away from the top and already count as the current one. */
 const NEARLY_THERE = 40;
@@ -153,7 +153,7 @@ function PartTiles({ items, disabled }: { items: Found[]; disabled: boolean }) {
                 editor.addAtFreeSpot(definition, preset);
               }}
             >
-              <PartSymbol definition={definition} />
+              <PartPicture definition={definition} />
               <span>{preset ?? definition.name}</span>
               {!availability.available && <Lock className="ws-lock" aria-label="Locked" />}
             </button>

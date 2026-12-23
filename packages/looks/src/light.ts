@@ -170,7 +170,7 @@ export class Brush {
     return { x: at.x + (x / flat) * distance, y: at.y + (y / flat) * distance };
   }
 
-  line(path: Path2D, color: string, width: number): void {
+  line(path: Path2D, color: string | CanvasGradient, width: number): void {
     this.pen.strokeStyle = color;
     this.pen.lineWidth = width;
     this.pen.stroke(path);

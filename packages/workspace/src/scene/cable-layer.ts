@@ -7,7 +7,7 @@ import {
   paintPlug,
   paintSleeve,
   paintTip,
-} from '../looks/leads.ts';
+} from '@livebench/looks';
 import { cableEnd, layCables } from '../wiring/cables.ts';
 import type { PlacedLead } from '../wiring/leads.ts';
 import type { Camera } from './camera.ts';
