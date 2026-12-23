@@ -1,4 +1,4 @@
-import { oscilloscope } from '@livebench/catalog';
+import { oscilloscope, type ScopeLimits } from '@livebench/catalog';
 import type { ScopeScreen as Screen } from '@livebench/protocol';
 import { formatQuantity, Tooltip } from '@livebench/ui';
 import { useState } from 'react';
@@ -19,6 +19,8 @@ import type { Scope } from './use-scope.ts';
 
 interface LcdProps {
   scope: Scope;
+  /** The maker's name in the corner. */
+  brand?: string;
   /** Null while nothing needs saying. */
   advice: Advice | null;
   menu: MenuState | null;
@@ -27,13 +29,13 @@ interface LcdProps {
 }
 
 /** The scope's 800 by 480 display. Sizes in its styles are pixels of the real one. */
-export function Lcd({ scope, advice, menu, onMenu, onZoomTime }: LcdProps) {
-  const { params, screen, readScreen, setColumns, change, turn } = scope;
+export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps) {
+  const { params, limits, screen, readScreen, setColumns, change, turn } = scope;
   const [pointedAt, setPointedAt] = useState<number | null>(null);
   if (!params.power) return <div className="lb-lcd" data-off="" />;
   return (
     <div className="lb-lcd">
-      <StatusBar params={params} screen={screen} />
+      <StatusBar scope={scope} brand={brand} />
       <div className="lb-lcd-wave">
         <ScopeScreen
           params={params}
@@ -59,7 +61,7 @@ export function Lcd({ scope, advice, menu, onMenu, onZoomTime }: LcdProps) {
         {params.cursors !== 'off' && params.math !== 'fft' && <CursorReading params={params} />}
         <Readings params={params} screen={screen} onPoint={setPointedAt} />
       </div>
-      <Cards params={params} />
+      <Cards params={params} limits={limits} />
       {menu && <SideMenu state={menu} scope={scope} onChange={onMenu} />}
     </div>
   );
@@ -73,11 +75,12 @@ const STATUS_WORDS = {
   stopped: ['STOP', 'The picture is frozen.'],
 } as const;
 
-function StatusBar({ params, screen }: { params: ScopeParams; screen: Screen | null }) {
+function StatusBar({ scope, brand }: { scope: Scope; brand: string | undefined }) {
+  const { params, limits, screen } = scope;
   const [word, help] = screen ? STATUS_WORDS[screen.status] : ['–', 'Waiting for the simulation.'];
   return (
     <header className="lb-lcd-status">
-      <strong>Hantek</strong>
+      {brand && <strong>{brand}</strong>}
       <Tooltip title={word} description={help}>
         <em data-status={screen?.status}>{word}</em>
       </Tooltip>
@@ -91,8 +94,8 @@ function StatusBar({ params, screen }: { params: ScopeParams; screen: Screen | n
         description="How often the scope measures the voltage, and how many samples one sweep has. More memory, in the Acquire menu, allows a higher rate."
       >
         <span>
-          {formatQuantity(sampleRate(params), 'Sa/s', 3)}{' '}
-          <small>{formatQuantity(memoryDepth(params), 'pt')}</small>
+          {formatQuantity(sampleRate(params, limits), 'Sa/s', 3)}{' '}
+          <small>{formatQuantity(memoryDepth(params, limits), 'pt')}</small>
         </span>
       </Tooltip>
       <AcquisitionState params={params} screen={screen} />
@@ -143,32 +146,34 @@ const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
 };
 
 /** The channel and generator settings along the bottom. */
-function Cards({ params }: { params: ScopeParams }) {
+function Cards({ params, limits }: { params: ScopeParams; limits: ScopeLimits }) {
   const shape = GENERATOR_SHAPES[params.generatorShape];
   return (
     <footer className="lb-lcd-cards">
       {CHANNELS.map((key) => (
         <ChannelCard key={key} id={key} params={params} />
       ))}
-      <Tooltip
-        title="Signal generator"
-        description="The waveform at GEN OUT, its frequency, height and offset."
-        side="top"
-      >
-        <div data-card="generator" data-on={params.generatorOn || undefined}>
-          <strong>G</strong>
-          <svg viewBox="0 0 40 14" aria-hidden="true">
-            <path d={shape} />
-          </svg>
-          <span>{formatQuantity(params.generatorFrequency, 'Hz')}</span>
-          <span>{formatQuantity(params.generatorAmplitude, 'V')}pp</span>
-          <span>
-            {params.generatorMode === 'continuous'
-              ? formatQuantity(params.generatorOffset, 'V')
-              : MODE_WORDS[params.generatorMode]}
-          </span>
-        </div>
-      </Tooltip>
+      {limits.generator && (
+        <Tooltip
+          title="Signal generator"
+          description="The waveform at GEN OUT, its frequency, height and offset."
+          side="top"
+        >
+          <div data-card="generator" data-on={params.generatorOn || undefined}>
+            <strong>G</strong>
+            <svg viewBox="0 0 40 14" aria-hidden="true">
+              <path d={shape} />
+            </svg>
+            <span>{formatQuantity(params.generatorFrequency, 'Hz')}</span>
+            <span>{formatQuantity(params.generatorAmplitude, 'V')}pp</span>
+            <span>
+              {params.generatorMode === 'continuous'
+                ? formatQuantity(params.generatorOffset, 'V')
+                : MODE_WORDS[params.generatorMode]}
+            </span>
+          </div>
+        </Tooltip>
+      )}
       {params.math !== 'off' && params.math !== 'fft' && (
         <div data-card="math">
           M {formatQuantity(params.mathVoltsPerDiv, params.math === 'multiply' ? 'V²' : 'V')}

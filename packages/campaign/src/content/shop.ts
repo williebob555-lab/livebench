@@ -1,35 +1,8 @@
-import { fullLimits, type ScopeLimits, type SupplyLimits } from '@livebench/catalog';
+import { limitsOf } from '@livebench/catalog';
 import type { Equipment, InstrumentType } from '../model/types.ts';
 
 const item = <T extends InstrumentType>(equipment: Equipment<T>): Equipment =>
   equipment as unknown as Equipment;
-
-const pocketScope: ScopeLimits = {
-  channels: 1,
-  bandwidth: 200e3,
-  bits: 8,
-  noise: 0.02,
-  minSecondsPerDiv: 5e-6,
-  minVoltsPerDiv: 0.02,
-  maxVoltsPerDiv: 10,
-  triggerTypes: ['edge'],
-  measurements: 0,
-  cursors: false,
-  math: false,
-  spectrum: false,
-  autoSet: false,
-  generator: null,
-};
-
-const wallAdapter: SupplyLimits = {
-  minVoltage: 9,
-  maxVoltage: 9,
-  voltageStep: 1,
-  minCurrentLimit: 0.5,
-  maxCurrent: 0.5,
-  currentStep: 0.5,
-  overCurrentProtection: false,
-};
 
 /**
  * Three grades per instrument. The last one is as good as the real thing. No challenge needs a
@@ -43,7 +16,7 @@ export const equipment: Equipment[] = [
     name: 'Yellow bargain meter',
     summary: 'Volts and DC amps, give or take a little. Good enough to find most mistakes.',
     price: 10,
-    limits: { digits: 3, accuracy: 0.02, modes: ['dcVolts', 'acVolts', 'dcAmps'] },
+    limits: limitsOf('multimeter', 'bargain'),
     specs: [
       ['Digits', '3'],
       ['Accuracy', '2 %'],
@@ -56,7 +29,7 @@ export const equipment: Equipment[] = [
     name: 'Handheld meter',
     summary: 'Measures AC current too, and shows what a 1 % resistor changes.',
     price: 60,
-    limits: { digits: 4, accuracy: 0.005, modes: fullLimits.multimeter.modes },
+    limits: limitsOf('multimeter', 'handheld'),
     specs: [
       ['Digits', '4'],
       ['Accuracy', '0.5 %'],
@@ -82,7 +55,7 @@ export const equipment: Equipment[] = [
     name: 'Wall adapter',
     summary: 'Nine volts, take it or leave it.',
     price: 12,
-    limits: wallAdapter,
+    limits: limitsOf('korad-u202', 'adapter'),
     specs: [
       ['Voltage', '9 V, fixed'],
       ['Current', '0.5 A'],
@@ -95,15 +68,7 @@ export const equipment: Equipment[] = [
     name: 'Small adjustable supply',
     summary: 'Pick your voltage, and set a current limit that saves parts.',
     price: 45,
-    limits: {
-      minVoltage: 0,
-      maxVoltage: 15,
-      voltageStep: 0.1,
-      minCurrentLimit: 0.05,
-      maxCurrent: 1,
-      currentStep: 0.05,
-      overCurrentProtection: false,
-    },
+    limits: limitsOf('korad-u202', 'adjustable'),
     specs: [
       ['Voltage', '0 to 15 V'],
       ['Current', '1 A, adjustable limit'],
@@ -129,7 +94,7 @@ export const equipment: Equipment[] = [
     name: 'Pocket scope',
     summary: 'One channel and a grainy picture, but you can see sound.',
     price: 30,
-    limits: pocketScope,
+    limits: limitsOf('hantek-dso2d15', 'pocket'),
     specs: [
       ['Channels', '1'],
       ['Bandwidth', '200 kHz'],
@@ -143,17 +108,7 @@ export const equipment: Equipment[] = [
     name: 'Two-channel scope',
     summary: 'See what goes in and what comes out at the same time.',
     price: 120,
-    limits: {
-      ...pocketScope,
-      channels: 2,
-      bandwidth: 20e6,
-      noise: 0.005,
-      minSecondsPerDiv: 50e-9,
-      minVoltsPerDiv: 0.005,
-      measurements: 2,
-      cursors: true,
-      autoSet: true,
-    },
+    limits: limitsOf('hantek-dso2d15', 'twoChannel'),
     specs: [
       ['Channels', '2'],
       ['Bandwidth', '20 MHz'],

@@ -19,6 +19,8 @@ export interface Part {
   mirrored: boolean;
   /** A real part such as '2N3904'. Its values apply where `params` has none. */
   preset?: string;
+  /** Which model of an instrument it is. Missing means the best one. */
+  model?: string;
   /** Values the user set, in SI base units. */
   params: Record<string, ParamValue>;
   /** Width on the bench in grid units, for parts with a front panel. Their `at` is the top left. */

@@ -6,7 +6,7 @@ import type { BenchAccess } from './access.ts';
 import type { AudioLink } from './audio-link.ts';
 import type { CoreClient } from './core-client.ts';
 import type { DeviceLogs } from './device-logs.ts';
-import type { FaceComponent } from './module.ts';
+import type { FaceComponent, PictureComponent } from './module.ts';
 import type { SettingsStore } from './settings.ts';
 
 export interface Notice {
@@ -59,6 +59,8 @@ export interface BenchContext {
   faces: Readonly<Record<string, FaceComponent>>;
   /** What modules add to the inspector, by part type. */
   insights: Readonly<Record<string, FaceComponent>>;
+  /** Still pictures of instruments, by part type. For the shop and other places without a circuit. */
+  pictures: Readonly<Record<string, PictureComponent>>;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;
   runCommand(id: string): void;

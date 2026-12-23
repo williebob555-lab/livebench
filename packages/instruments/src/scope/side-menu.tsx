@@ -14,7 +14,7 @@ export interface MenuState {
 }
 
 export function menuPage(state: MenuState, scope: Scope) {
-  const items = menuItems(state.menu, scope.params);
+  const items = menuItems(state.menu, scope.params, scope.limits);
   const pages = Math.max(1, Math.ceil(items.length / SOFTKEYS));
   // Another choice can shorten the menu while a later page is open.
   const page = Math.min(state.page, pages - 1);

@@ -18,6 +18,8 @@ import { type Trace, TraceRenderer } from './trace-renderer.ts';
 interface ScopeScreenProps {
   params: ScopeParams;
   readScreen(frame: Frame | null): Screen | null;
+  /** Pixels across, for a display so coarse that they show. */
+  pixels?: number | undefined;
   /** The measurement to point out on the trace. */
   highlight: ScopeParams['measurements'][number] | null;
   /** Reports how many columns of pixels there are to fill. */
@@ -28,7 +30,7 @@ interface ScopeScreenProps {
 
 /** The plot area: graticule, traces, and markers that can be dragged. */
 export function ScopeScreen(props: ScopeScreenProps) {
-  const { params, readScreen, highlight, onColumns, onTurn, onZoomTime } = props;
+  const { params, readScreen, pixels, highlight, onColumns, onTurn, onZoomTime } = props;
   const plot = useRef<HTMLDivElement>(null);
   const graticule = useRef<HTMLCanvasElement>(null);
   const traces = useRef<HTMLCanvasElement>(null);
@@ -59,7 +61,8 @@ export function ScopeScreen(props: ScopeScreenProps) {
     return () => observer.disconnect();
   }, []);
 
-  const { width, height, ratio } = size;
+  const { width, height } = size;
+  const ratio = pixels && width > 0 ? Math.min(size.ratio, pixels / width) : size.ratio;
   const columns = Math.round(width * ratio);
   useEffect(() => {
     if (columns > 0) onColumns(columns);
@@ -121,7 +124,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
   const triggerX = width / 2 - (params.timeOffset / params.secondsPerDiv) * column;
 
   return (
-    <div className="lb-scope-plot" ref={plot}>
+    <div className="lb-scope-plot" ref={plot} data-coarse={pixels ? '' : undefined}>
       <canvas ref={graticule} {...canvasSize} />
       <canvas ref={traces} {...canvasSize} data-dimmed={spectrum || undefined} />
       <canvas ref={annotations} {...canvasSize} />

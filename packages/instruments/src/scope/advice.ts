@@ -1,4 +1,4 @@
-import type { ParamValue } from '@livebench/catalog';
+import type { ParamValue, ScopeLimits } from '@livebench/catalog';
 import type { ScopeScreen } from '@livebench/protocol';
 import { formatQuantity } from '@livebench/ui';
 import {
@@ -23,7 +23,12 @@ export interface Advice {
 const volts = (value: number) => formatQuantity(value, 'V');
 
 /** Says in words what the scope is doing and, if the picture misleads, why and what to do. */
-export function advise(p: ScopeParams, run: RunState, screen: ScopeScreen | null): Advice {
+export function advise(
+  p: ScopeParams,
+  limits: ScopeLimits,
+  run: RunState,
+  screen: ScopeScreen | null,
+): Advice {
   if (!screen) return { tone: 'fine', text: 'Waiting for the simulation.' };
 
   for (const key of CHANNELS) {
@@ -53,7 +58,7 @@ export function advise(p: ScopeParams, run: RunState, screen: ScopeScreen | null
     }
   }
 
-  const missed = tooFewSamples(p, screen);
+  const missed = tooFewSamples(p, limits, screen);
   if (missed) return missed;
 
   const name = p.triggerSource.toUpperCase();
@@ -113,22 +118,24 @@ const MEMORY_STEPS = [4e3, 40e3, 400e3, 4e6];
 const SAMPLES_PER_CYCLE = 5;
 
 /** A signal that is faster than the samples shows up as a wave that is not there. */
-function tooFewSamples(p: ScopeParams, screen: ScopeScreen): Advice | null {
+function tooFewSamples(p: ScopeParams, limits: ScopeLimits, screen: ScopeScreen): Advice | null {
   if (p.acquireMode === 'peak' || p.triggerType !== 'edge' || p.triggerSlope === 'either')
     return null;
-  const rate = sampleRate(p);
+  const rate = sampleRate(p, limits);
   const needed = SAMPLES_PER_CYCLE * screen.triggerRate;
   if (!(needed > rate)) return null;
-  const factor = memoryDepth(p) / rate;
-  const depth = MEMORY_STEPS.find((step) => step / factor >= needed);
+  const factor = memoryDepth(p, limits) / rate;
+  const depth = MEMORY_STEPS.find((step) => step <= limits.memory && step / factor >= needed);
   const name = p.triggerSource.toUpperCase();
   const signal = formatQuantity(screen.triggerRate, 'Hz');
   return {
     tone: 'problem',
-    text: `${name} repeats at ${signal}, but the scope takes only ${formatQuantity(rate, 'Sa/s')}. It skips over the wave, so the trace shows a false shape.`,
-    fix: depth
-      ? { label: 'Use more memory', changes: { memoryDepth: String(depth) } }
-      : { label: 'Use Peak', changes: { acquireMode: 'peak' } },
+    text: `${name} repeats at ${signal}, but the scope takes only ${formatQuantity(rate, 'Sa/s')}. It skips over the wave, so the trace shows a false shape. A faster time base shows it.`,
+    ...(depth
+      ? { fix: { label: 'Use more memory', changes: { memoryDepth: String(depth) } } }
+      : limits.acquireModes.includes('peak')
+        ? { fix: { label: 'Use Peak', changes: { acquireMode: 'peak' } } }
+        : {}),
   };
 }
 

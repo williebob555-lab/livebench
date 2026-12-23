@@ -600,6 +600,22 @@ const SCOPE = { width: 1590, height: 750 };
 const SUPPLY = { width: 950, height: 1680 };
 const METER = { width: 760, height: 1500 };
 
+type Size = { width: number; height: number };
+/** A place on a face, from its position on a drawing of the given size. */
+const on = ({ width, height }: Size, x: number, y: number) => ({ x: x / width, y: y / height });
+
+/** Sizes of the drawings of the simpler models. */
+const POCKET_SCOPE = { width: 1200, height: 760 };
+const TWO_CHANNEL_SCOPE = { width: 1300, height: 720 };
+const ADAPTER = { width: 560, height: 760 };
+const ADJUSTABLE_SUPPLY = { width: 1000, height: 1120 };
+const BARGAIN_METER = { width: 700, height: 1260 };
+const HANDHELD_METER = { width: 720, height: 1440 };
+
+const BLACK = '#1c1d1f';
+const RED = '#d3202c';
+const aspect = ({ width, height }: Size) => width / height;
+
 const onFace = (size: { width: number; height: number }) => (x: number, y: number) => ({
   x: x / size.width,
   y: y / size.height,
@@ -643,6 +659,27 @@ export const oscilloscope: PartDefinition = {
       generator: { at: onScope(1387, 660), lead: 'clip', color: '#d3202c' },
       generatorGround: { at: onScope(1387, 660), lead: 'clip', color: '#1c1d1f' },
       calibrator: { at: onScope(1508, 640) },
+    },
+  },
+  models: {
+    pocket: {
+      aspect: aspect(POCKET_SCOPE),
+      width: { default: 17, min: 10, max: 50 },
+      sockets: {
+        ch1: { at: on(POCKET_SCOPE, 1005, 640), lead: 'probe', color: '#f2d21b' },
+        ch1Ground: { at: on(POCKET_SCOPE, 1005, 640), lead: 'clip', color: BLACK },
+      },
+    },
+    twoChannel: {
+      aspect: aspect(TWO_CHANNEL_SCOPE),
+      width: { default: 25, min: 14, max: 70 },
+      sockets: {
+        ch1: { at: on(TWO_CHANNEL_SCOPE, 870, 620), lead: 'probe', color: '#f2d21b' },
+        ch1Ground: { at: on(TWO_CHANNEL_SCOPE, 870, 620), lead: 'clip', color: BLACK },
+        ch2: { at: on(TWO_CHANNEL_SCOPE, 1015, 620), lead: 'probe', color: '#8fd42c' },
+        ch2Ground: { at: on(TWO_CHANNEL_SCOPE, 1015, 620), lead: 'clip', color: BLACK },
+        calibrator: { at: on(TWO_CHANNEL_SCOPE, 1215, 610) },
+      },
     },
   },
   explanation: {
@@ -715,6 +752,24 @@ export const powerSupply: PartDefinition = {
       earth: { at: onSupply(815, 1562), lead: 'plug', color: '#16b96b' },
     },
   },
+  models: {
+    adapter: {
+      aspect: aspect(ADAPTER),
+      width: { default: 7, min: 4, max: 18 },
+      sockets: {
+        plus: { at: on(ADAPTER, 230, 742), lead: 'clip', color: RED },
+        minus: { at: on(ADAPTER, 330, 742), lead: 'clip', color: BLACK },
+      },
+    },
+    adjustable: {
+      aspect: aspect(ADJUSTABLE_SUPPLY),
+      width: { default: 13, min: 7, max: 32 },
+      sockets: {
+        minus: { at: on(ADJUSTABLE_SUPPLY, 590, 960), lead: 'plug', color: BLACK },
+        plus: { at: on(ADJUSTABLE_SUPPLY, 830, 960), lead: 'plug', color: RED },
+      },
+    },
+  },
   explanation: {
     summary: 'Gives a circuit a steady voltage and limits the current it can take.',
     howItWorks:
@@ -770,6 +825,26 @@ export const multimeter: PartDefinition = {
       amps: { at: onMeter(180, 1290), lead: 'probe', color: '#e2672a' },
       common: { at: onMeter(380, 1290), lead: 'probe', color: '#1c1d1f' },
       volts: { at: onMeter(580, 1290), lead: 'probe', color: '#d3202c' },
+    },
+  },
+  models: {
+    bargain: {
+      aspect: aspect(BARGAIN_METER),
+      width: { default: 8, min: 5, max: 24 },
+      sockets: {
+        amps: { at: on(BARGAIN_METER, 150, 1100), lead: 'probe', color: '#e2672a' },
+        common: { at: on(BARGAIN_METER, 350, 1100), lead: 'probe', color: BLACK },
+        volts: { at: on(BARGAIN_METER, 550, 1100), lead: 'probe', color: RED },
+      },
+    },
+    handheld: {
+      aspect: aspect(HANDHELD_METER),
+      width: { default: 8, min: 5, max: 24 },
+      sockets: {
+        amps: { at: on(HANDHELD_METER, 160, 1250), lead: 'probe', color: '#e2672a' },
+        common: { at: on(HANDHELD_METER, 360, 1250), lead: 'probe', color: BLACK },
+        volts: { at: on(HANDHELD_METER, 560, 1250), lead: 'probe', color: RED },
+      },
     },
   },
   explanation: {

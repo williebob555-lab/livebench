@@ -1,4 +1,4 @@
-import { defaultParams, oscilloscope, type ScopeLimits } from '@livebench/catalog';
+import { effectiveParams, oscilloscope, type ScopeLimits } from '@livebench/catalog';
 import { deviceId, type Part } from '@livebench/document';
 import type {
   Polarity,
@@ -78,10 +78,8 @@ export interface RunState {
   armedAt: number | null;
 }
 
-const defaults = defaultParams(oscilloscope);
-
 export function readScope(part: Part): ScopeParams {
-  const raw = { ...defaults, ...part.params };
+  const raw = effectiveParams(oscilloscope, part);
   const channel = (key: ChannelKey): ChannelParams => ({
     on: raw[`${key}On`] === true,
     voltsPerDiv: Number(raw[`${key}VoltsPerDiv`]),
@@ -112,26 +110,27 @@ export const screenWidth = (p: ScopeParams): number => p.secondsPerDiv * COLUMNS
 /** A record is a little longer than the screen. */
 const RECORD_DIVISIONS = 16;
 
-/** Samples in one sweep. Both channels share the memory. */
-export function memoryDepth({ memoryDepth, channels }: ScopeParams): number {
-  return Math.min(Number(memoryDepth), channels.ch1.on && channels.ch2.on ? 4e6 : 8e6);
+/** Both channels share the memory and the converter. */
+const sharers = ({ channels }: ScopeParams): number => (channels.ch1.on && channels.ch2.on ? 2 : 1);
+
+/** Samples in one sweep. */
+export function memoryDepth(p: ScopeParams, limits: ScopeLimits): number {
+  return Math.min(Number(p.memoryDepth), limits.memory / sharers(p));
 }
 
-const converterRate = ({ channels }: ScopeParams): number =>
-  channels.ch1.on && channels.ch2.on ? 500e6 : 1e9;
-
 /** Samples per second. It falls when the memory has to last for a longer sweep. */
-export function sampleRate(p: ScopeParams): number {
-  return Math.min(converterRate(p), memoryDepth(p) / (RECORD_DIVISIONS * p.secondsPerDiv));
+export function sampleRate(p: ScopeParams, limits: ScopeLimits): number {
+  const fits = memoryDepth(p, limits) / (RECORD_DIVISIONS * p.secondsPerDiv);
+  return Math.min(limits.sampleRate / sharers(p), fits);
 }
 
 /** High resolution gains at most four bits. */
 const MOST_OVERSAMPLING = 256;
 
-function sampling(p: ScopeParams): ScopeRequest['settings']['sampling'] {
+function sampling(p: ScopeParams, limits: ScopeLimits): ScopeRequest['settings']['sampling'] {
   if (p.acquireMode === 'peak') return undefined;
-  const rate = sampleRate(p);
-  const spare = Math.min(MOST_OVERSAMPLING, converterRate(p) / rate);
+  const rate = sampleRate(p, limits);
+  const spare = Math.min(MOST_OVERSAMPLING, limits.sampleRate / sharers(p) / rate);
   return { interval: 1 / rate, oversampling: p.acquireMode === 'highResolution' ? spare : 1 };
 }
 
@@ -211,7 +210,7 @@ export function scopeRequest(
       stoppedAt: run.stoppedAt,
       sweeps: Number(p.persistence),
       columns,
-      sampling: sampling(p),
+      sampling: sampling(p, limits),
       averages: p.acquireMode === 'average' ? Number(p.averages) : 0,
     },
   };

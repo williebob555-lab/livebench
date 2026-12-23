@@ -1,4 +1,4 @@
-import { defaultParams, multimeter } from '@livebench/catalog';
+import { effectiveParams, limitsOf, multimeter } from '@livebench/catalog';
 import { deviceId } from '@livebench/document';
 import { useBench } from '@livebench/module';
 import type { Frame, ScopeScreen } from '@livebench/protocol';
@@ -6,10 +6,9 @@ import { formatQuantity, Tooltip } from '@livebench/ui';
 import { type CSSProperties, useEffect, useId, useRef } from 'react';
 import { averagesRequest, DISPLAY_WINDOW } from '../shared/averages.ts';
 import { centredAt, Face } from '../shared/face.tsx';
-import { useLimits } from '../shared/limits.ts';
 import { ScopeFeed } from '../shared/scope-feed.ts';
-import { type Instrument, useFrames, useInstrument, useReading } from '../shared/use-instrument.ts';
-import { METER_SIZE, meterArt } from './meter-art.tsx';
+import { type Instrument, useFrames, useReading } from '../shared/use-instrument.ts';
+import { METER_LOOKS } from './meter-looks.tsx';
 import { meterReading } from './reading.ts';
 
 type Mode = 'dcVolts' | 'acVolts' | 'dcAmps' | 'acAmps';
@@ -22,20 +21,17 @@ const POSITIONS: { mode: Mode | 'off'; angle: number; label: string; name: strin
   { mode: 'dcAmps', angle: 22, label: 'A⎓', name: 'Current, DC' },
   { mode: 'acAmps', angle: 58, label: 'A∿', name: 'Current, AC' },
 ];
-const DIAL = { x: 380, y: 830, radius: 190, labels: 262 };
 const TREND_COLUMNS = 160;
 
-export function MeterFace({ partId }: { partId: string }) {
-  const instrument = useInstrument(partId);
-  return instrument && <Meter key={partId} instrument={instrument} />;
-}
-
-function Meter({ instrument: { part, set } }: { instrument: Instrument }) {
+/** A multimeter. The models differ in looks and precision, but work the same. */
+export function Multimeter({ instrument: { part, set } }: { instrument: Instrument }) {
   const { core } = useBench();
   const feed = ScopeFeed.of(core);
   const key = `meter:${part.id}:${useId()}`;
-  const limits = useLimits('multimeter');
-  const { mode, power } = { ...defaultParams(multimeter), ...part.params } as {
+  const limits = limitsOf('multimeter', part.model);
+  const look = METER_LOOKS[limits.model];
+  const { dial } = look;
+  const { mode, power } = effectiveParams(multimeter, part) as {
     mode: Mode;
     power: boolean;
   };
@@ -63,13 +59,18 @@ function Meter({ instrument: { part, set } }: { instrument: Instrument }) {
   const offered = POSITIONS.filter(({ mode: m }) => m === 'off' || limits.modes.includes(m));
 
   return (
-    <Face label="Multimeter" className="lb-meter-face" {...METER_SIZE} art={meterArt}>
+    <Face
+      label={look.name}
+      className={`lb-meter-face ${look.className}`}
+      {...look.size}
+      art={look.art}
+    >
       <Tooltip title="Display" description={hint(m, isDc, unit) ?? ADVICE[mode]} side="right">
-        <div className="lb-meter-lcd" style={centredAt(380, 270, 560, 270)}>
+        <div className="lb-meter-lcd" style={centredAt(...look.display)}>
           {power && (
             <>
               <small>
-                {isDc ? 'DC' : 'AC TRUE RMS'}
+                {isDc ? 'DC' : look.trend ? 'AC TRUE RMS' : 'AC'}
                 {hint(m, isDc, unit) && <b> !</b>}
               </small>
               <output>
@@ -79,7 +80,7 @@ function Meter({ instrument: { part, set } }: { instrument: Instrument }) {
                   {unit}
                 </span>
               </output>
-              <Trend read={(frame) => feed.screen(key, frame)} />
+              {look.trend && <Trend read={(frame) => feed.screen(key, frame)} />}
             </>
           )}
         </div>
@@ -88,8 +89,8 @@ function Meter({ instrument: { part, set } }: { instrument: Instrument }) {
       <div className="lb-meter-dial" role="radiogroup" aria-label="Dial">
         {offered.map(({ mode: entry, angle, label, name }) => {
           const radians = ((angle - 90) * Math.PI) / 180;
-          const x = DIAL.x + DIAL.labels * Math.cos(radians);
-          const y = DIAL.y + DIAL.labels * Math.sin(radians);
+          const x = dial.x + dial.labels * Math.cos(radians);
+          const y = dial.y + dial.labels * Math.sin(radians);
           return (
             <Tooltip key={entry} title={name} description={entry === 'off' ? '' : ADVICE[entry]}>
               {/* biome-ignore lint/a11y/useSemanticElements: styled as print on the case */}
@@ -111,7 +112,7 @@ function Meter({ instrument: { part, set } }: { instrument: Instrument }) {
           aria-label="Next position"
           style={
             {
-              ...centredAt(DIAL.x, DIAL.y, DIAL.radius * 2),
+              ...centredAt(dial.x, dial.y, dial.radius * 2),
               '--angle': `${position?.angle ?? 0}deg`,
             } as CSSProperties
           }
