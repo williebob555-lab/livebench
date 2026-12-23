@@ -1,4 +1,10 @@
-import { type Catalog, defaultParams, type PartDefinition } from '@livebench/catalog';
+import {
+  type Catalog,
+  defaultParams,
+  effectiveParams,
+  faceOf,
+  type PartDefinition,
+} from '@livebench/catalog';
 import type { Netlist, NetlistDevice } from '@livebench/protocol';
 import type { CircuitDocument, Endpoint, Part, PartId, WireId } from './types.ts';
 
@@ -48,9 +54,12 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
   const GROUND = 'ground';
   const parts = Object.values(document.parts);
   for (const part of parts) {
+    const definition = catalog.get(part.type);
+    const face = definition && faceOf(definition, part.model);
     for (const [terminal, { on }] of Object.entries(part.leads ?? {})) {
       const target = on && ('wire' in on ? document.wires[on.wire]?.from : on);
-      if (!target) continue;
+      // A simpler model lacks some sockets. Their cables come back with a better one.
+      if (!target || !face?.sockets[terminal]) continue;
       const key = terminalKey(part.id, terminal);
       const touched = endpointKey(target);
       nets.join(key, touched);
@@ -109,7 +118,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     const { simulation } = definition;
     if (simulation.kind === 'devices') {
       // Parts from older files may lack parameters that were added since.
-      for (const device of simulation.devices({ ...defaultParams(definition), ...part.params })) {
+      for (const device of simulation.devices(effectiveParams(definition, part))) {
         devices.push({
           id: deviceId(part.id, device.id),
           model: device.model,

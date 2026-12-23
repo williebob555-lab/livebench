@@ -16,7 +16,9 @@
 //!  32  f64  phase of input 2 relative to input 1 in degrees, or NaN
 //!  40  f64  spectrum resolution in Hz, or NaN
 //!  48  f64  fundamental, level, THD, THD+N, or NaN each
-//!  80  f64  H harmonic levels
+//!  80  f64  sweeps in the average, 0 without averaging
+//!  88  f64  triggers per second, or NaN
+//!  96  f64  H harmonic levels
 //!      f64  C x M measurements, NaN where absent
 //!           S times: f64 from, to, trigger or NaN; f64 1 if complete, else 0
 //!      f32  B magnitudes
@@ -24,7 +26,7 @@
 //!           zero to seven bytes of padding
 //! ```
 
-use crate::front_end::{FrontEnd, Limited};
+use crate::front_end::{FrontEnd, Limited, Sampling};
 use crate::measure::{Measurements, Span, measure, phase_degrees};
 use crate::scope::{Scope, ScopeSettings, Status};
 use crate::source::{MathOp, Record, Source};
@@ -53,9 +55,14 @@ impl ChannelInput {
         Self { on: true, front_end, ..*self }
     }
 
-    fn read<'a>(&self, source: &'a dyn Source, channel: usize) -> Limited<Scaled<'a>> {
+    fn read<'a>(
+        &self,
+        source: &'a dyn Source,
+        channel: usize,
+        sampling: Option<Sampling>,
+    ) -> Limited<Scaled<'a>> {
         let front_end = self.front_end.unwrap_or(FrontEnd::IDEAL);
-        Limited { source: Scaled { source, gain: self.gain }, front_end, channel }
+        Limited { source: Scaled { source, gain: self.gain }, front_end, sampling, channel }
     }
 }
 
@@ -132,19 +139,20 @@ impl ScopeView {
     /// voltages at the scope's amplifiers, in channel order.
     pub fn render(&mut self, inputs: &[Option<&dyn Source>], now: f64, out: &mut Vec<u8>) {
         let request = &self.request;
+        let sampling = request.settings.sampling;
         let scaled: Vec<Option<Limited<Scaled>>> = request
             .channels
             .iter()
             .enumerate()
             .map(|(i, c)| {
                 let source = inputs.get(i).copied().flatten().filter(|_| c.on)?;
-                Some(c.read(source, i))
+                Some(c.read(source, i, sampling))
             })
             .collect();
         // The maths channel may use an input whose own trace is off.
         let operand = |i: usize| {
             let source = inputs.get(i).copied().flatten()?;
-            Some(request.channels.get(i)?.read(source, i))
+            Some(request.channels.get(i)?.read(source, i, sampling))
         };
         let math = request.math.map(|m| Math { op: m.op, a: operand(m.a), b: operand(m.b) });
 
@@ -159,11 +167,17 @@ impl ScopeView {
             .copied()
             .flatten()
             .zip(request.channels.get(trigger))
-            .map(|(source, c)| c.before_converter().read(source, trigger));
+            .map(|(source, c)| c.before_converter().read(source, trigger, None));
         let trigger = trigger.as_ref().map(|t| t as &dyn Source);
 
         let frame = self.scope.frame(&channels, trigger, now);
         let shown = frame.sweeps.iter().find(|s| s.acquisition.complete).or(frame.sweeps.first());
+        // What an averaging scope measures is the average.
+        let averaged = frame.averaged.as_ref();
+        let measurable: Vec<Option<&dyn Source>> = match averaged {
+            Some(a) => a.traces.iter().map(|t| t.as_ref().map(|t| t as &dyn Source)).collect(),
+            None => channels.clone(),
+        };
         let window = shown.map(|s| (s.acquisition.from, s.acquisition.to.min(now)));
         let covers = |c: &&dyn Source, (from, to): (f64, f64)| {
             c.range().is_some_and(|r| r.0 <= from && r.1 >= to)
@@ -172,10 +186,10 @@ impl ScopeView {
             (Some((kept, readings)), Some(window)) if *kept == window => readings.clone(),
             (_, None) => Readings { measured: vec![None; channels.len()], phase: None },
             (_, Some((from, to))) => {
-                let both =
-                    channels.first().copied().flatten().zip(channels.get(1).copied().flatten());
+                let trace = |i: usize| measurable.get(i).copied().flatten();
+                let both = trace(0).zip(trace(1));
                 let readings = Readings {
-                    measured: channels
+                    measured: measurable
                         .iter()
                         .map(|c| c.and_then(|c| measure(c, from, to)))
                         .collect(),
@@ -192,7 +206,10 @@ impl ScopeView {
 
         let end = self.scope.settings().stopped_at.map_or(now, |t| t.min(now));
         let spectrum = request.spectrum.and_then(|r| {
-            let source = channels.get(r.channel).copied().flatten()?;
+            // The spectrum has its own sample rate, so that no tone shows up in the wrong place.
+            let input = request.channels.get(r.channel).filter(|c| c.on)?;
+            let source = inputs.get(r.channel).copied().flatten()?;
+            let source = &input.read(source, r.channel, None) as &dyn Source;
             // Overlapping spectra on a fixed grid in time, so that the same
             // moment always shows the same one.
             let step = r.settings.duration() / 8.0;
@@ -234,6 +251,8 @@ impl ScopeView {
             &distortion
                 .map_or([f64::NAN; 4], |d| [d.fundamental, d.level, d.thd, d.thd_plus_noise]),
         );
+        f64s(&[averaged.map_or(0.0, |a| a.count as f64)]);
+        f64s(&[self.scope.trigger_rate(end).unwrap_or(f64::NAN)]);
         f64s(distortion.map_or(&[], |d| &d.harmonics));
         for m in &measured {
             f64s(&m.as_ref().map_or([f64::NAN; MEASUREMENT_FIELDS], fields));
@@ -326,6 +345,10 @@ impl Math<'_> {
 }
 
 impl Source for Math<'_> {
+    fn known_until(&self, t: f64) -> f64 {
+        [&self.a, &self.b].into_iter().flatten().map(|s| s.known_until(t)).fold(t, f64::min)
+    }
+
     fn range(&self) -> Option<(f64, f64)> {
         let (a, b) = (self.a.as_ref()?.range()?, self.b.as_ref()?.range()?);
         Some((a.0.max(b.0), a.1.min(b.1))).filter(|(from, to)| from <= to)

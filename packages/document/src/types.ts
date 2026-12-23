@@ -19,6 +19,8 @@ export interface Part {
   mirrored: boolean;
   /** A real part such as '2N3904'. Its values apply where `params` has none. */
   preset?: string;
+  /** Which model of an instrument it is. Missing means the best one. */
+  model?: string;
   /** Values the user set, in SI base units. */
   params: Record<string, ParamValue>;
   /** On a breadboard, where it is its real package with real pins and not a symbol. */

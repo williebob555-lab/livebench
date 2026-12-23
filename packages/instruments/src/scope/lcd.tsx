@@ -1,10 +1,17 @@
-import { oscilloscope } from '@livebench/catalog';
+import { oscilloscope, type ScopeLimits } from '@livebench/catalog';
 import type { ScopeScreen as Screen } from '@livebench/protocol';
 import { formatQuantity, Tooltip } from '@livebench/ui';
 import { useState } from 'react';
 import type { Advice } from './advice.ts';
 import { TRACE_TOKENS } from './overlay.ts';
-import { CHANNELS, type ChannelKey, channelIndex, type ScopeParams } from './params.ts';
+import {
+  CHANNELS,
+  type ChannelKey,
+  channelIndex,
+  memoryDepth,
+  type ScopeParams,
+  sampleRate,
+} from './params.ts';
 import { READOUTS, steady } from './readouts.ts';
 import { ScopeScreen } from './scope-screen.tsx';
 import { type MenuState, SideMenu } from './side-menu.tsx';
@@ -12,6 +19,8 @@ import type { Scope } from './use-scope.ts';
 
 interface LcdProps {
   scope: Scope;
+  /** The maker's name in the corner. */
+  brand?: string;
   /** Null while nothing needs saying. */
   advice: Advice | null;
   menu: MenuState | null;
@@ -20,13 +29,13 @@ interface LcdProps {
 }
 
 /** The scope's 800 by 480 display. Sizes in its styles are pixels of the real one. */
-export function Lcd({ scope, advice, menu, onMenu, onZoomTime }: LcdProps) {
-  const { params, screen, readScreen, setColumns, change, turn } = scope;
+export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps) {
+  const { params, limits, screen, readScreen, setColumns, change, turn } = scope;
   const [pointedAt, setPointedAt] = useState<number | null>(null);
   if (!params.power) return <div className="lb-lcd" data-off="" />;
   return (
     <div className="lb-lcd">
-      <StatusBar params={params} screen={screen} />
+      <StatusBar scope={scope} brand={brand} />
       <div className="lb-lcd-wave">
         <ScopeScreen
           params={params}
@@ -52,7 +61,7 @@ export function Lcd({ scope, advice, menu, onMenu, onZoomTime }: LcdProps) {
         {params.cursors !== 'off' && params.math !== 'fft' && <CursorReading params={params} />}
         <Readings params={params} screen={screen} onPoint={setPointedAt} />
       </div>
-      <Cards params={params} />
+      <Cards params={params} limits={limits} />
       {menu && <SideMenu state={menu} scope={scope} onChange={onMenu} />}
     </div>
   );
@@ -66,11 +75,12 @@ const STATUS_WORDS = {
   stopped: ['STOP', 'The picture is frozen.'],
 } as const;
 
-function StatusBar({ params, screen }: { params: ScopeParams; screen: Screen | null }) {
+function StatusBar({ scope, brand }: { scope: Scope; brand: string | undefined }) {
+  const { params, limits, screen } = scope;
   const [word, help] = screen ? STATUS_WORDS[screen.status] : ['–', 'Waiting for the simulation.'];
   return (
     <header className="lb-lcd-status">
-      <strong>Hantek</strong>
+      {brand && <strong>{brand}</strong>}
       <Tooltip title={word} description={help}>
         <em data-status={screen?.status}>{word}</em>
       </Tooltip>
@@ -81,12 +91,14 @@ function StatusBar({ params, screen }: { params: ScopeParams; screen: Screen | n
       </Tooltip>
       <Tooltip
         title="Sample rate and memory"
-        description="How often the real scope would measure at this setting, and how many samples it would keep."
+        description="How often the scope measures the voltage, and how many samples one sweep has. More memory, in the Acquire menu, allows a higher rate."
       >
         <span>
-          {formatQuantity(sampleRate(params), 'Sa/s', 3)} <small>4 kpt</small>
+          {formatQuantity(sampleRate(params, limits), 'Sa/s', 3)}{' '}
+          <small>{formatQuantity(memoryDepth(params, limits), 'pt')}</small>
         </span>
       </Tooltip>
+      <AcquisitionState params={params} screen={screen} />
       <Tooltip title="Delay" description="Time from the trigger to the middle of the screen.">
         <span>
           <i>D</i> {formatQuantity(params.timeOffset, 's')}
@@ -105,6 +117,24 @@ function StatusBar({ params, screen }: { params: ScopeParams; screen: Screen | n
   );
 }
 
+/** Says so when the trace is more than plain samples. */
+function AcquisitionState({ params, screen }: { params: ScopeParams; screen: Screen | null }) {
+  if (params.acquireMode === 'normal') return null;
+  const [word, help] = {
+    average: [
+      `Avg ${screen?.averaged ?? 0}/${params.averages}`,
+      'Sweeps in the average so far. The rest have not happened yet.',
+    ],
+    peak: ['Peak', 'The highest and lowest value in every column are drawn.'],
+    highResolution: ['HR', 'Every sample is the average of many readings.'],
+  }[params.acquireMode] as [string, string];
+  return (
+    <Tooltip title={word} description={help}>
+      <span>{word}</span>
+    </Tooltip>
+  );
+}
+
 const SLOPE_SIGNS = { rising: '↗', falling: '↘', either: '↕' };
 const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
   pulse: 'Pulse',
@@ -115,38 +145,35 @@ const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
   runt: 'Runt',
 };
 
-const MEMORY = 4000;
-/** A record is a little longer than the screen. */
-const RECORD_DIVISIONS = 16;
-
-function sampleRate({ secondsPerDiv, channels }: ScopeParams): number {
-  const fastest = channels.ch1.on && channels.ch2.on ? 500e6 : 1e9;
-  return Math.min(fastest, MEMORY / (RECORD_DIVISIONS * secondsPerDiv));
-}
-
 /** The channel and generator settings along the bottom. */
-function Cards({ params }: { params: ScopeParams }) {
+function Cards({ params, limits }: { params: ScopeParams; limits: ScopeLimits }) {
   const shape = GENERATOR_SHAPES[params.generatorShape];
   return (
     <footer className="lb-lcd-cards">
       {CHANNELS.map((key) => (
         <ChannelCard key={key} id={key} params={params} />
       ))}
-      <Tooltip
-        title="Signal generator"
-        description="The waveform at GEN OUT, its frequency, height and offset."
-        side="top"
-      >
-        <div data-card="generator" data-on={params.generatorOn || undefined}>
-          <strong>G</strong>
-          <svg viewBox="0 0 40 14" aria-hidden="true">
-            <path d={shape} />
-          </svg>
-          <span>{formatQuantity(params.generatorFrequency, 'Hz')}</span>
-          <span>{formatQuantity(params.generatorAmplitude, 'V')}pp</span>
-          <span>{formatQuantity(params.generatorOffset, 'V')}</span>
-        </div>
-      </Tooltip>
+      {limits.generator && (
+        <Tooltip
+          title="Signal generator"
+          description="The waveform at GEN OUT, its frequency, height and offset."
+          side="top"
+        >
+          <div data-card="generator" data-on={params.generatorOn || undefined}>
+            <strong>G</strong>
+            <svg viewBox="0 0 40 14" aria-hidden="true">
+              <path d={shape} />
+            </svg>
+            <span>{formatQuantity(params.generatorFrequency, 'Hz')}</span>
+            <span>{formatQuantity(params.generatorAmplitude, 'V')}pp</span>
+            <span>
+              {params.generatorMode === 'continuous'
+                ? formatQuantity(params.generatorOffset, 'V')
+                : MODE_WORDS[params.generatorMode]}
+            </span>
+          </div>
+        </Tooltip>
+      )}
       {params.math !== 'off' && params.math !== 'fft' && (
         <div data-card="math">
           M {formatQuantity(params.mathVoltsPerDiv, params.math === 'multiply' ? 'V²' : 'V')}
@@ -156,11 +183,14 @@ function Cards({ params }: { params: ScopeParams }) {
   );
 }
 
+const MODE_WORDS = { am: 'AM', fm: 'FM', burst: 'Burst' };
+
 const GENERATOR_SHAPES: Record<string, string> = {
   sine: 'M2 7C7 -3 15 -3 20 7S33 17 38 7',
   square: 'M2 12V2H20V12H38V2',
   triangle: 'M2 7L11 2L29 12L38 7',
   ramp: 'M2 12L20 2V12L38 2',
+  exponential: 'M2 12C5 4 9 2 20 2C23 10 27 12 38 12',
   noise: 'M2 7L5 3L8 11L11 5L14 9L17 1L20 12L23 6L26 9L29 2L32 11L35 5L38 8',
   dc: 'M2 7H38',
 };

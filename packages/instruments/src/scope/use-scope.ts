@@ -1,10 +1,16 @@
-import { defaultParams, oscilloscope, type ParamValue, type ScopeLimits } from '@livebench/catalog';
+import {
+  defaultParams,
+  effectiveParams,
+  limitsOf,
+  oscilloscope,
+  type ParamValue,
+  type ScopeLimits,
+} from '@livebench/catalog';
 import { useBench } from '@livebench/module';
 import type { Frame, ScopeScreen } from '@livebench/protocol';
 import { Observable, useObservable } from '@livebench/ui';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { averagesRequest } from '../shared/averages.ts';
-import { useLimits } from '../shared/limits.ts';
 import { ScopeFeed } from '../shared/scope-feed.ts';
 import { type Instrument, useReading } from '../shared/use-instrument.ts';
 import { autoset } from './autoset.ts';
@@ -53,9 +59,9 @@ export function useScope({ part, set, turn }: Instrument): Scope {
   const { core, notify } = useBench();
   const feed = ScopeFeed.of(core);
   const key = `scope:${part.id}:${useId()}`;
-  const values = useMemo(() => ({ ...defaultParams(oscilloscope), ...part.params }), [part]);
+  const values = useMemo(() => effectiveParams(oscilloscope, part), [part]);
   const params = useMemo(() => readScope(part), [part]);
-  const limits = useLimits('hantek-dso2d15');
+  const limits = limitsOf('hantek-dso2d15', part.model);
   const state = runState(part.id);
   const run = useObservable(state);
   const [columns, setColumns] = useState(0);

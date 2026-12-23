@@ -1,4 +1,4 @@
-import type { Point } from '@livebench/catalog';
+import { faceOf, type Point } from '@livebench/catalog';
 import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
 import type { Editor } from './editor.ts';
 import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
@@ -146,7 +146,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
 
   const resizeFace = (id: string, start: Point): Drag | null => {
     const part = editor.document?.parts[id];
-    const face = part && editor.catalog.get(part.type)?.face;
+    const definition = part && editor.catalog.get(part.type);
+    const face = definition && faceOf(definition, part.model);
     if (!part || !face) return null;
     const { width } = faceSize(part, face);
     const widthAt = (at: Point) => width + Math.max(at.x - start.x, (at.y - start.y) * face.aspect);
