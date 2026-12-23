@@ -14,6 +14,19 @@ async function time(page: Page): Promise<number> {
   return Number(value.replaceAll(/[\s,]/g, '')) * scale;
 }
 
+/** The time once it holds still: a seek takes a moment on a slow machine. */
+async function settledTime(page: Page): Promise<number> {
+  let last = Number.NaN;
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = await time(page);
+      return last === before;
+    })
+    .toBe(true);
+  return last;
+}
+
 /**
  * Records 0.3 s in steps. A machine without a graphics card needs far longer than that to let the
  * same time run by.
@@ -78,6 +91,8 @@ test('starts over at zero, running or not', async ({ launch }) => {
 
 test('the timeline zooms finely, can be dragged and takes typed times', async ({ launch }) => {
   const { page } = await launch([lowPass]);
+  // Otherwise the view glides, and what is under the pointer depends on how fast the machine draws.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await record(page);
   await page.getByRole('combobox', { name: 'Step' }).selectOption({ index: 0 });
   await page.getByRole('button', { name: 'Show all recorded time' }).click();
@@ -88,11 +103,11 @@ test('the timeline zooms finely, can be dragged and takes typed times', async ({
   const point = (share: number) => page.mouse.move(box.x + share * box.width, box.y + 20);
   await point(0.5);
   await page.mouse.down();
-  const middle = await time(page);
+  const middle = await settledTime(page);
   await point(0.25);
   await expect.poll(() => time(page)).toBeLessThan(middle);
   await page.mouse.up();
-  const chosen = await time(page);
+  const chosen = await settledTime(page);
 
   // Zoomed in on that moment, the same distance is a much smaller step in time.
   for (let i = 0; i < 10; i += 1) await page.mouse.wheel(0, -300);
@@ -100,7 +115,7 @@ test('the timeline zooms finely, can be dragged and takes typed times', async ({
   await page.mouse.down();
   await point(0.5);
   await page.mouse.up();
-  const moved = (await time(page)) - chosen;
+  const moved = (await settledTime(page)) - chosen;
   expect(moved).toBeGreaterThan(0);
   expect(moved).toBeLessThan(0.01);
 
