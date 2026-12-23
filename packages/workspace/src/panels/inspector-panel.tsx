@@ -52,7 +52,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
         <PartPicture definition={definition} params={part.params} preset={part.preset} />
         <div>
           <NameField part={part} />
-          <small>{definition.name}</small>
+          <small>{editor.nameOf(part) ?? definition.name}</small>
           <Ownership part={part} definition={definition} />
         </div>
       </header>
@@ -354,7 +354,7 @@ function CircuitDetails() {
           type="button"
           className="ws-problem"
           disabled={error.devices.length === 0}
-          onClick={() => show(error.devices)}
+          onClick={() => show(error.devices.map(partOfDevice))}
         >
           <TriangleAlert aria-hidden="true" />
           {error.message}
