@@ -197,6 +197,22 @@ test('the drag that moves the view can be changed', async ({ launch }) => {
   await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('R1');
 });
 
+test('the wheel zooms around the pointer and moves nothing', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  await bench.add('resistor', 0, 0);
+  await page.keyboard.press('Escape');
+  await bench.move(0, 0);
+  // Steps of every size, as smooth wheels send them.
+  for (const step of [-6, -30, -100, -45, -12, -3]) await page.mouse.wheel(0, step);
+  await expect(page.locator('.ws-zoom')).toHaveText('137%');
+  // The resistor is still under the pointer.
+  await bench.click(0, 0);
+  await expect(page.locator('.ws-inspector').getByRole('textbox', { name: 'Name' })).toHaveValue(
+    'R1',
+  );
+});
+
 test('with real tolerances a resistor shows what it really is', async ({ launch }) => {
   const { page, command } = await launch();
   const bench = await openBench(page);
