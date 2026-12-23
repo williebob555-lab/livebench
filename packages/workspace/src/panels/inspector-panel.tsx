@@ -11,6 +11,7 @@ import { bridgedParts } from '../wiring/boards.ts';
 import { useDocument, useEditor, useLive } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
 import { PartPicture } from './part-symbol.tsx';
+import { TruthTableSection } from './truth-table.tsx';
 
 /** Everything about what is selected: readings now, settings, and how it works. */
 export function InspectorPanel() {
@@ -56,6 +57,9 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
       </header>
       <p className="ws-summary">{definition.explanation.summary}</p>
       <PartFailure part={part} />
+      {definition.truth && (
+        <TruthTableSection part={part} definition={definition} truth={definition.truth} />
+      )}
       <PartReadings part={part} definition={definition} />
       {Insight && <Insight partId={part.id} />}
       {(basic.length > 0 || definition.presets || editor.modelsFor(part.type).length > 1) && (

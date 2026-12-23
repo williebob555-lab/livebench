@@ -4,6 +4,15 @@ import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from '.
 import { audioFile, audioInput, audioOutput } from './audio-io.ts';
 import { breadboard } from './breadboard.ts';
 import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
+import {
+  dipSwitch4,
+  dipSwitch8,
+  ledBar,
+  logicClock,
+  logicToggle,
+  sevenSegmentAnode,
+  sevenSegmentCathode,
+} from './digital-io.ts';
 import { diode, led, schottky, zener } from './diodes.ts';
 import {
   andGate,
@@ -54,6 +63,13 @@ export const catalog = new Catalog([
   regulator,
   negativeRegulator,
   timer555,
+  logicToggle,
+  logicClock,
+  dipSwitch4,
+  dipSwitch8,
+  ledBar,
+  sevenSegmentCathode,
+  sevenSegmentAnode,
   andGate,
   orGate,
   notGate,

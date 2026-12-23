@@ -1,3 +1,4 @@
+import type { PartControl } from '@livebench/catalog';
 import type { Endpoint } from '@livebench/document';
 import { formatQuantity, useObservable } from '@livebench/ui';
 import type { Editor } from '../editor.ts';
@@ -105,14 +106,7 @@ function describe(
     if (temperature && temperature.now > 30) {
       rows.push(['Temperature', `${Math.round(temperature.now)}\u202f°C`]);
     }
-    const hint =
-      hit.kind !== 'control'
-        ? undefined
-        : definition.control?.kind === 'slide'
-          ? 'Drag the handle to turn it'
-          : definition.control?.kind === 'push'
-            ? 'Hold to press'
-            : 'Click to switch';
+    const hint = hit.kind === 'control' ? HINTS[hit.control.kind] : undefined;
     return {
       title: `${name} ${inSentence(definition.name)}${value ? `, ${value}` : ''}`,
       rows,
@@ -121,6 +115,13 @@ function describe(
   }
   return null;
 }
+
+const HINTS: Record<PartControl['kind'], string> = {
+  slide: 'Drag the handle to turn it',
+  push: 'Hold to press',
+  pulse: 'Click for one pulse',
+  toggle: 'Click to switch',
+};
 
 /** For parts with two terminals, the mean voltage from the first to the second. */
 function voltageAcross(

@@ -175,7 +175,7 @@ export const logicGateChips: PartDefinition[] = [
       'L',
       each(2, (n) => [`${n}a`, `${n}b`, `${n}c`, `${n}d`]),
     ),
-    drawing: { unused: [3, 11], inside: gates('and', 2, 'abcd') },
+    drawing: { inside: gates('and', 2, 'abcd') },
   }),
   chip({
     code: '30',
@@ -189,7 +189,6 @@ export const logicGateChips: PartDefinition[] = [
       { name: 'Gate', inputs: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] },
     ]),
     drawing: {
-      unused: [9, 10, 13],
       extra: {
         conductors: [
           ...['a', 'b', 'c', 'd', 'e', 'f'].map((from, row) => ({

@@ -33,8 +33,6 @@ export type GateKind =
   | 'amplifier';
 
 interface PinoutOptions {
-  /** Legs that go nowhere, by number. */
-  unused?: readonly number[];
   inside?: readonly Inside[];
   /** More to draw, for a chip whose gates do not fit that pattern. */
   extra?: { conductors: Conductor[]; strokes: Stroke[] };
@@ -64,29 +62,32 @@ export const legName = (terminal: string): string =>
  */
 export function pinout(
   model: string,
-  { unused = [], inside = [], extra, optional = [], nameOf, code }: PinoutOptions = {},
+  { inside = [], extra, optional = [], nameOf, code }: PinoutOptions = {},
 ): Pick<PartDefinition, 'terminals' | 'symbol' | 'packageFor'> {
   const known = engineModel(model).terminals;
-  const count = known.length + unused.length;
+  const numbers = known.map(({ leg }, index) => leg ?? index + 1);
+  const count = Math.max(...numbers);
   const side = count / 2;
-  const legs: (string | null)[] = [];
-  let next = 0;
-  for (let leg = 1; leg <= count; leg += 1) {
-    legs.push(unused.includes(leg) ? null : (known[next++]?.name ?? null));
-  }
+  // Legs that go nowhere have no terminal.
+  const legs = Array.from({ length: count }, (_, index) => {
+    const terminal = known[numbers.indexOf(index + 1)];
+    return terminal ? terminal.name : null;
+  });
   const terminals: TerminalDefinition[] = legs.flatMap((id, index) => {
     if (id === null) return [];
     const isLeft = index < side;
     const row = isLeft ? index : count - 1 - index;
-    const about = known.find(({ name }) => name === id)?.about;
+    const { about, role } = known.find(({ name }) => name === id) ?? {};
     return [
       {
         id,
         label: `${nameOf?.(id) ?? id.toUpperCase()} (${index + 1})`,
-        ...(about && { help: about }),
+        ...(about && { help: about.replaceAll('`', '') }),
+        ...(role && { role }),
         at: { x: isLeft ? -LEG : LEG, y: 2 * row - side + 1 },
         leaves: isLeft ? ('left' as const) : ('right' as const),
-        ...(optional.includes(id) && { optional: true }),
+        // An output that nobody listens to is no mistake, and an input that hangs in the air is.
+        ...((optional.includes(id) || role === 'output') && { optional: true }),
       },
     ];
   });

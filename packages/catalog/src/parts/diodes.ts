@@ -100,7 +100,7 @@ export const schottky: PartDefinition = {
   },
 };
 
-const ledColor = (preset = ''): string =>
+export const ledColor = (preset = ''): string =>
   Object.entries({
     red: '#ff3b30',
     orange: '#ff8a1f',
@@ -123,7 +123,7 @@ const ledSymbol = (preset?: string): SymbolDefinition => {
         weight: 'fine',
       },
     ],
-    light: { at: { x: 0, y: 0 }, radius: 3, reading: 'brightness', color: ledColor(preset) },
+    lights: [{ at: { x: 0, y: 0 }, radius: 3, reading: 'brightness', color: ledColor(preset) }],
   };
 };
 

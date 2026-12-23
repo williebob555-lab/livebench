@@ -33,8 +33,8 @@ describe.each(catalog.all())('$type', (definition) => {
       model.terminals.map((terminal) => terminal.name),
     );
     const readings = [...commonStates, ...model.states.map((state) => state.name)];
-    const { light, states } = definition.symbol;
-    if (light) expect(readings).toContain(light.reading);
+    const { lights = [], states } = definition.symbol;
+    for (const light of lights) expect(readings).toContain(light.reading);
     if (states) expect(readings).toContain(states.reading);
   });
 
@@ -51,7 +51,7 @@ describe.each(catalog.all())('$type', (definition) => {
     }
     const params = definition.params.map((param) => param.id);
     for (const id of definition.label ?? []) expect(params).toContain(id);
-    if (definition.control) expect(params).toContain(definition.control.param);
+    for (const { param } of definition.controls ?? []) expect(params).toContain(param);
   });
 
   test('has a truth table that fits its terminals', () => {

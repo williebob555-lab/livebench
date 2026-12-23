@@ -1,5 +1,11 @@
 import source from './models.json' with { type: 'json' };
-import type { NumberParam, ParamDefinition, PartDefinition, PartPreset } from './types.ts';
+import type {
+  NumberParam,
+  ParamDefinition,
+  PartDefinition,
+  PartPreset,
+  TerminalRole,
+} from './types.ts';
 
 /**
  * What the simulation engine says about its own models. `models.json` is printed by the engine:
@@ -9,7 +15,13 @@ import type { NumberParam, ParamDefinition, PartDefinition, PartPreset } from '.
 export interface EngineModel {
   name: string;
   about: string;
-  terminals: { name: string; about: string }[];
+  terminals: {
+    name: string;
+    about: string;
+    /** The number of the leg of a real chip. */
+    leg?: number;
+    role?: TerminalRole;
+  }[];
   params: EngineParam[];
   states: { name: string; unit: string; about: string }[];
   presets: { name: string; about: string; params: [string, number][] }[];
