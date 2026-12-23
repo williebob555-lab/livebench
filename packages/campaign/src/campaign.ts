@@ -150,6 +150,7 @@ export class Campaign {
   buy(item: Equipment): void {
     if (this.progress.get().money < item.price || this.owned().includes(item)) return;
     this.#record({ kind: 'bought', equipment: item.id, price: item.price });
+    this.#bench.cues.give('bought');
   }
 
   restoreGivenParts(): void {
@@ -179,6 +180,7 @@ export class Campaign {
       if (this.#bench.circuit.get() !== store) return;
       const result = gradeReport(report, challenge, document);
       const cost = this.#charge(skill, result);
+      this.#bench.cues.give(result.passed ? 'passed' : 'notPassed');
       const winnings = result.passed ? this.#reward(skill, result) : null;
       this.check.set({
         kind: 'done',
