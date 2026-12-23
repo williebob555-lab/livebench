@@ -474,10 +474,12 @@ export function pasteFragment(
   catalog: Catalog,
   fragment: Fragment,
   by: Point,
+  /** The id that a copy gets. */
+  idFor: (original: string) => string = newId,
 ): Set<string> {
   const ids = new Map<string, string>();
   const fresh = (id: string) => {
-    const next = newId();
+    const next = idFor(id);
     ids.set(id, next);
     return next;
   };

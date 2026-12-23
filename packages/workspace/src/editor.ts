@@ -32,7 +32,7 @@ import type { BenchView, Overlay } from './scene/bench-view.ts';
 import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
-import { plugIn, stripsOf } from './wiring/boards.ts';
+import { plugIn, riders, stripsOf } from './wiring/boards.ts';
 import {
   addJunction,
   boxCentre,
@@ -115,6 +115,8 @@ export class Editor {
   /** Last pointer position on the bench, for actions that need a place. */
   pointer: Point | null = null;
   #clipboard: Fragment | null = null;
+  /** Ids for what is being placed. */
+  readonly #fresh = new Map<string, string>();
   #preview: CircuitDocument | null = null;
 
   constructor(context: BenchContext) {
@@ -182,12 +184,20 @@ export class Editor {
 
   clearPreview(): void {
     this.#preview = null;
+    this.view?.hold(null);
     if (this.document) this.view?.setDocument(this.document);
     this.shown.set(this.document);
     this.view?.setOverlay({});
   }
 
   // Moving
+
+  /** Lifts these items in the picture. `by` is how far the hand is from where they would land. */
+  hold(ids: ReadonlySet<string>, by: Point): void {
+    const document = this.#preview ?? this.document;
+    if (!document) return;
+    this.view?.hold(new Set([...ids, ...riders(document, this.catalog, ids)]), by);
+  }
 
   previewMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
     const moved = this.preview((draft) => moveItems(draft, this.catalog, ids, by));
@@ -241,6 +251,7 @@ export class Editor {
         : cargo.fragment.parts.map((part) => part.type);
     if (!this.#mayAdd(types)) return;
     this.popup.set(null);
+    this.#fresh.clear();
     this.mode.set({ kind: 'place', cargo });
     if (this.pointer) this.previewPlacing(this.pointer);
   }
@@ -252,7 +263,10 @@ export class Editor {
     const placed = this.preview((draft) => {
       ids = this.#put(draft, mode.cargo, pointer);
     });
-    if (placed) this.#showLandings(placed, ids, true);
+    if (!placed) return;
+    this.#showLandings(placed, ids, true);
+    const at = this.#landingPoint(mode.cargo, pointer);
+    this.view?.hold(ids, { x: pointer.x - at.x, y: pointer.y - at.y });
   }
 
   /** Puts the cargo down. With `again`, another one follows. */
@@ -267,6 +281,7 @@ export class Editor {
       ids = this.#put(draft, cargo, pointer);
       connectLandings(draft, this.catalog, this.#landings(draft, ids));
     });
+    this.#fresh.clear();
     this.select(ids);
     if (again) this.previewPlacing(pointer);
     else this.mode.set({ kind: 'select' });
@@ -277,7 +292,7 @@ export class Editor {
       const { definition, rotation, mirrored, preset } = cargo;
       const kind = this.#kind(definition, preset);
       const at = originFor(definition, pointer, kind.model);
-      const options = { rotation, mirrored, ...kind };
+      const options = { id: this.#freshId(definition.type), rotation, mirrored, ...kind };
       const ids = new Set([addPart(draft, definition, at, options).id]);
       plugIn(draft, this.catalog, ids);
       return ids;
@@ -285,7 +300,30 @@ export class Editor {
     const box = fragmentBox(cargo.fragment, this.catalog);
     const middle = box ? boxCentre(box) : { x: 0, y: 0 };
     const by = snap({ x: pointer.x - middle.x, y: pointer.y - middle.y });
-    return pasteFragment(draft, this.catalog, cargo.fragment, by);
+    return pasteFragment(draft, this.catalog, cargo.fragment, by, (id) => this.#freshId(id));
+  }
+
+  /** What is being placed keeps its id from one preview to the next, so it can move smoothly. */
+  #freshId(id: string): string {
+    const known = this.#fresh.get(id) ?? newId();
+    this.#fresh.set(id, known);
+    return known;
+  }
+
+  /** The point under the pointer once the cargo lies on the grid. */
+  #landingPoint(cargo: Cargo, pointer: Point): Point {
+    if (cargo.kind === 'part') {
+      const { definition, preset } = cargo;
+      const face = faceOf(definition, this.#kind(definition, preset).model);
+      const origin = originFor(definition, pointer, this.#kind(definition, preset).model);
+      if (!face) return origin;
+      const { width, height } = faceSize({}, face);
+      return { x: origin.x + width / 2, y: origin.y + height / 2 };
+    }
+    const box = fragmentBox(cargo.fragment, this.catalog);
+    const middle = box ? boxCentre(box) : { x: 0, y: 0 };
+    const by = snap({ x: pointer.x - middle.x, y: pointer.y - middle.y });
+    return { x: middle.x + by.x, y: middle.y + by.y };
   }
 
   /** Which real part, or which model of an instrument, a new part is. */

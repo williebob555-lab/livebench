@@ -33,6 +33,10 @@ export interface RibbonState {
   /** The stretch along it that lies inside a part, and how much of that shows, from 0 to 1. */
   covered?: [number, number] | undefined;
   inside: number;
+  /** Below 1 while it disappears. */
+  opacity: number;
+  /** Where a flash that runs along it is, in grid units from its start. Null without one. */
+  flash: number | null;
 }
 
 export interface RibbonColors {
@@ -114,7 +118,7 @@ void main() {
   float pixel = fwidth(vAcross);
   float body = 1.0 - smoothstep(uHalfWidth - pixel, uHalfWidth + pixel * 0.5, across);
 
-  vec4 c = texelFetch(uState, ivec2(2, vRow), 0); // startSwing, endSwing
+  vec4 c = texelFetch(uState, ivec2(2, vRow), 0); // startSwing, endSwing, flash, has flash
   float part = vAlong.x / max(vAlong.y, 1e-4);
   // A voltage that alternates faster than the display shows both of its colours as bands.
   float band = sin(vAlong.x * 6.2832 / 2.2) * 1.414;
@@ -155,11 +159,13 @@ void main() {
   color = mix(uEdge, color, body);
   body = edge;
 
-  float halo = b.y * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
-  vec4 d = texelFetch(uState, ivec2(3, vRow), 0); // covered from, to, how much shows
+  float flash = c.w * exp(-pow((vAlong.x - c.z) / 0.75, 2.0));
+  color = mix(color, uCore, 0.85 * flash);
+  float halo = max(b.y, 0.8 * flash) * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
+  vec4 d = texelFetch(uState, ivec2(3, vRow), 0); // covered from, to, how much shows, opacity
   float inside = step(d.x, vAlong.x) * step(vAlong.x, d.y);
   float shown = mix(1.0, d.z, inside);
-  float alpha = max(body, halo) * shown;
+  float alpha = max(body, halo) * shown * d.w;
   vec3 outline = mix(uEmphasis, uDanger, b.z);
   finalColor = vec4(mix(outline, color, body) * alpha, alpha);
 }`;
@@ -180,7 +186,7 @@ void main() {
   vec4 d = texelFetch(uState, ivec2(3, vRow), 0);
   float inside = step(d.x, vAlong.x) * step(vAlong.x, d.y);
   float soft = 1.0 - smoothstep(uHalfWidth * 0.4, uHalfWidth * 2.5, abs(vAcross));
-  finalColor = vec4(0.0, 0.0, 0.0, 0.5 * soft * (1.0 - inside));
+  finalColor = vec4(0.0, 0.0, 0.0, 0.5 * soft * (1.0 - inside) * d.w);
 }`;
 
 /** Draws every wire and conducting path in a single draw call. State changes only touch a texture. */
@@ -261,9 +267,12 @@ export class RibbonLayer {
     data[at + 7] = state.start === null ? 0 : 1;
     data[at + 8] = state.startSwing;
     data[at + 9] = state.endSwing;
+    data[at + 10] = state.flash ?? 0;
+    data[at + 11] = state.flash === null ? 0 : 1;
     data[at + 12] = state.covered?.[0] ?? -2;
     data[at + 13] = state.covered?.[1] ?? -1;
     data[at + 14] = state.inside;
+    data[at + 15] = state.opacity;
   }
 
   /** Sends the states to the graphics card. */
