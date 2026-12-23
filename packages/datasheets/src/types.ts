@@ -1,4 +1,4 @@
-import type { PartCategory } from '@livebench/catalog';
+import type { PartCategory, TruthTable } from '@livebench/catalog';
 
 /** A manufacturer's document that values were taken from. */
 export interface Source {
@@ -69,19 +69,35 @@ export interface Pin {
 export type Drawing =
   | { kind: 'TO-92' | 'TO-220' | 'TO-126' }
   | { kind: 'DIP' }
-  /** Lengths in millimetres. */
-  | { kind: 'axial'; body: 'glass' | 'plastic'; length: number; diameter: number; lead: number };
+  /** Lengths in millimetres. The band is at pin 2. */
+  | {
+      kind: 'axial';
+      body: 'glass' | 'plastic' | 'coated';
+      length: number;
+      diameter: number;
+      lead: number;
+      hasBand?: boolean;
+    }
+  /** Something round or flat that stands on two or three legs. */
+  | { kind: 'upright'; body: UprightBody; width: number; height: number; pitch: number };
+
+export type UprightBody =
+  | 'can'
+  | 'disc'
+  | 'led'
+  | 'photoresistor'
+  | 'crystal'
+  | 'tube'
+  | 'trimmer'
+  | 'potentiometer'
+  | 'button'
+  | 'slide'
+  | 'toggle';
 
 /** The same type number with its pins in another order, or with other limits. */
 export interface Variant {
   what: string;
   source?: number;
-}
-
-export interface TruthTable {
-  inputs: string[];
-  outputs: string[];
-  rows: { cells: string[]; meaning?: string }[];
 }
 
 export interface Lesson {
@@ -93,6 +109,8 @@ export interface Lesson {
 export interface DataSheet {
   /** The type number, or the name of an assortment. */
   id: string;
+  /** What is printed on the part, if the id does not fit on it. */
+  marking?: string;
   kind: string;
   category: PartCategory;
   /** What stands for it on the bench. Left out while the simulation does not have it. */
@@ -106,6 +124,8 @@ export interface DataSheet {
   /** Size and spacing of the legs, for getting it into a breadboard. */
   fit?: string;
   pins: Pin[];
+  /** Terminal that the voltages of the pins are given against, if it is not the usual one. */
+  against?: string;
   /** How to find pin 1, or the marked end. */
   orientation: string;
   variants?: Variant[];

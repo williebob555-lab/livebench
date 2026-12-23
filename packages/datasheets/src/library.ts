@@ -1,7 +1,28 @@
+import { catalog } from '@livebench/catalog';
+import { amplifiers } from './sheets/amplifiers.ts';
+import { chips } from './sheets/chips.ts';
+import { diodes } from './sheets/diodes.ts';
+import { controls } from './sheets/controls.ts';
+import { leds } from './sheets/leds.ts';
+import { logic } from './sheets/logic.ts';
+import { passive } from './sheets/passive.ts';
+import { regulators } from './sheets/regulators.ts';
 import { transistors } from './sheets/transistors.ts';
+import { zeners } from './sheets/zeners.ts';
 import type { DataSheet } from './types.ts';
 
-export const sheets: DataSheet[] = [...transistors];
+export const sheets: DataSheet[] = [
+  ...passive,
+  ...diodes,
+  ...leds,
+  ...zeners,
+  ...transistors,
+  ...regulators,
+  ...amplifiers,
+  ...chips,
+  ...logic,
+  ...controls,
+];
 
 /** Every address that a sheet links to. */
 export const sourceUrls: ReadonlySet<string> = new Set(
@@ -9,6 +30,13 @@ export const sourceUrls: ReadonlySet<string> = new Set(
 );
 
 const byId = new Map(sheets.map((sheet) => [sheet.id, sheet]));
+
+/** Whether the bench has this real part. Some that people own are described before they are simulated. */
+export function isOnBench({ part }: DataSheet): boolean {
+  const definition = part && catalog.get(part.type);
+  if (!definition) return false;
+  return part.preset === undefined || !!definition.presets?.some(({ id }) => id === part.preset);
+}
 
 export const sheetById = (id: string): DataSheet | undefined => byId.get(id);
 
