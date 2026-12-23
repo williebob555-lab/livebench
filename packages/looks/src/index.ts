@@ -1,5 +1,6 @@
 export { bandsOf } from './bands.ts';
 export { CONE, type DeviceType, HOODS, REELS } from './devices.ts';
+export { barSegments, digitSegments, type Segment } from './digital.ts';
 export * from './leads.ts';
 export {
   around,

@@ -3,6 +3,7 @@ import { formatQuantity } from '@livebench/ui/quantity';
 import { bandsOf } from './bands.ts';
 import { breadboardLook } from './breadboard.ts';
 import { deviceLook } from './devices.ts';
+import { dipSwitch, ledBar, sevenSegment } from './digital.ts';
 import { around, type Brush, box, circle, type Extent, rounded } from './light.ts';
 import type { Bend, Model, Stuff } from './model.ts';
 
@@ -1678,6 +1679,15 @@ export function lookOf(
       return dynamicMicrophone();
     case 'guitar-pickup':
       return guitarPickup(preset);
+    case 'dip-switch-4':
+      return dipSwitch(4, params);
+    case 'dip-switch-8':
+      return dipSwitch(8, params);
+    case 'led-bar':
+      return ledBar();
+    case 'seven-segment-cathode':
+    case 'seven-segment-anode':
+      return sevenSegment();
     case 'breadboard':
       return definition.board && breadboardLook(definition.board, definition.symbol.bounds);
     case 'audio-input':
