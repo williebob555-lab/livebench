@@ -38,7 +38,7 @@ export function createMainWindow(settings: Settings): BrowserWindow {
     show: false,
     title: PRODUCT_NAME,
     // Close to the panel colour, so that nothing flashes before the first paint.
-    backgroundColor: dark ? '#14161a' : '#e1e5eb',
+    backgroundColor: dark ? '#2a190f' : '#d9bf92',
     titleBarStyle: 'hidden',
     titleBarOverlay: {
       color: dark ? '#1d2026' : '#eef0f4',

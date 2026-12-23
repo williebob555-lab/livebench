@@ -94,7 +94,7 @@ function drawRuler(
   if (span > 0) {
     const major = tickSpacing((span * TICK_GAP) / width);
     const minor = major / 5;
-    context.font = `400 10px ${color('font-ui')}`;
+    context.font = `500 11px ${color('font-label')}`;
     context.textBaseline = 'top';
     for (let index = Math.ceil(start / minor); index * minor <= end; index += 1) {
       const moment = index * minor;
@@ -106,7 +106,7 @@ function drawRuler(
       const label = formatTime(moment, major);
       if (x + 4 + context.measureText(label).width > width) continue;
       context.fillStyle = color('ink-3');
-      context.fillText(label, x + 4, height - 14);
+      context.fillText(label, x + 4, height - 16);
     }
   }
 

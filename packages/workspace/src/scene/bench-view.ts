@@ -215,7 +215,7 @@ export class BenchView {
     this.#palette = readCanvasPalette();
     const palette = this.#palette;
     this.#app.renderer.background.color = palette.bench;
-    this.#grid.setColor(palette['bench-grid']);
+    this.#grid.setColors(palette.bench, palette['bench-grid'], dark);
     this.#ribbons.setStyle(
       {
         negative: palette['voltage-negative'],

@@ -297,7 +297,6 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--panel);
 }
 .challenge h2 {
   margin-bottom: var(--space-3);
