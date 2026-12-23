@@ -500,6 +500,7 @@ mod tests {
                 dropout: 2.0,
                 i_limit: 1.5,
                 r_out: 0.01,
+                feedthrough: 2e-4,
                 i_bias: 5e-3,
                 t_shutdown: 150.0,
             },

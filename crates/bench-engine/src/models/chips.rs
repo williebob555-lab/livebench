@@ -417,12 +417,15 @@ fn controller(b: &mut Builder) {
     let inside = b.node();
     b.held(vcc, inside, 0.0, move |v| if v.aux[at + RUNNING] > 0.5 { 100.0 } else { 1e-12 });
     b.r(vcc, gnd, 15.0 / b.p("start_current"));
+    // Without it nothing decides on the voltage in there while the switch is open.
+    b.r(inside, gnd, 1e6);
     let nominal = b.p("reference_voltage");
     let regulator = Regulator {
         v_ref: nominal,
         dropout: 1.5,
         i_limit: 0.1,
         r_out: 0.3,
+        feedthrough: 5e-4,
         i_bias: b.p("supply_current") - b.p("start_current"),
         t_shutdown: 180.0,
     };
@@ -435,6 +438,9 @@ fn controller(b: &mut Builder) {
         [true, true, false],
     );
     b.c(vref, gnd, 10e-9);
+    // A trace leaks through while the switch is open. At exactly 0 V the parts fed from here could
+    // not decide whether they have a supply.
+    b.r(vcc, vref, 47e6);
     b.nonlinear(
         plain_diode(1e-14, 1.0, b.p("clamp_voltage")),
         1.0,

@@ -74,6 +74,7 @@ export interface TrialFailure {
     | 'reverse_voltage'
     | 'over_current'
     | 'over_travel'
+    | 'over_drive'
     | 'blown';
   time: number;
   /** The measured quantity and its limit, in the unit of the rating. */

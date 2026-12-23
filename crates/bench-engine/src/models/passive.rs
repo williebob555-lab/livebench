@@ -1,6 +1,6 @@
 //! Resistors, capacitors, inductors, transformers, switches and the like.
 
-use crate::circuit::{Builder, Cause, Nd};
+use crate::circuit::{Builder, Cause, Nd, View};
 use crate::devices::blocks::{Core, SaturatingFlux};
 use crate::spec::*;
 
@@ -175,13 +175,117 @@ pub const MODELS: &[ModelSpec] = &[
                 .varies(Spread::Percent("tolerance")),
             tolerance(20.0),
             fixed("esr", "Ω", 0.2, POS, "Series resistance of the electrolyte."),
-            fixed("leakage", "Ω", 5e6, (1.0, 1e15), "Resistance of the oxide layer."),
+            fixed(
+                "leakage_time",
+                "s",
+                1000.0,
+                (1e-3, 1e12),
+                "Time in which it loses most of its charge on its own. Any size leaks in proportion.",
+            ),
             fixed("max_voltage", "V", 25.0, POS, "Rated voltage. 0 for unlimited."),
             fixed("max_reverse", "V", 1.0, POS, "Reverse voltage it tolerates."),
         ],
         states: &[st("voltage", "V", "Voltage across the capacitor itself.")],
         presets: &[],
         build: electrolytic,
+    },
+    ModelSpec {
+        name: "crystal",
+        about: "A slice of quartz that swings at one exact frequency. Sets the pace of clocks.",
+        terminals: PASSIVE_AB,
+        params: &[
+            fixed("frequency", "Hz", 10e6, (1e3, 60e6), "Frequency printed on it.")
+                .varies(Spread::Percent("tolerance")),
+            fixed(
+                "load_capacitance",
+                "F",
+                20e-12,
+                (0.0, 1e-9),
+                "Capacitance across it at which it swings at the printed frequency.",
+            ),
+            fixed("series_resistance", "Ω", 50.0, (0.1, 1e7), "Losses while it swings (ESR)."),
+            fixed(
+                "motional_capacitance",
+                "F",
+                18e-15,
+                (1e-18, 1e-12),
+                "Springiness of the quartz, as a capacitor in series.",
+            ),
+            fixed("shunt_capacitance", "F", 5e-12, POS, "Capacitance of its electrodes and pins."),
+            fixed(
+                "max_drive",
+                "W",
+                0.5e-3,
+                POS,
+                "Power it can take while swinging. 0 for unlimited.",
+            ),
+            fixed("tolerance", "%", 0.003, (0.0, 1.0), "How far it may be off its frequency."),
+        ],
+        states: &[
+            st("swing", "A", "Amplitude of the current that moves with the quartz."),
+            st("drive", "W", "Power that the swinging quartz turns into heat."),
+        ],
+        presets: &[
+            preset(
+                "32.768 kHz",
+                "For clocks: halved 15 times it gives exactly one second. A tiny fork that breaks if driven hard.",
+                &[
+                    ("frequency", 32768.0),
+                    ("load_capacitance", 12.5e-12),
+                    ("series_resistance", 35e3),
+                    ("motional_capacitance", 3.5e-15),
+                    ("shunt_capacitance", 1.6e-12),
+                    ("max_drive", 1e-6),
+                    ("tolerance", 0.002),
+                ],
+            ),
+            preset(
+                "4 MHz",
+                "For slow microcontrollers.",
+                &[("frequency", 4e6), ("series_resistance", 100.0)],
+            ),
+            preset(
+                "8 MHz",
+                "For microcontrollers.",
+                &[("frequency", 8e6), ("series_resistance", 50.0)],
+            ),
+            preset(
+                "10 MHz",
+                "A round frequency, easy to divide down.",
+                &[("frequency", 10e6), ("series_resistance", 50.0)],
+            ),
+            preset(
+                "11.0592 MHz",
+                "Divides evenly into the usual speeds of serial connections.",
+                &[("frequency", 11.0592e6), ("series_resistance", 40.0)],
+            ),
+            preset(
+                "12 MHz",
+                "For USB and microcontrollers.",
+                &[("frequency", 12e6), ("series_resistance", 40.0)],
+            ),
+            preset(
+                "16 MHz",
+                "The one of an Arduino.",
+                &[("frequency", 16e6), ("series_resistance", 30.0)],
+            ),
+            preset(
+                "20 MHz",
+                "For fast microcontrollers.",
+                &[("frequency", 20e6), ("series_resistance", 30.0)],
+            ),
+            preset(
+                "24 MHz",
+                "For USB and video.",
+                &[("frequency", 24e6), ("series_resistance", 30.0)],
+            ),
+            preset(
+                "48 MHz",
+                "For fast digital chips. Many real ones swing at three times their basic frequency, and need a coil to hold them there. This one does not.",
+                &[("frequency", 48e6), ("series_resistance", 30.0)],
+            ),
+        ],
+        build: crystal,
     },
     ModelSpec {
         name: "inductor",
@@ -482,11 +586,12 @@ fn photoresistor(b: &mut Builder) {
     body(b, watts, 25.0, 75.0);
 }
 
-fn plates(b: &mut Builder) -> (Nd, Nd) {
+/// `leak` is the resistance of the insulation.
+fn plates(b: &mut Builder, leak: f64) -> (Nd, Nd) {
     let (p, q) = (b.pin(0), b.pin(1));
     let esr = b.p("esr");
     let inner = b.behind(p, esr);
-    let (c, leak) = (b.p("capacitance"), b.p("leakage"));
+    let c = b.p("capacitance");
     b.c(inner, q, c);
     b.r(inner, q, leak);
     b.state("voltage", move |v| v.v(inner, q));
@@ -494,15 +599,37 @@ fn plates(b: &mut Builder) -> (Nd, Nd) {
 }
 
 fn capacitor(b: &mut Builder) {
-    let (p, q) = plates(b);
+    let leak = b.p("leakage");
+    let (p, q) = plates(b, leak);
     let max = b.p("max_voltage");
     b.rating(Cause::OverVoltage, max, move |v| v.v(p, q).abs());
     b.heat_path(5.0, 0.5, 60.0, 10.0, 125.0);
     b.fails_short(0, 1, 1.0);
 }
 
+fn crystal(b: &mut Builder) {
+    let (p, q) = (b.pin(0), b.pin(1));
+    let (c, shunt) = (b.p("motional_capacitance"), b.p("shunt_capacitance"));
+    let r = b.p("series_resistance");
+    // Together with the load, the quartz swings a little faster than on its own.
+    let load = b.p("load_capacitance") + shunt;
+    let pull = if load > 0.0 { (1.0 + c / load).sqrt() } else { 1.0 };
+    let w = std::f64::consts::TAU * b.p("frequency") / pull;
+    let quartz = b.resonator(p, q, 1.0 / (w * w * c), c, r);
+    b.c(p, q, shunt);
+    b.r(p, q, 1e9);
+    let drive = move |v: &View| 0.5 * r * v.swing(quartz).powi(2);
+    b.state("swing", move |v| v.swing(quartz));
+    b.state("drive", drive);
+    // It ages faster beyond its limit, and cracks far beyond it.
+    let max = b.p("max_drive");
+    b.surge_rating(Cause::OverDrive, max, 20.0, drive);
+    b.heat_path(50.0, 0.1, 150.0, 20.0, 125.0);
+}
+
 fn electrolytic(b: &mut Builder) {
-    let (p, q) = plates(b);
+    let leak = b.p("leakage_time") / b.p("capacitance").max(1e-12);
+    let (p, q) = plates(b, leak);
     let (max, reverse) = (b.p("max_voltage"), b.p("max_reverse"));
     b.rating(Cause::OverVoltage, max, move |v| v.v(p, q));
     b.rating(Cause::ReverseVoltage, reverse, move |v| -v.v(p, q));

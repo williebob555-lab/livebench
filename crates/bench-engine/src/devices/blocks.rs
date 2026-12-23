@@ -147,17 +147,24 @@ pub struct Regulator {
     pub i_limit: f64,
     pub r_out: f64,
     pub i_bias: f64,
+    /// Change of the output per change of the input.
+    pub feedthrough: f64,
     /// Junction temperature in °C at which it shuts itself down.
     pub t_shutdown: f64,
 }
 
+const LEAK: f64 = 1e-6;
+const SLOPE: f64 = 2e-6;
+
 impl Equations<3, 3> for Regulator {
-    // current limit after thermal shutdown
-    const DERIVED: usize = 1;
+    // current limit after thermal shutdown, what is missing to 0 A without any voltages
+    const DERIVED: usize = 2;
 
     fn derive(&self, t: f64, par: &mut [f64]) {
         let over = (t - KELVIN - self.t_shutdown) / 2.0;
         par[0] = self.i_limit * (1e-4 + 1.0 / (1.0 + over.exp()));
+        let both = |a: f64, b: f64| a + b - a.hypot(b);
+        par[1] = LEAK - SLOPE * both(both(self.v_ref, -self.dropout), par[0]);
     }
 
     #[inline]
@@ -167,14 +174,17 @@ impl Equations<3, 3> for Regulator {
         let vin = vio + voa;
         let alive = if vin.v > 0.0 { vin.sat() } else { Dual::c(0.0) };
         out[1].i = alive * self.i_bias;
-        let short_of_voltage = -voa - i * self.r_out + self.v_ref;
+        // A little of whatever the input does comes through.
+        let v_ref = alive * (vin - self.v_ref - 5.0) * self.feedthrough + self.v_ref;
+        let short_of_voltage = v_ref - voa - i * self.r_out;
         let headroom = vio - self.dropout;
         let f = either(short_of_voltage, headroom, 1e-8);
         let f = either(f, -i + env.par[0], 1e-8);
         // A pass transistor cannot conduct backwards.
-        // The last term is zero wherever it regulates. It shows the solver the
-        // way when nothing but this law decides on the output voltage.
-        out[2].i = -either(-f, i + 1e-6, 1e-10) + f * 2e-6;
+        // The last terms are next to zero wherever it regulates. They show the
+        // solver the way when nothing but this law decides on the output voltage.
+        // Without an input they leave 500 kΩ from there to the output.
+        out[2].i = -either(-f, i + LEAK, 1e-10) + f * SLOPE + env.par[1];
     }
 
     fn limit(&self, u: &mut [f64; 3], last: &[f64], _env: Env) {
@@ -454,5 +464,50 @@ impl Equations<1, 1> for Lopsided {
     #[inline]
     fn limit(&self, u: &mut [f64; 1], last: &[f64], _env: Env) {
         u[0] = limit_change(u[0], last[0], 1.0 + 0.5 * last[0].abs());
+    }
+}
+
+/// An inverting gate that is held between low and high, as the one beside a crystal is. There it
+/// amplifies. Controls: the supply, two inputs and the output, all measured from ground.
+/// Branches: supply to output, output to ground.
+#[derive(Clone, Debug)]
+pub struct AmplifyingGate {
+    /// Conductance of the switched on output at 4.5 V.
+    pub g: f64,
+    /// Whether one high input is enough to pull the output low, as in a NOR gate.
+    pub any: bool,
+}
+
+impl Equations<4, 2> for AmplifyingGate {
+    fn eval(&self, [supply, a, b, y]: [Dual<4>; 4], _env: Env, out: &mut [Branch<4>; 2]) {
+        const STEEP: f64 = 32.0;
+        if supply.v <= 1.0 {
+            return;
+        }
+        let one = Dual::c(1.0);
+        // How far an input counts as low, 0 to 1.
+        let low = |v: Dual<4>| {
+            let x = (v - supply * 0.5) * (STEEP / supply.v);
+            if x.v > 0.0 {
+                let e = (-x).exp();
+                e / (e + one)
+            } else {
+                one / (x.exp() + one)
+            }
+        };
+        let (a, b) = (low(a), low(b));
+        let up = if self.any { a * b } else { one - (one - a) * (one - b) };
+        let down = one - up;
+        let g = (supply - 1.0) * (self.g / 3.5);
+        out[0].i = g * up * up * up * (supply - y);
+        out[1].i = g * down * down * down * y;
+    }
+
+    fn limit(&self, u: &mut [f64; 4], last: &[f64], _env: Env) {
+        // Between low and high lie a few hundred millivolts.
+        for k in 1..3 {
+            let near = (last[k] - 0.5 * last[0]).abs();
+            u[k] = limit_change(u[k], last[k], 0.1 + 0.8 * near);
+        }
     }
 }

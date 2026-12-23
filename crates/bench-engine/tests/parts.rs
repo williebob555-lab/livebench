@@ -501,12 +501,43 @@ fn regulators_hold_with_no_load_at_all() {
         let volts = model.preset(part).unwrap().params.iter().find(|p| p.0 == "voltage").unwrap().1;
         let n = Netlist::new()
             .with("GND", "ground", &[0], &[])
-            .with("V", "voltage_source", &[1, 0], &[("voltage", 20.0)])
+            .with("V", "voltage_source", &[1, 0], &[("voltage", volts + 5.0)])
             .with("L", "current_source", &[2, 0], &[("current", 0.0)])
             .with_part("U", "regulator", part, &[1, 0, 2], &[]);
         let v = settled(&n).voltage(2).unwrap();
         assert!((v - volts).abs() < 1e-3, "{part} holds {v}");
     }
+}
+
+#[test]
+fn a_little_ripple_gets_through_a_regulator() {
+    for (part, volts, decibels) in [("7805", 5.0, 73.0), ("78L05", 5.0, 49.0)] {
+        let output = |input: f64| {
+            let n = Netlist::new()
+                .with("GND", "ground", &[0], &[])
+                .with("V", "voltage_source", &[1, 0], &[("voltage", input)])
+                .with("L", "resistor", &[2, 0], &[("resistance", 1e3)])
+                .with_part("U", "regulator", part, &[1, 0, 2], &[]);
+            settled(&n).voltage(2).unwrap()
+        };
+        let rejected = 20.0 * (3.0 / (output(volts + 8.0) - output(volts + 5.0))).log10();
+        assert!((rejected - decibels).abs() < 1.0, "{part}: {rejected} dB");
+    }
+}
+
+#[test]
+fn a_larger_electrolytic_leaks_more() {
+    let leaks = |farads: f64| {
+        let n = Netlist::new()
+            .with("GND", "ground", &[0], &[])
+            .with("V", "voltage_source", &[1, 0], &[("voltage", 5.0)])
+            .with("C", "electrolytic_capacitor", &[1, 0], &[("capacitance", farads)]);
+        settled(&n).current("C", 0).unwrap()
+    };
+    let (small, large) = (leaks(1e-6), leaks(1e-3));
+    // Data sheets allow 0.01 × C × V.
+    assert!(small > 1e-9 && small < 0.01 * 1e-6 * 5.0, "{small}");
+    assert!((large / small - 1e3).abs() < 10.0, "{large} against {small}");
 }
 
 #[test]

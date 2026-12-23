@@ -6,6 +6,7 @@ use crate::devices::{Bases, CommitCtx, Equations, EvalCtx, Instance, Nonlinear};
 use crate::error::{EngineError, Warning};
 use crate::netlist::{Net, Netlist};
 use crate::noise::{self, Density, Place, Source};
+use crate::resonator::Resonator;
 use crate::spec::{COMMON_STATES, Change, ModelSpec, Spread};
 use crate::state::State;
 use crate::wave::Wave;
@@ -48,6 +49,7 @@ pub(crate) enum Flow {
     Gain(usize),
     Device(usize),
     Noise(usize),
+    Resonator(usize),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -65,6 +67,10 @@ impl View<'_> {
     pub fn v(&self, a: Nd, b: Nd) -> f64 {
         self.s.x[a.u as usize] - self.s.x[b.u as usize]
     }
+    /// Amplitude of the current through a resonator.
+    pub fn swing(&self, resonator: usize) -> f64 {
+        self.c.resonators[resonator].amplitude(&self.s.aux, &self.s.x)
+    }
     pub(crate) fn flow(&self, f: Flow) -> f64 {
         let s = self.s;
         match f {
@@ -80,6 +86,7 @@ impl View<'_> {
                 g.g * (s.x[g.p as usize] - s.x[g.m as usize])
             }
             Flow::Device(i) => s.cur[i],
+            Flow::Resonator(i) => s.aux[self.c.resonators[i].aux + 2],
             Flow::Noise(i) => noise::at(s, i, noise::phase(s, s.fraction * s.dt)),
         }
     }
@@ -196,6 +203,8 @@ pub enum Cause {
     OverCurrent,
     /// A cone or diaphragm was driven past its travel.
     OverTravel,
+    /// A crystal was made to swing too hard.
+    OverDrive,
     /// A fuse doing its job.
     Blown,
 }
@@ -266,6 +275,7 @@ pub struct Circuit {
     pub(crate) id: u64,
     pub(crate) capacitors: Vec<Capacitor>,
     pub(crate) inductors: Vec<Inductor>,
+    pub(crate) resonators: Vec<Resonator>,
     pub(crate) vsources: Vec<VoltageSource>,
     pub(crate) isources: Vec<CurrentSource>,
     pub(crate) gains: Vec<Gain>,
@@ -396,6 +406,7 @@ impl Circuit {
                 variable: Vec::new(),
                 capacitors: Vec::new(),
                 inductors: Vec::new(),
+                resonators: Vec::new(),
                 vsources: Vec::new(),
                 isources: Vec::new(),
                 gains: Vec::new(),
@@ -880,6 +891,15 @@ impl Builder<'_> {
         }
         Coil { index, current, q }
     }
+    /// A coil, a capacitor and a resistor in series that swing with next to no losses, as the
+    /// quartz of a crystal does. Returns its position in the circuit's list.
+    pub fn resonator(&mut self, a: Nd, b: Nd, henries: f64, farads: f64, r: f64) -> usize {
+        let (aux, device) = (self.aux(3), self.dev.index);
+        let i = self.c.resonators.len();
+        self.c.resonators.push(Resonator { a: a.u, b: b.u, r, l: henries, c: farads, aux, device });
+        self.element(a, b, Flow::Resonator(i));
+        i
+    }
     /// Adds `coefficient × unknown` to a coil's flux.
     pub fn link(&mut self, coil: Coil, unknown: Nd, coefficient: f64) {
         self.c.inductors[coil.index].flux.push((unknown.u, coefficient));
@@ -993,6 +1013,12 @@ impl Builder<'_> {
     /// A number that belongs to this part alone.
     pub fn seed(&self) -> u64 {
         noise::seed(&self.c.devices[self.dev.index].id)
+    }
+    /// Whether a part of this model is connected to a terminal.
+    pub fn meets(&self, terminal: usize, model: &str) -> bool {
+        let net = self.c.devices[self.dev.index].nets[terminal];
+        net != crate::netlist::GROUND
+            && self.c.netlist.devices.iter().any(|d| d.model == model && d.nets.contains(&net))
     }
     /// Whether nothing that has a voltage of its own is connected to a terminal.
     pub fn floats(&self, terminal: usize) -> bool {
