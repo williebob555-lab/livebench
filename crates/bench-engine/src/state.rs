@@ -297,9 +297,9 @@ impl State {
             if was.spec.name != info.spec.name {
                 continue;
             }
+            s.work[d] = self.work[o];
             // A part put in for a burnt one is cold and whole.
             if new.failed[d] || !old.failed[o] {
-                s.work[d] = self.work[o];
                 s.heat[d] = self.heat[o];
                 s.tj[d] = self.tj[o];
                 s.tc[d] = self.tc[o];
