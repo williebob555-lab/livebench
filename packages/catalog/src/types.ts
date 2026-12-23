@@ -13,15 +13,22 @@ export type PartCategory =
   | 'passive'
   | 'semiconductor'
   | 'integrated'
+  | 'logic'
   | 'electromechanical'
   | 'audio'
   | 'instrument';
+
+/** What a terminal of a digital part is for. 'both' is an input or an output, by turns. */
+export type TerminalRole = 'input' | 'output' | 'both' | 'supply' | 'ground';
 
 export interface TerminalDefinition {
   /** Stable key used by wires, for example 'anode'. */
   id: string;
   /** Shown to the user. */
   label: string;
+  /** What it does, in one sentence. */
+  help?: string;
+  role?: TerminalRole;
   /** Relative to the part's origin, before rotation. */
   at: Point;
   /** Direction in which a wire naturally leaves the terminal. */
@@ -111,18 +118,38 @@ export interface SymbolDefinition {
   marks?: { text: string; at: Point }[];
   /** Conductors that depend on an engine reading, such as a relay's contact. */
   states?: { reading: string; off: Conductor[]; on: Conductor[] };
-  /** Light given off, driven by an engine reading from 0 to 1. */
-  light?: { at: Point; radius: number; reading: string; color: string };
+  lights?: Light[];
+}
+
+/** Light given off, driven by an engine reading from 0 to 1. */
+export interface Light {
+  reading: string;
+  color: string;
+  at: Point;
+  /** How far it shines. */
+  radius: number;
+  /** The shape of the glowing area. Without it the light comes from a point. */
+  d?: string;
 }
 
 /** The real part seen from above, for use on a breadboard. */
 export interface PackageDefinition {
-  outline: 'TO-92' | 'TO-220' | 'DIP' | 'slide-switch';
+  outline:
+    | 'TO-92'
+    | 'TO-220'
+    | 'DIP'
+    | 'slide-switch'
+    | 'DIP-switch'
+    | 'LED-bar'
+    | 'digit'
+    | 'tactile';
   /** Pin positions, relative to the part's origin, by terminal. Every terminal has one. */
   terminals: Record<string, Point>;
   /** All legs of a chip in pin order, those the model does not use included. */
   legs?: Point[];
   symbol: SymbolDefinition;
+  /** Where its controls are, if it has any. */
+  controls?: PartControl[];
 }
 
 export interface BoardHole {
@@ -141,11 +168,18 @@ export interface BoardDefinition {
   channel: { x: number; y: number; width: number; height: number };
 }
 
+interface Pressed {
+  /** Where it is pressed. The middle of the part if this is left out. */
+  area?: { x: number; y: number; width: number; height: number };
+}
+
 /** How a part is operated directly on the bench. */
 export type PartControl =
-  | { kind: 'toggle'; param: string }
+  | ({ kind: 'toggle'; param: string } & Pressed)
   /** On only while it is held down. */
-  | { kind: 'push'; param: string }
+  | ({ kind: 'push'; param: string } & Pressed)
+  /** Counts one up with every click. */
+  | ({ kind: 'pulse'; param: string } & Pressed)
   /** A handle that moves between two points as a number parameter goes from min to max. */
   | { kind: 'slide'; param: string; from: Point; to: Point };
 
@@ -211,6 +245,19 @@ export interface ModelDevice {
   params: Record<string, ParamValue>;
 }
 
+/** H and L are high and low, X is either, and an arrow is the moment a clock changes. */
+export type LogicCell = 'H' | 'L' | 'X' | '↑' | '↓';
+
+/** What a digital part does, as in its data sheet. */
+export interface TruthTable {
+  /** Headings of the inputs and of what comes out. */
+  inputs: string[];
+  results: string[];
+  rows: { inputs: LogicCell[]; results: string[] }[];
+  /** The gates or flip-flops in the chip that all work like this, with their input terminals. */
+  units: { name: string; inputs: string[] }[];
+}
+
 export interface PartDefinition {
   type: string;
   name: string;
@@ -229,7 +276,7 @@ export interface PartDefinition {
   presets?: PartPreset[];
   /** The real part a new one starts as. */
   defaultPreset?: string;
-  control?: PartControl;
+  controls?: PartControl[];
   face?: FaceDefinition;
   /** Other front panels, for the simpler models of an instrument. Read them with `faceOf`. */
   models?: Record<string, FaceDefinition>;
@@ -242,6 +289,8 @@ export interface PartDefinition {
    * A part changes to it while it is on a breadboard. Undefined if it does not fit on one.
    */
   packageFor?(params: Record<string, ParamValue>, preset?: string): PackageDefinition | undefined;
+  /** For digital parts: what their outputs do. The inspector marks where the part is right now. */
+  truth?: TruthTable;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.

@@ -1,11 +1,18 @@
-import type { BoardDefinition, PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
+import type {
+  BoardDefinition,
+  Light,
+  PartDefinition,
+  Point,
+  SymbolDefinition,
+} from '@livebench/catalog';
 import { type Part, packageOf, partToBench } from '@livebench/document';
 import { type Look, packageLook, partLook, turnedExtent } from '@livebench/looks';
 import type { CanvasPalette } from '@livebench/ui';
 import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text } from 'pixi.js';
 import { labelLines } from '../labels.ts';
+import type { Level } from '../live/logic.ts';
 import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
-import { type LabelSide, labelSides, visibleBox } from '../wiring/label-places.ts';
+import { type LabelSide, labelSides, TIGHT_LINE, visibleBox } from '../wiring/label-places.ts';
 import { drawBreadboard } from './breadboard.ts';
 import { LIFT, type Pose } from './motion.ts';
 import { type Appearance, appearanceOf, type PartTextures } from './part-textures.ts';
@@ -43,7 +50,8 @@ export interface PartCondition {
   damage: number;
   /** The worst rating in use, as a fraction of its limit. */
   stress: number;
-  light: number;
+  /** In the order of the symbol's lights. */
+  lights: number[];
 }
 
 /** One part on the bench. Made again when the part changes in the document, unless it only moves. */
@@ -76,17 +84,19 @@ export class PartView {
   readonly #glow = new Graphics();
   /** Drawn over the wires, and added to what is behind it. */
   readonly light = new Container();
-  readonly #shine = new Graphics();
+  #shines: Graphics[] = [];
   /** Upright text and marks, drawn on top. */
   readonly text = new Container();
   /** What the readings said last. */
   condition: PartCondition | null = null;
   readonly #texts: Text[] = [];
   readonly #marks: Text[] = [];
+  #areTextsVisible = true;
   readonly #warning = new Graphics();
   readonly #temperature: Text;
   readonly #palette: CanvasPalette;
   #label: Text[] = [];
+  readonly #levels = new Map<string, { level: Level; view: Container }>();
   #labelSide: LabelSide | null = null;
   /** What can be seen of it, where it was at first. */
   #seen: Box;
@@ -99,7 +109,6 @@ export class PartView {
     this.#origin = part.at;
     this.shadow.addChild(this.#shadowArt);
     this.heat.addChild(this.#glow);
-    this.light.addChild(this.#shine);
     this.isOn = isOn;
     this.definition = definition;
     this.#palette = palette;
@@ -110,7 +119,7 @@ export class PartView {
     this.look = definition.board
       ? undefined
       : real
-        ? packageLook(real, part.params, part.preset)
+        ? packageLook(definition, real, part.params, part.preset)
         : partLook(definition, part.params, part.preset);
     this.#outline = this.box;
     this.#seen = visibleBox(part, definition);
@@ -153,7 +162,7 @@ export class PartView {
     } else if (definition.board) this.#drawBoard(definition.board);
     else this.#drawBody(symbol);
     this.#drawHeat();
-    this.#drawLight(symbol);
+    this.#drawLights(symbol);
 
     for (const mark of symbol.marks ?? []) {
       this.#marks.push(
@@ -218,6 +227,21 @@ export class PartView {
         case 'below':
           put(text, 0.5, middle.x, y + height + 0.6 + index * 0.8);
           break;
+        case 'line-above':
+        case 'line-below': {
+          const before = this.#label.slice(0, index);
+          const widthOf = (texts: readonly Text[]) =>
+            texts.reduce((sum, its) => sum + its.width + 0.25, 0);
+          const from = middle.x - (widthOf(this.#label) - 0.25) / 2;
+          const away = TIGHT_LINE / 2;
+          put(
+            text,
+            0,
+            from + widthOf(before),
+            side === 'line-above' ? y - away : y + height + away,
+          );
+          break;
+        }
         case 'left':
           put(text, 1, x - 0.3, middle.y + row);
           break;
@@ -234,7 +258,31 @@ export class PartView {
     const heat = this.#temperature;
     if (side === 'right') put(heat, 1, x - 0.4, y + height / 2);
     else if (side === 'left') put(heat, 0, x + width + 0.4, y + height / 2);
-    else put(heat, 0.5, x + width / 2, side === 'below' ? y - 0.55 : y + height + 0.55);
+    else put(heat, 0.5, x + width / 2, side.endsWith('below') ? y - 0.55 : y + height + 0.55);
+  }
+
+  /** Shows 1 or 0 at every leg of a digital part. */
+  setLevels(levels: ReadonlyMap<string, Level>): void {
+    if (levels.size === 0 && this.#levels.size === 0) return;
+    for (const { id, at, leaves } of this.definition.terminals) {
+      const level = levels.get(id);
+      const known = this.#levels.get(id);
+      if (known?.level === level) continue;
+      known?.view.destroy();
+      this.#levels.delete(id);
+      if (!level) continue;
+      const real = packageOf(this.#part, this.definition)?.terminals[id];
+      const inward = leaves === 'left' ? 0.5 : leaves === 'right' ? -0.5 : 0;
+      // On the leg, or on the edge of the case where a real chip has its legs in the board.
+      const place = real
+        ? { x: real.x, y: real.y > 0 ? real.y - 0.68 : real.y + 0.68 }
+        : { x: at.x + inward, y: at.y };
+      const { x, y } = partToBench({ ...this.#part, at: this.#origin }, place);
+      const view = levelMark(level, real ? 0.24 : 0.3);
+      view.position.set(x, y);
+      this.text.addChild(view);
+      this.#levels.set(id, { level, view });
+    }
   }
 
   /** Draws it away from its place, turned or lifted. */
@@ -330,27 +378,33 @@ export class PartView {
     this.#glow.visible = false;
   }
 
-  #drawLight(symbol: SymbolDefinition): void {
-    this.#shine.visible = false;
-    if (!symbol.light) return;
-    const { at, radius, color } = symbol.light;
-    const centre = partToBench(this.part, at);
-    const gradient = new FillGradient({
-      type: 'radial',
-      center: { x: 0.5, y: 0.5 },
-      innerRadius: 0,
-      outerCenter: { x: 0.5, y: 0.5 },
-      outerRadius: 0.5,
-      colorStops: [
-        { offset: 0, color: '#ffffff' },
-        { offset: 0.16, color },
-        { offset: 0.4, color: `${color}55` },
-        { offset: 1, color: `${color}00` },
-      ],
+  #drawLights({ lights = [] }: SymbolDefinition): void {
+    this.#shines = lights.map((light) => {
+      const view = light.d ? this.#glowingArea(light.d, light) : pointOfLight(light);
+      const at = light.d ? this.#part.at : partToBench(this.part, light.at);
+      view.position.set(at.x, at.y);
+      view.visible = false;
+      this.light.addChild(view);
+      return view;
     });
-    this.#shine.circle(0, 0, radius * DETAIL).fill(gradient);
-    this.#shine.position.set(centre.x, centre.y);
-    this.#shine.scale.set(1 / DETAIL);
+  }
+
+  /** A lit window, with a little of its light around it. */
+  #glowingArea(d: string, { color, radius }: Light): Graphics {
+    const { rotation, mirrored } = this.part;
+    const path = new GraphicsPath(d).transform(new Matrix().scale(DETAIL, DETAIL));
+    const view = new Graphics();
+    // Its own color, not added to that of the plastic.
+    view.blendMode = 'normal';
+    for (const share of [1, 0.6, 0.3]) {
+      const width = 2 * radius * share * DETAIL;
+      view.path(path).stroke({ width, color, alpha: 0.1, join: 'round' });
+    }
+    view.path(path).fill(color);
+    view.path(path).fill({ color: 0xffffff, alpha: 0.28 });
+    view.angle = rotation;
+    view.scale.set((mirrored ? -1 : 1) / DETAIL, 1 / DETAIL);
+    return view;
   }
 
   #addLabel(): void {
@@ -410,6 +464,7 @@ export class PartView {
   }
 
   setLabelsVisible(visible: boolean): void {
+    this.#areTextsVisible = visible;
     for (const text of this.#texts) text.visible = visible;
     this.#showMarks();
   }
@@ -418,7 +473,7 @@ export class PartView {
     const isShown = !this.look || this.#inside > 0;
     for (const mark of this.#marks) {
       mark.alpha = this.look ? this.#inside : 1;
-      mark.visible &&= isShown;
+      mark.visible = this.#areTextsVisible && isShown;
     }
   }
 
@@ -460,7 +515,6 @@ export class PartView {
     this.#shadowArt.alpha = 1 - 0.75 * inside;
     this.body.visible = inside > 0;
     this.#showBody();
-    for (const mark of this.#marks) mark.visible = this.#texts[0]?.visible !== false && inside > 0;
     this.#showMarks();
   }
 
@@ -500,10 +554,12 @@ export class PartView {
     this.#art.tint = this.#burnt ? BURNT : 0xffffff;
     this.#showBody();
 
-    const light = Math.min(1, condition?.light ?? 0);
-    this.#shine.visible = light > 0.003;
-    // Eyes respond roughly to the cube root of light, so a dim LED is clearly visible.
-    this.#shine.alpha = Math.cbrt(light);
+    this.#shines.forEach((shine, index) => {
+      const light = Math.min(1, condition?.lights[index] ?? 0);
+      shine.visible = light > 0.003;
+      // Eyes respond roughly to the cube root of light, so a dim LED is clearly visible.
+      shine.alpha = Math.cbrt(light);
+    });
   }
 
   destroy(): void {
@@ -563,4 +619,46 @@ function coveredPart(points: readonly Point[], extent: Box): [number, number] | 
 function put(text: Text, side: number, x: number, y: number): void {
   text.anchor.set(side, 0.5);
   text.position.set(x, y);
+}
+
+function pointOfLight({ radius, color }: Light): Graphics {
+  const gradient = new FillGradient({
+    type: 'radial',
+    center: { x: 0.5, y: 0.5 },
+    innerRadius: 0,
+    outerCenter: { x: 0.5, y: 0.5 },
+    outerRadius: 0.5,
+    colorStops: [
+      { offset: 0, color: '#ffffff' },
+      { offset: 0.16, color },
+      { offset: 0.4, color: `${color}55` },
+      { offset: 1, color: `${color}00` },
+    ],
+  });
+  const view = new Graphics().circle(0, 0, radius * DETAIL).fill(gradient);
+  view.scale.set(1 / DETAIL);
+  return view;
+}
+
+const LEVEL_COLORS = {
+  H: { disc: 0xffd58a, digit: 0x3a2208 },
+  L: { disc: 0x24343a, digit: 0xb9c9cc },
+  '?': { disc: 0xb23a30, digit: 0xffffff },
+};
+
+/** A small disc with 1 or 0. */
+function levelMark(level: Level, radius: number): Container {
+  const { disc, digit } = LEVEL_COLORS[level];
+  const mark = new Container();
+  const drawing = new Graphics().circle(0, 0, radius * DETAIL).fill(disc);
+  drawing.circle(0, 0, radius * DETAIL).stroke({ width: 0.05 * DETAIL, color: 0x0b1416 });
+  drawing.scale.set(1 / DETAIL);
+  const text = new Text({
+    text: { H: '1', L: '0', '?': '?' }[level],
+    style: { fontFamily: FONT, fontSize: TEXT_PIXELS, fontWeight: '700', fill: digit },
+    anchor: 0.5,
+  });
+  text.scale.set((radius * 1.6) / TEXT_PIXELS);
+  mark.addChild(drawing, text);
+  return mark;
 }

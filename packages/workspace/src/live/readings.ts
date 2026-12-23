@@ -45,10 +45,16 @@ export class LiveReadings {
   /** Position in the frame of every device reading, by '<device>/<reading>'. */
   readonly #positions = new Map<string, number>();
   readonly #terminals = new Map<string, CurrentTerm[]>();
+  readonly #open = new Set<string>();
   readonly #wires = new Map<string, CurrentTerm[]>();
 
   constructor(circuit: LiveCircuit, catalog: Catalog) {
     this.circuit = circuit;
+    for (const problem of circuit.compiled.problems) {
+      if (problem.kind === 'unconnected') {
+        this.#open.add(terminalKey(problem.part, problem.terminal));
+      }
+    }
     let position = 0;
     circuit.compiled.netlist.devices.forEach((device, index) => {
       for (const name of circuit.readings[index] ?? []) {
@@ -87,6 +93,11 @@ export class LiveReadings {
 
   terminalNet(part: string, terminal: string): number | undefined {
     return this.circuit.compiled.terminalNets.get(terminalKey(part, terminal));
+  }
+
+  /** Whether nothing is connected to a terminal that should not be left open. */
+  isOpen(part: string, terminal: string): boolean {
+    return this.#open.has(terminalKey(part, terminal));
   }
 
   voltage(frame: Frame, net: number | undefined): Reading | undefined {

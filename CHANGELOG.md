@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- LiveBench now reliably stops the howl when your microphone hears your speakers. Earlier versions missed many of them.
+- Digital parts: the 74HC kit, single gates, DIP switches, a clock, LED bars and seven-segment displays.
+- Campaign: a sixth path, digital logic, with seven challenges from a single gate to an 8-step sequencer.
+- A logic analyzer with eight inputs.
+- On the Hantek: draw your own generator waveforms or copy one from a trace, save the screen to a file, test traces against limits, and trigger on video signals.
+
 ## 0.2.0
 
 - Parts lift, follow the pointer and settle, and their wires move with them.

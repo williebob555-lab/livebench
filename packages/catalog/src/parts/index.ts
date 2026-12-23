@@ -4,11 +4,32 @@ import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from '.
 import { audioFile, audioInput, audioOutput } from './audio-io.ts';
 import { breadboard } from './breadboard.ts';
 import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
+import {
+  dipSwitch4,
+  dipSwitch8,
+  ledBar,
+  logicClock,
+  logicToggle,
+  sevenSegmentAnode,
+  sevenSegmentCathode,
+} from './digital-io.ts';
 import { diode, led, schottky, zener } from './diodes.ts';
+import {
+  andGate,
+  bufferGate,
+  nandGate,
+  norGate,
+  notGate,
+  orGate,
+  xnorGate,
+  xorGate,
+} from './gates.ts';
 import { ground } from './ground.ts';
 import { multimeter, oscilloscope, powerSupply } from './instruments.ts';
 import { lm386, negativeRegulator, regulator, timer555 } from './integrated.ts';
 import { logicAnalyzer } from './logic-analyzer.ts';
+import { logicBlockChips, logicGateChips } from './logic-chips.ts';
+import { dualOpamp, quadOpamp } from './op-amp-chips.ts';
 import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
 import { dynamicMicrophone, electretMicrophone, guitarPickup } from './pickups.ts';
 import { battery, currentSource, signalSource, voltageSource } from './sources.ts';
@@ -38,9 +59,28 @@ export const catalog = new Catalog([
   njfet,
   pjfet,
   opamp,
+  dualOpamp,
+  quadOpamp,
   regulator,
   negativeRegulator,
   timer555,
+  logicToggle,
+  logicClock,
+  dipSwitch4,
+  dipSwitch8,
+  ledBar,
+  sevenSegmentCathode,
+  sevenSegmentAnode,
+  andGate,
+  orGate,
+  notGate,
+  nandGate,
+  norGate,
+  xorGate,
+  xnorGate,
+  bufferGate,
+  ...logicGateChips,
+  ...logicBlockChips,
   potentiometer,
   toggleSwitch,
   changeoverSwitch,

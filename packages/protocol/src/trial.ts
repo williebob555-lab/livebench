@@ -19,6 +19,11 @@ export interface TrialRun {
   settle: number;
   /** Seconds to measure for. */
   window: number;
+  /**
+   * What somebody does at the bench meanwhile, such as pressing a button. `at` is in seconds after
+   * the power comes on.
+   */
+  actions: { at: number; device: string; param: string; value: number | boolean }[];
   measures: ({ id: string } & TrialQuantity)[];
 }
 
