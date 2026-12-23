@@ -1,4 +1,11 @@
-import type { Light, PackageDefinition, ParamValue, PartDefinition } from '@livebench/catalog';
+import {
+  KNOB,
+  type Light,
+  legName,
+  type PackageDefinition,
+  type ParamValue,
+  type PartDefinition,
+} from '@livebench/catalog';
 import { formatQuantity } from '@livebench/ui/quantity';
 import { bandsOf } from './bands.ts';
 import { breadboardLook } from './breadboard.ts';
@@ -221,15 +228,15 @@ function electrolytic(params: Params): Look {
 
 function led(color: string): Look {
   const middle = { x: 0, y: 0 };
-  // The flat side is the cathode.
-  const flange = new Path2D();
-  flange.arc(0, 0, 0.98, 0.5, 2 * Math.PI - 0.5);
-  flange.closePath();
   return {
     extent: box(-2.1, -1, 4.2, 2),
     height: 1.5,
     hasLegs: true,
     build(model) {
+      // The flat side is the cathode.
+      const flange = new Path2D();
+      flange.arc(0, 0, 0.98, 0.5, 2 * Math.PI - 0.5);
+      flange.closePath();
       for (const side of [-1, 1]) leg(model, [side * 0.6, 0, 0.2], { x: side * 2, y: 0 });
       model.slab(
         flange,
@@ -388,12 +395,54 @@ const hexagon = (radius: number): Path2D => {
   return path;
 };
 
+/** A small plastic case lying on its round side, with the flat, printed one up. */
+function smallCase(model: Model, x: number, preset: string): void {
+  const area = box(x - 1.05, -1.05, 2.1, 2.1);
+  const outline = rounded(area, [0.12, 0.2, 0.2, 0.12]);
+  model.solid(outline, area, MOULDED, (_, y) => {
+    // The round back slopes away at the sides, and the flat face is a little sunk.
+    const rest = Math.max(0, Math.abs(y) - 0.74) / 0.31;
+    return 0.86 - 0.62 * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, rest) ** 2)));
+  });
+  const face = box(x - 0.93, -0.74, 1.86, 1.48);
+  model.slab(
+    rounded(face, 0.05),
+    face,
+    { color: '#2e3034', rough: 0.62, grain: 0.6 },
+    { top: 0.88, edge: 0.03 },
+  );
+  const [, letters = preset, digits = ''] = /^(\w*?[A-Z]+)(\d.*)$/.exec(preset) ?? [];
+  model.print(letters, { x, y: digits ? -0.27 : 0 }, 0.5, '#c9ccd0', 1.6);
+  model.print(digits, { x, y: 0.29 }, 0.5, '#c9ccd0', 1.6);
+}
+
+/** The TL431 looks like a transistor, with its three legs bent apart. */
+const shuntReference = (preset = ''): Look => ({
+  extent: box(-2.1, -2.1, 4.2, 4.2),
+  height: 0.9,
+  hasLegs: true,
+  build(model) {
+    leg(model, [-0.9, 0, 0.45], { x: -2, y: 0 });
+    for (const side of [-1, 1]) leg(model, [0, side * 0.9, 0.45], { x: 0, y: side * 2 });
+    smallCase(model, 0, preset);
+  },
+});
+
+const smallRegulator = (preset: string): Look => ({
+  extent: box(-3.1, -2.05, 6.2, 4.15),
+  height: 0.9,
+  hasLegs: true,
+  build(model) {
+    for (const side of [-1, 1]) leg(model, [side * 0.9, 0, 0.45], { x: side * 3, y: 0 });
+    leg(model, [0, 0.9, 0.45], { x: 0, y: 2 });
+    smallCase(model, 0, preset);
+  },
+});
+
 function transistor(preset = ''): Look {
   if (METAL_CASE.test(preset)) return metalPowerTransistor(preset);
   if (POWER_CASE.test(preset)) return powerTransistor(preset);
   if (CAN_CASE.test(preset)) return canTransistor(preset);
-  // A small plastic case lying on its round side, with the flat, printed one up.
-  const area = box(-0.72, -1.05, 2.1, 2.1);
   return {
     extent: box(-2.1, -2.1, 3.7, 4.2),
     height: 0.9,
@@ -413,22 +462,7 @@ function transistor(preset = ''): Look {
           TINNED,
         );
       }
-      const outline = rounded(area, [0.12, 0.2, 0.2, 0.12]);
-      model.solid(outline, area, MOULDED, (_, y) => {
-        // The round back slopes away at the sides, and the flat face is a little sunk.
-        const rest = Math.max(0, Math.abs(y) - 0.74) / 0.31;
-        return 0.86 - 0.62 * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, rest) ** 2)));
-      });
-      const face = box(-0.6, -0.74, 1.86, 1.48);
-      model.slab(
-        rounded(face, 0.05),
-        face,
-        { color: '#2e3034', rough: 0.62, grain: 0.6 },
-        { top: 0.88, edge: 0.03 },
-      );
-      const [, letters = preset, digits = ''] = /^(\w*?[A-Z]+)(\d.*)$/.exec(preset) ?? [];
-      model.print(letters, { x: 0.33, y: digits ? -0.27 : 0 }, 0.5, '#c9ccd0', 1.6);
-      model.print(digits, { x: 0.33, y: 0.29 }, 0.5, '#c9ccd0', 1.6);
+      smallCase(model, 0.33, preset);
     },
   };
 }
@@ -1119,7 +1153,7 @@ function pinoutBoard(
 function padName(id: string): string {
   const [, kind, letter = ''] = /^(in\+|in-|out)_(\w)$/.exec(id) ?? [];
   if (kind) return { 'in+': '+', 'in-': '−', out: letter.toUpperCase() }[kind] ?? id;
-  return id.toUpperCase().replace('-', '−');
+  return (id.startsWith('/') ? '/' : '') + legName(id);
 }
 
 const OPAMP_NAMES = { 'in+': '+', 'in-': '−', out: 'out', 'v+': 'V+', 'v-': 'V−' };
@@ -1172,11 +1206,65 @@ function knob(
     { color: '#cfd1d2', metal: 1, rough: 0.3, grain: 0.08 },
     { top: z + 0.06, edge: 0.04 },
   );
-  const angle = ((-240 + 300 * turn) * Math.PI) / 180;
+  const angle = ((KNOB.from + KNOB.sweep * turn) * Math.PI) / 180;
   const pointer = new Path2D();
   pointer.moveTo(at.x + 0.2 * radius * Math.cos(angle), at.y + 0.2 * radius * Math.sin(angle));
   pointer.lineTo(at.x + 0.94 * radius * Math.cos(angle), at.y + 0.94 * radius * Math.sin(angle));
   model.line(pointer, '#e8671c', radius * 0.13);
+}
+
+/** Two digits and the number of zeros after them: 103 is 10 kΩ. */
+function digitCode(value: number): string {
+  if (!(value >= 10)) return String(value);
+  const zeros = Math.floor(Math.log10(value)) - 1;
+  const digits = Math.round(value / 10 ** zeros);
+  return digits === 100 ? `10${zeros + 1}` : `${digits}${zeros}`;
+}
+
+function trimmer(params: Params): Look {
+  const middle = { x: 0, y: -0.2 };
+  return {
+    extent: box(-2.1, -2.1, 4.2, 3.2),
+    height: 1,
+    hasLegs: true,
+    build(model) {
+      for (const side of [-1, 1]) leg(model, [side * 0.9, 0, 0.3], { x: side * 2, y: 0 });
+      leg(model, [0, -1.1, 0.3], { x: 0, y: -2 });
+      const body = box(middle.x - 1.05, middle.y - 1.05, 2.1, 2.1);
+      model.slab(
+        rounded(body, 0.1),
+        body,
+        { color: '#1f5fae', rough: 0.4, grain: 0.12 },
+        { top: 0.8, edge: 0.08 },
+      );
+      const screw = { x: middle.x, y: middle.y - 0.2 };
+      model.disc(
+        screw,
+        0.66,
+        { color: '#e9e6dc', rough: 0.45, grain: 0.08 },
+        { top: 0.92, edge: 0.07 },
+      );
+      const angle = ((KNOB.from + KNOB.sweep * num(params, 'position')) * Math.PI) / 180;
+      const [x, y] = [Math.cos(angle), Math.sin(angle)];
+      const slot = new Path2D();
+      slot.moveTo(screw.x - 0.42 * x, screw.y - 0.42 * y);
+      slot.lineTo(screw.x + 0.5 * x, screw.y + 0.5 * y);
+      model.line(slot, '#55524a', 0.15);
+      // The arrow shows which end of the slot points at the wiper.
+      const tip = new Path2D();
+      tip.moveTo(screw.x + 0.6 * x, screw.y + 0.6 * y);
+      tip.lineTo(screw.x + 0.36 * x - 0.2 * y, screw.y + 0.36 * y + 0.2 * x);
+      tip.lineTo(screw.x + 0.36 * x + 0.2 * y, screw.y + 0.36 * y - 0.2 * x);
+      tip.closePath();
+      model.ink(tip, '#55524a');
+      model.print(
+        digitCode(num(params, 'resistance')),
+        { x: middle.x, y: middle.y + 0.76 },
+        0.36,
+        PRINT,
+      );
+    },
+  };
 }
 
 function potentiometer(params: Params): Look {
@@ -1790,13 +1878,16 @@ export function packageLook(
         height: 1.05,
         build(model) {
           dualInLineChip(model, legs, 1, false, 0);
-          model.print(
-            preset || CHIP_NAMES[definition.type] || definition.type,
-            { x: x + width / 2 + 0.15, y: 0.5 },
-            0.55,
-            '#d3d6da',
-            width - 1.2,
-          );
+          const name = preset || CHIP_NAMES[definition.type] || definition.type;
+          if (width < 3) {
+            // Only four legs, so the name takes two lines.
+            const [, letters = name, digits = ''] = /^([A-Z]+)(\d.*)$/.exec(name) ?? [];
+            const middle = x + width / 2 + 0.1;
+            model.print(letters, { x: middle, y: 0.2 }, 0.42, '#d3d6da', width - 0.6);
+            model.print(digits, { x: middle, y: 0.72 }, 0.42, '#d3d6da', width - 0.6);
+            return;
+          }
+          model.print(name, { x: x + width / 2 + 0.15, y: 0.5 }, 0.55, '#d3d6da', width - 1.2);
         },
       };
     case 'DIP-switch':
@@ -1944,7 +2035,27 @@ export function lookOf(
       );
     case 'regulator':
     case 'regulator-negative':
-      return regulator(preset);
+      return preset?.startsWith('78L') ? smallRegulator(preset) : regulator(preset);
+    case 'shunt-reference':
+      return shuntReference(preset);
+    case 'comparator':
+      return chipBoard(
+        definition,
+        { half: 2.35, color: '#14524b', label: preset ?? '', names: OPAMP_NAMES },
+        params,
+        preset,
+      );
+    case 'comparator-dual':
+      return pinoutBoard(definition, '#14524b', preset ?? '', params, preset);
+    case 'optocoupler':
+      return pinoutBoard(definition, '#3a4650', preset ?? '', params, preset);
+    case 'ULN2003':
+      return pinoutBoard(definition, '#7a4518', definition.type, params, preset);
+    case 'CD4047':
+    case 'UC3842':
+      return pinoutBoard(definition, '#702036', definition.type, params, preset);
+    case 'trimmer':
+      return trimmer(params);
     case 'potentiometer':
       return potentiometer(params);
     case 'switch':

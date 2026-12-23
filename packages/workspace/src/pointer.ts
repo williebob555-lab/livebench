@@ -3,11 +3,19 @@ import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/docume
 import { gestureOf } from '@livebench/module';
 import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
-import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
+import { type Hit, handleValue, hitTest, noteBox } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
 import { Wheel } from './wheel.ts';
 import { isBoard } from './wiring/boards.ts';
-import { bendWire, moveSegment, targetAt, targetOnWire, type WireTarget } from './wiring/edits.ts';
+import { isOwnWire } from './wiring/drawing.ts';
+import {
+  bendWire,
+  moveSegment,
+  nearestTerminal,
+  targetAt,
+  targetOnWire,
+  type WireTarget,
+} from './wiring/edits.ts';
 import {
   type Box,
   boxesOverlap,
@@ -78,6 +86,14 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
 
   /** What a wire would connect to here. */
   const wireTarget = (at: Point): WireTarget | undefined => {
+    const target = targetNear(at);
+    const mode = editor.mode.get();
+    // The loose wire that is being drawn on is not something to end on.
+    const isOwn = target && mode.kind === 'wire' && isOwnWire(editor.document, mode, target);
+    return isOwn ? undefined : target;
+  };
+
+  const targetNear = (at: Point): WireTarget | undefined => {
     const document = editor.document;
     const hit = hitAt(at);
     if (!document) return undefined;
@@ -85,14 +101,30 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     if (hit.kind === 'terminal') return { kind: 'end', end: hit.end, at: hit.at };
     if (hit.kind === 'junction') return { kind: 'end', end: { junction: hit.id }, at: hit.at };
     if (hit.kind === 'wire') return targetOnWire(document, editor.catalog, hit.id, at);
-    return targetAt(document, editor.catalog, snap(at));
+    const exact = targetAt(document, editor.catalog, snap(at));
+    if (exact || (hit.kind !== 'part' && hit.kind !== 'control')) return exact;
+    // On a part, its nearest terminal is meant.
+    const mode = editor.mode.get();
+    const isFrom =
+      mode.kind === 'wire' &&
+      mode.from.kind === 'end' &&
+      'part' in mode.from.end &&
+      mode.from.end.part === hit.id;
+    return isFrom ? undefined : nearestTerminal(document, editor.catalog, hit.id, at);
+  };
+
+  /** Whether a wire that is let go here would end under a part or an instrument. */
+  const isCovered = (at: Point): boolean => {
+    const hit = hitAt(at);
+    return (hit?.kind === 'part' || hit?.kind === 'control') && !onBoard(hit);
   };
 
   const setHover = (hit: Hit | undefined, screen: Point) => {
     const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
     const end =
       hit?.kind === 'terminal' ? hit.end : hit?.kind === 'junction' ? { junction: hit.id } : null;
-    view.setHover(id ?? null, end);
+    const isOnKnob = hit?.kind === 'control' && hit.control.kind === 'turn';
+    view.setHover(id ?? null, end, isOnKnob);
     editor.hover.set(hit ? { hit, screen } : null);
   };
 
@@ -113,9 +145,13 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       end: (at, event) => {
         const target = wireTarget(at);
         // Released where it began: the user clicks from point to point instead of dragging.
-        if (target && samePoint(target.at, from.at)) return;
+        if (samePoint(target?.at ?? snap(at), from.at)) return;
         if (target) {
           editor.finishWire(target);
+          return;
+        }
+        if (isCovered(at)) {
+          editor.cancel();
           return;
         }
         // Released in the open: the end stays there, and the next part can go right onto it.
@@ -200,12 +236,16 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   const slideControl = (id: string, control: PartControl): Drag | null => {
     const part = editor.document?.parts[id];
     const definition = part && editor.catalog.get(part.type);
-    if (!part || !definition || control.kind !== 'slide') return null;
+    if (!part || !definition || (control.kind !== 'slide' && control.kind !== 'turn')) {
+      return null;
+    }
     // The simulation follows while the handle moves, and undo takes it back in one step.
     const gesture = editor.store?.gesture(`Turn ${part.name}`);
+    let params = part.params;
     const turn = (at: Point) => {
-      const value = slideValue(part, definition, at);
+      const value = handleValue({ ...part, params }, definition, at);
       if (value !== undefined) {
+        params = { ...params, [control.param]: value };
         gesture?.update((draft) => setParam(draft, id, control.param, value));
       }
     };
@@ -328,7 +368,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       const target = wireTarget(at);
       if (target && samePoint(target.at, mode.from.at)) editor.cancel();
       else if (target) editor.finishWire(target);
-      else {
+      else if (!isCovered(at)) {
         editor.addCorner(snap(at));
         editor.previewWire(snap(at));
       }
