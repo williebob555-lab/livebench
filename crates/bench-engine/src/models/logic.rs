@@ -19,7 +19,7 @@ pub(super) const STATES: &[StateInfo] = &[st(
     "How many inputs are connected to nothing. They read whatever their surroundings make of them.",
 )];
 
-const fn params(ohms: f64, rise: f64, fall: f64) -> [Param; 7] {
+const fn params(ohms: f64, rise: f64, fall: f64, volts: (f64, f64), amps: f64) -> [Param; 7] {
     [
         fixed(
             "output_resistance",
@@ -33,24 +33,28 @@ const fn params(ohms: f64, rise: f64, fall: f64) -> [Param; 7] {
             .varies(Spread::Relative(0.04)),
         fixed("fall", "", fall, SHARE, "Share of the supply below which an input counts as low.")
             .varies(Spread::Relative(0.04)),
-        fixed("min_supply", "V", 2.0, (0.5, 100.0), "Supply voltage it needs."),
-        fixed("max_supply", "V", 7.0, POS, "Supply voltage it survives. 0 for unlimited."),
+        fixed("min_supply", "V", volts.0, (0.5, 100.0), "Supply voltage it needs."),
+        fixed("max_supply", "V", volts.1, POS, "Supply voltage it survives. 0 for unlimited."),
         fixed(
             "max_output_current",
             "A",
-            35e-3,
+            amps,
             POS,
             "Rated current of an output. It lasts a while at up to twice that. 0 for unlimited.",
         ),
         fixed("thermal_resistance", "K/W", 70.0, (0.1, 1e4), "Junction to ambient."),
     ]
 }
+/// Supply voltage the 74HC family needs and survives.
+const HC: (f64, f64) = (2.0, 7.0);
 /// Ordinary inputs and outputs.
-pub(super) const GATE: &[Param] = &params(40.0, 0.51, 0.49);
+pub(super) const GATE: &[Param] = &params(40.0, 0.51, 0.49, HC, 35e-3);
 /// Inputs with hysteresis.
-pub(super) const SCHMITT: &[Param] = &params(40.0, 0.53, 0.31);
+pub(super) const SCHMITT: &[Param] = &params(40.0, 0.53, 0.31, HC, 35e-3);
 /// Outputs made for long wires and LEDs.
-pub(super) const DRIVER: &[Param] = &params(27.0, 0.51, 0.49);
+pub(super) const DRIVER: &[Param] = &params(27.0, 0.51, 0.49, HC, 35e-3);
+/// The older family for up to 18 V.
+pub(super) const CMOS_4000: &[Param] = &params(450.0, 0.505, 0.495, (3.0, 20.0), 10e-3);
 
 /// Several inputs, one bit each, sorted by the names of their terminals.
 #[derive(Clone, Copy)]
@@ -261,19 +265,71 @@ pub(super) fn shift_and_store(i: Bits, was: Bits, m: &mut u32) -> Out {
     Out { high: store | bit(shift >> 7 == 1, 8), on: bit(true, 8) | every(!i.get(0)) & 0xFF }
 }
 
+/// CD4047. Terminals in the order of their names: /astable, astable, rc_common,
+/// reset, retrigger, trigger+, trigger-; outputs /q, c, osc_out, q, r.
+///
+/// Two inverters in a row form the oscillator. The capacitor carries each jump
+/// of the second one back to the input, beyond the supplies.
+pub(super) fn multivibrator(i: Bits, was: Bits, m: &mut u32) -> Out {
+    const HIGH: u32 = 1;
+    const Q: u32 = 2;
+    const PULSE: u32 = 4;
+    const AGAIN: u32 = 8;
+    let mut s = *m & 0xF;
+    let astable = !i.get(0) || i.get(1);
+    let started = (i.rises(was, 5) && !i.get(6)) || (!i.get(6) && was.get(6) && i.get(5));
+    if i.get(3) {
+        s &= !(Q | PULSE | AGAIN);
+    } else if !astable && started && s & PULSE == 0 {
+        s |= PULSE;
+    } else if !astable && i.rises(was, 4) && s & PULSE != 0 {
+        s |= AGAIN;
+    }
+    let charged = i.get(2);
+    if s & HIGH != 0 && !charged {
+        s &= !HIGH;
+    } else if s & HIGH == 0 && charged {
+        if astable {
+            s = (s | HIGH) ^ Q;
+        } else if s & PULSE != 0 {
+            // The pulse lasts from this jump to the end of the cycle.
+            if s & Q == 0 {
+                s |= HIGH | Q;
+            } else if s & AGAIN != 0 {
+                s = s & !AGAIN | HIGH;
+            } else {
+                s &= !(Q | PULSE);
+            }
+        }
+    }
+    *m = s;
+    let (high, q) = (s & HIGH != 0, s & Q != 0);
+    let high = bit(!q, 0) | bit(high, 1) | bit(high, 2) | bit(q, 3) | bit(!high, 4);
+    Out { high, on: every(true) }
+}
+
 /// A chip or gate with outputs that pull up and down.
 pub(super) fn digital(
     b: &mut Builder,
     logic: impl Fn(Bits, Bits, &mut u32) -> Out + Send + Sync + 'static,
 ) {
-    build(b, true, logic);
+    build(b, true, "", logic);
 }
 /// One whose outputs only pull down.
 pub(super) fn pull_down(
     b: &mut Builder,
     logic: impl Fn(Bits, Bits, &mut u32) -> Out + Send + Sync + 'static,
 ) {
-    build(b, false, logic);
+    build(b, false, "", logic);
+}
+
+/// A chip with one input, `free`, that may swing beyond the supplies.
+pub(super) fn with_free_input(
+    b: &mut Builder,
+    free: &'static str,
+    logic: impl Fn(Bits, Bits, &mut u32) -> Out + Send + Sync + 'static,
+) {
+    build(b, true, free, logic);
 }
 
 // Latched states of a chip. Bits are kept as whole numbers.
@@ -307,6 +363,7 @@ fn strength(power: f64, lost: f64, g: f64) -> f64 {
 fn build(
     b: &mut Builder,
     pulls_up: bool,
+    free: &str,
     logic: impl Fn(Bits, Bits, &mut u32) -> Out + Send + Sync + 'static,
 ) {
     let terminals = b.terminals();
@@ -343,7 +400,10 @@ fn build(
     }
 
     // Protection diodes from every input to both supplies.
-    for (k, &pin) in inputs.iter().enumerate() {
+    let clamped = |pin: usize| terminals[pin].name != free;
+    let held_in = inputs.iter().enumerate().filter(|(_, pin)| clamped(**pin));
+    let clamps = held_in.clone().fold(0, |bits, (k, _)| bits | 1u32 << k);
+    for (k, &pin) in held_in {
         let input = b.pin(pin);
         for (word, a, c) in [(ABOVE, input, vcc), (BELOW, gnd, input)] {
             b.held(a, c, DIODE, move |v| {
@@ -389,6 +449,7 @@ fn build(
             above |= beyond(was_above, v - supply);
             below |= beyond(was_below, -v);
         }
+        let (above, below) = (above & clamps, below & clamps);
         let clamped = above != was_above || below != was_below;
         (aux[ABOVE], aux[BELOW]) = (f64::from(above), f64::from(below));
 

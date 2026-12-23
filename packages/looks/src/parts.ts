@@ -325,6 +325,31 @@ function toggle(position: number, vertical = false): Look {
   };
 }
 
+/**
+ * The stripped end of a wire that comes from the left and goes into the hole at the origin. The
+ * insulation lies over the first part of it.
+ */
+export const wireEndLook: Look = {
+  extent: box(-0.72, -0.2, 0.9, 0.4),
+  height: 0.3,
+  build(model) {
+    // The shade in the hole, around the wire.
+    model.disc({ x: 0.02, y: 0 }, 0.15, { color: '#060708', rough: 0.9 }, { top: 0.02 });
+    model.wire(
+      [
+        [-0.7, 0, 0.24],
+        [-0.2, 0, 0.24],
+        [-0.07, 0, 0.17],
+        [0.03, 0, -0.05],
+      ],
+      0.075,
+      { color: '#e0e3e6', metal: 0.95, rough: 0.24 },
+    );
+    const depth = new Path2D('M-.02 -.1H.12V.1H-.02Z');
+    model.ink(depth, 'rgb(0 0 0 / 0.55)');
+  },
+};
+
 /** A drop of solder where wires meet, 1 unit wide so that it can be scaled. */
 export const solderLook = (seed: number): Look => ({
   extent: around({ x: 0, y: 0 }, 0.56),

@@ -32,6 +32,10 @@ impl Nd {
     pub fn unknown(u: u32) -> Nd {
         Nd { u, pin: NO_PIN }
     }
+    /// The terminal this point is.
+    pub fn pin(self) -> usize {
+        self.pin.into()
+    }
 }
 
 /// The element a terminal current comes from.
@@ -316,6 +320,7 @@ pub struct Coil {
 #[derive(Clone, Copy)]
 pub struct Unit {
     pub cur: usize,
+    pub q: usize,
 }
 
 /// What a model's `build` function uses to describe itself.
@@ -929,7 +934,7 @@ impl Builder<'_> {
             branches: branches.map(ends),
             heats,
         }));
-        Unit { cur: bases.cur }
+        Unit { cur: bases.cur, q: bases.q }
     }
     /// A bipolar transistor: collector, base, emitter.
     pub fn transistor(&mut self, model: Bjt, sign: f64, c: Nd, b: Nd, e: Nd) -> Unit {

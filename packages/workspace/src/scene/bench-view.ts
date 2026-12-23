@@ -16,7 +16,7 @@ import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { type Level, levelsOf } from '../live/logic.ts';
 import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
-import { stripAt } from '../wiring/boards.ts';
+import { isBoard, stripAt } from '../wiring/boards.ts';
 import type { Landing } from '../wiring/edits.ts';
 import {
   type Box,
@@ -31,15 +31,17 @@ import { placeLabels } from '../wiring/label-places.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
 import { FOLLOW, Pose, share, Trace, tieEnds, VANISH } from './motion.ts';
-import { detailFor, solderJoint } from './part-textures.ts';
+import { detailFor, solderJoint, wireEnd } from './part-textures.ts';
 import { FONT, PartView } from './part-view.ts';
-import { roundCorners } from './polyline.ts';
+import { lengthOf, roundCorners, shortened } from './polyline.ts';
 import { type Ribbon, RibbonLayer, type RibbonState } from './ribbons.ts';
 import { Shapes } from './shapes.ts';
 import { SmokeLayer } from './smoke.ts';
 
 const CORNER = 0.8;
 const WIRE_HALF_WIDTH = 0.105;
+/** How much of a wire is stripped where it goes into a breadboard. */
+const STRIPPED = 0.5;
 /** Seconds the pointer rests on a part before its case turns to glass, and how long that takes. */
 const REST = 0.18;
 const FADE = 0.16;
@@ -137,6 +139,7 @@ export class BenchView {
   readonly #shadows = new Container();
   readonly #covers = new Container();
   readonly #joints = new Container();
+  readonly #wireEnds = new Container();
   readonly #marks = new Shapes();
   readonly #lights = new Container();
   readonly #texts = new Container();
@@ -184,6 +187,12 @@ export class BenchView {
   #rows: Row[] = [];
   #readings: LiveReadings | null = null;
   #frame: Frame | null = null;
+  /** Which file's circuit is running. */
+  #liveDocument: string | undefined;
+  /** The newest frame that came, shown or not. */
+  #latest: Frame | null = null;
+  /** Readings of a newer circuit, for frames that come after the given one. */
+  #nextReadings: { readings: LiveReadings; after: Frame | null } | null = null;
   #options: ViewOptions = {
     voltage: true,
     current: true,
@@ -263,6 +272,7 @@ export class BenchView {
       this.#heat,
       this.#outlines.graphics,
       this.#bodies,
+      this.#wireEnds,
       this.#ribbons.mesh,
       this.#covers,
       this.#joints,
@@ -334,6 +344,14 @@ export class BenchView {
   }
 
   setLive(live: LiveCircuit | null): void {
+    const isSame = live?.document.id === this.#liveDocument;
+    this.#liveDocument = live?.document.id;
+    if (live && isSame && this.#readings && this.#frame) {
+      // What was read last stays in sight until the first frame of the changed circuit.
+      this.#nextReadings = { readings: new LiveReadings(live, this.#catalog), after: this.#latest };
+      return;
+    }
+    this.#nextReadings = null;
     this.#readings = live && new LiveReadings(live, this.#catalog);
     this.#frame = null;
     this.#voltagePeak.reset();
@@ -620,13 +638,24 @@ export class BenchView {
   /** The shapes of the rows, as they are drawn now. */
   #layRibbons(document: CircuitDocument): void {
     const ribbons: Ribbon[] = [];
+    for (const end of this.#wireEnds.removeChildren()) end.destroy();
+    const plugged = pluggedEnds(document);
+    const isInBoard = (end: Endpoint) =>
+      'part' in end &&
+      (isBoard(this.#catalog, document.parts[end.part]) || plugged.has(endpointId(end)));
     for (const [id, trace] of this.#traces) {
       const wire = document.wires[id];
       if (!wire) continue;
       const start = this.#drawnEnd(document, wire.from);
       const end = this.#drawnEnd(document, wire.to);
       const points = start && end ? tieEnds(trace.points, start, end) : trace.points;
-      ribbons.push({ points: roundCorners(simplifyPath([...points]), CORNER), isWire: true });
+      let line = roundCorners(simplifyPath([...points]), CORNER);
+      if (!wire.plugged) {
+        const bare = Math.min(STRIPPED, lengthOf(line) / 3);
+        if (isInBoard(wire.from)) line = this.#strip(line, bare);
+        if (isInBoard(wire.to)) line = this.#strip(line.reverse(), bare).reverse();
+      }
+      ribbons.push({ points: line, isWire: true });
     }
     for (const [id, view] of this.#parts) {
       const pose = this.#poses.get(id);
@@ -642,6 +671,29 @@ export class BenchView {
     if (this.#pulled)
       ribbons.push({ points: roundCorners(this.#pulled.points, CORNER), isWire: true });
     this.#ribbons.setRibbons(ribbons);
+  }
+
+  /** Takes the insulation off the start of a wire and puts the bare end into its hole. */
+  #strip(line: Point[], bare: number): Point[] {
+    const [hole] = line;
+    const rest = shortened(line, bare);
+    const [cut] = rest;
+    if (!hole || !cut) return line;
+    const dx = hole.x - cut.x;
+    const dy = hole.y - cut.y;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return line;
+    // Painted for the quarter turns, so that the light on it is right, and turned by the rest.
+    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+    const quarter = 90 * Math.round(angle / 90);
+    const { texture, extent } = wireEnd((quarter + 360) % 360);
+    const end = new Sprite({ texture });
+    end.anchor.set(-extent.x / extent.width, -extent.y / extent.height);
+    end.setSize((extent.width * length) / STRIPPED, (extent.height * length) / STRIPPED);
+    end.position.set(hole.x, hole.y);
+    end.angle = angle - quarter;
+    this.#wireEnds.addChild(end);
+    return rest;
   }
 
   /** Where a terminal or junction is drawn now. Undefined if that is where it belongs. */
@@ -924,7 +976,14 @@ export class BenchView {
     this.#lookInside(seconds);
     this.#stir(seconds);
     const { reducedMotion, current } = this.#options;
-    if (frame && this.#readings && frame.netVoltages.length === this.#netCount()) {
+    const changed = this.#nextReadings;
+    if (changed && frame && frame !== changed.after && changed.readings.fits(frame)) {
+      this.#readings = changed.readings;
+      this.#nextReadings = null;
+      this.#clearTags();
+    }
+    this.#latest = frame;
+    if (frame && !this.#nextReadings && this.#readings?.fits(frame)) {
       const isNew = frame !== this.#frame;
       this.#frame = frame;
       this.#clock.tick(frame, seconds, current && !reducedMotion);
@@ -991,10 +1050,6 @@ export class BenchView {
     });
     this.#ribbons.upload();
     this.#dirty = true;
-  }
-
-  #netCount(): number {
-    return this.#readings?.circuit.compiled.netCount ?? -1;
   }
 
   #applyFrame(seconds: number): void {
@@ -1281,6 +1336,7 @@ export class BenchView {
     if (!document) return;
     const palette = this.#palette;
     const joined = new Map<string, number>();
+    const plugged = pluggedEnds(document);
     for (const wire of Object.values(document.wires)) {
       for (const end of [wire.from, wire.to]) {
         const key = endpointId(end);
@@ -1312,7 +1368,10 @@ export class BenchView {
         const wires = joined.get(key) ?? 0;
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(drawn(terminal.at), hovered);
-        else solder(drawn(terminal.at), wires > 1 ? 0.52 : 0.38, terminal.at);
+        else if (plugged.has(key)) {
+          // The leg disappears in the hole.
+          shapes.circle(drawn(terminal.at), 0.13).fill({ color: 0x050607, alpha: 0.7 });
+        } else solder(drawn(terminal.at), wires > 1 ? 0.52 : 0.38, terminal.at);
       }
       const handle = slideHandle(view.part, view.definition);
       if (handle) {
@@ -1444,12 +1503,6 @@ const isOnlyMoved = (a: Part, b: Part): boolean =>
 const connectionKey = ({ from, to }: { from: Endpoint; to: Endpoint }): string =>
   [endpointId(from), endpointId(to)].sort().join(' ');
 
-const lengthOf = (points: readonly Point[]): number =>
-  points.reduce((sum, { x, y }, index) => {
-    const before = points[index - 1];
-    return before ? sum + Math.hypot(x - before.x, y - before.y) : 0;
-  }, 0);
-
 const NO_LEVELS: ReadonlyMap<string, Level> = new Map();
 
 /** Names of terminals can have a slash as well, such as '/clr'. */
@@ -1457,3 +1510,9 @@ function splitEnd(end: string | null): [part?: string, terminal?: string] {
   const at = end?.indexOf('/') ?? -1;
   return end && at >= 0 ? [end.slice(0, at), end.slice(at + 1)] : [];
 }
+
+/** The pins of parts that are in the holes of a breadboard, where nothing is soldered. */
+const pluggedEnds = (document: CircuitDocument): Set<string> =>
+  new Set(
+    Object.values(document.wires).flatMap((wire) => (wire.plugged ? [endpointId(wire.from)] : [])),
+  );

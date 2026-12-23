@@ -126,14 +126,10 @@
   cursor: grab;
   pointer-events: auto;
 }
-.ws-tip[data-held] {
-  cursor: grabbing;
-}
 .ws-tip-area {
   fill: transparent;
 }
-.ws-tip:hover .ws-tip-area,
-.ws-tip[data-held] .ws-tip-area {
+.ws-tip:not([data-held]):hover .ws-tip-area {
   fill: var(--accent);
   opacity: 0.18;
 }

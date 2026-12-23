@@ -7,6 +7,7 @@ import type {
   ChooseRequest,
   ExportRequest,
   ExternalLink,
+  RecoverableWork,
   RecoveryCopy,
   SaveRequest,
   TitleBarColors,
@@ -142,7 +143,12 @@ export function registerApi(services: Services): void {
   ipcMain.handle('files:forget-recent', (_event, path: string) => files.forget(path));
   ipcMain.handle('files:keep-recovery', (_event, copy: RecoveryCopy) => files.keepRecovery(copy));
   ipcMain.handle('files:discard-recovery', (_event, id: string) => files.discardRecovery(id));
+  ipcMain.handle('files:accept', (_event, path: string) => files.accept(path));
   ipcMain.handle('files:recoverable', () => files.recoverable());
+  ipcMain.handle('files:claim-recovery', (_event, work: RecoverableWork) =>
+    files.claimRecovery(work),
+  );
+  ipcMain.handle('files:drop-recovery', (_event, key: string) => files.dropRecovery(key));
   ipcMain.on('files:ready', () => {
     const path = services.takeOpenRequest();
     if (path) contents.send('files:open-request', path);
@@ -170,6 +176,8 @@ export function registerApi(services: Services): void {
 
   ipcMain.handle('updates:state', () => updates.state);
   updates.onState((state) => {
+    // Not installed, for example because the password was refused: ask about unsaved work again.
+    if (state.kind === 'failed') mayClose = false;
     if (!contents.isDestroyed()) contents.send('updates:state', state);
   });
   ipcMain.on('updates:check', () => updates.check());

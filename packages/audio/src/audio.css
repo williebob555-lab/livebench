@@ -148,6 +148,21 @@
   color: var(--ink-2);
 }
 
+/* One moment per line: its name in the middle, however wide the choices are. */
+.audio-sounds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.audio-sounds li {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  padding-block: var(--space-1);
+}
+.audio-sounds li > span {
+  flex: 1;
+}
+
 .audio-device {
   display: flex;
   flex: 1;

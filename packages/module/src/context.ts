@@ -6,6 +6,7 @@ import type { BenchAccess } from './access.ts';
 import type { AudioLink } from './audio-link.ts';
 import type { Controls } from './controls.ts';
 import type { CoreClient } from './core-client.ts';
+import type { Cues } from './cues.ts';
 import type { DeviceLogs } from './device-logs.ts';
 import type {
   DeviceContribution,
@@ -61,6 +62,8 @@ export interface BenchContext {
   core: CoreClient;
   /** Sound devices, their settings and live levels. */
   audio: AudioLink;
+  /** Tells whoever makes sounds about moments that are not visible in the circuit. */
+  cues: Cues;
   /** What the core has accepted and is simulating. Null while nothing is loaded. */
   live: Readable<LiveCircuit | null>;
   /** Why the newest version of the circuit cannot be simulated, or null if it can. */

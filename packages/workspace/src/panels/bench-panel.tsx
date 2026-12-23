@@ -141,6 +141,7 @@ function run(
   };
 
   editor.view = view;
+  const pointer = attachPointer(editor, view, surface);
   view.canvas.tabIndex = 0;
   view.canvas.setAttribute('aria-label', 'Bench');
   view.onScales = (scales) => editor.scales.set(scales);
@@ -149,6 +150,7 @@ function run(
     layer.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
     layer.style.setProperty('--ws-scale', String(camera.scale));
     editor.cables.cameraChanged();
+    pointer.cameraChanged();
   };
 
   view.pictureFor = ({ type, id }) => context.devices[type]?.picture?.(context, id);
@@ -216,7 +218,7 @@ function run(
   const observer = new ResizeObserver(() => view.resize(host.clientWidth, host.clientHeight));
   observer.observe(host);
   cleanups.push(() => observer.disconnect());
-  cleanups.push(attachPointer(editor, view, surface), attachTyping(editor));
+  cleanups.push(pointer.detach, attachTyping(editor));
 
   let last = performance.now();
   let sincePulse = 0;

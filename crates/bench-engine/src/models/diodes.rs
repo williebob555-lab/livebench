@@ -552,7 +552,8 @@ pub(super) fn light(b: &mut Builder, glow: Glow, a: Nd, k: Nd, name: &str) {
         xti: 3.0,
     };
     let u = junction(b, d, inner, k);
-    b.state(name, move |v| (v.s.cur[u.cur] / i).max(0.0));
+    // Current that only charges the junction gives no light.
+    b.state(name, move |v| ((v.s.cur[u.cur] - v.s.iq[u.q]) / i).max(0.0));
 }
 
 fn led(b: &mut Builder) {
