@@ -88,7 +88,9 @@ export function BenchSection() {
       </div>
       {on && (
         <>
-          {muted && <p className="audio-note">Silent now, because LiveBench is muted.</p>}
+          {muted && (
+            <p className="audio-note">Silent now, because the sound of LiveBench is off.</p>
+          )}
           {!muted && heard && (
             <p className="audio-note" data-tone="caution">
               Silent while the microphone is on, so that your circuit does not hear them. With
@@ -114,8 +116,8 @@ export function BenchSection() {
             />
           </div>
           <p className="audio-note">
-            Real is made from the materials, soft is muted, and tuned uses notes. Choosing one plays
-            it.
+            Real is made from the materials, soft is dampened, and tuned uses notes. Choosing one
+            plays it.
           </p>
           <ul className="audio-sounds">
             {MOMENTS.map((moment) => (
