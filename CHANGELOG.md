@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Start over: the first key beside the timeline, or Home, brings time back to 0 s with everything discharged, cool and whole.
+- A new timeline. It keeps its scale while time runs, zooms finely around the pointer, and shows failures and changes as marks that you can click. Click the time to type one.
+- Dragging the timeline holds time, and lets it go on afterwards.
+- One press of Escape closes the settings.
+- If two devices changed the same challenge circuit, both versions are listed under your LiveBench folder.
+
 ## 0.4.0
 
 - The mouse wheel over the bench now only zooms. With a touchpad, map the plain wheel to moving the view under Keys and mouse.

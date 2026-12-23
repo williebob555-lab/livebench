@@ -432,6 +432,16 @@ impl Simulation {
     pub fn seek(&mut self, time: f64) -> Result<(), EngineError> {
         let (start, end) = self.history();
         let time = time.clamp(start, end);
+        // Far ahead, a snapshot in between saves replaying everything up to it.
+        let shortcut = self.snapshots.iter().rev().find(|s| s.time() < time);
+        if time >= self.now.time()
+            && let Some(from) = shortcut.filter(|s| s.step > self.now.step + BLOCK).cloned()
+        {
+            let target = self.first_step_from(from, time)?;
+            self.go_to(target)?;
+            self.playhead = time;
+            return Ok(());
+        }
         if time >= self.now.time() {
             self.advance_until(time, u64::MAX)?;
             self.playhead = time;
