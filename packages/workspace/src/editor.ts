@@ -34,7 +34,7 @@ import type { BenchView, Overlay } from './scene/bench-view.ts';
 import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
-import { plugIn, riders, stripsOf } from './wiring/boards.ts';
+import { plugIn, riders, stripsOf, towardsGroove } from './wiring/boards.ts';
 import {
   areOnOneWire,
   drawWire,
@@ -266,6 +266,20 @@ export class Editor {
   ): void {
     moveItems(draft, this.catalog, ids, by);
     for (const turn of turns) this.#turn(draft, ids, turn);
+    const [id] = ids;
+    if (id !== undefined && ids.size === 1) {
+      const { x, y } = towardsGroove(draft, this.catalog, id);
+      if (x !== 0 || y !== 0) moveItems(draft, this.catalog, ids, { x, y });
+    }
+  }
+
+  /** Plugs a new part in, across the groove if it is a chip. */
+  #plugInNew(draft: CircuitDocument, id: string): void {
+    const part = draft.parts[id];
+    if (!part) return;
+    const { x, y } = towardsGroove(draft, this.catalog, id);
+    part.at = { x: part.at.x + x, y: part.at.y + y };
+    plugIn(draft, this.catalog, new Set([id]));
   }
 
   #turn(draft: CircuitDocument, ids: ReadonlySet<string>, turn: Turn): void {
@@ -355,9 +369,9 @@ export class Editor {
       const kind = this.#kind(definition, preset);
       const at = originFor(definition, pointer, kind.model);
       const options = { id: this.#freshId(definition.type), rotation, mirrored, ...kind };
-      const ids = new Set([addPart(draft, definition, at, options).id]);
-      plugIn(draft, this.catalog, ids);
-      return ids;
+      const { id } = addPart(draft, definition, at, options);
+      this.#plugInNew(draft, id);
+      return new Set([id]);
     }
     const box = fragmentBox(cargo.fragment, this.catalog);
     const middle = box ? boxCentre(box) : { x: 0, y: 0 };
@@ -444,7 +458,7 @@ export class Editor {
     let id = '';
     this.store?.edit(`Add ${inSentence(definition.name)}`, (draft) => {
       id = addPart(draft, definition, at, this.#kind(definition, preset)).id;
-      plugIn(draft, this.catalog, new Set([id]));
+      this.#plugInNew(draft, id);
       connectLandings(draft, this.catalog, this.#landings(draft, new Set([id])));
     });
     this.select([id]);
