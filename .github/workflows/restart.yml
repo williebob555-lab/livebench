@@ -1,0 +1,39 @@
+name: Restart experiment
+on:
+  push:
+    branches: [restart-experiment]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $file = "$PWD\LiveBench-0.2.0-x64.exe"
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v0.2.0/LiveBench-0.2.0-x64.exe" -OutFile $file
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/livebench/LiveBench.exe'
+          function Show($title) {
+            "--- $title"
+            Get-Process LiveBench, explorer -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, SessionId, StartTime | Out-String
+          }
+          "user: $(whoami), session $((Get-Process -Id $PID).SessionId)"
+          Show 'before'
+          Start-Process $file -ArgumentList '/S' -Wait
+          Show 'installed'
+          Start-Process $app; Start-Sleep 10
+          Show 'started directly'
+          Get-Process LiveBench -ErrorAction SilentlyContinue | Stop-Process -Force
+          foreach ($round in 'as it is', 'after starting explorer') {
+            if ($round -ne 'as it is') { Start-Process explorer.exe; Start-Sleep 10 }
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process $file -ArgumentList '--updated', '/S', '--force-run' -PassThru
+            foreach ($i in 1..45) { Start-Sleep 1; if ($p.HasExited -and (Get-Process LiveBench -ErrorAction SilentlyContinue)) { break } }
+            "installer ended: $($p.HasExited), code $($p.ExitCode), after $($watch.Elapsed.TotalSeconds) s"
+            Show "updated, $round"
+            Get-Process LiveBench -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 2
+          }
+          Get-WinEvent -FilterHashtable @{LogName='Application'; Level=2} -MaxEvents 5 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
