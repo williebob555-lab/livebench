@@ -397,8 +397,8 @@ function sevenSegment(joined: 'cathode' | 'anode'): PartDefinition {
         help: about.replaceAll('`', ''),
         at,
         leaves: isCommon ? (at.y > 0 ? 'down' : 'up') : at.x < 0 ? 'left' : 'right',
-        // The two common legs are joined inside, so one of them is enough.
-        ...((name === 'dp' || name === 'com2') && { optional: true }),
+        // The two common legs are joined inside, so one of them is enough. Segments can stay dark.
+        ...(name !== 'com1' && { optional: true }),
       };
     }),
     ...fromModel(model, lampParams),
