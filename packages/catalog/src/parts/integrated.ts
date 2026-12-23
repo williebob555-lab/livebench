@@ -76,14 +76,14 @@ export const timer555: PartDefinition = {
   category: 'integrated',
   keywords: ['ne555', 'oscillator', 'pulse', 'astable', 'monostable', 'clock', 'beep'],
   terminals: [
-    { id: 'gnd', label: 'Ground (1)', at: { x: -1, y: 4 }, leaves: 'down' },
+    { id: 'gnd', role: 'ground', label: 'Ground (1)', at: { x: -1, y: 4 }, leaves: 'down' },
     { id: 'trigger', label: 'Trigger (2)', at: { x: -4, y: 2 }, leaves: 'left' },
     { id: 'out', label: 'Output (3)', at: { x: 4, y: 0 }, leaves: 'right' },
     { id: 'reset', label: 'Reset (4)', at: { x: 1, y: -4 }, leaves: 'up' },
     { id: 'control', label: 'Control (5)', at: { x: 1, y: 4 }, leaves: 'down' },
     { id: 'threshold', label: 'Threshold (6)', at: { x: -4, y: 0 }, leaves: 'left' },
     { id: 'discharge', label: 'Discharge (7)', at: { x: -4, y: -2 }, leaves: 'left' },
-    { id: 'vcc', label: 'Supply + (8)', at: { x: -1, y: -4 }, leaves: 'up' },
+    { id: 'vcc', label: 'Supply + (8)', role: 'supply', at: { x: -1, y: -4 }, leaves: 'up' },
   ],
   ...fromModel('timer_555', {}),
   symbol: {

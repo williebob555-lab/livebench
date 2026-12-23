@@ -358,6 +358,7 @@ export const speakers: Skill[] = [
         tries: [
           'Connect your speakers: the woofer plays on the left and the tweeter on the right. Sweep the note upwards and hear it change sides.',
           'Go to the crossover frequency and compare how much each one gets.',
+          'Take out the coil across the tweeter, or put one in, and turn the note down to 200 Hz. The coil gives the bass a way around the tweeter.',
         ],
         real: 'The coils carry the full current of the speaker, so they need thick wire. The small ones that look like resistors would overheat.',
       },

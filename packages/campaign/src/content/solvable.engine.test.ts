@@ -41,6 +41,25 @@ test('an LED without a resistor burns out', async () => {
   expect(result.destroyed).toMatchObject([{ part: 'led', given: true }]);
 });
 
+/** The solution as if somebody had forgotten these parts, or the wires at these terminals. */
+function without({ parts, wires }: Solution, forgotten: string): Solution {
+  const { [forgotten]: _, ...others } = parts;
+  const touches = (name: string) => name === forgotten || name.startsWith(`${forgotten}.`);
+  return { parts: others, wires: wires.filter((ends) => !ends.some(touches)) };
+}
+
+describe.concurrent('notices what is missing', () => {
+  test.for([
+    ...['d1', 'd2', 'd3', 'd4', 'c', 'judge', 'limit'].map((part) => ['build-bench-supply', part]),
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((light) => ['running-lights', `lights.k${light}`]),
+  ] as [string, string][])('%s without %s', async ([id, forgotten], { expect }) => {
+    const skill = skillById.get(id) as Skill;
+    const challenge = skill.challenge as Challenge;
+    const solution = without(challenge.solutions.goals, forgotten);
+    expect((await attempt(skill, challenge, solution)).passed).toBe(false);
+  });
+});
+
 const written = skills.flatMap((skill) =>
   skill.challenge ? [{ ...skill, c: skill.challenge }] : [],
 );

@@ -6,6 +6,7 @@ import { relatives } from './content/relatives.ts';
 import { campaignAccess, upgradeInstruments } from './model/access.ts';
 import {
   addListening,
+  applySolution,
   hasListening,
   prepareCheck,
   restoreGiven,
@@ -19,7 +20,7 @@ import {
   skillState,
   summarize,
 } from './model/progress.ts';
-import type { Skill } from './model/types.ts';
+import type { Challenge, Skill, Solution } from './model/types.ts';
 import { CENTRE, NAME_SIZE, namePlace, pictureSize, wayTo, wires } from './ui/map/layout.ts';
 
 const nothing = summarize([], 0);
@@ -355,6 +356,32 @@ describe('what goes with a challenge', () => {
       expect(JSON.stringify(test())).toBe(before);
     },
   );
+
+  test('a chip needs both supply pins, and an unused one needs none', () => {
+    const skill = skillById.get('running-lights') as Skill;
+    const c = skill.challenge as Challenge;
+    const { goals } = c.solutions;
+    const check = (wires: Solution['wires'], parts: Solution['parts'] = goals.parts) => {
+      const document = startingCircuit(skill, c, catalog);
+      applySolution(document, { parts, wires }, catalog);
+      return prepareCheck(document, c, catalog, () => true);
+    };
+    expect(check(goals.wires)).toHaveProperty('trial');
+    const spare = { ...goals.parts, spare: { type: '74HC14' } };
+    expect(check(goals.wires, spare)).toHaveProperty('trial');
+    const grounds = ['counter.gnd', 'decoder.gnd'];
+    const without = goals.wires.filter(([from]) => !grounds.includes(from));
+    const unpowered = {
+      kind: 'unpowered',
+      chips: [
+        { type: '74HC163', pins: ['GND (8)'] },
+        { type: '74HC138', pins: ['GND (8)'] },
+      ],
+    };
+    expect(check(without)).toMatchObject(unpowered);
+    // Joined only to each other, they still lead nowhere.
+    expect(check([...without, ['counter.gnd', 'decoder.gnd']])).toMatchObject(unpowered);
+  });
 
   test.each(written)('$skill.id gets deleted parts back with their wires', ({ skill, c }) => {
     const whole = startingCircuit(skill, c, catalog);
