@@ -302,7 +302,7 @@ export const power: Skill[] = [
             { part: 'rough', param: 'voltage', value: 14 },
             { part: 'load', param: 'resistance', value: 1000 },
           ],
-          settle: 20,
+          settle: 1,
           window: 0.01,
         },
         {
@@ -397,8 +397,8 @@ export const power: Skill[] = [
         'A **voltage regulator** measures its own output, compares it with a built-in reference, and corrects a transistor inside many thousand times a second. Comparing the result with the target and correcting it is called **feedback**, and here it is packed into three legs: in, common and out.\n\nIt needs headroom. A 7805 gives 5 V only while its input stays about 2 V above that, even at the bottom of the ripple.\n\nThe difference turns into heat: P = (Vin − Vout) × I. That is why a regulator often sits on a metal heat sink. If it gets too hot or the current is too high, it protects itself and lets the voltage drop.',
       hints: [
         'In to the raw supply, common to ground, out to the load.',
-        'The number tells the voltage: 7805 gives 5 V, 7812 gives 12 V.',
-        'For the bonus, calm the input with a large electrolytic capacitor first.',
+        'The number tells the voltage: 7805 gives 5 V, 7809 gives 9 V.',
+        'The dips of the ripple leave the least room. A large electrolytic capacitor from the input to ground fills them.',
       ],
       debrief: {
         shown:
@@ -436,6 +436,15 @@ export const power: Skill[] = [
           settle: 0.5,
           window: 0.1,
         },
+        {
+          id: 'sagging',
+          set: [
+            { part: 'load', param: 'resistance', value: 50 },
+            { part: 'raw', param: 'offset', value: 9.5 },
+          ],
+          settle: 0.5,
+          window: 0.1,
+        },
       ],
       goals: [
         {
@@ -468,14 +477,14 @@ export const power: Skill[] = [
       bonuses: [
         {
           id: 'calm',
-          text: 'Bring the ripple below 0.2 mV',
+          text: 'Hold it just as still when the raw supply sags by 1.5 V',
           reward: 10,
           goals: [
             {
               id: 'ripple',
-              test: 'busy',
+              test: 'sagging',
               measure: { quantity: 'peak_to_peak', signal: load },
-              max: 0.0002,
+              max: 0.02,
               unit: 'V',
             },
           ],
@@ -515,27 +524,28 @@ export const power: Skill[] = [
     after: ['keep-it-steady'],
     at: { x: -27.5, y: 5.4 },
     picture: 'bench-supply',
-    parts: ['transformer', 'fuse'],
+    parts: ['transformer', 'fuse', 'shunt-reference', 'npn'],
     challenge: {
       brief:
-        'The most useful tool on any bench, and you can build it. **A knob that sets anything from 1.5 to 12 V, no hum, and no damage when somebody shorts the output.**',
+        'The most useful tool on any bench, and you can build it. **A knob that sets anything from 3 to 12 V, no hum, and no damage when somebody shorts the output.**',
       lesson:
-        'The first half is familiar: transformer, bridge, large capacitor. New is the **LM317**, a regulator that you can adjust. It keeps exactly 1.25 V between its output and its adjust pin, and nothing more.\n\nPut 240 Ω between those two pins, and 1.25 V ÷ 240 Ω = 5 mA flow through it, always. The same 5 mA flow on through the knob to ground. So the voltage across the knob rises evenly as you turn it, and the output sits 1.25 V above: Vout = 1.25 V × (1 + R2 ÷ R1).\n\nIn a short circuit, the regulator limits the current, heats up and switches itself back. Real supplies like your Korad let you choose that limit.',
+        'The first half is familiar: transformer, bridge, large capacitor. The second half is a regulator that you build yourself, from three ideas.\n\n**A precise judge.** The **TL431** looks like a Zener diode with a third leg. It lets current through as soon as that leg gets more than 2.5 V, and stops when it gets less. Give it a part of the output through two resistors, and it holds the output at 2.5 V × (1 + R1 ÷ R2). Make R1 a knob, and you can set it.\n\n**A strong hand.** The TL431 can only move a few milliamps, so it controls the base of a **power transistor**. One resistor feeds that base, and the TL431 takes away whatever is too much.\n\n**A limit.** In a short circuit, the transistor would try to hold the voltage until it burns. A small resistor in the output turns current into voltage. At about 0.65 V, a second, small transistor wakes up and takes the base current away. Your Korad does the same, with a knob for the limit.',
       hints: [
-        'Bridge and a capacitor of 470 µF first. Remove nothing: nothing is connected yet but the ground.',
-        'LM317: in to the capacitor, out to the load.',
-        '240 Ω from out to the adjust pin, and the knob from there to ground, with its wiper.',
-        'With 5 mA through it, a knob of 2.5 kΩ gives up to 13 V. Turning up has to add resistance.',
+        'Bridge and a capacitor of 470 µF, rated for 35 V, first.',
+        'TIP41C: collector to the capacitor, emitter towards the load. 3.3 kΩ from the capacitor to its base. TL431: cathode to that base, anode to ground.',
+        'The knob goes from the load to the third leg of the TL431, and 620 Ω from there to ground. At most: 2.5 V × (1 + 2500 ÷ 620) = 12.6 V.',
+        'The limit: 1.2 Ω between the emitter and the load. A 2N3904 with its base at the emitter of the TIP41C, its emitter at the load and its collector at the base of the TIP41C.',
+        'Shorted, the TIP41C has to get rid of 10 W, so it needs a heat sink: lower its "Heat path, case to air" to 5 K/W, under "Show more" in the inspector.',
       ],
       debrief: {
         shown:
           'From raw alternating current to a clean voltage that you can set, and it survives a short circuit. That is a complete power supply, and everything else on your bench depends on one.',
         tries: [
-          'Short the output and watch the regulator limit the current and heat up.',
-          'Add 10 µF from the adjust pin to ground. Even less ripple gets through.',
-          'Set 5 V and make the load 20 Ω. The regulator turns more power into heat than the load gets.',
+          'Short the output on the bench and watch the small transistor take over.',
+          'Make the 1.2 Ω resistor 0.6 Ω. The limit doubles, and so does the heat in a short circuit.',
+          'Replace everything behind the capacitor by an LM317, a regulator with a knob in a single part. It does the same inside.',
         ],
-        real: 'Start from a finished adapter that gives low voltage, and leave the wiring of the outlet to a certified one. The regulator needs a real heat sink. Test it with your multimeter before you connect anything that you care about.',
+        real: 'Start from a finished adapter that gives low voltage, and leave the wiring of the outlet to a certified one. You own every part of the rest. Screw the TIP41C to a real heat sink, whose metal then carries the voltage of the capacitor. Test it with your multimeter before you connect anything that you care about.',
       },
       given: [
         signalSource(
@@ -603,16 +613,16 @@ export const power: Skill[] = [
         },
         {
           id: 'down',
-          text: 'Knob down: at most 1.5 V',
+          text: 'Knob down: at most 3 V',
           test: 'down',
           measure: { quantity: 'mean', signal: load },
           min: 0.5,
-          max: 1.5,
+          max: 3,
           unit: 'V',
         },
         {
           id: 'short',
-          text: 'Shorted: never more than 2.5 A, and nothing breaks',
+          text: 'Shorted: never more than 2.5 A, and nothing burns, however long it lasts',
           test: 'short',
           measure: { quantity: 'max', signal: { kind: 'current', into: 'load.a' } },
           min: 0.01,
@@ -645,8 +655,12 @@ export const power: Skill[] = [
             d3: { type: 'diode', preset: '1N5408' },
             d4: { type: 'diode', preset: '1N5408' },
             c: { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4, max_voltage: 35 } },
-            u: { type: 'regulator', preset: 'LM317' },
-            r: { type: 'resistor', params: { resistance: 240 } },
+            q: { type: 'npn', preset: 'TIP41C', params: { case_to_ambient: 5 } },
+            feed: { type: 'resistor', params: { resistance: 3300 } },
+            judge: { type: 'shunt-reference', preset: 'TL431' },
+            r: { type: 'resistor', params: { resistance: 620 } },
+            sense: { type: 'resistor', params: { resistance: 1.2, power_rating: 1 } },
+            limit: { type: 'npn', preset: '2N3904' },
           },
           wires: [
             ['mains.out', 'd1.anode'],
@@ -658,12 +672,20 @@ export const power: Skill[] = [
             ['c.minus', 'd4.anode'],
             ['d4.cathode', 'mains.ref'],
             ['c.minus', 'ground.gnd'],
-            ['c.plus', 'u.in'],
-            ['u.out', 'load.a'],
-            ['u.out', 'r.a'],
-            ['r.b', 'u.common'],
-            ['u.common', 'knob.wiper'],
-            ['knob.a', 'ground.gnd'],
+            ['c.plus', 'q.collector'],
+            ['c.plus', 'feed.a'],
+            ['feed.b', 'q.base'],
+            ['judge.cathode', 'q.base'],
+            ['judge.anode', 'ground.gnd'],
+            ['q.emitter', 'sense.a'],
+            ['sense.b', 'load.a'],
+            ['limit.base', 'q.emitter'],
+            ['limit.emitter', 'load.a'],
+            ['limit.collector', 'q.base'],
+            ['load.a', 'knob.a'],
+            ['knob.wiper', 'judge.ref'],
+            ['judge.ref', 'r.a'],
+            ['r.b', 'ground.gnd'],
           ],
         },
       },

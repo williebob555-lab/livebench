@@ -4,6 +4,9 @@ import { ground, resistor, signalSource, voltage } from './bench.ts';
 const output = voltage('input.a', 'input.b');
 const source = voltage('player.out', 'player.ref');
 
+/** Index of the shape in the catalog's list. */
+const WHITE_NOISE = 5;
+
 const resonator = (series: number): Solution => ({
   parts: {
     r: { type: 'resistor', params: { resistance: series } },
@@ -35,7 +38,7 @@ export const tone: Skill[] = [
     parts: [],
     challenge: {
       brief:
-        'This recording hisses. The music is mostly below 1 kHz and the hiss is above it. **Turn 10 kHz down to a tenth, and leave 100 Hz alone.**',
+        'This old recording hisses. The music is mostly below 1 kHz, and most of the hiss is above it. **Turn 10 kHz down to a tenth, and leave 100 Hz alone.**',
       lesson:
         'Put a resistor in line and a capacitor from its far end to ground. For slow changes the capacitor has time to follow and does nothing. For fast ones it is nearly a wire to ground, and takes the signal with it. That is a **low-pass filter**.\n\nThe turning point is the **corner frequency**, f = 1 ÷ (2π × R × C). There, 71 % of the signal is left, which is called −3 dB. From there on, every tenfold increase in frequency leaves a tenth.\n\nIf that is not steep enough, a second filter behind the first one makes it twice as steep. But the second one loads the first, so give it ten times the resistance.',
       hints: [
@@ -47,45 +50,50 @@ export const tone: Skill[] = [
         shown:
           'Two parts told low notes from high ones. This filter is hidden everywhere: in tone knobs, in hiss filters, and in front of every sound card.',
         tries: [
-          'Set the recording to 500 Hz, then to 5 kHz, and compare what comes through.',
+          'Connect your speakers and listen with the filter and without it. The note stays, and the hiss turns into a soft rush.',
+          'Set the music to 500 Hz, then to 5 kHz, and compare what comes through.',
           'Make the capacitor ten times larger. The corner moves down, and voices would turn dull.',
         ],
         real: 'Capacitors are often 10 or 20 % off, so the corner lands a little beside your sum. For audio that rarely matters. Find it by turning up the frequency until 71 % is left.',
       },
       listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
-        {
-          id: 'player',
-          type: 'signal-source',
-          role: 'Recording',
-          at: { x: 0, y: 0 },
-          rotation: 90,
-          params: { frequency: 1000, amplitude: 1, output_resistance: 50 },
-        },
-        {
-          id: 'input',
-          type: 'resistor',
-          role: 'Amplifier input',
-          at: { x: 22, y: 0 },
-          rotation: 90,
-          params: { resistance: 1e6 },
-        },
-        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 4 } },
+        signalSource(
+          'player',
+          'Music',
+          { x: 0, y: 0 },
+          { frequency: 220, amplitude: 1, output_resistance: 25 },
+        ),
+        signalSource(
+          'hiss',
+          'Hiss',
+          { x: 0, y: 6 },
+          { shape: WHITE_NOISE, amplitude: 0.4, output_resistance: 25 },
+        ),
+        resistor('input', 'Amplifier input', { x: 22, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 10 }),
       ],
       wired: [
-        ['player.ref', 'ground.gnd'],
-        ['input.b', 'player.ref'],
+        ['player.ref', 'hiss.out'],
+        ['hiss.ref', 'ground.gnd'],
+        ['input.b', 'ground.gnd'],
       ],
       tests: [
         {
           id: 'music',
-          set: [{ part: 'player', param: 'frequency', value: 100 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 100 },
+            { part: 'hiss', param: 'amplitude', value: 0 },
+          ],
           settle: 0.05,
           window: 0.05,
         },
         {
           id: 'hiss',
-          set: [{ part: 'player', param: 'frequency', value: 10_000 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 10_000 },
+            { part: 'hiss', param: 'amplitude', value: 0 },
+          ],
           settle: 0.02,
           window: 0.002,
         },
@@ -185,7 +193,7 @@ export const tone: Skill[] = [
         shown:
           'The same two parts, swapped, and the rumble is gone. A mixing desk calls it low cut, and a microphone often has a switch for it.',
         tries: [
-          'Listen at 50 Hz and at 1 kHz, with your filter and without it.',
+          'Connect your speakers or, better, headphones, and listen with your filter and without it. On the scope you see the voice stop riding on the slow wave.',
           "Take your resistor away. The recorder's own 10 kΩ still makes a filter, with its corner ten times lower.",
         ],
       },
@@ -193,27 +201,40 @@ export const tone: Skill[] = [
       given: [
         signalSource(
           'player',
-          'Microphone',
+          'Voice',
           { x: 0, y: 0 },
-          { frequency: 1000, amplitude: 1, output_resistance: 50 },
+          { frequency: 1000, amplitude: 0.5, output_resistance: 25 },
+        ),
+        signalSource(
+          'rumble',
+          'Rumble',
+          { x: 0, y: 6 },
+          { frequency: 50, amplitude: 1, output_resistance: 25 },
         ),
         resistor('input', 'Recorder', { x: 22, y: 0 }, { resistance: 10_000 }),
-        ground({ x: 0, y: 4 }),
+        ground({ x: 0, y: 10 }),
       ],
       wired: [
-        ['player.ref', 'ground.gnd'],
-        ['input.b', 'player.ref'],
+        ['player.ref', 'rumble.out'],
+        ['rumble.ref', 'ground.gnd'],
+        ['input.b', 'ground.gnd'],
       ],
       tests: [
         {
           id: 'rumble',
-          set: [{ part: 'player', param: 'frequency', value: 50 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 50 },
+            { part: 'rumble', param: 'amplitude', value: 0 },
+          ],
           settle: 0.2,
           window: 0.1,
         },
         {
           id: 'voice',
-          set: [{ part: 'player', param: 'frequency', value: 1000 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 1000 },
+            { part: 'rumble', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.01,
         },
@@ -307,7 +328,8 @@ export const tone: Skill[] = [
         shown:
           'A coil and a capacitor picked one note out of three. Every radio finds its station this way, and every wah pedal its voice.',
         tries: [
-          'Sweep the recording slowly from 500 Hz to 2 kHz and listen for the peak.',
+          'Connect your speakers and take the capacitors away. The motor and the fan come back.',
+          'Turn the flute slowly from 500 Hz to 2 kHz and watch its height on the scope. It peaks at the resonance.',
           'Give the coil 50 Ω of wire resistance. The peak gets lower and wider, because the swing loses energy.',
         ],
         real: 'Coils of 10 mH are not in most assortments. With one of 1 mH, use ten times the capacitance and expect a blunter peak, because the resistor in front has to be smaller too.',
@@ -316,45 +338,79 @@ export const tone: Skill[] = [
       given: [
         signalSource(
           'player',
-          'Recording',
+          'Flute',
           { x: 0, y: 0 },
-          { frequency: 1000, amplitude: 1, output_resistance: 50 },
+          { frequency: 1000, amplitude: 0.5, output_resistance: 20 },
+        ),
+        signalSource(
+          'motor',
+          'Motor',
+          { x: 0, y: 6 },
+          { frequency: 250, amplitude: 0.5, output_resistance: 20 },
+        ),
+        signalSource(
+          'fan',
+          'Fan',
+          { x: 0, y: 12 },
+          { shape: WHITE_NOISE, amplitude: 0.4, output_resistance: 10 },
         ),
         resistor('input', 'Amplifier input', { x: 22, y: 0 }, { resistance: 1e6 }),
-        ground({ x: 0, y: 4 }),
+        ground({ x: 0, y: 16 }),
       ],
       wired: [
-        ['player.ref', 'ground.gnd'],
-        ['input.b', 'player.ref'],
+        ['player.ref', 'motor.out'],
+        ['motor.ref', 'fan.out'],
+        ['fan.ref', 'ground.gnd'],
+        ['input.b', 'ground.gnd'],
       ],
       tests: [
         {
           id: 'note',
-          set: [{ part: 'player', param: 'frequency', value: 1000 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 1000 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.01,
         },
         {
           id: 'motor',
-          set: [{ part: 'player', param: 'frequency', value: 250 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 250 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.04,
         },
         {
           id: 'fan',
-          set: [{ part: 'player', param: 'frequency', value: 4000 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 4000 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.01,
         },
         {
           id: 'below',
-          set: [{ part: 'player', param: 'frequency', value: 800 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 800 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.05,
         },
         {
           id: 'above',
-          set: [{ part: 'player', param: 'frequency', value: 1250 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 1250 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.04,
         },

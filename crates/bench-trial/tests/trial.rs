@@ -58,6 +58,26 @@ fn a_burnt_part_is_named_with_its_cause() {
     assert_eq!(report["runs"][0]["failures"][0]["device"], "led", "{report}");
 }
 
+/// Half a watt into a part takes it seconds to heat up, and a test is over long before.
+#[test]
+fn a_part_that_would_burn_later_is_found_in_a_short_test() {
+    let with = |resistance: f64| {
+        let report = run(json!({
+            "netlist": { "devices": [
+                device("v", "voltage_source", &[1, 0], json!({ "voltage": 9.0 })),
+                device("r", "resistor", &[1, 0], json!({ "resistance": resistance })),
+            ]},
+            "runs": [{ "id": "on", "settle": 0.02, "window": 0.02, "measures": [] }],
+        }));
+        assert_eq!(report["runs"][0]["failures"], json!([]), "{report}");
+        report["runs"][0]["worn"].clone()
+    };
+    let worn = with(200.0);
+    assert_eq!(worn[0]["device"], "r", "{worn}");
+    assert_eq!(worn[0]["cause"], "overheated", "{worn}");
+    assert_eq!(with(400.0), json!([]));
+}
+
 #[test]
 fn a_contradictory_circuit_is_an_error_and_not_a_crash() {
     let report = run(json!({

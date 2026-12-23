@@ -1,0 +1,297 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-blinker",
+  "title": "Two lights take turns",
+  "parts": {
+    "bat": {
+      "id": "bat",
+      "type": "battery",
+      "name": "Battery",
+      "at": { "x": -4, "y": 4 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "9 V block",
+      "params": {}
+    },
+    "l1": {
+      "id": "l1",
+      "type": "led",
+      "name": "Left light",
+      "at": { "x": 6, "y": -8 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "red",
+      "params": {}
+    },
+    "r1": {
+      "id": "r1",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 6, "y": -2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 680, "power_rating": 0.25 }
+    },
+    "rb2": {
+      "id": "rb2",
+      "type": "resistor",
+      "name": "R2",
+      "at": { "x": 12, "y": -2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 47000, "power_rating": 0.25 }
+    },
+    "rb1": {
+      "id": "rb1",
+      "type": "resistor",
+      "name": "R3",
+      "at": { "x": 20, "y": -2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 43000, "power_rating": 0.25 }
+    },
+    "l2": {
+      "id": "l2",
+      "type": "led",
+      "name": "Right light",
+      "at": { "x": 26, "y": -8 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "green",
+      "params": {}
+    },
+    "r2": {
+      "id": "r2",
+      "type": "resistor",
+      "name": "R4",
+      "at": { "x": 26, "y": -2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 680, "power_rating": 0.25 }
+    },
+    "c1": {
+      "id": "c1",
+      "type": "electrolytic-capacitor",
+      "name": "C1",
+      "at": { "x": 10, "y": 4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 0.00001, "max_voltage": 25 }
+    },
+    "c2": {
+      "id": "c2",
+      "type": "electrolytic-capacitor",
+      "name": "C2",
+      "at": { "x": 22, "y": 4 },
+      "rotation": 180,
+      "mirrored": false,
+      "params": { "capacitance": 0.00001, "max_voltage": 25 }
+    },
+    "q1": {
+      "id": "q1",
+      "type": "npn",
+      "name": "Q1",
+      "at": { "x": 7, "y": 12 },
+      "rotation": 0,
+      "mirrored": true,
+      "preset": "2N3904",
+      "params": {}
+    },
+    "q2": {
+      "id": "q2",
+      "type": "npn",
+      "name": "Q2",
+      "at": { "x": 25, "y": 12 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "2N3904",
+      "params": {}
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 16, "y": 18 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    }
+  },
+  "junctions": {
+    "blinker-j1": { "id": "blinker-j1", "at": { "x": 6, "y": -11 } },
+    "blinker-j2": { "id": "blinker-j2", "at": { "x": 12, "y": -6 } },
+    "blinker-j3": { "id": "blinker-j3", "at": { "x": 20, "y": -6 } },
+    "blinker-j4": { "id": "blinker-j4", "at": { "x": 6, "y": 4 } },
+    "blinker-j5": { "id": "blinker-j5", "at": { "x": 26, "y": 4 } },
+    "blinker-j6": { "id": "blinker-j6", "at": { "x": 13, "y": 4 } },
+    "blinker-j7": { "id": "blinker-j7", "at": { "x": 19, "y": 4 } },
+    "blinker-j8": { "id": "blinker-j8", "at": { "x": 6, "y": 15 } },
+    "blinker-j9": { "id": "blinker-j9", "at": { "x": 16, "y": 16 } }
+  },
+  "wires": {
+    "blinker-w1": {
+      "id": "blinker-w1",
+      "from": { "part": "bat", "terminal": "plus" },
+      "to": { "junction": "blinker-j1" },
+      "via": [{ "x": -4, "y": -11 }]
+    },
+    "blinker-w2": {
+      "id": "blinker-w2",
+      "from": { "junction": "blinker-j1" },
+      "to": { "part": "l1", "terminal": "anode" },
+      "via": []
+    },
+    "blinker-w3": {
+      "id": "blinker-w3",
+      "from": { "junction": "blinker-j1" },
+      "to": { "junction": "blinker-j2" },
+      "via": [{ "x": 12, "y": -11 }]
+    },
+    "blinker-w4": {
+      "id": "blinker-w4",
+      "from": { "junction": "blinker-j2" },
+      "to": { "part": "rb2", "terminal": "a" },
+      "via": []
+    },
+    "blinker-w5": {
+      "id": "blinker-w5",
+      "from": { "junction": "blinker-j2" },
+      "to": { "junction": "blinker-j3" },
+      "via": []
+    },
+    "blinker-w6": {
+      "id": "blinker-w6",
+      "from": { "junction": "blinker-j3" },
+      "to": { "part": "rb1", "terminal": "a" },
+      "via": []
+    },
+    "blinker-w7": {
+      "id": "blinker-w7",
+      "from": { "junction": "blinker-j3" },
+      "to": { "part": "l2", "terminal": "anode" },
+      "via": [{ "x": 20, "y": -11 }, { "x": 26, "y": -11 }]
+    },
+    "blinker-w8": {
+      "id": "blinker-w8",
+      "from": { "part": "l1", "terminal": "cathode" },
+      "to": { "part": "r1", "terminal": "a" },
+      "via": []
+    },
+    "blinker-w9": {
+      "id": "blinker-w9",
+      "from": { "part": "l2", "terminal": "cathode" },
+      "to": { "part": "r2", "terminal": "a" },
+      "via": []
+    },
+    "blinker-w10": {
+      "id": "blinker-w10",
+      "from": { "part": "r1", "terminal": "b" },
+      "to": { "junction": "blinker-j4" },
+      "via": []
+    },
+    "blinker-w11": {
+      "id": "blinker-w11",
+      "from": { "junction": "blinker-j4" },
+      "to": { "part": "c1", "terminal": "plus" },
+      "via": []
+    },
+    "blinker-w12": {
+      "id": "blinker-w12",
+      "from": { "junction": "blinker-j4" },
+      "to": { "part": "q1", "terminal": "collector" },
+      "via": []
+    },
+    "blinker-w13": {
+      "id": "blinker-w13",
+      "from": { "part": "r2", "terminal": "b" },
+      "to": { "junction": "blinker-j5" },
+      "via": []
+    },
+    "blinker-w14": {
+      "id": "blinker-w14",
+      "from": { "junction": "blinker-j5" },
+      "to": { "part": "c2", "terminal": "plus" },
+      "via": []
+    },
+    "blinker-w15": {
+      "id": "blinker-w15",
+      "from": { "junction": "blinker-j5" },
+      "to": { "part": "q2", "terminal": "collector" },
+      "via": []
+    },
+    "blinker-w16": {
+      "id": "blinker-w16",
+      "from": { "part": "rb2", "terminal": "b" },
+      "to": { "junction": "blinker-j6" },
+      "via": [{ "x": 12, "y": 1 }, { "x": 13, "y": 1 }]
+    },
+    "blinker-w17": {
+      "id": "blinker-w17",
+      "from": { "junction": "blinker-j6" },
+      "to": { "part": "c1", "terminal": "minus" },
+      "via": []
+    },
+    "blinker-w18": {
+      "id": "blinker-w18",
+      "from": { "junction": "blinker-j6" },
+      "to": { "part": "q2", "terminal": "base" },
+      "via": [{ "x": 13, "y": 12 }]
+    },
+    "blinker-w19": {
+      "id": "blinker-w19",
+      "from": { "part": "rb1", "terminal": "b" },
+      "to": { "junction": "blinker-j7" },
+      "via": [{ "x": 20, "y": 1 }, { "x": 19, "y": 1 }]
+    },
+    "blinker-w20": {
+      "id": "blinker-w20",
+      "from": { "junction": "blinker-j7" },
+      "to": { "part": "c2", "terminal": "minus" },
+      "via": []
+    },
+    "blinker-w21": {
+      "id": "blinker-w21",
+      "from": { "junction": "blinker-j7" },
+      "to": { "part": "q1", "terminal": "base" },
+      "via": [{ "x": 19, "y": 10 }, { "x": 11, "y": 10 }, { "x": 11, "y": 12 }]
+    },
+    "blinker-w22": {
+      "id": "blinker-w22",
+      "from": { "part": "bat", "terminal": "minus" },
+      "to": { "junction": "blinker-j8" },
+      "via": [{ "x": -4, "y": 15 }]
+    },
+    "blinker-w23": {
+      "id": "blinker-w23",
+      "from": { "junction": "blinker-j8" },
+      "to": { "part": "q1", "terminal": "emitter" },
+      "via": []
+    },
+    "blinker-w24": {
+      "id": "blinker-w24",
+      "from": { "junction": "blinker-j8" },
+      "to": { "junction": "blinker-j9" },
+      "via": [{ "x": 16, "y": 15 }]
+    },
+    "blinker-w25": {
+      "id": "blinker-w25",
+      "from": { "junction": "blinker-j9" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "blinker-w26": {
+      "id": "blinker-w26",
+      "from": { "junction": "blinker-j9" },
+      "to": { "part": "q2", "terminal": "emitter" },
+      "via": [{ "x": 26, "y": 16 }]
+    }
+  },
+  "notes": {
+    "blinker-n1": {
+      "id": "blinker-n1",
+      "at": { "x": 30, "y": 2 },
+      "text": "While one transistor is on, its capacitor\nholds the other one off. When that capacitor\nhas refilled, they swap."
+    }
+  }
+}

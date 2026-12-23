@@ -51,6 +51,15 @@ const pushPull: Solution['parts'] = {
   q2: { type: 'pnp', preset: 'TIP42C' },
 };
 
+/** The same two on heat sinks. */
+const cooledPushPull: Solution['parts'] = {
+  q1: { type: 'npn', preset: 'TIP41C', params: { case_to_ambient: 8 } },
+  q2: { type: 'pnp', preset: 'TIP42C', params: { case_to_ambient: 8 } },
+};
+
+const heatSink =
+  'On its own, a TIP41C gets rid of about 2 W. For more it needs a heat sink: select the transistor and lower "Heat path, case to air" to 8 K/W.';
+
 export const speakers: Skill[] = [
   {
     id: 'save-the-tweeter',
@@ -465,6 +474,7 @@ export const speakers: Skill[] = [
         'The transistors have to carry half an ampere: choose TIP41C and TIP42C, not the small ones.',
         'Both bases to the preamp is enough for the goals. Look at the wave near zero on the scope.',
         'For the bonus: a 470 Ω resistor from each supply to its base, two diodes in a row between the bases, and the preamp in the middle of the diodes. Add 0.5 Ω at each emitter.',
+        heatSink,
       ],
       debrief: {
         shown:
@@ -553,7 +563,7 @@ export const speakers: Skill[] = [
         },
         bonuses: {
           parts: {
-            ...pushPull,
+            ...cooledPushPull,
             d1: { type: 'diode', preset: '1N4148' },
             d2: { type: 'diode', preset: '1N4148' },
             r1: { type: 'resistor', params: { resistance: 470, power_rating: 1 } },
@@ -600,6 +610,7 @@ export const speakers: Skill[] = [
         'Its output drives both bases. TIP41C to +12 V, TIP42C to −12 V.',
         'Take the feedback from the emitters.',
         'Then the crossover from "Share the work", starting at the emitters.',
+        heatSink,
       ],
       debrief: {
         shown:
@@ -732,7 +743,7 @@ export const speakers: Skill[] = [
       solutions: {
         goals: {
           parts: {
-            ...pushPull,
+            ...cooledPushPull,
             ...crossover('q1.emitter', false).parts,
             u: { type: 'opamp', preset: 'RC4558' },
             r1: { type: 'resistor', params: { resistance: 1000 } },

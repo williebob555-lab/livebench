@@ -55,8 +55,14 @@ export class CircuitSession {
   }
 
   async create(): Promise<void> {
-    if (!(await this.leave())) return;
-    this.#show(new DocumentStore(createDocument('Untitled circuit')), null);
+    await this.begin(createDocument('Untitled circuit'));
+  }
+
+  /** Opens a new circuit that has no file yet. Returns false if the user cancelled. */
+  async begin(document: CircuitDocument): Promise<boolean> {
+    if (!(await this.leave())) return false;
+    this.#show(new DocumentStore(document), null);
+    return true;
   }
 
   async open(): Promise<void> {

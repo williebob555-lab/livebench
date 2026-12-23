@@ -124,9 +124,17 @@ test('a burnt part is replaced by passing, and the circuit is saved without aski
   await page.getByRole('button', { name: 'Test my circuit' }).click();
   await expect(page.getByLabel('Not met').first()).toBeVisible();
 
-  await page.locator('.ws-canvas canvas').click();
+  // The circuit makes way for the goals, so look for the resistor under the middle of the view.
   await page.getByText('Inspector', { exact: true }).click();
   const resistance = page.getByRole('textbox', { name: 'Resistance' });
+  const bench = await page.locator('.ws-canvas canvas').boundingBox();
+  if (!bench) throw new Error('There is no bench');
+  await expect(async () => {
+    for (let y = 0.3; y < 0.85 && !(await resistance.isVisible()); y += 0.025) {
+      await page.mouse.click(bench.x + bench.width / 2, bench.y + bench.height * y);
+    }
+    await expect(resistance).toBeVisible({ timeout: 100 });
+  }).toPass({ timeout: 10_000 });
   await resistance.fill('680');
   await resistance.press('Enter');
   await page.getByText('Challenge', { exact: true }).click();

@@ -13,7 +13,7 @@ import type { LiveCircuit, LivePicture } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
 import { Application, Container, Sprite, Text } from 'pixi.js';
-import { handlePosition, noteBox } from '../hit.ts';
+import { handlePosition } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { type Level, levelsOf } from '../live/logic.ts';
 import { LiveReadings, type Reading, swingOf } from '../live/readings.ts';
@@ -25,6 +25,7 @@ import {
   boxAround,
   controlsOf,
   endpointId,
+  noteBox,
   placedTerminals,
   simplifyPath,
   symbolOf,

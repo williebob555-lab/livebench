@@ -1,0 +1,274 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-theremin",
+  "title": "Play it with light",
+  "parts": {
+    "bat": {
+      "id": "bat",
+      "type": "battery",
+      "name": "Battery",
+      "at": { "x": -6, "y": 8 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "9 V block",
+      "params": {}
+    },
+    "r1": {
+      "id": "r1",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 2, "y": 0 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 1000, "power_rating": 0.25 }
+    },
+    "ldr": {
+      "id": "ldr",
+      "type": "photoresistor",
+      "name": "Light",
+      "at": { "x": 2, "y": 8 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "GL5506",
+      "params": { "light": 0.5 }
+    },
+    "c1": {
+      "id": "c1",
+      "type": "capacitor",
+      "name": "C1",
+      "at": { "x": 2, "y": 18 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 1e-7, "max_voltage": 63 }
+    },
+    "u": {
+      "id": "u",
+      "type": "timer-555",
+      "name": "U1",
+      "at": { "x": 13, "y": 9 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "k": {
+      "id": "k",
+      "type": "capacitor",
+      "name": "Steady",
+      "at": { "x": 16, "y": 18 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 1e-8, "max_voltage": 63 }
+    },
+    "out": {
+      "id": "out",
+      "type": "electrolytic-capacitor",
+      "name": "C2",
+      "at": { "x": 21, "y": 9 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 0.00001, "max_voltage": 25 }
+    },
+    "vol": {
+      "id": "vol",
+      "type": "potentiometer",
+      "name": "Volume",
+      "at": { "x": 27, "y": 15 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 10000, "position": 0.5, "taper": 0 }
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 8, "y": 24 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "spk": {
+      "id": "spk",
+      "type": "audio-output",
+      "name": "OUT1",
+      "at": { "x": 34, "y": -4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 5, "side": "both", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 29, "y": 15 }, "on": { "part": "vol", "terminal": "wiper" } },
+        "ref": { "at": { "x": 27, "y": 17 }, "on": { "part": "vol", "terminal": "a" } }
+      }
+    }
+  },
+  "junctions": {
+    "theremin-j1": { "id": "theremin-j1", "at": { "x": 2, "y": -3 } },
+    "theremin-j2": { "id": "theremin-j2", "at": { "x": 12, "y": 4 } },
+    "theremin-j3": { "id": "theremin-j3", "at": { "x": 2, "y": 4 } },
+    "theremin-j4": { "id": "theremin-j4", "at": { "x": 2, "y": 11 } },
+    "theremin-j5": { "id": "theremin-j5", "at": { "x": 8, "y": 11 } },
+    "theremin-j6": { "id": "theremin-j6", "at": { "x": 2, "y": 21 } },
+    "theremin-j7": { "id": "theremin-j7", "at": { "x": 8, "y": 21 } },
+    "theremin-j8": { "id": "theremin-j8", "at": { "x": 12, "y": 21 } },
+    "theremin-j9": { "id": "theremin-j9", "at": { "x": 16, "y": 21 } }
+  },
+  "wires": {
+    "theremin-w1": {
+      "id": "theremin-w1",
+      "from": { "part": "bat", "terminal": "plus" },
+      "to": { "junction": "theremin-j1" },
+      "via": [{ "x": -6, "y": -3 }]
+    },
+    "theremin-w2": {
+      "id": "theremin-w2",
+      "from": { "junction": "theremin-j1" },
+      "to": { "part": "r1", "terminal": "a" },
+      "via": []
+    },
+    "theremin-w3": {
+      "id": "theremin-w3",
+      "from": { "junction": "theremin-j1" },
+      "to": { "junction": "theremin-j2" },
+      "via": [{ "x": 12, "y": -3 }]
+    },
+    "theremin-w4": {
+      "id": "theremin-w4",
+      "from": { "junction": "theremin-j2" },
+      "to": { "part": "u", "terminal": "vcc" },
+      "via": []
+    },
+    "theremin-w5": {
+      "id": "theremin-w5",
+      "from": { "junction": "theremin-j2" },
+      "to": { "part": "u", "terminal": "reset" },
+      "via": [{ "x": 14, "y": 4 }]
+    },
+    "theremin-w6": {
+      "id": "theremin-w6",
+      "from": { "part": "r1", "terminal": "b" },
+      "to": { "junction": "theremin-j3" },
+      "via": []
+    },
+    "theremin-w7": {
+      "id": "theremin-w7",
+      "from": { "junction": "theremin-j3" },
+      "to": { "part": "ldr", "terminal": "a" },
+      "via": []
+    },
+    "theremin-w8": {
+      "id": "theremin-w8",
+      "from": { "junction": "theremin-j3" },
+      "to": { "part": "u", "terminal": "discharge" },
+      "via": [{ "x": 7, "y": 4 }, { "x": 7, "y": 7 }]
+    },
+    "theremin-w9": {
+      "id": "theremin-w9",
+      "from": { "part": "ldr", "terminal": "b" },
+      "to": { "junction": "theremin-j4" },
+      "via": []
+    },
+    "theremin-w10": {
+      "id": "theremin-w10",
+      "from": { "junction": "theremin-j4" },
+      "to": { "part": "c1", "terminal": "a" },
+      "via": []
+    },
+    "theremin-w11": {
+      "id": "theremin-w11",
+      "from": { "junction": "theremin-j4" },
+      "to": { "junction": "theremin-j5" },
+      "via": []
+    },
+    "theremin-w12": {
+      "id": "theremin-w12",
+      "from": { "junction": "theremin-j5" },
+      "to": { "part": "u", "terminal": "trigger" },
+      "via": []
+    },
+    "theremin-w13": {
+      "id": "theremin-w13",
+      "from": { "junction": "theremin-j5" },
+      "to": { "part": "u", "terminal": "threshold" },
+      "via": [{ "x": 8, "y": 9 }]
+    },
+    "theremin-w14": {
+      "id": "theremin-w14",
+      "from": { "part": "u", "terminal": "out" },
+      "to": { "part": "out", "terminal": "plus" },
+      "via": []
+    },
+    "theremin-w15": {
+      "id": "theremin-w15",
+      "from": { "part": "out", "terminal": "minus" },
+      "to": { "part": "vol", "terminal": "b" },
+      "via": [{ "x": 27, "y": 9 }]
+    },
+    "theremin-w16": {
+      "id": "theremin-w16",
+      "from": { "part": "u", "terminal": "control" },
+      "to": { "part": "k", "terminal": "a" },
+      "via": [{ "x": 14, "y": 15 }, { "x": 16, "y": 15 }]
+    },
+    "theremin-w17": {
+      "id": "theremin-w17",
+      "from": { "part": "bat", "terminal": "minus" },
+      "to": { "junction": "theremin-j6" },
+      "via": [{ "x": -6, "y": 21 }]
+    },
+    "theremin-w18": {
+      "id": "theremin-w18",
+      "from": { "junction": "theremin-j6" },
+      "to": { "part": "c1", "terminal": "b" },
+      "via": []
+    },
+    "theremin-w19": {
+      "id": "theremin-w19",
+      "from": { "junction": "theremin-j6" },
+      "to": { "junction": "theremin-j7" },
+      "via": []
+    },
+    "theremin-w20": {
+      "id": "theremin-w20",
+      "from": { "junction": "theremin-j7" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "theremin-w21": {
+      "id": "theremin-w21",
+      "from": { "junction": "theremin-j7" },
+      "to": { "junction": "theremin-j8" },
+      "via": []
+    },
+    "theremin-w22": {
+      "id": "theremin-w22",
+      "from": { "junction": "theremin-j8" },
+      "to": { "junction": "theremin-j9" },
+      "via": []
+    },
+    "theremin-w23": {
+      "id": "theremin-w23",
+      "from": { "junction": "theremin-j9" },
+      "to": { "part": "k", "terminal": "b" },
+      "via": []
+    },
+    "theremin-w24": {
+      "id": "theremin-w24",
+      "from": { "junction": "theremin-j8" },
+      "to": { "part": "u", "terminal": "gnd" },
+      "via": []
+    },
+    "theremin-w25": {
+      "id": "theremin-w25",
+      "from": { "junction": "theremin-j9" },
+      "to": { "part": "vol", "terminal": "a" },
+      "via": [{ "x": 27, "y": 21 }]
+    }
+  },
+  "notes": {
+    "theremin-n1": {
+      "id": "theremin-n1",
+      "at": { "x": -7, "y": -7 },
+      "text": "Select the photoresistor and change its light\nwhile the circuit runs. On your bench,\nwave your hand over it."
+    }
+  }
+}

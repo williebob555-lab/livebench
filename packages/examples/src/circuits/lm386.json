@@ -1,0 +1,323 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-lm386",
+  "title": "Small speaker amplifier",
+  "parts": {
+    "bat": {
+      "id": "bat",
+      "type": "battery",
+      "name": "Battery",
+      "at": { "x": -4, "y": 4 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "9 V block",
+      "params": {}
+    },
+    "src": {
+      "id": "src",
+      "type": "signal-source",
+      "name": "Music player",
+      "at": { "x": 4, "y": 8 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "shape": 0,
+        "frequency": 440,
+        "amplitude": 0.1,
+        "offset": 0,
+        "output_resistance": 50
+      }
+    },
+    "vol": {
+      "id": "vol",
+      "type": "potentiometer",
+      "name": "Volume",
+      "at": { "x": 11, "y": 8 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 10000, "position": 0.5, "taper": 0 }
+    },
+    "u": {
+      "id": "u",
+      "type": "lm386",
+      "name": "U1",
+      "at": { "x": 21, "y": 7 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "boost": {
+      "id": "boost",
+      "type": "switch",
+      "name": "More gain",
+      "at": { "x": 20, "y": -3 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "closed": false }
+    },
+    "cg": {
+      "id": "cg",
+      "type": "electrolytic-capacitor",
+      "name": "C1",
+      "at": { "x": 26, "y": -3 },
+      "rotation": 180,
+      "mirrored": false,
+      "params": { "capacitance": 0.00001, "max_voltage": 25 }
+    },
+    "cb": {
+      "id": "cb",
+      "type": "electrolytic-capacitor",
+      "name": "C2",
+      "at": { "x": 21, "y": 15 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 0.00001, "max_voltage": 25 }
+    },
+    "rz": {
+      "id": "rz",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 29, "y": 12 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 10, "power_rating": 0.25 }
+    },
+    "cz": {
+      "id": "cz",
+      "type": "capacitor",
+      "name": "C3",
+      "at": { "x": 29, "y": 18 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 4.7e-8, "max_voltage": 63 }
+    },
+    "out": {
+      "id": "out",
+      "type": "electrolytic-capacitor",
+      "name": "C4",
+      "at": { "x": 34, "y": 7 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 0.00022, "max_voltage": 25 }
+    },
+    "ls": {
+      "id": "ls",
+      "type": "loudspeaker",
+      "name": "Speaker",
+      "at": { "x": 41, "y": 8 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "3 inch full range",
+      "params": {}
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 8, "y": 24 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "spk": {
+      "id": "spk",
+      "type": "audio-output",
+      "name": "OUT1",
+      "at": { "x": 49, "y": -4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 4, "side": "both", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 39, "y": 7 }, "on": { "part": "ls", "terminal": "plus" } },
+        "ref": { "at": { "x": 39, "y": 9 }, "on": { "part": "ls", "terminal": "minus" } }
+      }
+    }
+  },
+  "junctions": {
+    "lm386-j1": { "id": "lm386-j1", "at": { "x": 29, "y": 7 } },
+    "lm386-j2": { "id": "lm386-j2", "at": { "x": 4, "y": 11 } },
+    "lm386-j3": { "id": "lm386-j3", "at": { "x": 8, "y": 11 } },
+    "lm386-j4": { "id": "lm386-j4", "at": { "x": 8, "y": 12 } },
+    "lm386-j5": { "id": "lm386-j5", "at": { "x": 18, "y": 12 } },
+    "lm386-j6": { "id": "lm386-j6", "at": { "x": 15, "y": 12 } },
+    "lm386-j7": { "id": "lm386-j7", "at": { "x": 21, "y": 18 } },
+    "lm386-j8": { "id": "lm386-j8", "at": { "x": 29, "y": 21 } }
+  },
+  "wires": {
+    "lm386-w1": {
+      "id": "lm386-w1",
+      "from": { "part": "bat", "terminal": "plus" },
+      "to": { "part": "u", "terminal": "vs" },
+      "via": [{ "x": -4, "y": 1 }, { "x": 19, "y": 1 }]
+    },
+    "lm386-w2": {
+      "id": "lm386-w2",
+      "from": { "part": "src", "terminal": "out" },
+      "to": { "part": "vol", "terminal": "b" },
+      "via": [{ "x": 4, "y": 5 }, { "x": 11, "y": 5 }]
+    },
+    "lm386-w3": {
+      "id": "lm386-w3",
+      "from": { "part": "vol", "terminal": "wiper" },
+      "to": { "part": "u", "terminal": "in+" },
+      "via": []
+    },
+    "lm386-w4": {
+      "id": "lm386-w4",
+      "from": { "part": "u", "terminal": "gain1" },
+      "to": { "part": "boost", "terminal": "a" },
+      "via": [{ "x": 21, "y": 0 }, { "x": 17, "y": 0 }, { "x": 17, "y": -3 }]
+    },
+    "lm386-w5": {
+      "id": "lm386-w5",
+      "from": { "part": "boost", "terminal": "b" },
+      "to": { "part": "cg", "terminal": "minus" },
+      "via": []
+    },
+    "lm386-w6": {
+      "id": "lm386-w6",
+      "from": { "part": "cg", "terminal": "plus" },
+      "to": { "part": "u", "terminal": "gain8" },
+      "via": [{ "x": 29, "y": -3 }, { "x": 29, "y": 1 }, { "x": 23, "y": 1 }]
+    },
+    "lm386-w7": {
+      "id": "lm386-w7",
+      "from": { "part": "u", "terminal": "bypass" },
+      "to": { "part": "cb", "terminal": "plus" },
+      "via": []
+    },
+    "lm386-w8": {
+      "id": "lm386-w8",
+      "from": { "part": "u", "terminal": "out" },
+      "to": { "junction": "lm386-j1" },
+      "via": []
+    },
+    "lm386-w9": {
+      "id": "lm386-w9",
+      "from": { "junction": "lm386-j1" },
+      "to": { "part": "out", "terminal": "plus" },
+      "via": []
+    },
+    "lm386-w10": {
+      "id": "lm386-w10",
+      "from": { "junction": "lm386-j1" },
+      "to": { "part": "rz", "terminal": "a" },
+      "via": []
+    },
+    "lm386-w11": {
+      "id": "lm386-w11",
+      "from": { "part": "rz", "terminal": "b" },
+      "to": { "part": "cz", "terminal": "a" },
+      "via": []
+    },
+    "lm386-w12": {
+      "id": "lm386-w12",
+      "from": { "part": "out", "terminal": "minus" },
+      "to": { "part": "ls", "terminal": "plus" },
+      "via": []
+    },
+    "lm386-w13": {
+      "id": "lm386-w13",
+      "from": { "part": "bat", "terminal": "minus" },
+      "to": { "junction": "lm386-j2" },
+      "via": [{ "x": -4, "y": 11 }]
+    },
+    "lm386-w14": {
+      "id": "lm386-w14",
+      "from": { "junction": "lm386-j2" },
+      "to": { "part": "src", "terminal": "ref" },
+      "via": []
+    },
+    "lm386-w15": {
+      "id": "lm386-w15",
+      "from": { "junction": "lm386-j2" },
+      "to": { "junction": "lm386-j3" },
+      "via": []
+    },
+    "lm386-w16": {
+      "id": "lm386-w16",
+      "from": { "junction": "lm386-j3" },
+      "to": { "part": "vol", "terminal": "a" },
+      "via": [{ "x": 11, "y": 11 }]
+    },
+    "lm386-w17": {
+      "id": "lm386-w17",
+      "from": { "junction": "lm386-j3" },
+      "to": { "junction": "lm386-j4" },
+      "via": []
+    },
+    "lm386-w18": {
+      "id": "lm386-w18",
+      "from": { "junction": "lm386-j4" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "lm386-w19": {
+      "id": "lm386-w19",
+      "from": { "junction": "lm386-j4" },
+      "to": { "junction": "lm386-j6" },
+      "via": []
+    },
+    "lm386-w20": {
+      "id": "lm386-w20",
+      "from": { "junction": "lm386-j6" },
+      "to": { "junction": "lm386-j5" },
+      "via": []
+    },
+    "lm386-w21": {
+      "id": "lm386-w21",
+      "from": { "junction": "lm386-j5" },
+      "to": { "part": "u", "terminal": "gnd" },
+      "via": [{ "x": 19, "y": 12 }]
+    },
+    "lm386-w22": {
+      "id": "lm386-w22",
+      "from": { "junction": "lm386-j5" },
+      "to": { "junction": "lm386-j7" },
+      "via": [{ "x": 18, "y": 18 }]
+    },
+    "lm386-w23": {
+      "id": "lm386-w23",
+      "from": { "junction": "lm386-j7" },
+      "to": { "part": "cb", "terminal": "minus" },
+      "via": []
+    },
+    "lm386-w24": {
+      "id": "lm386-w24",
+      "from": { "junction": "lm386-j6" },
+      "to": { "part": "u", "terminal": "in-" },
+      "via": [{ "x": 15, "y": 6 }]
+    },
+    "lm386-w25": {
+      "id": "lm386-w25",
+      "from": { "junction": "lm386-j7" },
+      "to": { "junction": "lm386-j8" },
+      "via": [{ "x": 21, "y": 21 }]
+    },
+    "lm386-w26": {
+      "id": "lm386-w26",
+      "from": { "junction": "lm386-j8" },
+      "to": { "part": "cz", "terminal": "b" },
+      "via": []
+    },
+    "lm386-w27": {
+      "id": "lm386-w27",
+      "from": { "junction": "lm386-j8" },
+      "to": { "part": "ls", "terminal": "minus" },
+      "via": [{ "x": 37, "y": 21 }, { "x": 37, "y": 9 }]
+    }
+  },
+  "notes": {
+    "lm386-n1": {
+      "id": "lm386-n1",
+      "at": { "x": 16, "y": -8 },
+      "text": "Closed, the gain is 200 instead of 20.\nTurn the volume down first."
+    },
+    "lm386-n2": {
+      "id": "lm386-n2",
+      "at": { "x": 27, "y": 24 },
+      "text": "Keeps the chip from\noscillating"
+    }
+  }
+}

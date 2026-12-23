@@ -13,6 +13,7 @@ import {
   type Endpoint,
   endpointPosition,
   faceSize,
+  type Note,
   type Part,
   packageOf,
   partToBench,
@@ -49,6 +50,15 @@ export function symbolOf(
 /** What can be operated on the part as it is now. */
 export const controlsOf = (part: Part, definition: PartDefinition): readonly PartControl[] =>
   packageOf(part, definition)?.controls ?? definition.controls ?? [];
+
+const NOTE_LINE = 0.85;
+
+/** Roughly where the text of a note is. */
+export function noteBox({ at, text }: Note): Box {
+  const lines = text.split('\n');
+  const longest = Math.max(4, ...lines.map((line) => line.length));
+  return { x: at.x, y: at.y, width: longest * 0.36, height: lines.length * NOTE_LINE };
+}
 
 /** The part's selection box on the bench. */
 export function partBox(part: Part, definition: PartDefinition): Box {
@@ -109,7 +119,10 @@ export function documentBox(
   }
   for (const wire of Object.values(document.wires)) points.push(...wire.via);
   for (const junction of Object.values(document.junctions)) points.push(junction.at);
-  for (const note of Object.values(document.notes)) points.push(note.at);
+  for (const note of Object.values(document.notes)) {
+    const box = noteBox(note);
+    points.push(box, { x: box.x + box.width, y: box.y + box.height });
+  }
   return boxAround(points);
 }
 

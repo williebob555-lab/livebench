@@ -1,0 +1,366 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-supply",
+  "title": "5 V supply from an outlet",
+  "parts": {
+    "mains": {
+      "id": "mains",
+      "type": "signal-source",
+      "name": "Outlet",
+      "at": { "x": -8, "y": 6 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "shape": 0,
+        "frequency": 60,
+        "amplitude": 170,
+        "offset": 0,
+        "output_resistance": 0.5
+      }
+    },
+    "f": {
+      "id": "f",
+      "type": "fuse",
+      "name": "F1",
+      "at": { "x": -2, "y": 0 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "rating": 0.5, "slow": true }
+    },
+    "t": {
+      "id": "t",
+      "type": "transformer",
+      "name": "T1",
+      "at": { "x": 6, "y": 6 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "mains 120 V to 12 V, 20 VA",
+      "params": {}
+    },
+    "d1": {
+      "id": "d1",
+      "type": "diode",
+      "name": "D1",
+      "at": { "x": 16, "y": 0 },
+      "rotation": 270,
+      "mirrored": false,
+      "preset": "1N4007",
+      "params": {}
+    },
+    "d2": {
+      "id": "d2",
+      "type": "diode",
+      "name": "D2",
+      "at": { "x": 22, "y": 0 },
+      "rotation": 270,
+      "mirrored": false,
+      "preset": "1N4007",
+      "params": {}
+    },
+    "d3": {
+      "id": "d3",
+      "type": "diode",
+      "name": "D3",
+      "at": { "x": 16, "y": 12 },
+      "rotation": 270,
+      "mirrored": false,
+      "preset": "1N4007",
+      "params": {}
+    },
+    "d4": {
+      "id": "d4",
+      "type": "diode",
+      "name": "D4",
+      "at": { "x": 22, "y": 12 },
+      "rotation": 270,
+      "mirrored": false,
+      "preset": "1N4007",
+      "params": {}
+    },
+    "c": {
+      "id": "c",
+      "type": "electrolytic-capacitor",
+      "name": "C1",
+      "at": { "x": 29, "y": 6 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 0.001, "max_voltage": 35 }
+    },
+    "u": {
+      "id": "u",
+      "type": "regulator",
+      "name": "U1",
+      "at": { "x": 37, "y": -4 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "7805",
+      "params": {}
+    },
+    "co": {
+      "id": "co",
+      "type": "capacitor",
+      "name": "C2",
+      "at": { "x": 44, "y": 6 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 1e-7, "max_voltage": 63 }
+    },
+    "r": {
+      "id": "r",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 50, "y": 2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 330, "power_rating": 0.25 }
+    },
+    "led": {
+      "id": "led",
+      "type": "led",
+      "name": "Power light",
+      "at": { "x": 50, "y": 9 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "green",
+      "params": {}
+    },
+    "load": {
+      "id": "load",
+      "type": "resistor",
+      "name": "Your circuit",
+      "at": { "x": 57, "y": 6 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 47, "power_rating": 2 }
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 37, "y": 20 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    }
+  },
+  "junctions": {
+    "supply-j1": { "id": "supply-j1", "at": { "x": 16, "y": 4 } },
+    "supply-j2": { "id": "supply-j2", "at": { "x": 22, "y": 8 } },
+    "supply-j3": { "id": "supply-j3", "at": { "x": 22, "y": -3 } },
+    "supply-j4": { "id": "supply-j4", "at": { "x": 29, "y": -4 } },
+    "supply-j5": { "id": "supply-j5", "at": { "x": 44, "y": -1 } },
+    "supply-j6": { "id": "supply-j6", "at": { "x": 50, "y": -1 } },
+    "supply-j7": { "id": "supply-j7", "at": { "x": 22, "y": 15 } },
+    "supply-j8": { "id": "supply-j8", "at": { "x": 29, "y": 15 } },
+    "supply-j9": { "id": "supply-j9", "at": { "x": 37, "y": 15 } },
+    "supply-j10": { "id": "supply-j10", "at": { "x": 44, "y": 12 } },
+    "supply-j11": { "id": "supply-j11", "at": { "x": 50, "y": 12 } }
+  },
+  "wires": {
+    "supply-w1": {
+      "id": "supply-w1",
+      "from": { "part": "mains", "terminal": "out" },
+      "to": { "part": "f", "terminal": "a" },
+      "via": [{ "x": -8, "y": 0 }]
+    },
+    "supply-w2": {
+      "id": "supply-w2",
+      "from": { "part": "f", "terminal": "b" },
+      "to": { "part": "t", "terminal": "p1" },
+      "via": [{ "x": 4, "y": 0 }]
+    },
+    "supply-w3": {
+      "id": "supply-w3",
+      "from": { "part": "mains", "terminal": "ref" },
+      "to": { "part": "t", "terminal": "p2" },
+      "via": [{ "x": -8, "y": 9 }, { "x": 4, "y": 9 }]
+    },
+    "supply-w4": {
+      "id": "supply-w4",
+      "from": { "part": "t", "terminal": "s1" },
+      "to": { "junction": "supply-j1" },
+      "via": []
+    },
+    "supply-w5": {
+      "id": "supply-w5",
+      "from": { "junction": "supply-j1" },
+      "to": { "part": "d1", "terminal": "anode" },
+      "via": []
+    },
+    "supply-w6": {
+      "id": "supply-w6",
+      "from": { "junction": "supply-j1" },
+      "to": { "part": "d3", "terminal": "cathode" },
+      "via": []
+    },
+    "supply-w7": {
+      "id": "supply-w7",
+      "from": { "part": "t", "terminal": "s2" },
+      "to": { "junction": "supply-j2" },
+      "via": []
+    },
+    "supply-w8": {
+      "id": "supply-w8",
+      "from": { "junction": "supply-j2" },
+      "to": { "part": "d4", "terminal": "cathode" },
+      "via": []
+    },
+    "supply-w9": {
+      "id": "supply-w9",
+      "from": { "junction": "supply-j2" },
+      "to": { "part": "d2", "terminal": "anode" },
+      "via": []
+    },
+    "supply-w10": {
+      "id": "supply-w10",
+      "from": { "part": "d1", "terminal": "cathode" },
+      "to": { "junction": "supply-j3" },
+      "via": [{ "x": 16, "y": -3 }]
+    },
+    "supply-w11": {
+      "id": "supply-w11",
+      "from": { "junction": "supply-j3" },
+      "to": { "part": "d2", "terminal": "cathode" },
+      "via": []
+    },
+    "supply-w12": {
+      "id": "supply-w12",
+      "from": { "junction": "supply-j3" },
+      "to": { "junction": "supply-j4" },
+      "via": [{ "x": 22, "y": -4 }]
+    },
+    "supply-w13": {
+      "id": "supply-w13",
+      "from": { "junction": "supply-j4" },
+      "to": { "part": "u", "terminal": "in" },
+      "via": []
+    },
+    "supply-w14": {
+      "id": "supply-w14",
+      "from": { "junction": "supply-j4" },
+      "to": { "part": "c", "terminal": "plus" },
+      "via": []
+    },
+    "supply-w15": {
+      "id": "supply-w15",
+      "from": { "part": "u", "terminal": "out" },
+      "to": { "junction": "supply-j5" },
+      "via": [{ "x": 44, "y": -4 }]
+    },
+    "supply-w16": {
+      "id": "supply-w16",
+      "from": { "junction": "supply-j5" },
+      "to": { "part": "co", "terminal": "a" },
+      "via": []
+    },
+    "supply-w17": {
+      "id": "supply-w17",
+      "from": { "junction": "supply-j5" },
+      "to": { "junction": "supply-j6" },
+      "via": []
+    },
+    "supply-w18": {
+      "id": "supply-w18",
+      "from": { "junction": "supply-j6" },
+      "to": { "part": "r", "terminal": "a" },
+      "via": []
+    },
+    "supply-w19": {
+      "id": "supply-w19",
+      "from": { "junction": "supply-j6" },
+      "to": { "part": "load", "terminal": "a" },
+      "via": [{ "x": 57, "y": -1 }]
+    },
+    "supply-w20": {
+      "id": "supply-w20",
+      "from": { "part": "r", "terminal": "b" },
+      "to": { "part": "led", "terminal": "anode" },
+      "via": []
+    },
+    "supply-w21": {
+      "id": "supply-w21",
+      "from": { "part": "d3", "terminal": "anode" },
+      "to": { "junction": "supply-j7" },
+      "via": [{ "x": 16, "y": 15 }]
+    },
+    "supply-w22": {
+      "id": "supply-w22",
+      "from": { "junction": "supply-j7" },
+      "to": { "part": "d4", "terminal": "anode" },
+      "via": []
+    },
+    "supply-w23": {
+      "id": "supply-w23",
+      "from": { "junction": "supply-j7" },
+      "to": { "junction": "supply-j8" },
+      "via": []
+    },
+    "supply-w24": {
+      "id": "supply-w24",
+      "from": { "junction": "supply-j8" },
+      "to": { "part": "c", "terminal": "minus" },
+      "via": []
+    },
+    "supply-w25": {
+      "id": "supply-w25",
+      "from": { "junction": "supply-j8" },
+      "to": { "junction": "supply-j9" },
+      "via": []
+    },
+    "supply-w26": {
+      "id": "supply-w26",
+      "from": { "junction": "supply-j9" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "supply-w27": {
+      "id": "supply-w27",
+      "from": { "junction": "supply-j9" },
+      "to": { "junction": "supply-j10" },
+      "via": [{ "x": 44, "y": 15 }]
+    },
+    "supply-w28": {
+      "id": "supply-w28",
+      "from": { "junction": "supply-j10" },
+      "to": { "part": "co", "terminal": "b" },
+      "via": []
+    },
+    "supply-w29": {
+      "id": "supply-w29",
+      "from": { "junction": "supply-j10" },
+      "to": { "junction": "supply-j11" },
+      "via": []
+    },
+    "supply-w30": {
+      "id": "supply-w30",
+      "from": { "junction": "supply-j11" },
+      "to": { "part": "led", "terminal": "cathode" },
+      "via": []
+    },
+    "supply-w31": {
+      "id": "supply-w31",
+      "from": { "junction": "supply-j11" },
+      "to": { "part": "load", "terminal": "b" },
+      "via": [{ "x": 57, "y": 12 }]
+    },
+    "supply-w32": {
+      "id": "supply-w32",
+      "from": { "junction": "supply-j9" },
+      "to": { "part": "u", "terminal": "common" },
+      "via": []
+    }
+  },
+  "notes": {
+    "supply-n1": {
+      "id": "supply-n1",
+      "at": { "x": -9, "y": 12 },
+      "text": "Only touch this side here.\nAt home, start with a\nfinished adapter."
+    },
+    "supply-n2": {
+      "id": "supply-n2",
+      "at": { "x": 30, "y": 1 },
+      "text": "Fills the gaps\nbetween the waves"
+    }
+  }
+}

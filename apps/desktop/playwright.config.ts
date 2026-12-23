@@ -6,7 +6,8 @@ const bench = /workspace\.spec\.ts/;
 export default defineConfig({
   testDir: 'test',
   // Every test starts its own copy of the app.
-  workers: process.env.CI ? 2 : 3,
+  // The Windows machine of GitHub draws so slowly that two at once miss their time.
+  workers: process.env.CI ? (process.platform === 'win32' ? 1 : 2) : 3,
   fullyParallel: true,
   timeout: 45_000,
   // Build machines have no graphics card, so everything takes longer there.

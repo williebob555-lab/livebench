@@ -3,7 +3,7 @@ import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/docume
 import { gestureOf } from '@livebench/module';
 import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
-import { type Hit, handleValue, hitTest, noteBox } from './hit.ts';
+import { type Hit, handleValue, hitTest } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
 import { Wheel } from './wheel.ts';
 import { isBoard } from './wiring/boards.ts';
@@ -20,6 +20,7 @@ import {
   type Box,
   boxesOverlap,
   nearestOnPath,
+  noteBox,
   partBox,
   samePoint,
   simplifyPath,

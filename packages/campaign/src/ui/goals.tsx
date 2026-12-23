@@ -13,6 +13,7 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
   const check = useObservable(campaign.check);
   const progress = useObservable(campaign.progress);
   const result = check.kind === 'done' ? check.result : null;
+  const wasPassed = progress.passed.has(skill.id) || null;
   return (
     <ul className="goals">
       {challenge.goals.map((goal) => (
@@ -20,7 +21,7 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
           key={goal.id}
           text={goal.text}
           results={result ? [[result.goals[goal.id], goal.unit]] : []}
-          met={result?.goals[goal.id]?.met ?? null}
+          met={result ? (result.goals[goal.id]?.met ?? null) : wasPassed}
         />
       ))}
       {challenge.bonuses.map((bonus) => (
@@ -37,7 +38,11 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
               ? bonus.goals.map((goal) => [result.bonuses[bonus.id]?.goals[goal.id], goal.unit])
               : []
           }
-          met={result ? (result.bonuses[bonus.id]?.met ?? null) : null}
+          met={
+            result
+              ? (result.bonuses[bonus.id]?.met ?? null)
+              : progress.bonuses.has(bonusKey(skill.id, bonus.id)) || null
+          }
         />
       ))}
     </ul>
@@ -67,7 +72,7 @@ interface GoalRowProps {
   text: string;
   bonus?: string;
   results: [GoalResult | undefined, unit: string][];
-  /** Null before the circuit has been tested. */
+  /** Before a test, what earlier ones have shown. Null if they have not. */
   met: boolean | null;
 }
 
@@ -82,7 +87,9 @@ function GoalRow({ text, bonus, results, met }: GoalRowProps) {
         {results.map(([result, unit]) =>
           result ? (
             <p key={unit} className="lb-reading">
-              Measured: {formatMeasured(result.value, unit)}
+              {result.cutShort
+                ? 'Not measured, because a part broke'
+                : `Measured: ${formatMeasured(result.value, unit)}`}
             </p>
           ) : null,
         )}
