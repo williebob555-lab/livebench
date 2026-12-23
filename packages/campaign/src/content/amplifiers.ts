@@ -427,9 +427,16 @@ export const amplifiers: Skill[] = [
       bonuses: [
         {
           id: 'clean',
-          text: 'Bring the distortion below 1 %',
+          text: 'Get at least 1.4 V from peak to peak with less than 1 % distortion',
           reward: 10,
           goals: [
+            {
+              id: 'gain',
+              test: 'on',
+              measure: { quantity: 'peak_to_peak', signal: output },
+              min: 1.4,
+              unit: 'V',
+            },
             {
               id: 'clean',
               test: 'on',
@@ -700,14 +707,14 @@ export const amplifiers: Skill[] = [
       bonuses: [
         {
           id: 'hifi',
-          text: 'Bring the distortion below 0.1 %',
+          text: 'Bring the distortion below 0.15 %',
           reward: 10,
           goals: [
             {
               id: 'clean',
               test: 'loud',
               measure: { quantity: 'distortion', signal: headphone, frequency: 1000 },
-              max: 0.001,
+              max: 0.0015,
               unit: '%',
             },
           ],
