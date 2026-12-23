@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Digital parts: the 74HC kit, single gates, DIP switches, a clock, LED bars and seven-segment displays.
+
 ## 0.2.0
 
 - Parts lift, follow the pointer and settle, and their wires move with them.
