@@ -29,7 +29,18 @@ pub struct Run {
     pub settle: f64,
     /// Seconds to measure for.
     pub window: f64,
+    /// What somebody does at the bench meanwhile, such as pressing a button.
+    #[serde(default)]
+    pub actions: Vec<Action>,
     pub measures: Vec<Measure>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct Action {
+    /// Seconds after the power comes on.
+    pub at: f64,
+    #[serde(flatten)]
+    pub setting: Setting,
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize)]
@@ -194,7 +205,18 @@ impl Run {
         sim: &mut Simulation,
         values: &mut BTreeMap<String, Option<f64>>,
     ) -> Result<(), EngineError> {
-        sim.advance_until(self.settle, MAX_STEPS)?;
+        let mut actions: Vec<&Action> = self.actions.iter().collect();
+        actions.sort_by(|a, b| a.at.total_cmp(&b.at));
+        let mut waiting = actions.into_iter().peekable();
+        let mut go_to = |sim: &mut Simulation, time: f64| -> Result<(), EngineError> {
+            while let Some(Action { at, setting }) = waiting.next_if(|action| action.at < time) {
+                sim.advance_until(*at, MAX_STEPS)?;
+                sim.set_param(&setting.device, &setting.param, setting.value.number())?;
+            }
+            sim.advance_until(time, MAX_STEPS).map(drop)
+        };
+
+        go_to(sim, self.settle)?;
         let recorded = self
             .measures
             .iter()
@@ -202,7 +224,8 @@ impl Run {
             .collect::<Result<Vec<Vec<_>>, _>>()?;
         let (from, to) = (self.settle, self.settle + self.window);
         // One step more, so that the end of the window lies between two samples.
-        sim.advance_until(to + sim.max_step(), MAX_STEPS)?;
+        let end = to + sim.max_step();
+        go_to(sim, end)?;
 
         for (measure, ids) in self.measures.iter().zip(recorded) {
             let waves = ids

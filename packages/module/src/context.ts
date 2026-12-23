@@ -25,6 +25,17 @@ export interface FileRequest {
   extensions: string[];
 }
 
+export interface SaveFileRequest {
+  title: string;
+  /** Without the extension. */
+  suggestedName: string;
+  /** What the file is, for example 'Picture'. */
+  fileType: string;
+  /** Without the dot. */
+  extension: string;
+  content: string | Uint8Array;
+}
+
 /**
  * The circuit as the core is simulating it. It can be older than the open document for a moment,
  * so frames must always be read against this one.
@@ -89,6 +100,10 @@ export interface BenchContext {
   notify(notice: Notice): void;
   /** Lets the user pick a file on this computer. Returns its path, or null if they cancelled. */
   chooseFile(request: FileRequest): Promise<string | null>;
+  /** Lets the user pick a small text file and reads it. Null if they cancelled, fails if too large. */
+  readTextFile(request: FileRequest): Promise<{ name: string; text: string } | null>;
+  /** Lets the user save something on this computer. Returns its path, or null if they cancelled. */
+  saveFile(request: SaveFileRequest): Promise<string | null>;
 }
 
 const Context = createContext<BenchContext | null>(null);

@@ -45,13 +45,24 @@ pub struct Generator {
     pub burst_cycles: usize,
     pub burst_period: usize,
     pub burst_trigger: usize,
+    /// The first of [`TABLE_PARAMS`] that hold a drawn waveform.
+    pub table: usize,
     /// The first of [`Generator::STATES`] latched states: phase in cycles, time into the sweep,
     /// phase of the modulation in cycles, time into the burst, whether a triggered burst has
     /// started, and one more than the last trigger count seen.
     pub aux: usize,
 }
 
-pub const SHAPES: [&str; 9] = [
+/// Points in one cycle of a drawn waveform, with straight lines between them.
+pub const TABLE_POINTS: usize = 128;
+/// Points are whole numbers from 0, the lowest, to 4095. Each parameter holds four of them, as the
+/// digits of a number to base 4096, the first point lowest.
+const TABLE_STEPS: f64 = 4096.0;
+const TABLE_PACK: usize = 4;
+pub const TABLE_PARAMS: usize = TABLE_POINTS / TABLE_PACK;
+pub const TABLE_MAX: f64 = TABLE_STEPS * TABLE_STEPS * TABLE_STEPS * TABLE_STEPS - 1.0;
+
+pub const SHAPES: [&str; 10] = [
     "sine",
     "square",
     "triangle",
@@ -61,6 +72,7 @@ pub const SHAPES: [&str; 9] = [
     "pink noise",
     "exponential",
     "dc",
+    "drawn",
 ];
 
 /// Noise is defined at this rate and interpolated between.
@@ -262,6 +274,12 @@ impl Generator {
                 let top = 1.0 - fall;
                 if p < top { 2.0 * p / top - 1.0 } else { 1.0 - 2.0 * (p - top) / fall }
             }
+            9 => {
+                let x = p * TABLE_POINTS as f64;
+                let (n, f) = (x.floor(), x - x.floor());
+                let (a, b) = (self.point(ctl, n as usize), self.point(ctl, n as usize + 1));
+                a + (b - a) * f
+            }
             5 | 6 if !sounding => 0.0,
             5 => 0.33 * noise(seed, t * NOISE_RATE),
             6 => 0.33 * pink(seed, t * NOISE_RATE),
@@ -280,6 +298,29 @@ impl Generator {
             _ => 0.0,
         };
         ctl[self.offset] + ctl[self.amplitude] * w * self.envelope(ctl, aux, dt)
+    }
+
+    /// A point of the drawn waveform, from -1 to 1.
+    fn point(&self, ctl: &[f64], n: usize) -> f64 {
+        let n = n % TABLE_POINTS;
+        let pack = ctl[self.table + n / TABLE_PACK];
+        let digit = (pack / TABLE_STEPS.powi((n % TABLE_PACK) as i32)).floor() % TABLE_STEPS;
+        2.0 * digit / (TABLE_STEPS - 1.0) - 1.0
+    }
+
+    /// Cycles from phase `p` to the next point where a drawn waveform bends visibly.
+    fn cycles_to_bend(&self, ctl: &[f64], p: f64) -> f64 {
+        const VISIBLE: f64 = 0.02;
+        /// So that a smooth waveform is not searched to its end at every step.
+        const FARTHEST: usize = 8;
+        let x = p * TABLE_POINTS as f64;
+        let next = (x + ON_CORNER * TABLE_POINTS as f64).floor() as usize + 1;
+        let bends = |n: &usize| {
+            let [a, b, c] = [n + TABLE_POINTS - 1, *n, n + 1].map(|n| self.point(ctl, n));
+            (a - 2.0 * b + c).abs() > VISIBLE
+        };
+        let bend = (next..next + FARTHEST).find(bends).unwrap_or(next + FARTHEST);
+        (bend as f64 - x) / TABLE_POINTS as f64
     }
 
     /// What amplitude modulation multiplies the signal by. The highest point stays at the set
@@ -355,6 +396,7 @@ impl Generator {
             2 => cycles_to(&[0.25, 0.75], p),
             3 => cycles_to(&[0.0, 1.0 - e], p),
             7 => cycles_to(&[0.0, ctl[self.duty]], p),
+            9 => self.cycles_to_bend(ctl, p),
             _ => f64::INFINITY,
         }
     }

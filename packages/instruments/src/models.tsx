@@ -6,6 +6,7 @@ import {
   type SupplyModel,
 } from '@livebench/catalog';
 import type { ComponentType } from 'react';
+import { LogicAnalyzer } from './logic/analyzer-face.tsx';
 import { Multimeter } from './meter/meter-face.tsx';
 import { Hantek } from './scope/hantek-face.tsx';
 import { PocketScope } from './scope/pocket-face.tsx';
@@ -47,3 +48,9 @@ function face<T extends LimitedPart>(type: T, faces: Record<string, InstrumentFa
 export const ScopeFace = face('hantek-dso2d15', scopes);
 export const SupplyFace = face('korad-u202', supplies);
 export const MeterFace = face('multimeter', meters);
+
+/** It comes in one model. */
+export function LogicAnalyzerFace({ partId }: { partId: string }) {
+  const instrument = useInstrument(partId);
+  return instrument && <LogicAnalyzer key={partId} instrument={instrument} />;
+}

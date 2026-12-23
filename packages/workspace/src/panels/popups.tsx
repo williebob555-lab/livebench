@@ -1,10 +1,11 @@
-import { type CommandContribution, useBench, useShortcut } from '@livebench/module';
+import { type CommandContribution, useBench, useSetting, useShortcut } from '@livebench/module';
 import { Kbd, useObservable } from '@livebench/ui';
 import { BookOpenText, Lock } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { commands } from '../commands.ts';
 import type { Popup } from '../editor.ts';
-import { type Found, searchParts } from '../search.ts';
+import { type Found, nameInList, searchParts } from '../search.ts';
+import { ownedParts } from '../settings.ts';
 import { useDocument, useEditor } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
 import { PartPicture } from './part-symbol.tsx';
@@ -66,7 +67,11 @@ function AddPopup({ popup }: { popup: Open<'add'> }) {
   const editor = useEditor();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const found = useMemo(() => searchParts(editor.catalog, query), [editor, query]);
+  const [own] = useSetting(useBench().settings, ownedParts);
+  const found = useMemo(
+    () => searchParts(editor.catalog, query, new Set(own)),
+    [editor, query, own],
+  );
   const list = useRef<HTMLDivElement>(null);
   const access = useObservable(useBench().access);
 
@@ -117,9 +122,9 @@ function AddPopup({ popup }: { popup: Open<'add'> }) {
               onPointerMove={() => setActive(index)}
               onClick={() => add(item)}
             >
-              <PartPicture definition={item.definition} />
+              <PartPicture definition={item.definition} preset={item.preset} />
               <span>
-                <strong>{item.preset ?? item.definition.name}</strong>
+                <strong>{nameInList(item)}</strong>
                 <small>{availability.available ? item.description : availability.reason}</small>
               </span>
               {!availability.available && <Lock className="ws-lock" aria-label="Locked" />}

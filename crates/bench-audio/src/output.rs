@@ -392,6 +392,10 @@ pub struct OutputRenderer {
     source_tone: ToneTracker,
     guard: FeedbackGuard,
     dip: bool,
+    dip_gain: Glide,
+    /// Whether time stopped or the simulation fell behind during this block.
+    interrupted: bool,
+    gap: bool,
     test: TestSound,
     power: [f32; 2],
     power_rate: f32,
@@ -431,6 +435,9 @@ impl OutputRenderer {
             source_tone: ToneTracker::new(rate),
             guard: FeedbackGuard::default(),
             dip: false,
+            dip_gain: Glide::new(1.0, 0.01, rate),
+            interrupted: false,
+            gap: false,
             // A request made while the device was closed still counts.
             test: TestSound { requests: shared.test_sounds_done.load(Relaxed), frame: None },
             power: [0.0; 2],
@@ -517,6 +524,8 @@ impl OutputRenderer {
             }
 
             let gate = self.gate.next(playing && !flushing && !self.starved);
+            self.interrupted |= !playing || flushing;
+            self.gap |= gate < 1.0;
             let mut x = [0.0; 2];
             if !self.gate.is_closed() {
                 while self.resampler.needs_input() {
@@ -538,10 +547,14 @@ impl OutputRenderer {
                 self.source_tone.next(x[0] + x[1] - self.protection.removed().iter().sum::<f32>())
             {
                 let played = self.power[0].max(self.power[1]).sqrt();
-                let verdict = if microphone {
-                    self.guard.next(tone, played, self.heard.load())
+                let interrupted = std::mem::take(&mut self.interrupted);
+                let gap = std::mem::take(&mut self.gap);
+                let verdict = if !microphone || interrupted {
+                    self.guard.interrupted()
+                } else if gap {
+                    self.guard.gap(tone, self.heard.load())
                 } else {
-                    Verdict::Clear
+                    self.guard.next(tone, played, self.heard.load())
                 };
                 self.dip = verdict == Verdict::Dip;
                 if verdict == Verdict::Feedback {
@@ -550,10 +563,13 @@ impl OutputRenderer {
                     volume = 0.0;
                 }
             }
-            let level = self.volume.next(if self.dip { volume * 0.01 } else { volume });
+            let level = self.volume.next(volume);
             let test = self.test.next(self.rate);
             let sum = [x[0] * audible + test[0], x[1] * audible + test[1]];
-            let done = self.protection.next(sum, level, limits);
+            let mut done = self.protection.next(sum, level, limits);
+            // After the limiter, which would otherwise make up for the dip.
+            let dip = self.dip_gain.next(if self.dip { 0.0 } else { 1.0 });
+            done.frame = done.frame.map(|x| x * dip);
             if done.fault {
                 shared.faults.fetch_add(1, Relaxed);
             }
@@ -760,26 +776,33 @@ mod tests {
         assert!((levels.source_peak[0] - 20.0).abs() < 0.1);
     }
 
-    #[test]
-    fn a_microphone_loop_is_stopped() {
+    /// Seconds until the loop is stopped. What is played returns through the
+    /// microphone after `delay`, and the circuit amplifies it by `gain` and
+    /// clips at `rail`. Zero if it died by itself. `stall` leaves out the simulation's work now and then.
+    fn stop_loop(delay: f32, gain: f32, rail: f32, noise: f32, stall: bool) -> Option<f32> {
         let mut bench = Bench::new(RATE, a440);
         bench.renderer.shared.set_microphone_live(true);
-        // Room: what is played returns through the microphone 60 ms later and
-        // the circuit amplifies it past the point of stability.
-        let mut room = std::collections::VecDeque::from(vec![0f32; 2880]);
+        bench.renderer.shared.set_volume_db(-20.0);
+        let mut room = std::collections::VecDeque::from(vec![0f32; (delay * 48_000.0) as usize]);
         let mut ear = ToneTracker::new(RATE);
-        for tick in 0..1500 {
-            let Demand::Frames(count) = bench.port.demand() else { panic!() };
+        let mut random = 1u32;
+        for tick in 0..1000 {
+            let count = match bench.port.demand() {
+                Demand::Frames(count) if !(stall && tick % 90 < 6) => count,
+                _ => 0,
+            };
             let frames: Vec<SourceFrame> = (0..count)
                 .map(|n| {
-                    let heard = room.pop_front().unwrap_or(0.0) * 0.5;
+                    random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    let hiss = (random as f32 / u32::MAX as f32 - 0.5) * noise;
+                    let start =
+                        if tick < 100 { a440(n as f64 / f64::from(RATE)) * 0.01 } else { 0.0 };
+                    let heard = room.pop_front().unwrap_or(0.0) + hiss + start;
                     if let Some(tone) = ear.next(heard) {
                         bench.renderer.heard.store(tone);
                     }
                     let mut frame = [0.0; MAX_SOURCES];
-                    let hiss =
-                        if tick < 100 { a440(n as f64 / f64::from(RATE)) * 0.01 } else { 0.0 };
-                    frame[0] = (heard * 3.0 + hiss).clamp(-1.0, 1.0);
+                    frame[0] = (heard * gain).clamp(-rail, rail);
                     frame
                 })
                 .collect();
@@ -788,9 +811,25 @@ mod tests {
             bench.renderer.render(&mut out, 2);
             room.extend(out.chunks(2).map(|f| f[0]));
             if bench.renderer.shared.hold() == Some(Hold::Feedback) {
-                return;
+                return Some(tick as f32 * 0.01);
             }
         }
-        panic!("the loop kept howling");
+        (bench.renderer.power[0].sqrt() < 0.01).then_some(0.0)
+    }
+
+    #[test]
+    fn a_microphone_loop_is_stopped() {
+        for delay in [0.03, 0.06, 0.12, 0.2] {
+            for (gain, rail) in [(15.0, 1.0), (30.0, 100.0), (100.0, 1000.0), (100.0, 5.0)] {
+                for noise in [0.0001, 0.01] {
+                    for stall in [false, true] {
+                        let time = stop_loop(delay, gain, rail, noise, stall);
+                        let limit = if stall { 9.0 } else { 5.0 };
+                        let case = format!("{delay} s, x{gain}, {rail} V, {noise}, {stall}");
+                        assert!(time.is_some_and(|t| t < limit), "kept howling: {case}, {time:?}");
+                    }
+                }
+            }
+        }
     }
 }

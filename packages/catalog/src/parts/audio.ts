@@ -160,7 +160,7 @@ export const lamp: PartDefinition = {
     bounds: acrossBounds,
     conductors: [{ d: 'M-2 0H-.75Q-.3 0 -.2 -.3Q0 -.75 .2 -.3Q.3 0 .75 0H2', from: 'a', to: 'b' }],
     strokes: [{ d: 'M-.8 0A.8 .8 0 1 0 .8 0A.8 .8 0 1 0 -.8 0Z', fill: 'body' }],
-    light: { at: { x: 0, y: -0.1 }, radius: 3.6, reading: 'brightness', color: '#ffb45a' },
+    lights: [{ at: { x: 0, y: -0.1 }, radius: 3.6, reading: 'brightness', color: '#ffb45a' }],
   },
   explanation: {
     summary: 'A wire so hot that it glows.',

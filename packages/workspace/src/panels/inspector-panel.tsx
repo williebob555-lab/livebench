@@ -1,15 +1,18 @@
-import type { PartDefinition } from '@livebench/catalog';
+import { type PartDefinition, partKey } from '@livebench/catalog';
 import { compileNetlist, type Part, type Problem, type Wire } from '@livebench/document';
-import { useBench, useShortcut } from '@livebench/module';
+import { useBench, useSetting, useShortcut } from '@livebench/module';
 import { Button, formatQuantity, Kbd, Segmented, useObservable } from '@livebench/ui';
 import { BookOpenText, ChevronRight, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { partOfDevice } from '../editor.ts';
 import { describeReading } from '../live/readings.ts';
+import { ownedParts } from '../settings.ts';
 import { bridgedParts } from '../wiring/boards.ts';
 import { useDocument, useEditor, useLive } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
 import { PartPicture } from './part-symbol.tsx';
+import { RealValues } from './real-values.tsx';
+import { TruthTableSection } from './truth-table.tsx';
 
 /** Everything about what is selected: readings now, settings, and how it works. */
 export function InspectorPanel() {
@@ -52,6 +55,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
         <div>
           <NameField part={part} />
           <small>{definition.name}</small>
+          <Ownership part={part} definition={definition} />
         </div>
       </header>
       {bench.dataSheets.has(part.type, part.preset ?? definition.defaultPreset) && (
@@ -61,7 +65,11 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
       )}
       <p className="ws-summary">{definition.explanation.summary}</p>
       <PartFailure part={part} />
+      {definition.truth && (
+        <TruthTableSection part={part} definition={definition} truth={definition.truth} />
+      )}
       <PartReadings part={part} definition={definition} />
+      {definition.simulation.kind === 'model' && <RealValues part={part} definition={definition} />}
       {Insight && <Insight partId={part.id} />}
       {(basic.length > 0 || definition.presets || editor.modelsFor(part.type).length > 1) && (
         <section>
@@ -83,6 +91,26 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
         <Explanation title="In depth" text={definition.explanation.inDepth} />
       </section>
     </>
+  );
+}
+
+/** Whether the user has this part at home, for the list of their own parts. */
+function Ownership({ part, definition }: { part: Part; definition: PartDefinition }) {
+  const [owned, setOwned] = useSetting(useBench().settings, ownedParts);
+  if (definition.simulation.kind === 'ground') return null;
+  const key = partKey(definition.type, definition.presets && part.preset);
+  // Without a real part chosen there is nothing to have.
+  if (definition.presets && part.preset === undefined) return null;
+  const has = owned.includes(key);
+  return (
+    <label className="ws-own">
+      <input
+        type="checkbox"
+        checked={has}
+        onChange={() => setOwned(has ? owned.filter((other) => other !== key) : [...owned, key])}
+      />
+      I have this part
+    </label>
   );
 }
 
@@ -183,7 +211,9 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
             const current = readings.terminalCurrent(frame, part.id, terminal.id);
             return (
               <tr key={terminal.id}>
-                <th scope="row">{terminal.label}</th>
+                <th scope="row" title={terminal.help}>
+                  {terminal.label}
+                </th>
                 <td>{voltage ? describeReading(voltage, 'V') : '–'}</td>
                 <td>{current ? describeReading(current, 'A') : '–'}</td>
               </tr>

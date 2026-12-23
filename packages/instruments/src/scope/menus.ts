@@ -15,23 +15,14 @@ export type MenuId =
   | 'acquire'
   | 'generator'
   | 'storage'
+  | 'utility'
   | 'decode';
-
-/** An entry that does something at once, instead of holding a value. */
-export interface ActionItem {
-  id: string;
-  label: string;
-  help: string;
-  /** What the button says, or null while there is nothing to do. */
-  text: string | null;
-  run(): void;
-}
 
 const definitions = new Map(oscilloscope.params.map((param) => [param.id, param]));
 
 function find(id: string): ChoiceParam | NumberParam | SwitchParam {
   const definition = definitions.get(id);
-  if (!definition || definition.kind === 'file')
+  if (!definition || definition.kind === 'file' || definition.kind === 'wave')
     throw new Error(`The oscilloscope has no parameter '${id}'`);
   return definition;
 }
@@ -48,13 +39,11 @@ export const MENU_TITLES: Record<MenuId, string> = {
   acquire: 'Acquire',
   generator: 'Wave Gen',
   storage: 'Save/Recall',
+  utility: 'Utility',
   decode: 'Decode',
 };
 
-/** Softkeys on one page, as on the real scope. Longer menus continue on the next page. */
-export const SOFTKEYS = 5;
-
-type ParamMenu = Exclude<MenuId, 'storage'>;
+export type ParamMenu = Exclude<MenuId, 'storage'>;
 
 /** The parameters in a menu, leaving out what has no effect or what this scope cannot do. */
 export function menuItems(menu: ParamMenu, p: ScopeParams, limits: ScopeLimits) {
@@ -123,6 +112,19 @@ function menuParams(menu: ParamMenu, p: ScopeParams): string[] {
           'holdoff',
         ];
       }
+      if (type === 'video') {
+        return [
+          'triggerType',
+          'triggerSource',
+          'videoStandard',
+          'videoSync',
+          ...(p.videoSync === 'line' ? ['videoLine'] : []),
+          'triggerPolarity',
+          'triggerLevel',
+          'triggerMode',
+          'holdoff',
+        ];
+      }
       const timed = !['edge', 'window', 'timeout'].includes(type);
       return [
         'triggerType',
@@ -153,6 +155,8 @@ function menuParams(menu: ParamMenu, p: ScopeParams): string[] {
     }
     case 'measure':
       return [1, 2, 3, 4].flatMap((slot) => [`measure${slot}`, `measure${slot}Source`]);
+    case 'utility':
+      return ['maskOn', 'maskSource', 'maskStop', 'maskX', 'maskY'];
     case 'cursor':
       return ['cursors'];
     case 'display':

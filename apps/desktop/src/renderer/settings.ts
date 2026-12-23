@@ -10,9 +10,9 @@ export const themeSetting: Setting<ThemeChoice> = choiceSetting(
 
 /** What the workbench is made of, one setting for each kind of material. */
 export const materialSettings: { [K in MaterialKind]: Setting<Materials[K]> } = {
-  frame: choiceSetting('appearance.frame', materials.frame, 'walnut'),
-  mat: choiceSetting('appearance.mat', materials.mat, 'green'),
-  pages: choiceSetting('appearance.pages', materials.pages, 'cream'),
+  frame: choiceSetting('appearance.frame', materials.frame, 'enamel'),
+  mat: choiceSetting('appearance.mat', materials.mat, 'blue'),
+  pages: choiceSetting('appearance.pages', materials.pages, 'white'),
   highlight: choiceSetting('appearance.highlight', materials.highlight, 'orange'),
 };
 

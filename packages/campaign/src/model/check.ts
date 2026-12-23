@@ -149,6 +149,7 @@ export function prepareCheck(
         begin: test.begin ?? 'settled',
         settle: test.settle,
         window: test.window,
+        actions: (test.actions ?? []).map(({ part, ...action }) => ({ ...action, device: part })),
         measures: measured(test.id).map(({ key, goal }) => ({
           id: key,
           ...resolve(goal.measure, compiled, document, catalog),

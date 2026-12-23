@@ -1,15 +1,17 @@
-import type { ScopeScreen, ScopeSpectrum } from '@livebench/protocol';
+import type { ScopeMask, ScopeScreen, ScopeSpectrum } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity } from '@livebench/ui';
-import { busChannels, usesBus, wordings } from './bus.ts';
-import { CHANNELS, COLUMNS_ACROSS, channelIndex, ROWS, type ScopeParams } from './params.ts';
+import { css, drawLane, LANE, symbolBoxes } from '../shared/lane.ts';
+import { busChannels, usesBus } from './bus.ts';
+import {
+  CHANNELS,
+  COLUMNS_ACROSS,
+  channelIndex,
+  ROWS,
+  type ScopeParams,
+  screenWidth,
+} from './params.ts';
 import { READOUTS } from './readouts.ts';
 import { ceil125 } from './scales.ts';
-
-const css = (color: number, alpha = 1) =>
-  `rgb(${color >> 16} ${(color >> 8) & 255} ${color & 255} / ${alpha})`;
-
-/** Behind the lane of a bus, so that traces do not disturb the text. */
-const LANE = 0x05070c;
 
 export const TRACE_TOKENS = ['channel-1', 'channel-2', 'channel-3'] as const;
 
@@ -97,81 +99,94 @@ export function drawAnnotations(
   p: ScopeParams,
   screen: ScopeScreen | null,
   measurement: ScopeParams['measurements'][number] | null,
+  mask: ScopeMask | null = null,
 ): void {
   const { context, width, height } = surface;
   context.clearRect(0, 0, width, height);
   if (!screen) return;
   if (screen.spectrum) drawSpectrum(surface, p, screen.spectrum);
   else drawBeam(surface, p, screen);
+  if (mask && !screen.spectrum) drawMask(surface, p, screen, mask);
   if (usesBus(p) && !screen.spectrum) drawBus(surface, p, screen);
   if (measurement) drawMeasurement(surface, p, screen, measurement);
 }
 
-/** What the bus says, in a lane along the bottom: one box for each value, as wide as it lasts. */
+/** Where the trace must not go, and in red where it went all the same. */
+function drawMask(surface: Surface, p: ScopeParams, screen: ScopeScreen, mask: ScopeMask) {
+  const { context, width, height, palette } = surface;
+  const px = pixel(surface);
+  const { voltsPerDiv, position } = p.channels[p.maskSource];
+  const toY = (v: number) => height / 2 - (v / voltsPerDiv + position) * (height / ROWS);
+  const start = p.timeOffset - screenWidth(p) / 2;
+  const toX = (t: number) => ((t - start) / screenWidth(p)) * width;
+  const count = mask.low.length;
+  const step = (mask.to - mask.from) / count;
+
+  for (const [limit, edge] of [
+    [mask.high, 0],
+    [mask.low, height],
+  ] as const) {
+    const line = limit.flatMap((v, i) =>
+      v === null ? [] : [{ x: toX(mask.from + (i + 0.5) * step), y: toY(v) }],
+    );
+    const [first, last] = [line[0], line.at(-1)];
+    if (!first || !last) continue;
+    context.beginPath();
+    for (const { x, y } of line) context.lineTo(x, y);
+    context.strokeStyle = css(palette[TRACE_TOKENS[2]], 0.8);
+    context.lineWidth = px;
+    context.stroke();
+    context.lineTo(last.x, edge);
+    context.lineTo(first.x, edge);
+    context.fillStyle = css(palette[TRACE_TOKENS[2]], 0.2);
+    context.fill();
+  }
+
+  const sweep = screen.sweeps.find(({ complete }) => complete);
+  const columns = sweep?.channels[mask.channel];
+  if (!sweep || !columns || sweep.trigger === null) return;
+  const across = (sweep.to - sweep.from) / (columns.length / 2);
+  context.fillStyle = css(palette.danger);
+  for (let i = 0; i < columns.length / 2; i += 1) {
+    const time = sweep.from + (i + 0.5) * across - sweep.trigger;
+    const at = Math.floor((time - mask.from) / step);
+    const [low, high] = [columns[2 * i] ?? 0, columns[2 * i + 1] ?? 0];
+    const [least, most] = [mask.low[at] ?? -Infinity, mask.high[at] ?? Infinity];
+    if (!(low < least || high > most)) continue;
+    context.fillRect(
+      toX(time) - 1.5 * px,
+      toY(high) - 2 * px,
+      3 * px,
+      toY(low) - toY(high) + 4 * px,
+    );
+  }
+}
+
+/** What the bus says, in a lane along the bottom. */
 function drawBus(surface: Surface, p: ScopeParams, screen: ScopeScreen) {
   const { context, width, height, palette } = surface;
   const sweep = screen.sweeps.find((candidate) => candidate.complete) ?? screen.sweeps[0];
   if (!sweep || screen.symbols.length === 0) return;
   const px = pixel(surface);
   const [half, middle] = [12 * px, height - 44 * px];
-  const toX = (t: number) => ((t - sweep.from) / (sweep.to - sweep.from)) * width;
-  const data = palette[TRACE_TOKENS[busChannels(p).at(-1) === 'ch2' ? 1 : 0]];
-
+  const color = palette[TRACE_TOKENS[busChannels(p).at(-1) === 'ch2' ? 1 : 0]];
+  const colors = {
+    data: color,
+    name: palette['channel-3'],
+    fault: palette.danger,
+    other: palette['ink-2'],
+  };
   context.fillStyle = css(LANE, 0.82);
   context.fillRect(0, middle - half - 4 * px, width, 2 * half + 8 * px);
-  context.strokeStyle = css(data, 0.5);
-  context.lineWidth = Math.max(1, px);
-  context.beginPath();
-  context.moveTo(0, middle);
-  context.lineTo(width, middle);
-  context.stroke();
-
-  context.font = `600 ${14 * px}px ${getComputedStyle(context.canvas).fontFamily}`;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  for (const symbol of screen.symbols) {
-    const { kind, fault } = symbol;
-    // The start bit of a UART is part of the box of its byte.
-    if (kind === 'start' && p.decodeProtocol === 'uart') continue;
-    const [from, to] = [toX(symbol.from), toX(symbol.to)];
-    const names = kind === 'address' || kind === 'id';
-    const color = fault
-      ? palette.danger
-      : kind === 'data'
-        ? data
-        : palette[names ? 'channel-3' : 'ink-2'];
-    if (to - from < 5 * px) {
-      // Too narrow for a box, or only a moment, such as the start of a message.
-      context.fillStyle = css(color);
-      context.fillRect((from + to) / 2 - px, middle - half, Math.max(2 * px, to - from), 2 * half);
-      continue;
-    }
-    const slant = Math.min(5 * px, (to - from) / 3);
-    context.beginPath();
-    context.moveTo(from, middle);
-    context.lineTo(from + slant, middle - half);
-    context.lineTo(to - slant, middle - half);
-    context.lineTo(to, middle);
-    context.lineTo(to - slant, middle + half);
-    context.lineTo(from + slant, middle + half);
-    context.closePath();
-    context.fillStyle = css(LANE);
-    context.fill();
-    context.fillStyle = css(color, 0.24);
-    context.fill();
-    context.strokeStyle = css(color);
-    context.stroke();
-    // The text stays readable while its box is only partly on the screen.
-    const [left, right] = [Math.max(0, from), Math.min(width, to)];
-    const room = right - left - 2 * slant;
-    const text = wordings(symbol, p.decodeFormat).find(
-      (candidate) => context.measureText(candidate).width <= room,
-    );
-    if (!text) continue;
-    context.fillStyle = css(palette.ink);
-    context.fillText(text, (left + right) / 2, middle + px);
-  }
-  context.textBaseline = 'alphabetic';
+  drawLane(
+    { context, left: 0, right: width, middle, half, px, color, ink: palette.ink },
+    symbolBoxes(
+      screen.symbols,
+      p,
+      colors,
+      (t) => ((t - sweep.from) / (sweep.to - sweep.from)) * width,
+    ),
+  );
 }
 
 /** The bright spot at the point being drawn, which shows when time runs slowly. */

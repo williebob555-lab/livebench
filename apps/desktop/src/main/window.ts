@@ -37,8 +37,8 @@ export function createMainWindow(settings: Settings): BrowserWindow {
   const colors = isTitleBarColors(last)
     ? last
     : dark
-      ? { background: '#251a13', ink: '#f3e9d8' }
-      : { background: '#efe3cd', ink: '#24170d' };
+      ? { background: '#1d3c42', ink: '#eef7f3' }
+      : { background: '#d3e3de', ink: '#10262a' };
 
   const saved = settings.get('window.state');
   const state = isWindowState(saved) && isOnScreen(saved) ? saved : null;

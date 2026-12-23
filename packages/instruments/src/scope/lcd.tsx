@@ -1,8 +1,11 @@
-import { oscilloscope, type ScopeLimits } from '@livebench/catalog';
+import { oscilloscope, readWave, type ScopeLimits, WAVE_POINTS } from '@livebench/catalog';
 import type { ScopeScreen as Screen } from '@livebench/protocol';
 import { formatQuantity, Tooltip } from '@livebench/ui';
 import { useState } from 'react';
+import { type MenuState, SideMenu } from '../shared/menu.tsx';
 import type { Advice } from './advice.ts';
+import { DrawingPad } from './drawing-pad.tsx';
+import type { MenuId } from './menus.ts';
 import { TRACE_TOKENS } from './overlay.ts';
 import {
   CHANNELS,
@@ -14,7 +17,6 @@ import {
 } from './params.ts';
 import { READOUTS, steady } from './readouts.ts';
 import { ScopeScreen } from './scope-screen.tsx';
-import { type MenuState, SideMenu } from './side-menu.tsx';
 import type { Scope } from './use-scope.ts';
 
 interface LcdProps {
@@ -23,8 +25,8 @@ interface LcdProps {
   brand?: string;
   /** Null while nothing needs saying. */
   advice: Advice | null;
-  menu: MenuState | null;
-  onMenu(menu: MenuState): void;
+  menu: MenuState<MenuId> | null;
+  onMenu(menu: MenuState<MenuId>): void;
   onZoomTime(steps: number): void;
 }
 
@@ -34,13 +36,14 @@ export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps
   const [pointedAt, setPointedAt] = useState<number | null>(null);
   if (!params.power) return <div className="lb-lcd" data-off="" />;
   return (
-    <div className="lb-lcd">
+    <div className="lb-lcd" ref={scope.lcd}>
       <StatusBar scope={scope} brand={brand} />
       <div className="lb-lcd-wave">
         <ScopeScreen
           params={params}
           readScreen={readScreen}
           kept={scope.kept}
+          mask={scope.mask}
           highlight={params.measurements.find(({ slot }) => slot === pointedAt) ?? null}
           onColumns={setColumns}
           onTurn={(label, changes) => turn(label, () => changes)}
@@ -60,11 +63,63 @@ export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps
           </p>
         )}
         {params.cursors !== 'off' && params.math !== 'fft' && <CursorReading params={params} />}
+        {scope.mask && screen && <TestResult {...screen.mask} />}
         <Readings params={params} screen={screen} onPoint={setPointedAt} />
       </div>
+      {scope.drawing && <DrawingPad scope={scope} onClose={() => scope.setDrawing(false)} />}
       <Cards params={params} limits={limits} />
-      {menu && <SideMenu state={menu} scope={scope} onChange={onMenu} />}
+      {scope.info && <Info limits={limits} />}
+      {menu && <SideMenu menus={scope.menus} state={menu} onChange={onMenu} />}
     </div>
+  );
+}
+
+function TestResult({ tested, failed }: Screen['mask']) {
+  return (
+    <Tooltip
+      title="Pass/Fail"
+      description="Sweeps that stayed between the limits, and sweeps that did not. Faster than 2000 per second, some are skipped."
+      side="top"
+    >
+      <p className="lb-lcd-test" data-failed={failed > 0 || undefined}>
+        <span>Pass {tested - failed}</span>
+        <span>Fail {failed}</span>
+      </p>
+    </Tooltip>
+  );
+}
+
+/** What this scope can do, as its menu tells it. */
+function Info({ limits }: { limits: ScopeLimits }) {
+  const { bandwidth, sampleRate, memory, bits, minSecondsPerDiv, minVoltsPerDiv, generator } =
+    limits;
+  const rows = [
+    ['Bandwidth', formatQuantity(bandwidth, 'Hz'), 'A sine at this frequency reads 30\u202f% low.'],
+    ['Sample rate', formatQuantity(sampleRate, 'Sa/s'), 'With one channel. Two channels share it.'],
+    ['Memory', formatQuantity(memory, 'pt'), 'Samples in one sweep.'],
+    ['Resolution', `${bits} bit`, `${2 ** bits} steps from bottom to top.`],
+    ['Fastest sweep', `${formatQuantity(minSecondsPerDiv, 's')}/div`, ''],
+    ['Most sensitive', `${formatQuantity(minVoltsPerDiv, 'V')}/div`, 'With a 1X probe.'],
+    ...(generator
+      ? [
+          [
+            'Generator',
+            `up to ${formatQuantity(generator.maxFrequency, 'Hz')}, ${formatQuantity(generator.maxAmplitude, 'V')}pp`,
+            '',
+          ],
+        ]
+      : []),
+  ];
+  return (
+    <dl className="lb-lcd-info">
+      {rows.map(([name, value, meaning]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+          <dd>{meaning}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -162,12 +217,13 @@ const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
   window: 'Win',
   interval: 'Intv',
   runt: 'Runt',
+  video: 'Video',
   serial: 'Serial',
 };
 
 /** The channel and generator settings along the bottom. */
 function Cards({ params, limits }: { params: ScopeParams; limits: ScopeLimits }) {
-  const shape = GENERATOR_SHAPES[params.generatorShape];
+  const shape = GENERATOR_SHAPES[params.generatorShape] ?? drawnShape(params.generatorWave);
   return (
     <footer className="lb-lcd-cards">
       {CHANNELS.map((key) => (
@@ -204,6 +260,11 @@ function Cards({ params, limits }: { params: ScopeParams; limits: ScopeLimits })
 }
 
 const MODE_WORDS = { am: 'AM', fm: 'FM', burst: 'Burst' };
+
+const drawnShape = (wave: string) =>
+  `M${readWave(wave)
+    .map((y, i) => `${2 + (i * 36) / WAVE_POINTS} ${7 - 5 * y}`)
+    .join('L')}`;
 
 const GENERATOR_SHAPES: Record<string, string> = {
   sine: 'M2 7C7 -3 15 -3 20 7S33 17 38 7',

@@ -1,10 +1,18 @@
-import type { PartCategory } from '@livebench/catalog';
-import { useBench } from '@livebench/module';
-import { Tooltip, useObservable } from '@livebench/ui';
-import { BookOpenText, Lock, Search } from 'lucide-react';
+import { type PartCategory, partKey } from '@livebench/catalog';
+import { useBench, useSetting } from '@livebench/module';
+import { IconButton, Tooltip, useObservable } from '@livebench/ui';
+import { BookOpenText, Lock, PackageOpen, Search } from 'lucide-react';
 import { type CSSProperties, useMemo, useRef, useState } from 'react';
 import { quickPartCommand } from '../quick-parts.ts';
-import { categoryNames, categoryTabs, type Found, searchParts } from '../search.ts';
+import {
+  categoryNames,
+  categoryTabs,
+  type Found,
+  nameInList,
+  ownParts,
+  searchParts,
+} from '../search.ts';
+import { onlyOwned, ownedParts } from '../settings.ts';
 import { useDocument, useEditor } from './hooks.ts';
 import { PartPicture } from './part-symbol.tsx';
 
@@ -22,14 +30,26 @@ export function PartsPanel() {
   const [current, setCurrent] = useState<PartCategory>('power');
   const list = useRef<HTMLDivElement>(null);
   const sections = useRef(new Map<PartCategory, HTMLElement>());
-  const found = useMemo(() => searchParts(editor.catalog, query), [editor, query]);
+  const { settings } = useBench();
+  const [ownOnly, setOwnOnly] = useSetting(settings, onlyOwned);
+  const [ownList] = useSetting(settings, ownedParts);
+  const owned = useMemo(() => new Set(ownList), [ownList]);
+  const found = useMemo(() => {
+    const matches = searchParts(editor.catalog, query, owned);
+    if (!ownOnly) return matches;
+    return matches.filter(({ definition, preset }) =>
+      preset === undefined
+        ? ownParts(editor.catalog, owned).some((own) => own.definition === definition)
+        : owned.has(partKey(definition.type, preset)),
+    );
+  }, [editor, query, owned, ownOnly]);
   const groups = useMemo(() => {
-    const all = searchParts(editor.catalog, '');
+    const all = ownOnly ? ownParts(editor.catalog, owned) : searchParts(editor.catalog, '');
     return (Object.keys(categoryNames) as PartCategory[]).flatMap((category) => {
       const items = all.filter(({ definition }) => definition.category === category);
       return items.length > 0 ? [{ category, items }] : [];
     });
-  }, [editor]);
+  }, [editor, owned, ownOnly]);
   const searching = query.trim() !== '';
 
   /** Where a section starts within the scrolled content. */
@@ -52,22 +72,33 @@ export function PartsPanel() {
 
   return (
     <div className="ws-parts">
-      <label className="ws-search">
-        <Search aria-hidden="true" />
-        <input
-          type="search"
-          placeholder="Find a part"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            const [first] = found;
-            if (event.key === 'Enter' && first) {
-              editor.addAtFreeSpot(first.definition, first.preset);
-            }
-            if (event.key === 'Escape') setQuery('');
-          }}
-        />
-      </label>
+      <div className="ws-parts-top">
+        <label className="ws-search">
+          <Search aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Find a part"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              const [first] = found;
+              if (event.key === 'Enter' && first) {
+                editor.addAtFreeSpot(first.definition, first.preset);
+              }
+              if (event.key === 'Escape') setQuery('');
+            }}
+          />
+        </label>
+        <IconButton
+          title="Only my parts"
+          description="Shows what you really have, by number. Mark a part as yours in the inspector."
+          side="right"
+          aria-pressed={ownOnly}
+          onClick={() => setOwnOnly(!ownOnly)}
+        >
+          <PackageOpen />
+        </IconButton>
+      </div>
       <div className="ws-parts-body">
         <div ref={list} className="ws-parts-list" onScroll={followScroll}>
           {searching ? (
@@ -126,7 +157,7 @@ function PartTiles({ items, disabled }: { items: Found[]; disabled: boolean }) {
         return (
           <div key={`${definition.type}/${preset ?? ''}`} className="ws-tile-place">
             <Tooltip
-              title={preset ?? definition.name}
+              title={nameInList({ definition, preset })}
               description={availability.available ? description : availability.reason}
               shortcut={command && controls.shortcut(command)}
               side="right"
@@ -160,8 +191,8 @@ function PartTiles({ items, disabled }: { items: Found[]; disabled: boolean }) {
                   editor.addAtFreeSpot(definition, preset);
                 }}
               >
-                <PartPicture definition={definition} />
-                <span>{preset ?? definition.name}</span>
+                <PartPicture definition={definition} preset={preset} />
+                <span>{nameInList({ definition, preset })}</span>
                 {!availability.available && <Lock className="ws-lock" aria-label="Locked" />}
               </button>
             </Tooltip>

@@ -14,6 +14,7 @@ import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
 import { Application, Container, Sprite, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
+import { type Level, levelsOf } from '../live/logic.ts';
 import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
 import { stripAt } from '../wiring/boards.ts';
 import type { Landing } from '../wiring/edits.ts';
@@ -960,7 +961,11 @@ export class BenchView {
       const target =
         symbols ||
         // What is in the hand stays the thing it is.
-        (id === this.#hovered && !this.#hoveredEnd && this.#rested >= REST && this.#hold === NOBODY)
+        (id === this.#hovered &&
+          !view.definition.readFromOutside &&
+          !this.#hoveredEnd &&
+          this.#rested >= REST &&
+          this.#hold === NOBODY)
           ? 1
           : 0;
       if (view.inside === target) continue;
@@ -1096,17 +1101,21 @@ export class BenchView {
       const readings = this.#readings;
       if (!frame || !readings) {
         view.setCondition(null, false);
+        view.setLevels(NO_LEVELS);
         continue;
       }
       const value = (name: string) => readings.part(frame, id, name);
-      const { light, states } = symbolOf(view.definition, view.part);
+      if (view.definition.truth) {
+        view.setLevels(levelsOf(readings, frame, id, view.definition));
+      }
+      const { lights = [], states } = symbolOf(view.definition, view.part);
       if (states && (value(states.reading)?.now ?? 0) > 0.5 !== view.isOn) switched.push(view);
       view.setCondition(
         {
           temperature: value('temperature')?.now ?? 0,
           damage: Math.max(value('damage')?.now ?? 0, value('failed')?.now ?? 0),
           stress: value('stress')?.now ?? 0,
-          light: light ? (value(light.reading)?.mean ?? 0) : 0,
+          lights: lights.map(({ reading }) => value(reading)?.mean ?? 0),
         },
         this.#options.heat,
       );
@@ -1324,7 +1333,7 @@ export class BenchView {
     const document = this.#document;
     if (!document) return;
     const strips = [...(this.#overlay.strips ?? [])];
-    const [part, terminal] = this.#hoveredEnd?.split('/') ?? [];
+    const [part, terminal] = splitEnd(this.#hoveredEnd);
     if (part && terminal) {
       const own = Object.values(document.wires).find(
         (wire) =>
@@ -1436,3 +1445,11 @@ const lengthOf = (points: readonly Point[]): number =>
     const before = points[index - 1];
     return before ? sum + Math.hypot(x - before.x, y - before.y) : 0;
   }, 0);
+
+const NO_LEVELS: ReadonlyMap<string, Level> = new Map();
+
+/** Names of terminals can have a slash as well, such as '/clr'. */
+function splitEnd(end: string | null): [part?: string, terminal?: string] {
+  const at = end?.indexOf('/') ?? -1;
+  return end && at >= 0 ? [end.slice(0, at), end.slice(at + 1)] : [];
+}

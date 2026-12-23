@@ -146,3 +146,43 @@ fn a_triggered_burst_sounds_once_and_again_after_rewinding() {
         assert!((time - 1e-3).abs() < 2e-5, "{time}");
     }
 }
+
+/// The parameters of a drawn waveform, from its value (-1 to 1) at each phase.
+fn drawn(shape: impl Fn(f64) -> f64) -> Vec<(String, f64)> {
+    let digit = |n: usize| ((shape(n as f64 / 128.0) + 1.0) * 2047.5).round();
+    (0..32)
+        .map(|i| {
+            let value = (0..4).rev().fold(0.0, |sum, k| sum * 4096.0 + digit(4 * i + k));
+            (format!("wave_{i:02}"), value)
+        })
+        .collect()
+}
+
+fn play_drawn(frequency: f64, points: &[(String, f64)]) -> Simulation {
+    let mut params = vec![("shape", 9.0), ("frequency", frequency)];
+    params.extend(points.iter().map(|(name, value)| (name.as_str(), *value)));
+    generator(&params)
+}
+
+#[test]
+fn a_drawn_waveform_is_played_point_by_point() {
+    let chord = |p: f64| 0.6 * (TAU * p).sin() + 0.4 * (3.0 * TAU * p).cos();
+    let mut sim = play_drawn(440.0, &drawn(chord));
+    let e = error(&mut sim, 20e-3, |t| chord((t * 440.0).fract()));
+    // Straight lines between 128 points, in steps of 1/2048.
+    assert!(e < 3e-3, "{e}");
+}
+
+#[test]
+fn a_drawn_waveform_keeps_its_corners() {
+    let peak = |p: f64| 1.0 - 4.0 * (p - 0.5).abs();
+    let mut sim = play_drawn(9e3, &drawn(peak));
+    let e = error(&mut sim, 5e-3, |t| peak((t * 9e3).fract()));
+    assert!(e < 3e-3, "{e}");
+    // Another drawing is not heard in what was already played.
+    for (name, value) in drawn(|p| -peak(p)) {
+        sim.set_param("G", &name, value).unwrap();
+    }
+    let e = error(&mut sim, 5e-3, |t| peak((t * 9e3).fract()));
+    assert!(e < 3e-3, "{e}");
+}

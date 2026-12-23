@@ -196,3 +196,44 @@ test('the drag that moves the view can be changed', async ({ launch }) => {
   await bench.click(5, 2);
   await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('R1');
 });
+
+test('with real tolerances a resistor shows what it really is', async ({ launch }) => {
+  const { page, command } = await launch();
+  const bench = await openBench(page);
+  await bench.add('resistor', 0, 0);
+  const inspector = page.locator('.ws-inspector');
+  await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('R1');
+  await expect(inspector).not.toContainText('This very part');
+  await command('tolerance');
+  await expect(inspector.getByRole('heading', { name: 'This very part' })).toBeVisible();
+  await expect(inspector.getByRole('row', { name: /^Resistance .*[+−].*%$/ })).toBeVisible();
+});
+
+test('switches on the bench drive a gate, whose truth table follows', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  await bench.add('AND gate', 4, 0);
+  await bench.add('logic switch', -6, -5);
+  await bench.add('logic switch', -6, 2);
+  await bench.add('ideal voltage source', 9, -7);
+  await bench.add('ground', 3, 8);
+  await page.keyboard.press('Escape');
+  await bench.drag([-3, -5], [1, -1]);
+  await bench.drag([-3, 2], [1, 1]);
+  await bench.drag([7, -7], [3, -3]);
+  await bench.drag([11, -7], [3, 8]);
+  await bench.drag([3, 3], [3, 8]);
+  await bench.drag([-6, -2], [3, 8]);
+  await bench.drag([-6, 5], [3, 8]);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+
+  const now = page.locator('.ws-truth tr[aria-current]');
+  await bench.click(4.3, 0);
+  await expect(now).toHaveText('LLL');
+  await bench.click(-6, -5);
+  await bench.click(4.3, 0);
+  await expect(now).toHaveText('HLL');
+  await bench.click(-6, 2);
+  await bench.click(4.3, 0);
+  await expect(now).toHaveText('HHH');
+});

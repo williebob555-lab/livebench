@@ -91,6 +91,11 @@ export interface CoreCommands extends AudioCommands {
    * ones do. Every number is another draw of parts, and null stands for exact ones.
    */
   'circuit.setSpread': { args: { draw: number | null }; result: null };
+  /**
+   * What the parameters of a part that stray from their printed values really are at the shown time.
+   * Empty while all parts are exact.
+   */
+  'circuit.realParams': { args: { device: string }; result: Record<string, number> };
   /** Ask again whenever a frame's `statusRevision` changes. */
   'circuit.status': { args: Record<string, never>; result: CircuitStatus };
   'transport.play': { args: { direction: Direction; speed: number }; result: null };

@@ -12,15 +12,16 @@ import type {
   Slope,
   SpectrumWindow,
   TimeCondition,
+  VideoPoint,
 } from '@livebench/protocol';
+import type { RunState } from '../shared/run-state.ts';
 import {
-  BUS_EVENTS,
-  type BusType,
+  type BusParams,
   busChannels,
   busSettings,
-  type DataFormat,
   usesBus,
   wanted,
+  withKnownEvent,
 } from './bus.ts';
 
 /** The wave area is 770 by 400 pixels with 50 to a division, so the outer columns are partial. */
@@ -50,7 +51,7 @@ export interface ChannelParams {
   logicLevel: number;
 }
 
-export interface ScopeParams {
+export interface ScopeParams extends BusParams {
   power: boolean;
   secondsPerDiv: number;
   timeOffset: number;
@@ -62,6 +63,7 @@ export interface ScopeParams {
     | 'window'
     | 'interval'
     | 'runt'
+    | 'video'
     | 'pattern'
     | 'serial';
   triggerSource: ChannelKey;
@@ -71,20 +73,10 @@ export interface ScopeParams {
   triggerLowerLevel: number;
   triggerWhen: 'longer' | 'shorter' | 'equal';
   triggerTime: number;
-  /** One of `BUS_EVENTS` for the protocol. */
-  serialEvent: string;
-  serialId: number;
-  serialData: number;
-  decodeOn: boolean;
-  decodeProtocol: BusType;
+  videoStandard: 'ntsc' | 'pal';
+  videoSync: VideoPoint;
+  videoLine: number;
   decodeSource: ChannelKey;
-  decodeBaud: number;
-  uartBits: string;
-  uartParity: 'none' | 'odd' | 'even';
-  spiBits: string;
-  spiEdge: 'rising' | 'falling';
-  decodeIdle: 'high' | 'low';
-  decodeFormat: DataFormat;
   triggerMode: 'auto' | 'normal';
   holdoff: number;
   math: 'off' | 'add' | 'subtract' | 'multiply' | 'fft';
@@ -96,11 +88,19 @@ export interface ScopeParams {
   cursorA: number;
   cursorB: number;
   persistence: string;
+  maskOn: boolean;
+  maskSource: ChannelKey;
+  maskStop: boolean;
+  /** Percent of a division. */
+  maskX: number;
+  maskY: number;
   acquireMode: 'normal' | 'average' | 'peak' | 'highResolution';
   averages: string;
   memoryDepth: string;
   generatorOn: boolean;
   generatorShape: string;
+  /** The Arb waveform. Read it with `readWave`. */
+  generatorWave: string;
   generatorFrequency: number;
   generatorAmplitude: number;
   generatorOffset: number;
@@ -112,22 +112,9 @@ export interface ScopeParams {
   measurements: { slot: number; type: string; source: ChannelKey }[];
 }
 
-/** Run, Stop, Single and Force Trig are not part of the circuit: they refer to one moment of one run. */
-export interface RunState {
-  stoppedAt: number | null;
-  /** Simulated time at which Single was pressed. */
-  armedAt: number | null;
-  /** Simulated time at which Force Trig was pressed. */
-  forcedAt: number | null;
-}
-
 /** Every parameter of a scope as it takes effect. */
 export function scopeValues(part: Part): Record<string, ParamValue> {
-  const values = effectiveParams(oscilloscope, part);
-  const events = BUS_EVENTS[values.decodeProtocol as BusType];
-  // Another protocol may not know what the trigger was waiting for.
-  if (events.includes(String(values.serialEvent))) return values;
-  return { ...values, serialEvent: events[0] ?? 'data' };
+  return withKnownEvent(effectiveParams(oscilloscope, part));
 }
 
 export function readScope(part: Part): ScopeParams {
@@ -242,6 +229,17 @@ function trigger(p: ScopeParams): ScopeTrigger {
       return { type: 'interval', slope, level, time };
     case 'runt':
       return { type: 'runt', polarity, low, high };
+    case 'video': {
+      const at = p.videoSync;
+      const last = p.videoStandard === 'ntsc' ? 525 : 625;
+      return {
+        type: 'video',
+        standard: p.videoStandard,
+        polarity,
+        level,
+        point: at === 'line' ? { at, number: Math.min(last, Math.round(p.videoLine)) } : { at },
+      };
+    }
     case 'serial':
       return { type: 'bus', wanted: wanted(p) };
     case 'pattern':

@@ -3,9 +3,20 @@ import { type CircuitDocument, type Part, packageOf } from '@livebench/document'
 import { labelLines } from '../labels.ts';
 import { type Box, boxesOverlap, partBox, wirePath } from './geometry.ts';
 
-/** Where a part's text is. 'around' is for large parts: the name
- * above and the value below, on the left or right of the terminals in the middle. */
-export type LabelSide = 'above' | 'below' | 'left' | 'right' | 'around-left' | 'around-right';
+/**
+ * Where a part's text is. 'around' is for large parts: the name above and the value below, on the
+ * left or right of the terminals in the middle. 'line' is for stacks of parts with little room in
+ * between: everything in one line, close to the part.
+ */
+export type LabelSide =
+  | 'above'
+  | 'below'
+  | 'line-above'
+  | 'line-below'
+  | 'left'
+  | 'right'
+  | 'around-left'
+  | 'around-right';
 
 export interface LabelPlace {
   side: LabelSide;
@@ -17,13 +28,14 @@ export interface LabelPlace {
 const LETTER = 0.33;
 const LINE = 0.8;
 const GAP = 0.3;
+export const TIGHT_LINE = 0.78;
 
 const COST = { part: 12, label: 9, wire: 1 };
 
 /** The usual side first. */
 export function labelSides({ width, height }: Box): readonly LabelSide[] {
   if (width >= 4 && height >= 4) return ['around-left', 'around-right'];
-  return height > width ? ['right', 'left'] : ['above', 'below'];
+  return height > width ? ['right', 'left'] : ['above', 'below', 'line-above', 'line-below'];
 }
 
 function boxesAt(side: LabelSide, part: Box, lines: readonly string[]): Box[] {
@@ -37,6 +49,12 @@ function boxesAt(side: LabelSide, part: Box, lines: readonly string[]): Box[] {
       return [{ x, y: part.y - GAP - height, width, height }];
     case 'below':
       return [{ x, y: part.y + part.height + GAP, width, height }];
+    case 'line-above':
+    case 'line-below': {
+      const all = lines.join(' ').length * LETTER;
+      const top = side === 'line-above' ? part.y - TIGHT_LINE : part.y + part.height;
+      return [{ x: part.x + (part.width - all) / 2, y: top, width: all, height: TIGHT_LINE }];
+    }
     case 'left':
       return [{ x: part.x - GAP - width, y, width, height }];
     case 'right':
