@@ -181,7 +181,12 @@ export type PartControl =
   /** Counts one up with every click. */
   | ({ kind: 'pulse'; param: string } & Pressed)
   /** A handle that moves between two points as a number parameter goes from min to max. */
-  | { kind: 'slide'; param: string; from: Point; to: Point };
+  | { kind: 'slide'; param: string; from: Point; to: Point }
+  /** A knob that is turned by the end of its pointer, from KNOB.from over KNOB.sweep degrees. */
+  | { kind: 'turn'; param: string; at: Point; radius: number };
+
+/** How far knobs turn, in degrees clockwise from pointing right. */
+export const KNOB = { from: -240, sweep: 300 };
 
 /** A real part whose values the engine knows by this name. */
 export interface PartPreset {

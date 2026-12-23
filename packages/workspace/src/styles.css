@@ -862,6 +862,7 @@ button.ws-pinned-tool {
   height: 100%;
   padding: var(--space-4);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .ws-inspector h2 {
   font-size: var(--text-lg);
@@ -910,6 +911,7 @@ button.ws-pinned-tool {
 }
 .ws-readings {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--text-sm);
 }
@@ -926,6 +928,13 @@ button.ws-pinned-tool {
 .ws-readings thead th + th,
 .ws-readings td {
   text-align: right;
+}
+.ws-readings td {
+  vertical-align: top;
+}
+.ws-readings td small {
+  display: block;
+  color: var(--ink-3);
 }
 .ws-readings td,
 .ws-facts dd {
@@ -1111,13 +1120,16 @@ button.ws-pinned-tool {
 }
 
 .ws-reset {
-  grid-column: 2;
-  justify-self: end;
+  margin-left: auto;
   padding: 0;
   border: 0;
   background: none;
   color: var(--ink-3);
   font-size: var(--text-xs);
+}
+.ws-reset[hidden] {
+  display: block;
+  visibility: hidden;
 }
 .ws-reset:hover {
   color: var(--ink);

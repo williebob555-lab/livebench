@@ -20,6 +20,12 @@ test('text is above a lying part and to the right of an upright one', () => {
   expect(ids.map((id) => places.get(id)?.side)).toEqual(['above', 'right']);
 });
 
+test('text is beside a transistor, on the side without a leg', () => {
+  const { circuit, ids } = circuitWith(['npn', 0, 0], ['npn', 20, 0, 180]);
+  const places = placeLabels(circuit, catalog);
+  expect(ids.map((id) => places.get(id)?.side)).toEqual(['right', 'left']);
+});
+
 test('text moves to the other side of a part rather than over its neighbor', () => {
   const { circuit, ids } = circuitWith(['resistor', 0, 0, 90], ['resistor', 2, 0, 90]);
   const places = placeLabels(circuit, catalog);

@@ -88,6 +88,7 @@ export const controls: DataSheet[] = [
     marking: '103',
     kind: 'Small potentiometer for a screwdriver, 100 Ω to 1 MΩ',
     category: 'electromechanical',
+    part: { type: 'trimmer' },
     lead: 'A potentiometer that is set once and then left alone: to adjust a voltage, a frequency or the bias of an amplifier.',
     drawing: { kind: 'upright', body: 'trimmer', width: 6.6, height: 7, pitch: 2.54 },
     packageName: '3362, blue, square',

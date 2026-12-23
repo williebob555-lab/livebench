@@ -65,3 +65,22 @@ describe('a wire on the move', () => {
     ]);
   });
 });
+
+test('a wire in the hand stays square while it changes', () => {
+  const trace = new Trace([corner[0], corner[1]] as typeof corner);
+  const isSquare = () =>
+    trace.points.every(({ x, y }, index) => {
+      const next = trace.points[index + 1];
+      return !next || Math.abs(next.x - x) < 1e-6 || Math.abs(next.y - y) < 1e-6;
+    });
+  for (const target of [
+    corner,
+    [corner[0], { x: 0, y: 4 }, { x: 5, y: 4 }],
+    [corner[0], { x: 0, y: 3 }],
+    [corner[0], { x: 0, y: 3 }, { x: -6, y: 3 }, { x: -6, y: 9 }],
+  ]) {
+    trace.retargetSquarely(target as typeof corner);
+    trace.advance(0.5);
+    expect(isSquare()).toBe(true);
+  }
+});

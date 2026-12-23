@@ -4,6 +4,7 @@ import { terminalKey } from '@livebench/document';
 import { type BenchContext, useBench } from '@livebench/module';
 import { useObservable } from '@livebench/ui';
 import { useEffect, useMemo, useState } from 'react';
+import { sheetFor } from '../library.ts';
 import type { DataSheet, Probe } from '../types.ts';
 
 /** Often enough to follow a knob, and slow enough to read. */
@@ -22,8 +23,7 @@ export function usePartOnBench(sheet: DataSheet): Part | undefined {
 
 function isOne(sheet: DataSheet, part: Part): boolean {
   if (sheet.part?.type !== part.type) return false;
-  if (sheet.part.preset === undefined) return true;
-  return sheet.part.preset === (part.preset ?? catalog.get(part.type)?.defaultPreset);
+  return sheetFor(part.type, part.preset ?? catalog.get(part.type)?.defaultPreset) === sheet;
 }
 
 export type Measure = (probe: Probe) => number | undefined;

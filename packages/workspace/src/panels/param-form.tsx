@@ -80,11 +80,12 @@ export function ParamForm({
           <Tooltip title={param.label} description={param.help} side="left">
             <span>{param.label}</span>
           </Tooltip>
-          <ParamEditor part={part} definition={definition} param={param} />
-          {part.preset !== undefined && param.id in part.params && (
+          {part.preset !== undefined && (
             <button
               type="button"
               className="ws-reset"
+              // Its place is kept free, so that nothing moves when a value is changed.
+              hidden={!(param.id in part.params)}
               title={`Back to the value of the ${part.preset}`}
               onClick={() =>
                 editor.store?.edit(`Reset ${part.name} ${inSentence(param.label)}`, (draft) => {
@@ -95,6 +96,7 @@ export function ParamForm({
               Reset
             </button>
           )}
+          <ParamEditor part={part} definition={definition} param={param} />
         </div>
       ))}
     </div>

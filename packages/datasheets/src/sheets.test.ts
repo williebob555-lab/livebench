@@ -1,6 +1,6 @@
 import { catalog, kitParts } from '@livebench/catalog';
 import { describe, expect, it } from 'vitest';
-import { isOnBench, sheetFor, sheets } from './library.ts';
+import { isOnBench, sheetFor, sheets, sheetFor } from './library.ts';
 import { measuredValues } from './measured.ts';
 
 /** Things of the kit that are tools, not components. */
@@ -94,4 +94,10 @@ describe.each(sheets.map((sheet) => [sheet.id, sheet] as const))('%s', (_, sheet
     });
     expect(outside).toEqual([]);
   });
+});
+
+it('finds the sheet for every class of a part, and for one amplifier out of a chip', () => {
+  expect(sheetFor('optocoupler', 'PC817A')?.id).toBe('PC817');
+  expect(sheetFor('opamp', 'LM358')?.id).toBe('LM358');
+  expect(sheetFor('npn', '2N3055')).toBeUndefined();
 });

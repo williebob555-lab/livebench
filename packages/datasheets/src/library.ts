@@ -45,7 +45,11 @@ export function sheetFor(type: string, preset?: string): DataSheet | undefined {
   const ofType = sheets.filter((sheet) => sheet.part?.type === type);
   return (
     ofType.find((sheet) => preset !== undefined && sheet.part?.preset === preset) ??
-    ofType.find((sheet) => sheet.part?.preset === undefined)
+    // Such as another class of the same part.
+    ofType.find((sheet) => preset !== undefined && sheet.aliases?.includes(preset)) ??
+    ofType.find((sheet) => sheet.part?.preset === undefined) ??
+    // One of the amplifiers in a chip, drawn on its own.
+    (preset === undefined ? undefined : byId.get(preset))
   );
 }
 

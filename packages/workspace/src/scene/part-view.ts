@@ -12,7 +12,13 @@ import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text }
 import { labelLines } from '../labels.ts';
 import type { Level } from '../live/logic.ts';
 import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
-import { type LabelSide, labelSides, TIGHT_LINE, visibleBox } from '../wiring/label-places.ts';
+import {
+  gapOnRight,
+  type LabelSide,
+  labelSides,
+  TIGHT_LINE,
+  visibleBox,
+} from '../wiring/label-places.ts';
 import { drawBreadboard } from './breadboard.ts';
 import { LIFT, type Pose } from './motion.ts';
 import { type Appearance, appearanceOf, type PartTextures } from './part-textures.ts';
@@ -171,7 +177,7 @@ export class PartView {
     }
     if (definition.simulation.kind !== 'ground' && !definition.board) this.#addLabel();
     this.#temperature = this.#addText('', { x: 0, y: 0 }, { color: palette.caution });
-    this.setLabelSide(labelSides(this.box)[0] ?? 'above');
+    this.setLabelSide(labelSides(part, definition)[0] ?? 'above');
     this.#drawWarning();
     this.setInside(0);
   }
@@ -246,7 +252,7 @@ export class PartView {
           put(text, 1, x - 0.3, middle.y + row);
           break;
         case 'right':
-          put(text, 0, x + width + 0.3, middle.y + row);
+          put(text, 0, x + width + gapOnRight(this.#part, this.definition), middle.y + row);
           break;
         case 'around-left':
           put(text, 0, left, index === 0 ? y - 0.6 : y + height + 0.6);
