@@ -26,10 +26,11 @@ export function transportCommands(
       id: 'transport.startOver',
       title: 'Start over',
       description:
-        'Resets time to 0. Everything is discharged and cool again, and broken parts are whole. Your circuit and its settings stay as they are now.',
+        'Resets time to 0 and clears the recording. Everything is discharged and cool again, and broken parts are whole. Your circuit and its settings stay as they are now.',
       icon: SkipBack,
       keywords: ['reset', 'restart', 'begin', 'zero', 'repair', 'start', 'time'],
-      shortcut: 'Home',
+      // It clears the recording, so it is not on the key that others use to go back.
+      shortcut: 'Mod+Home',
       menu: { name: 'Simulation', group: 1 },
       enabled,
       run: () => transport.startOver(),
@@ -93,7 +94,7 @@ export function transportCommands(
       title: 'Go to the oldest moment',
       description: 'Goes back to where the recording of this circuit begins, and keeps all of it.',
       keywords: ['beginning', 'history', 'first', 'start'],
-      shortcut: 'Shift+Home',
+      shortcut: 'Home',
       menu: { name: 'Simulation', group: 2 },
       enabled,
       run: () => transport.goToOldest(),
