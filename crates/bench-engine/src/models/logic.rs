@@ -7,6 +7,7 @@
 //! nothing, and many gates can run next to live sound.
 
 use crate::circuit::{Builder, Cause, Held};
+use crate::devices::blocks::AmplifyingGate;
 use crate::noise::hash;
 use crate::spec::*;
 
@@ -313,14 +314,14 @@ pub(super) fn digital(
     b: &mut Builder,
     logic: impl Fn(Bits, Bits, &mut u32) -> Out + Send + Sync + 'static,
 ) {
-    build(b, true, "", logic);
+    build(b, true, "", None, logic);
 }
 /// One whose outputs only pull down.
 pub(super) fn pull_down(
     b: &mut Builder,
     logic: impl Fn(Bits, Bits, &mut u32) -> Out + Send + Sync + 'static,
 ) {
-    build(b, false, "", logic);
+    build(b, false, "", None, logic);
 }
 
 /// A chip with one input, `free`, that may swing beyond the supplies.
@@ -329,7 +330,22 @@ pub(super) fn with_free_input(
     free: &'static str,
     logic: impl Fn(Bits, Bits, &mut u32) -> Out + Send + Sync + 'static,
 ) {
-    build(b, true, free, logic);
+    build(b, true, free, None, logic);
+}
+
+/// Inverting gates. Beside a crystal they amplify instead of switching.
+pub(super) fn inverting(b: &mut Builder, count: u32, inputs: u32, kind: Inverting) {
+    build(b, true, "", Some((inputs as usize, kind)), move |i, _, _| {
+        gates(i, count, inputs, |x| match kind {
+            Inverting::Nand => !x.all(),
+            Inverting::Nor => !x.any(),
+        })
+    });
+}
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Inverting {
+    Nand,
+    Nor,
 }
 
 // Latched states of a chip. Bits are kept as whole numbers.
@@ -364,6 +380,7 @@ fn build(
     b: &mut Builder,
     pulls_up: bool,
     free: &str,
+    inverts: Option<(usize, Inverting)>,
     logic: impl Fn(Bits, Bits, &mut u32) -> Out + Send + Sync + 'static,
 ) {
     let terminals = b.terminals();
@@ -382,8 +399,27 @@ fn build(
     b.digital();
 
     let g_out = 1.0 / b.p("output_resistance");
+    // Inputs and outputs of gates that amplify, which are none of the switching logic's business.
+    let (mut analog_in, mut analog_out) = (0u32, 0u32);
     for (k, &pin) in outputs.iter().enumerate() {
         let out = b.pin(pin);
+        if let Some((width, kind)) = inverts {
+            let own = &inputs[k * width..(k + 1) * width];
+            let hysteresis = b.p("rise") - b.p("fall");
+            if hysteresis < 0.1 && own.iter().any(|&i| b.meets(i, "crystal")) {
+                analog_out |= 1 << k;
+                analog_in |= ((1 << width) - 1) << (k * width);
+                let (first, last) = (b.pin(own[0]), b.pin(own[width - 1]));
+                b.nonlinear(
+                    AmplifyingGate { g: g_out, any: kind == Inverting::Nor },
+                    1.0,
+                    [(vcc, gnd), (first, gnd), (last, gnd), (out, gnd)],
+                    [(vcc, out), (out, gnd)],
+                    [true, true],
+                );
+                continue;
+            }
+        }
         let drive = move |v: &Held, up: bool| {
             let aux = &v.aux[at..];
             let is = |word: usize| aux[word] as u32 >> k & 1 == 1;
@@ -442,7 +478,7 @@ fn build(
         for (k, &n) in ins.iter().enumerate() {
             let v = x[n] - ground;
             let threshold = if seen >> k & 1 == 1 { fall } else { rise };
-            now |= bit(v > threshold * supply, k as u32);
+            now |= bit(v > threshold * supply && analog_in >> k & 1 == 0, k as u32);
             let beyond = |was: u32, over: f64| {
                 bit(over > if was >> k & 1 == 1 { DIODE } else { DIODE + 0.01 }, k as u32)
             };
@@ -463,7 +499,7 @@ fn build(
         if starts || (supply / aux[POWER] - 1.0).abs() > 0.03 {
             aux[POWER] = supply;
         }
-        for (k, &n) in outs.iter().enumerate() {
+        for (k, &n) in outs.iter().enumerate().filter(|(k, _)| analog_out >> k & 1 == 0) {
             let lost = if high >> k & 1 == 1 { supply + ground - x[n] } else { x[n] - ground };
             let lost = if on >> k & 1 == 1 { lost.max(0.0) } else { 0.0 };
             if (lost - aux[LOST + k]).abs() > 0.2 {
@@ -577,17 +613,15 @@ pub const MODELS: &[ModelSpec] = &[
     gate("gate_or", "High while at least one input is high.", TWO, |b| {
         digital(b, |i, _, _| gates(i, 1, 2, Bits::any))
     }),
-    gate("gate_not", "The opposite of its input.", ONE, |b| {
-        digital(b, |i, _, _| gates(i, 1, 1, |x| !x.any()))
-    }),
+    gate("gate_not", "The opposite of its input.", ONE, |b| inverting(b, 1, 1, Inverting::Nor)),
     gate(
         "gate_nand",
         "Low only while both inputs are high. Every other gate can be made from these.",
         TWO,
-        |b| digital(b, |i, _, _| gates(i, 1, 2, |x| !x.all())),
+        |b| inverting(b, 1, 2, Inverting::Nand),
     ),
     gate("gate_nor", "High only while both inputs are low.", TWO, |b| {
-        digital(b, |i, _, _| gates(i, 1, 2, |x| !x.any()))
+        inverting(b, 1, 2, Inverting::Nor)
     }),
     gate("gate_xor", "High while the inputs differ.", TWO, |b| {
         digital(b, |i, _, _| gates(i, 1, 2, |x| x.any() && !x.all()))

@@ -156,6 +156,20 @@ impl Simulation {
                         a[i] = a[i] + C(conductance[e + 1], w * capacitance[e + 1]);
                     }
                 }
+                for k in &c.resonators {
+                    let y = C(1.0, 0.0) / C(k.r, w * k.l - 1.0 / (w * k.c));
+                    for (r, k, y) in [
+                        (k.a, k.a, y),
+                        (k.b, k.b, y),
+                        (k.a, k.b, C(-y.0, -y.1)),
+                        (k.b, k.a, C(-y.0, -y.1)),
+                    ] {
+                        if r != 0 && k != 0 {
+                            let i = (r as usize - 1) * n + k as usize - 1;
+                            a[i] = a[i] + y;
+                        }
+                    }
+                }
                 b.fill(C(0.0, 0.0));
                 b[drive.branch as usize - 1] = C(1.0, 0.0);
                 if !solve(&mut a, &mut b, n) {

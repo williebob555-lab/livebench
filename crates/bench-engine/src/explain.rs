@@ -94,6 +94,17 @@ impl Failure {
                          sure no steady voltage reaches it."
                     .into(),
             },
+            Cause::OverDrive => Explanation {
+                what: format!("{d} cracked."),
+                why: format!(
+                    "Its quartz swung with {} of power, and it is made for {}.",
+                    quantity(self.value, "W"),
+                    quantity(self.rated, "W")
+                ),
+                remedy: "Put a resistor between the output that drives it and the crystal. The \
+                         slower the crystal, the larger the resistor."
+                    .into(),
+            },
             Cause::Blown => Explanation {
                 what: format!("{d} blew, as it should."),
                 why: format!(

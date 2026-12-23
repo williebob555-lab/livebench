@@ -18,13 +18,7 @@ const TOOLS = new Set([
  * Where the simulated part is known to miss the maker's limits. The sheet marks these values. Take
  * a line out once the model is right.
  */
-const KNOWN: [part: RegExp, row: string][] = [
-  // The resistance of the breakdown also acts in the forward direction.
-  [/^BZX55/, 'Forward voltage'],
-  [/^C1815$/, 'Base voltage when fully on'],
-  // The limit is that of the RC4558. The simulated one is slower.
-  [/^JRC4558$/, 'Slew rate'],
-];
+const KNOWN: [part: RegExp, row: string][] = [];
 
 it('has a sheet for every part of the kit', () => {
   const missing = kitParts.filter((key) => {
@@ -107,5 +101,7 @@ describe.each(sheets.map((sheet) => [sheet.id, sheet] as const))('%s', (_, sheet
 it('finds the sheet for every class of a part, and for one amplifier out of a chip', () => {
   expect(sheetFor('optocoupler', 'PC817A')?.id).toBe('PC817');
   expect(sheetFor('opamp', 'LM358')?.id).toBe('LM358');
+  expect(sheetFor('crystal', '32.768 kHz')?.id).toBe('Watch crystal');
+  expect(sheetFor('crystal', '16 MHz')?.id).toBe('Quartz crystal');
   expect(sheetFor('npn', '2N3055')).toBeUndefined();
 });

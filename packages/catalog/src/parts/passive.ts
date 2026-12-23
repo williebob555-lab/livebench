@@ -201,3 +201,48 @@ export const photoresistor: PartDefinition = {
       'Light lifts electrons in the cadmium sulphide into the conduction band, and they need tens of milliseconds to fall back. That slowness makes it smooth: with a lamp or LED facing it, it is the classic gain control in tremolo effects and optical compressors.',
   },
 };
+
+export const crystal: PartDefinition = {
+  type: 'crystal',
+  name: 'Crystal',
+  prefix: 'Y',
+  category: 'passive',
+  keywords: ['quartz', 'xtal', 'resonator', 'oscillator', 'clock', 'watch', 'hc-49', '32.768 khz'],
+  terminals: plainEnds,
+  ...fromModel(
+    'crystal',
+    {
+      frequency: {
+        label: 'Frequency',
+        help: 'The one it swings at. Real crystals come in fixed frequencies, so choose one of the parts.',
+        range: [32_768, 48e6],
+      },
+      load_capacitance: {
+        label: 'Load capacitance',
+        help: 'The capacitance across it at which it swings at exactly the printed frequency.',
+        range: [6e-12, 32e-12],
+      },
+    },
+    { usual: '16 MHz' },
+  ),
+  symbol: {
+    bounds: acrossBounds,
+    conductors: [
+      { d: 'M-2 0H-.55', from: 'a' },
+      { d: 'M2 0H.55', from: 'b' },
+    ],
+    strokes: [
+      { d: 'M-.55 -.55V.55', weight: 'heavy' },
+      { d: 'M.55 -.55V.55', weight: 'heavy' },
+      { d: 'M-.28 -.75H.28V.75H-.28Z' },
+    ],
+  },
+  label: ['frequency'],
+  explanation: {
+    summary: 'A slice of quartz that swings at one exact frequency. It sets the pace of clocks.',
+    howItWorks:
+      'Quartz bends a little when a voltage pushes it, and gives a voltage back when it bends. At one frequency it keeps swinging with hardly any help. An amplifier such as an inverter makes up for the losses: crystal and about 1 MΩ from its output to its input, and a small capacitor from each leg to ground.',
+    inDepth:
+      'To a circuit it looks like a coil, a tiny capacitor and a resistor in series, with the capacitance of its plates across them. It is right to some thousandths of a percent, where a resistor and a capacitor miss by whole percents. Driven too hard it cracks, and a watch crystal takes only a microwatt. Here time runs far slower than in reality while a crystal of some megahertz swings, because every swing is worked out.',
+  },
+};

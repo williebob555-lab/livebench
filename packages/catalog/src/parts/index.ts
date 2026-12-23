@@ -40,7 +40,14 @@ import { lm386, negativeRegulator, regulator, timer555 } from './integrated.ts';
 import { logicAnalyzer } from './logic-analyzer.ts';
 import { logicBlockChips, logicGateChips } from './logic-chips.ts';
 import { dualOpamp, quadOpamp } from './op-amp-chips.ts';
-import { capacitor, electrolyticCapacitor, inductor, photoresistor, resistor } from './passive.ts';
+import {
+  capacitor,
+  crystal,
+  electrolyticCapacitor,
+  inductor,
+  photoresistor,
+  resistor,
+} from './passive.ts';
 import { perfboards } from './perfboard.ts';
 import { dynamicMicrophone, electretMicrophone, guitarPickup } from './pickups.ts';
 import {
@@ -64,6 +71,7 @@ export const catalog = new Catalog([
   electrolyticCapacitor,
   inductor,
   photoresistor,
+  crystal,
   transformer,
   centerTappedTransformer,
   diode,

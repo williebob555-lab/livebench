@@ -811,6 +811,63 @@ function inductor(): Look {
   };
 }
 
+function crystal(params: Params): Look {
+  const hertz = num(params, 'frequency');
+  const [value, digits] = hertz < 1e6 ? [hertz / 1e3, 3] : [hertz / 1e6, 4];
+  // As makers print it: 16.000 or 11.0592.
+  const marking = value.toFixed(digits).replace(/(\.\d{3})0$/, '$1');
+  const can: Stuff = { ...STEEL_STUFF, rough: 0.28 };
+  if (hertz < 1e6) {
+    // A watch crystal: a small tube that lies on the bench, with both legs at one end.
+    const radius = 0.4;
+    const [top, bottom] = [-1, 0.62];
+    const area = box(-radius, top, 2 * radius, bottom - top);
+    return {
+      extent: box(-2.1, -1.05, 4.2, 2.1),
+      height: 2 * radius,
+      hasLegs: true,
+      build(model) {
+        for (const side of [-1, 1]) {
+          const bends: Bend[] = [[side * 0.13, bottom - 0.1, radius]];
+          for (let step = 0; step <= 12; step += 1) {
+            const t = step / 12;
+            const angle = (t * Math.PI) / 2;
+            bends.push([
+              side * (0.13 + 1.87 * (1 - Math.cos(angle))),
+              bottom + 0.22 * Math.sin(2 * angle) - bottom * smooth(0.25, 1, t),
+              LEG + (radius - LEG) * (1 - smooth(0, 0.7, t)),
+            ]);
+          }
+          model.wire(bends, 0.05, TINNED);
+        }
+        model.solid(rounded(area, 0.12), area, can, (x, y) => {
+          const end = roundEnd(Math.min(y - top, bottom - y), 0.14);
+          const across = Math.min(1, Math.abs(x) / radius);
+          return radius + radius * Math.sqrt(1 - across * across) * (0.8 + 0.2 * end);
+        });
+        // Glass closes the end that the legs come out of.
+        model.ink(rounded(box(-radius, bottom - 0.13, 2 * radius, 0.13), 0), '#5a5f63', {
+          rough: 0.3,
+        });
+      },
+    };
+  }
+  // The low can that most crystals come in, standing on its flange.
+  const flange = box(-1.42, -0.66, 2.84, 1.32);
+  const body = box(-1.27, -0.51, 2.54, 1.02);
+  return {
+    extent: box(-2.1, -0.75, 4.2, 1.5),
+    height: 1.1,
+    hasLegs: true,
+    build(model) {
+      for (const side of [-1, 1]) leg(model, [side * 1.2, 0, 0.12], { x: side * 2, y: 0 });
+      model.slab(rounded(flange, 0.66), flange, STEEL_STUFF, { top: 0.22, edge: 0.05 });
+      model.slab(rounded(body, 0.51), body, can, { top: 1.1, edge: 0.13 });
+      model.print(marking, { x: 0, y: 0.01 }, 0.5, '#2c3136', 1.95);
+    },
+  };
+}
+
 function photoresistor(): Look {
   const middle = { x: 0, y: 0 };
   return {
@@ -2100,6 +2157,8 @@ export function lookOf(
       return inductor();
     case 'photoresistor':
       return photoresistor();
+    case 'crystal':
+      return crystal(params);
     case 'transformer':
     case 'transformer-center-tapped':
       return transformer(definition, preset);

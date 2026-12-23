@@ -40,6 +40,7 @@ export interface Failure {
     | 'reverse_voltage'
     | 'over_current'
     | 'over_travel'
+    | 'over_drive'
     | 'blown';
   /** Simulated time at which it failed. */
   time: number;
