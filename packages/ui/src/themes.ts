@@ -10,8 +10,13 @@ export type Materials = { [K in keyof typeof materials]: (typeof materials)[K][n
 export type MaterialKind = keyof Materials;
 export const materialKinds = Object.keys(materials) as MaterialKind[];
 
-/** Materials that go well together. */
+/** Materials that go well together. The app starts with the first, see the settings. */
 export const themes: readonly { id: string; name: string; materials: Materials }[] = [
+  {
+    id: 'laboratory',
+    name: 'Laboratory',
+    materials: { frame: 'enamel', mat: 'blue', pages: 'white', highlight: 'orange' },
+  },
   {
     id: 'workshop',
     name: 'Workshop',
@@ -21,11 +26,6 @@ export const themes: readonly { id: string; name: string; materials: Materials }
     id: 'amplifier',
     name: 'Amplifier',
     materials: { frame: 'vinyl', mat: 'red', pages: 'cream', highlight: 'yellow' },
-  },
-  {
-    id: 'laboratory',
-    name: 'Laboratory',
-    materials: { frame: 'enamel', mat: 'blue', pages: 'white', highlight: 'orange' },
   },
   {
     id: 'midnight',

@@ -197,6 +197,18 @@ test('the drag that moves the view can be changed', async ({ launch }) => {
   await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('R1');
 });
 
+test('with real tolerances a resistor shows what it really is', async ({ launch }) => {
+  const { page, command } = await launch();
+  const bench = await openBench(page);
+  await bench.add('resistor', 0, 0);
+  const inspector = page.locator('.ws-inspector');
+  await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('R1');
+  await expect(inspector).not.toContainText('This very part');
+  await command('tolerance');
+  await expect(inspector.getByRole('heading', { name: 'This very part' })).toBeVisible();
+  await expect(inspector.getByRole('row', { name: /^Resistance .*[+−].*%$/ })).toBeVisible();
+});
+
 test('switches on the bench drive a gate, whose truth table follows', async ({ launch }) => {
   const { page } = await launch();
   const bench = await openBench(page);

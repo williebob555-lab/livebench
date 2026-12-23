@@ -1,3 +1,5 @@
+import { catalog } from '@livebench/catalog';
+import { addPart, createDocument } from '@livebench/document';
 import {
   type BenchContext,
   type CommandContribution,
@@ -6,7 +8,7 @@ import {
 } from '@livebench/module';
 import type { Netlist } from '@livebench/protocol';
 import { describe, expect, test } from 'vitest';
-import { changedParams } from './circuit-sync.ts';
+import { changedParams, withNames } from './circuit-sync.ts';
 import { CommandRegistry } from './commands/registry.ts';
 import { editsText } from './commands/shortcuts.ts';
 import { formatTime, tickSpacing } from './shell/timeline-scale.ts';
@@ -78,4 +80,13 @@ describe('time ruler', () => {
   ])('writes %s at resolution %s as %s', (time, resolution, text) => {
     expect(formatTime(time, resolution).replace('\u202f', ' ')).toBe(text);
   });
+});
+
+test('messages of the core call parts by their names', () => {
+  const circuit = createDocument('Test');
+  const definition = catalog.get('resistor');
+  if (!definition) throw new Error('There is no resistor');
+  const part = addPart(circuit, definition, { x: 0, y: 0 });
+  const error = { code: 'x', message: `'${part.id}' is wrong`, devices: [part.id], nets: [] };
+  expect(withNames(error, circuit).message).toBe(`'${part.name}' is wrong`);
 });
