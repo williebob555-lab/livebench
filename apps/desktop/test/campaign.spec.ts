@@ -148,7 +148,9 @@ test('a burnt part is replaced by passing, and the circuit is saved without aski
   await page.getByRole('button', { name: 'Skill tree' }).click();
   await page.getByRole('button', { name: 'Split the voltage, open' }).click();
   await page.getByRole('button', { name: 'Go to the bench' }).click();
-  await expect(page.getByRole('heading', { name: 'Split the voltage' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Goals' })).toBeVisible();
+  // The map names the challenge too, until it has made way for the bench.
+  await expect(page.getByRole('heading', { name: 'Split the voltage' })).toHaveCount(1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect
     .poll(async () => JSON.parse(await readFile(path, 'utf8')).parts.r.params.resistance)

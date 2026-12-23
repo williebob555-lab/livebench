@@ -244,7 +244,8 @@ test('with real tolerances a resistor shows what it really is', async ({ launch 
 
 test('switches on the bench drive a gate, whose truth table follows', async ({ launch }) => {
   const { page } = await launch();
-  const bench = await openBench(page);
+  // On a small screen the supply would land beside the bench if the parts list stayed open.
+  const bench = await openBench(page, { withParts: false });
   await bench.add('AND gate', 4, 0);
   await bench.add('logic switch', -6, -5);
   await bench.add('logic switch', -6, 2);
