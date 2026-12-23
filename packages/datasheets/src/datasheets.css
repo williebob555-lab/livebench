@@ -101,7 +101,17 @@
   gap: var(--space-6);
   margin-top: var(--space-3);
 }
+.ds-sheet {
+  counter-reset: section;
+}
+.ds-sheet section > h3::before {
+  content: counter(section) '  ';
+  counter-increment: section;
+  white-space: pre;
+}
 .ds-sheet header {
+  padding-bottom: var(--space-3);
+  border-bottom: 3px solid var(--ink);
   display: grid;
   grid-template-columns: 7rem 1fr;
   align-items: center;
@@ -372,6 +382,16 @@
 .ds-grid {
   stroke: var(--line);
   stroke-width: 1;
+}
+.ds-grid-fine {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 0.5;
+  opacity: 0.55;
+}
+.ds-frame {
+  fill: none;
+  stroke: var(--line-strong);
 }
 .ds-axis,
 .ds-crosshair {

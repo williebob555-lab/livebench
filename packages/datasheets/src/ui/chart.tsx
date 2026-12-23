@@ -15,6 +15,7 @@ interface Scale {
   ticks: number[];
   low: number;
   high: number;
+  isLog: boolean;
 }
 
 /** 0 to a round number just above the largest value, or whole powers of ten. */
@@ -31,6 +32,7 @@ function scaleFor(axis: Axis, values: number[], from: number, to: number): Scale
       ticks: Array.from({ length: span + 1 }, (_, index) => 10 ** (low + index)),
       low: 10 ** low,
       high: 10 ** (low + span),
+      isLog: true,
     };
   }
   const rough = largest / 4;
@@ -44,7 +46,18 @@ function scaleFor(axis: Axis, values: number[], from: number, to: number): Scale
     ticks: Array.from({ length: count + 1 }, (_, index) => index * step),
     low: 0,
     high,
+    isLog: false,
   };
+}
+
+/** Where the fine lines go: every fifth of a step, or 2 to 9 within a power of ten. */
+function between({ ticks, at, isLog }: Scale): number[] {
+  return ticks.slice(0, -1).flatMap((tick, index) => {
+    const next = ticks[index + 1] as number;
+    return isLog
+      ? [2, 3, 4, 5, 6, 7, 8, 9].map((factor) => at(tick * factor))
+      : [0.2, 0.4, 0.6, 0.8].map((share) => at(tick + share * (next - tick)));
+  });
 }
 
 /** The value of a line at x, or undefined where it has none. */
@@ -119,6 +132,13 @@ export function Chart({
           onPointerMove={follow}
           onPointerLeave={() => setPointed(null)}
         >
+          <path
+            className="ds-grid-fine"
+            d={[
+              ...between(x).map((at) => `M${at} ${PLOT.top}V${PLOT.bottom}`),
+              ...between(y).map((at) => `M${PLOT.left} ${at}H${PLOT.right}`),
+            ].join('')}
+          />
           {y.ticks.map((tick) => (
             <g key={tick}>
               <path className="ds-grid" d={`M${PLOT.left} ${y.at(tick)}H${PLOT.right}`} />
@@ -132,7 +152,10 @@ export function Chart({
               {showValue(tick, curve.x.unit)}
             </text>
           ))}
-          <path className="ds-axis" d={`M${PLOT.left} ${PLOT.bottom}H${PLOT.right}`} />
+          <path
+            className="ds-frame"
+            d={`M${PLOT.left} ${PLOT.top}H${PLOT.right}V${PLOT.bottom}H${PLOT.left}Z`}
+          />
           <text className="ds-axis-name" x={(PLOT.left + PLOT.right) / 2} y={HEIGHT - 8}>
             {curve.x.label}
           </text>
