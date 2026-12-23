@@ -154,13 +154,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   const moveLead = (id: string, terminal: string): Drag => {
     const hold = editor.holdLead(id, terminal);
     surface.style.cursor = 'none';
-    const tell = (event: PointerEvent) =>
-      editor.hover.set({ hit: { kind: 'lead', id, terminal }, screen: screenOf(event) });
     return {
-      move: (at, event) => {
-        hold.move(at, reach());
-        tell(event);
-      },
+      move: (at) => hold.move(at, reach()),
       end: (at) => hold.end(at, reach()),
       cancel: hold.cancel,
     };

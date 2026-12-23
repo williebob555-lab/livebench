@@ -8,13 +8,13 @@ import {
   paintSleeve,
   paintTip,
 } from '@livebench/looks';
-import { cableEnd, layCables } from '../wiring/cables.ts';
+import { CableRouter, cableEnd } from '../wiring/cables.ts';
 import type { PlacedLead } from '../wiring/leads.ts';
 import type { Camera } from './camera.ts';
 
 /** How fast a cable follows, and how soon it stops swinging. */
-const STIFFNESS = 190;
-const DAMPING = 17;
+const STIFFNESS = 260;
+const DAMPING = 26;
 /** Below this speed, in grid units per second, a cable lies still. */
 const STILL = 0.02;
 const STEP = 1 / 120;
@@ -29,6 +29,7 @@ interface Cable {
   speeds: Point[];
   angle: number;
   turning: number;
+  isMoving: boolean;
 }
 
 /**
@@ -38,6 +39,13 @@ interface Cable {
 export class CableLayer {
   readonly canvas = document.createElement('canvas');
   readonly #pen: CanvasRenderingContext2D;
+  /** The cables that lie still, which are painted again only when the view changes. */
+  readonly #still = document.createElement('canvas');
+  readonly #stillPen: CanvasRenderingContext2D;
+  /** What is painted there. */
+  #painted = '';
+  readonly #router = new CableRouter();
+  /** The one that moved last is at the end, and on top. */
   readonly #cables = new Map<string, Cable>();
   #isMoving = false;
   #isDirty = true;
@@ -47,13 +55,21 @@ export class CableLayer {
 
   constructor() {
     const pen = this.canvas.getContext('2d');
-    if (!pen) throw new Error('2D canvas is not available');
+    const stillPen = this.#still.getContext('2d');
+    if (!pen || !stillPen) throw new Error('2D canvas is not available');
     this.#pen = pen;
+    this.#stillPen = stillPen;
     this.canvas.className = 'ws-cables';
   }
 
-  setLeads(circuit: CircuitDocument, catalog: Catalog, leads: readonly PlacedLead[]): void {
-    const shapes = layCables(circuit, catalog, leads);
+  /** `isMoving` tells that something is in the hand, so that it is not yet final. */
+  setLeads(
+    circuit: CircuitDocument,
+    catalog: Catalog,
+    leads: readonly PlacedLead[],
+    isMoving: boolean,
+  ): void {
+    const shapes = this.#router.lay(circuit, catalog, leads, isMoving);
     const gone = new Set(this.#cables.keys());
     leads.forEach((lead, index) => {
       const key = `${lead.part}/${lead.terminal}`;
@@ -61,16 +77,30 @@ export class CableLayer {
       const angle = (Math.atan2(lead.tail.x, -lead.tail.y) * 180) / Math.PI;
       const known = this.#cables.get(key);
       gone.delete(key);
+      if (known?.target === target && isDrawnAlike(known.placed, lead)) {
+        known.placed = lead;
+        return;
+      }
       if (known && known.points.length === target.length && !this.reducedMotion) {
         known.placed = lead;
         known.lead = lead;
         known.target = target;
+        this.#wake(key, known);
         // The shorter way round.
         known.angle += 360 * Math.round((angle - known.angle) / 360);
       } else {
         const speeds = target.map(() => ({ x: 0, y: 0 }));
         const points = target.map((point) => ({ ...point }));
-        this.#cables.set(key, { placed: lead, lead, target, points, speeds, angle, turning: 0 });
+        this.#cables.set(key, {
+          placed: lead,
+          lead,
+          target,
+          points,
+          speeds,
+          angle,
+          turning: 0,
+          isMoving: true,
+        });
       }
     });
     for (const key of gone) this.#cables.delete(key);
@@ -84,23 +114,32 @@ export class CableLayer {
     this.#offsetOf = offsetOf;
     if (this.#cables.size === 0) return;
     this.#shift();
-    this.#isMoving = true;
     this.#isDirty = true;
+  }
+
+  #wake(key: string, cable: Cable): void {
+    cable.isMoving = true;
+    this.#isMoving = true;
+    this.#cables.delete(key);
+    this.#cables.set(key, cable);
   }
 
   #shift(): void {
     const none = { x: 0, y: 0 };
-    for (const cable of this.#cables.values()) {
+    for (const [key, cable] of [...this.#cables]) {
       const { placed } = cable;
       const own = this.#offsetOf(placed.part);
       // A tip that hangs at its instrument goes with it, and one on a part goes with that.
       const tip = placed.on ? this.#offsetOf(placed.on) : placed.parked ? own : none;
       const probe = placed.onProbe ? this.#probeOf(cable) : undefined;
       const from = probe ? minus(probe.lead.tip, probe.placed.tip) : own;
-      cable.lead =
+      const lead =
         isNone(from) && isNone(tip)
           ? placed
           : { ...placed, from: plus(placed.from, from), tip: plus(placed.tip, tip) };
+      const isShifted = !isAt(lead.from, cable.lead.from) || !isAt(lead.tip, cable.lead.tip);
+      cable.lead = lead;
+      if (isShifted) this.#wake(key, cable);
     }
   }
 
@@ -126,7 +165,7 @@ export class CableLayer {
       this.#rest = Math.min(0.05, this.#rest + seconds);
       let fastest = 0;
       for (; this.#rest >= STEP; this.#rest -= STEP) fastest = this.#swing();
-      if (fastest < STILL && this.#rest < STEP) this.#isMoving = fastest > 0;
+      if (fastest < STILL && this.#rest < STEP) this.#isMoving = false;
       this.#isDirty = true;
     }
     if (!this.#isDirty) return;
@@ -136,8 +175,10 @@ export class CableLayer {
 
   /** One step of the movement. Returns the highest speed, or 0 when everything has arrived. */
   #swing(): number {
-    let fastest = 0;
+    let any = 0;
     for (const cable of this.#cables.values()) {
+      if (!cable.isMoving) continue;
+      let fastest = 0;
       const { points, speeds, target, lead, placed } = cable;
       const start = minus(lead.from, placed.from);
       const wanted = (Math.atan2(lead.tail.x, -lead.tail.y) * 180) / Math.PI;
@@ -191,47 +232,75 @@ export class CableLayer {
         const rest = Math.hypot(to.x - point.x, to.y - point.y);
         fastest = Math.max(fastest, Math.hypot(speed.x, speed.y), rest);
       }
+      if (fastest < STILL) {
+        cable.isMoving = false;
+        this.#painted = '';
+      }
+      any = Math.max(any, fastest);
     }
-    return fastest;
+    return any;
   }
 
   #draw(camera: Camera): void {
-    const { canvas } = this;
-    const pen = this.#pen;
     const ratio = window.devicePixelRatio;
     const width = Math.round(camera.width * ratio);
     const height = Math.round(camera.height * ratio);
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-    pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.clearRect(0, 0, width, height);
-    if (this.#cables.size === 0) return;
     const unit = camera.scale * ratio;
     const origin = camera.toScreen({ x: 0, y: 0 });
-    pen.setTransform(unit, 0, 0, unit, origin.x * ratio, origin.y * ratio);
+    const x = origin.x * ratio;
+    const y = origin.y * ratio;
+    for (const canvas of [this.canvas, this.#still]) {
+      if (canvas.width === width && canvas.height === height) continue;
+      canvas.width = width;
+      canvas.height = height;
+      this.#painted = '';
+    }
+    const clear = (pen: CanvasRenderingContext2D) => {
+      pen.setTransform(1, 0, 0, 1, 0, 0);
+      pen.clearRect(0, 0, width, height);
+    };
+    const look = (pen: CanvasRenderingContext2D) => pen.setTransform(unit, 0, 0, unit, x, y);
 
-    const cables = [...this.#cables.values()];
-    const plugged = new Set<string>();
-    for (const { lead } of cables) {
-      const place = `${lead.from.x},${lead.from.y}`;
-      if (lead.onProbe || plugged.has(place)) continue;
-      plugged.add(place);
-      paintPlug(pen, lead, unit);
+    const still: Cable[] = [];
+    const moving: Cable[] = [];
+    let wanted = [x, y, unit, window.devicePixelRatio].join();
+    for (const [key, cable] of this.#cables) {
+      (cable.isMoving ? moving : still).push(cable);
+      if (!cable.isMoving) wanted += `,${key}`;
     }
-    for (const { lead, points } of cables) {
-      paintCable(pen, points, cableColor(lead), cableRadius(lead), unit);
+    if (wanted !== this.#painted) {
+      this.#painted = wanted;
+      clear(this.#stillPen);
+      look(this.#stillPen);
+      paint(this.#stillPen, still, unit);
     }
-    for (const { lead, points } of cables) if (!lead.onProbe) paintSleeve(pen, lead, points, unit);
-    // Probes last: they are what the user reaches for.
-    for (const { lead, angle } of cables)
-      if (lead.kind !== 'probe') paintTip(pen, lead, angle, unit);
-    for (const { lead, angle } of cables)
-      if (lead.kind === 'probe') paintTip(pen, lead, angle, unit);
+    clear(this.#pen);
+    if (still.length > 0) this.#pen.drawImage(this.#still, 0, 0);
+    look(this.#pen);
+    paint(this.#pen, moving, unit);
   }
 }
 
+function paint(pen: CanvasRenderingContext2D, cables: readonly Cable[], unit: number): void {
+  const plugged = new Set<string>();
+  for (const { lead } of cables) {
+    const place = `${lead.from.x},${lead.from.y}`;
+    if (lead.onProbe || plugged.has(place)) continue;
+    plugged.add(place);
+    paintPlug(pen, lead, unit);
+  }
+  for (const { lead, points } of cables) {
+    paintCable(pen, points, cableColor(lead), cableRadius(lead), unit);
+  }
+  for (const { lead, points } of cables) if (!lead.onProbe) paintSleeve(pen, lead, points, unit);
+  // Probes last: they are what the user reaches for.
+  for (const { lead, angle } of cables) if (lead.kind !== 'probe') paintTip(pen, lead, angle, unit);
+  for (const { lead, angle } of cables) if (lead.kind === 'probe') paintTip(pen, lead, angle, unit);
+}
+
+const isDrawnAlike = (a: PlacedLead, b: PlacedLead): boolean =>
+  a.color === b.color && a.tenfold === b.tenfold && a.on === b.on && a.connector === b.connector;
+const isAt = (a: Point, b: Point): boolean => a.x === b.x && a.y === b.y;
 const plus = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y });
 const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
 const isNone = ({ x, y }: Point): boolean => x === 0 && y === 0;
