@@ -67,6 +67,7 @@ packages/
   workspace/        bench surface: camera, placing, wiring, selection, animation.
   instruments/      fronts of the oscilloscope, power supply and meter.
   campaign/         skill tree, challenges, shop, and what is unlocked.
+  datasheets/       data sheets of real parts, with their sources, and the panel that shows them.
   audio/            the audio parts' devices on the bench, sound settings, level meters.
   notepad/          the calculator and notepad that floats above the bench.
 apps/desktop/       main, preload, renderer shell, packaging.
@@ -75,14 +76,14 @@ apps/desktop/       main, preload, renderer shell, packaging.
 Dependencies point one way only:
 
 ```
-apps/desktop ─► workspace, instruments, audio, campaign, notepad ─► module ─► ui, document ─► catalog ─► protocol
-workspace, campaign, audio ─► looks ─► ui, catalog
+apps/desktop ─► workspace, instruments, audio, campaign, datasheets, notepad ─► module ─► ui, document ─► catalog ─► protocol
+workspace, campaign, audio, datasheets ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
 bench-node ─► bench-tester ─► bench-engine
 ```
 
-`workspace`, `instruments`, `audio`, `campaign` and `notepad` never import each other. They meet
+`workspace`, `instruments`, `audio`, `campaign`, `datasheets` and `notepad` never import each other. They meet
 through the document, the protocol and the contribution API (section 8).
 
 ## 4. Circuit document (`packages/document`)
@@ -154,6 +155,20 @@ it compiles to, and layered explanations (`summary`, `howItWorks`, `inDepth`).
 Parameter forms are generated from the definition, so a new part needs no new
 inspector code. A test in `bench-node` checks that every model and parameter
 named here exists in the engine.
+
+### Data sheets (`packages/datasheets`)
+
+One `DataSheet` per real part (`src/sheets`), in SI units. Rules:
+
+- Every value names its source in `sources`, a document of the maker. Texts and drawings are our own.
+- If makers differ, or kits contain different versions, the sheet says so in `variants`.
+- A characteristic with a `check` is measured on the simulated part under the maker's conditions. After
+  a change to a model or a sheet, run `node scripts/measure-datasheets.mjs`. It writes `measured.json`,
+  from which the "Simulated" column and the curves come.
+- `sheets.test.ts` compares the simulated values with the maker's limits, and the pins with the
+  catalog. `KNOWN` in that file lists where the simulation is off. The sheet marks those values.
+
+A feature opens a sheet with `BenchContext.dataSheets`, and never imports the package.
 
 ## 6. Engine (`crates/bench-engine`)
 

@@ -21,6 +21,7 @@
     "@livebench/campaign": "workspace:*",
     "@livebench/audio": "workspace:*",
     "@livebench/catalog": "workspace:*",
+    "@livebench/datasheets": "workspace:*",
     "@livebench/document": "workspace:*",
     "@livebench/instruments": "workspace:*",
     "@livebench/module": "workspace:*",
