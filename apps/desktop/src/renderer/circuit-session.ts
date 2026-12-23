@@ -7,7 +7,7 @@ import {
 } from '@livebench/document';
 import type { Notice } from '@livebench/module';
 import { Observable } from '@livebench/ui';
-import type { DesktopApi, RecentFile, RecoveryCopy } from '../shared/api.ts';
+import type { DesktopApi, FolderState, RecentFile, RecoveryCopy } from '../shared/api.ts';
 
 const RECOVERY_DELAY_MS = 2000;
 
@@ -18,6 +18,8 @@ export class CircuitSession {
   /** Where the open circuit is saved, or null if it has never been saved. */
   readonly path = new Observable<string | null>(null);
   readonly recent = new Observable<RecentFile[]>([]);
+  /** The LiveBench folder and the circuits in it. */
+  readonly folder = new Observable<FolderState | null>(null);
   readonly recoverable = new Observable<RecoveryCopy[]>([]);
   /** Set while the user is being asked what to do with unsaved changes. */
   readonly question = new Observable<{ title: string; answer(choice: LeaveAnswer): void } | null>(
@@ -43,6 +45,9 @@ export class CircuitSession {
   start(): void {
     this.#desktop.files.recent().then((files) => this.recent.set(files));
     this.#desktop.files.recoverable().then((copies) => this.recoverable.set(copies));
+    this.#refreshFolder();
+    this.#desktop.folder.onChange(() => this.#refreshFolder());
+    this.#desktop.files.onReplaced((path) => this.#takeOtherVersion(path));
     this.#desktop.files.onOpenRequest((path) => this.openPath(path));
     this.#desktop.window.onCloseRequest(async () => {
       if (await this.leave()) this.#desktop.window.close();
@@ -88,6 +93,7 @@ export class CircuitSession {
       if (store.isModified()) this.#scheduleRecovery(store);
       else await this.#desktop.files.discardRecovery(document.id);
       this.recent.set(await this.#desktop.files.recent());
+      if (saved.otherVersion) this.#explainOtherVersion(saved.otherVersion);
       return true;
     } catch (error) {
       this.#notify({
@@ -145,6 +151,71 @@ export class CircuitSession {
   async discardRecovery(copy: RecoveryCopy): Promise<void> {
     this.recoverable.set(this.recoverable.get().filter((other) => other !== copy));
     await this.#desktop.files.discardRecovery(copy.documentId);
+  }
+
+  async chooseFolder(): Promise<void> {
+    try {
+      const state = await this.#desktop.folder.choose();
+      if (state) this.folder.set(state);
+    } catch (error) {
+      this.#notify({
+        tone: 'problem',
+        title: 'This folder cannot be used',
+        detail: explainFileError(error),
+      });
+    }
+  }
+
+  /** Keeps `path` as the only version. The others move to the "Older versions" folder. */
+  async keepVersion(path: string, versions: string[]): Promise<void> {
+    try {
+      const [main = path] = versions;
+      for (const other of versions) {
+        if (other !== path) await this.#desktop.folder.setAside(other);
+      }
+      if (path !== main) await this.#desktop.folder.rename(path, main);
+      await this.#refreshFolder();
+    } catch (error) {
+      this.#notify({
+        tone: 'problem',
+        title: 'The versions were not changed',
+        detail: explainFileError(error),
+      });
+    }
+  }
+
+  async #refreshFolder(): Promise<void> {
+    this.folder.set(await this.#desktop.folder.state());
+  }
+
+  /** The open file was replaced, usually because another device has saved it. */
+  async #takeOtherVersion(path: string): Promise<void> {
+    const store = this.#circuit.get();
+    if (!store || path !== this.path.get()) return;
+    if (store.isModified()) {
+      this.#notify({
+        tone: 'info',
+        title: `"${store.get().title}" was also changed on another device`,
+        detail: 'Go on working. When you save, both versions are kept.',
+      });
+      return;
+    }
+    if (await this.#load(() => this.#desktop.files.openPath(path), path)) {
+      this.#notify({
+        tone: 'info',
+        title: 'Updated to the newest version',
+        detail: 'This circuit was saved on another device.',
+      });
+    }
+  }
+
+  #explainOtherVersion(path: string): void {
+    this.#notify({
+      tone: 'problem',
+      title: 'Another device had changed this circuit too',
+      detail: 'Yours is saved, and the other version is kept beside it.',
+      action: { label: 'Open the other version', run: () => this.openPath(path) },
+    });
   }
 
   async #load(

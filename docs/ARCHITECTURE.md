@@ -243,6 +243,25 @@ file is the only place that knows all of them. Every action is a command with a
 title and a plain-language description, so menus, shortcuts and search always
 agree and everything can be found by name.
 
+### The LiveBench folder
+
+The user can choose a folder that a sync service shares between devices (`main/bench-folder.ts`).
+Until then, the app uses one of its own.
+
+```
+LiveBench/
+  Circuits/         one file per circuit
+  Campaign/         one progress log per device
+  Older versions/   circuits that the user has replaced by another version
+```
+
+- **No version is ever lost.** The app watches the open file. If another device has saved it, the
+  new version is shown, unless there are unsaved changes here. In that case saving writes both, and
+  the other one is called "… (other version date time)". The start screen puts versions together,
+  including those that sync services make themselves, and lets the user choose.
+- **Paths to recordings are relative** in circuits whose recordings are in the folder too. Only the
+  main process knows this (`main/portable-paths.ts`). Everyone else sees full paths.
+
 ### Campaign
 
 `packages/campaign` holds the skill tree, its challenges and the shop. A circuit belongs to the

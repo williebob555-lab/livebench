@@ -1,11 +1,16 @@
 import { Button, IconButton, useObservable } from '@livebench/ui';
 import { FilePlus2, FolderOpen, X } from 'lucide-react';
 import type { RecentFile, RecoveryCopy } from '../../shared/api.ts';
+import { FolderSection } from './folder-section.tsx';
 import { useApp } from './shell.tsx';
+import { timeAgo } from './time-ago.ts';
 
 export function StartScreen() {
   const app = useApp();
-  const recent = useObservable(app.session.recent);
+  const folder = useObservable(app.session.folder);
+  const listed = new Set(folder?.circuits.map((circuit) => circuit.path));
+  // Those in the LiveBench folder are listed there.
+  const recent = useObservable(app.session.recent).filter(({ path }) => !listed.has(path));
   const recoverable = useObservable(app.session.recoverable);
   return (
     <main className="start">
@@ -39,6 +44,7 @@ export function StartScreen() {
             </ul>
           </section>
         )}
+        <FolderSection />
         {recent.length > 0 && (
           <section>
             <h2 className="lb-section-title">Recent circuits</h2>
@@ -85,15 +91,4 @@ function RecoveryRow({ copy }: { copy: RecoveryCopy }) {
       </IconButton>
     </li>
   );
-}
-
-const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-
-function timeAgo(time: number): string {
-  const minutes = Math.round((time - Date.now()) / 60_000);
-  if (minutes > -1) return 'just now';
-  if (minutes > -60) return relative.format(minutes, 'minute');
-  const hours = Math.round(minutes / 60);
-  if (hours > -24) return relative.format(hours, 'hour');
-  return relative.format(Math.round(hours / 24), 'day');
 }

@@ -323,6 +323,38 @@ body {
   color: var(--ink-3);
   font-size: var(--text-sm);
 }
+.folder-invitation {
+  display: flex;
+  gap: var(--space-6);
+  align-items: center;
+  justify-content: space-between;
+}
+.folder-invitation .lb-button {
+  flex-shrink: 0;
+}
+.file-versions {
+  padding: 0 var(--space-4) var(--space-3);
+}
+.file-versions p {
+  max-width: 32rem;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.file-versions ul {
+  padding: 0;
+  margin-top: var(--space-2);
+  list-style: none;
+}
+.file-versions li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) 0;
+  border: 0;
+}
+.file-versions li span {
+  flex: 1;
+}
 .recovery-row {
   display: flex;
   align-items: center;
