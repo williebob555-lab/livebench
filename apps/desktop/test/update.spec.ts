@@ -48,8 +48,10 @@ async function installedVersionIs(version: string): Promise<boolean> {
 
 function isRunning(): boolean {
   if (windows) {
-    const filter = `IMAGENAME eq ${basename(executable)}`;
-    return execFileSync('tasklist', ['/FI', filter]).toString().includes(basename(executable));
+    // The capitals of the name can differ from those in the path.
+    const name = basename(executable).toLowerCase();
+    const list = execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`]).toString();
+    return list.toLowerCase().includes(name);
   }
   try {
     execFileSync('pgrep', ['-f', `^${executable}`]);
