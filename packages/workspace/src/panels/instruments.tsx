@@ -100,7 +100,7 @@ function Instrument({
       style={place}
       data-part={part.id}
       data-selected={selected ? '' : undefined}
-      aria-label={`${part.name}, ${definition.name}`}
+      aria-label={`${part.name}, ${editor.nameOf(part) ?? definition.name}`}
     >
       {component ? (
         <Face component={component} partId={part.id} />
