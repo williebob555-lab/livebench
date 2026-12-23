@@ -1,17 +1,23 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { CircuitFiles, withCircuitExtension } from './circuit-files.ts';
 import { Settings } from './settings.ts';
 
 let folder: string;
 let files: CircuitFiles;
+const replaced = vi.fn();
+const events = { used: () => {}, replaced, sharedFolder: () => null };
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'livebench-'));
-  files = new CircuitFiles(folder, () => {});
+  files = new CircuitFiles(folder, events);
 });
-afterEach(() => rm(folder, { recursive: true }));
+afterEach(async () => {
+  files.close();
+  replaced.mockClear();
+  await rm(folder, { recursive: true });
+});
 
 test('saves, reopens and lists recent files without duplicates', async () => {
   const path = join(folder, 'Amp.livebench');
@@ -22,6 +28,33 @@ test('saves, reopens and lists recent files without duplicates', async () => {
   expect((await files.recent()).map((file) => file.name)).toEqual(['Amp', 'Other']);
   expect((await files.forget(path)).map((file) => file.name)).toEqual(['Other']);
   expect((await readdir(folder)).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+});
+
+test('keeps the version that another device saved in the meantime', async () => {
+  const path = join(folder, 'Amp.livebench');
+  await writeFile(path, 'before');
+  await files.open(path);
+  expect((await files.save(path, 'mine')).otherVersion).toBeNull();
+  expect((await files.save(path, 'mine again')).otherVersion).toBeNull();
+  await writeFile(path, 'theirs');
+  await vi.waitFor(() => expect(replaced).toHaveBeenCalledWith(path), 3000);
+  const { otherVersion } = await files.save(path, 'mine, newer');
+  expect(otherVersion).toContain('Amp (other version ');
+  expect(await readFile(otherVersion ?? '', 'utf8')).toBe('theirs');
+  expect(await readFile(path, 'utf8')).toBe('mine, newer');
+});
+
+test('recovered work does not replace a file unseen', async () => {
+  const path = join(folder, 'Amp.livebench');
+  await writeFile(path, 'saved elsewhere');
+  const { otherVersion } = await files.save(path, 'recovered');
+  expect(await readFile(otherVersion ?? '', 'utf8')).toBe('saved elsewhere');
+});
+
+test('a file that the user chose to replace is replaced', async () => {
+  const path = join(folder, 'Amp.livebench');
+  await writeFile(path, 'old');
+  expect((await files.save(path, 'new', true)).otherVersion).toBeNull();
 });
 
 test('keeps recovery copies inside its own folder', async () => {

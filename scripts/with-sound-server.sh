@@ -8,6 +8,8 @@ export CARGO_HOME="${CARGO_HOME:-$(dirname "$(dirname "$(command -v cargo)")")}"
 export RUSTUP_HOME="${RUSTUP_HOME:-$(dirname "$CARGO_HOME")/.rustup}"
 export XDG_RUNTIME_DIR="$dir" PULSE_RUNTIME_PATH="$dir" HOME="$dir"
 export PULSE_SERVER="unix:$dir/native"
+# Server and app must find the same cookie, and they look for it in different places if this is set.
+unset XDG_CONFIG_HOME
 pulseaudio -n --daemonize=no --exit-idle-time=-1 --log-level=error \
   -L "module-native-protocol-unix socket=$dir/native auth-anonymous=1" &
 server=$!

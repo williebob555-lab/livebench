@@ -1,5 +1,5 @@
 import { homedir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { FILE_EXTENSION, PRODUCT_NAME, REPOSITORY_URL } from '@livebench/protocol';
 import { type BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type {
@@ -9,6 +9,7 @@ import type {
   SaveRequest,
   TitleBarColors,
 } from '../shared/api.ts';
+import type { BenchFolder } from './bench-folder.ts';
 import { type CircuitFiles, isCircuitPath, withCircuitExtension } from './circuit-files.ts';
 import type { CoreHost } from './core-host.ts';
 import type { DeviceLogFiles } from './device-logs.ts';
@@ -23,8 +24,7 @@ interface Services {
   updates: Updates;
   core: CoreHost;
   logs: DeviceLogFiles;
-  /** The LiveBench folder, which the user can sync between devices. */
-  benchFolder(): string;
+  folder: BenchFolder;
   /** The file that the app was started with, once. */
   takeOpenRequest(): string | null;
 }
@@ -38,7 +38,7 @@ const FILTERS = [{ name: `${PRODUCT_NAME} circuit`, extensions: [FILE_EXTENSION]
 
 /** The main process side of src/shared/api.ts. */
 export function registerApi(services: Services): void {
-  const { window, settings, files, updates, core, logs } = services;
+  const { window, settings, files, updates, core, logs, folder } = services;
   const contents = window.webContents;
 
   ipcMain.on('app:initial-settings', (event) => {
@@ -70,9 +70,8 @@ export function registerApi(services: Services): void {
   });
   ipcMain.handle('files:open-path', (_event, path: string) => files.open(path));
   ipcMain.handle('files:open-or-create', async (_event, relative: string, text: string) => {
-    const root = services.benchFolder();
-    const path = resolve(root, relative);
-    if (!path.startsWith(root + sep) || !isCircuitPath(path)) {
+    const path = resolve(folder.root, relative);
+    if (!folder.contains(path) || !isCircuitPath(path)) {
       throw new Error('This is not a circuit in the LiveBench folder.');
     }
     try {
@@ -85,17 +84,20 @@ export function registerApi(services: Services): void {
   });
   ipcMain.handle('files:save', async (_event, request: SaveRequest) => {
     let path = request.path;
+    let replace = false;
     if (!path) {
       const name = request.suggestedName.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Circuit';
       const { filePath, canceled } = await dialog.showSaveDialog(window, {
         title: 'Save circuit',
         filters: FILTERS,
-        defaultPath: join(homedir(), withCircuitExtension(name)),
+        defaultPath: join(folder.circuits ?? homedir(), withCircuitExtension(name)),
       });
       if (canceled || !filePath) return null;
       path = withCircuitExtension(filePath);
+      // The dialog has only asked about a file with exactly the name that was entered.
+      replace = path === filePath;
     }
-    return files.save(path, request.text);
+    return files.save(path, request.text, replace);
   });
   ipcMain.handle('files:recent', () => files.recent());
   ipcMain.handle('files:forget-recent', (_event, path: string) => files.forget(path));
@@ -106,6 +108,26 @@ export function registerApi(services: Services): void {
     const path = services.takeOpenRequest();
     if (path) contents.send('files:open-request', path);
   });
+
+  ipcMain.handle('folder:state', () => folder.state());
+  ipcMain.handle('folder:choose', async () => {
+    const { filePaths } = await dialog.showOpenDialog(window, {
+      title: `Choose where to keep the ${PRODUCT_NAME} folder`,
+      buttonLabel: 'Use this folder',
+      properties: ['openDirectory', 'createDirectory'],
+      ...(folder.circuits ? { defaultPath: folder.root } : {}),
+    });
+    const [picked] = filePaths;
+    if (!picked) return null;
+    await logs.settled();
+    const root = await folder.choose(picked);
+    settings.set('folder.path', root);
+    logs.setRoot(root);
+    return folder.state();
+  });
+  ipcMain.handle('folder:set-aside', (_event, path: string) => folder.setAside(path));
+  ipcMain.handle('folder:rename', (_event, from: string, to: string) => folder.rename(from, to));
+  ipcMain.on('folder:reveal', () => shell.openPath(folder.root));
 
   ipcMain.handle('updates:state', () => updates.state);
   updates.onState((state) => {
