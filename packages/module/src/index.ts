@@ -5,4 +5,5 @@ export * from './controls.ts';
 export * from './core-client.ts';
 export * from './device-logs.ts';
 export * from './module.ts';
+export * from './pins.ts';
 export * from './settings.ts';

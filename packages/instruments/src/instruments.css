@@ -797,6 +797,15 @@
 .lb-seven [data-lit] {
   opacity: 1;
 }
+/* Only digits that are being set, so nobody has to watch it for long. */
+.lb-seven [data-blinks] {
+  animation: lb-seven-blink 0.7s steps(1) infinite;
+}
+@keyframes lb-seven-blink {
+  60% {
+    opacity: 0.15;
+  }
+}
 .lb-korad-rocker {
   position: absolute;
   display: grid;

@@ -1,5 +1,6 @@
 import type { ComponentType, FunctionComponent } from 'react';
 import type { BenchContext } from './context.ts';
+import type { Corner } from './pins.ts';
 
 /** What a feature package adds to the app. See docs/ARCHITECTURE.md, section 8. */
 export interface BenchModule {
@@ -22,6 +23,13 @@ export interface BenchModule {
   insights?: Record<string, FaceComponent>;
   /** Still pictures of the models of a part, by part type. They fill the width they are given. */
   pictures?: Record<string, PictureComponent>;
+  /**
+   * Where the display of an instrument is on its front panel, by part type, so that the user can pin
+   * it to the screen. Undefined for a model without one.
+   */
+  displays?: Record<string, (model: string | undefined) => ToolDisplay | undefined>;
+  /** Cards that the user can pin over the bench. Put them up with `BenchContext.pins.toggle`. */
+  pins?: PinContribution[];
   /** Runs once after the window has opened. The returned function runs before it closes. */
   start?(context: BenchContext): (() => void) | undefined;
 }
@@ -29,6 +37,23 @@ export interface BenchModule {
 export type FaceComponent = ComponentType<{ partId: string }>;
 /** `model` is one of the part's `models` in the catalog, or anything else for its best one. */
 export type PictureComponent = ComponentType<{ model: string }>;
+
+/** A part of a front panel, in fractions of its width and height. */
+export interface ToolDisplay {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PinContribution {
+  id: string;
+  title: string;
+  /** It sets the height of its card. While it returns null, there is no card. */
+  component: ComponentType;
+  /** Where the card goes the first time. */
+  corner: Corner;
+}
 
 export interface PanelContribution {
   id: string;

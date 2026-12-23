@@ -135,6 +135,37 @@ function isBetween(a: Point, middle: Point, b: Point): boolean {
   return cross === 0 && along >= 0;
 }
 
+/**
+ * Cuts out every piece where a path comes back to a point it has been at, so that it never runs
+ * over itself. Only for right-angled paths on the grid. Others come back as they are.
+ */
+export function withoutLoops(points: readonly Point[]): Point[] {
+  const path = simplifyPath(points);
+  const isSquare = path.every((point, index) => {
+    const next = path[index + 1];
+    const isOnGrid = Number.isInteger(point.x) && Number.isInteger(point.y);
+    return isOnGrid && (!next || next.x === point.x || next.y === point.y);
+  });
+  const [start] = path;
+  if (!isSquare || !start) return path;
+  const steps = [start];
+  const seen = new Map([[pointKey(start), 0]]);
+  for (const goal of path.slice(1)) {
+    let at = steps.at(-1) as Point;
+    while (!samePoint(at, goal)) {
+      at = { x: at.x + Math.sign(goal.x - at.x), y: at.y + Math.sign(goal.y - at.y) };
+      const before = seen.get(pointKey(at));
+      if (before === undefined) {
+        seen.set(pointKey(at), steps.length);
+        steps.push(at);
+        continue;
+      }
+      for (const cut of steps.splice(before + 1)) seen.delete(pointKey(cut));
+    }
+  }
+  return simplifyPath(steps);
+}
+
 export interface PathHit {
   distance: number;
   /** Index of the straight piece, counted from the start. */

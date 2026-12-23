@@ -12,6 +12,7 @@ import {
   fullAccess,
   type Notice,
   type PanelContribution,
+  Pins,
   type SaveFileRequest,
   type ScreenContribution,
   SettingsStore,
@@ -65,6 +66,9 @@ export class App implements BenchContext {
   readonly faces: BenchContext['faces'];
   readonly insights: BenchContext['insights'];
   readonly pictures: BenchContext['pictures'];
+  readonly displays: BenchContext['displays'];
+  readonly pinnable: BenchContext['pinnable'];
+  readonly pins: Pins;
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
@@ -82,6 +86,10 @@ export class App implements BenchContext {
     this.insights = Object.assign({}, ...modules.map((module) => module.insights));
     this.pictures = Object.assign({}, ...modules.map((module) => module.pictures));
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
+    this.displays = Object.assign({}, ...modules.map((module) => module.displays));
+    const pinnable = modules.flatMap((module) => module.pins ?? []);
+    this.pinnable = Object.fromEntries(pinnable.map((pin) => [pin.id, pin]));
+    this.pins = new Pins(this.settings, new Map(pinnable.map(({ id, corner }) => [id, corner])));
     this.audio = new AudioLink(this.core, this.settings);
     this.#theme = new ThemeController(this.settings, desktop);
     this.theme = this.#theme.effective;

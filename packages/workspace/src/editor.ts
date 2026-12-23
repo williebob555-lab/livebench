@@ -35,6 +35,15 @@ import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
 import { plugIn, riders, stripsOf } from './wiring/boards.ts';
 import {
+  areOnOneWire,
+  drawWire,
+  dropWire,
+  lastPoint,
+  takeWire,
+  type WireInHand,
+  withHeading,
+} from './wiring/drawing.ts';
+import {
   addJunction,
   boxCentre,
   connect,
@@ -51,7 +60,7 @@ import {
   setDirect,
   type WireTarget,
 } from './wiring/edits.ts';
-import { documentBox, LEAVES, partBox, samePoint, simplifyPath, snap } from './wiring/geometry.ts';
+import { documentBox, LEAVES, partBox, samePoint, snap } from './wiring/geometry.ts';
 import { contactAt, parkLead, putLead } from './wiring/leads.ts';
 import { Router } from './wiring/routing.ts';
 
@@ -82,7 +91,7 @@ export type Mode =
   | { kind: 'select' }
   /** Waiting for the click where a wire begins. */
   | { kind: 'wire-start' }
-  | { kind: 'wire'; from: WireTarget; corners: Point[] }
+  | ({ kind: 'wire' } & WireInHand)
   | { kind: 'place'; cargo: Cargo };
 
 export interface HeldLead {
@@ -132,6 +141,9 @@ export class Editor {
   readonly #fresh = new Map<string, string>();
   #preview: CircuitDocument | null = null;
   #move: Move | null = null;
+  /** Finds the way for the wire in the hand. Kept while the circuit stays the same. */
+  #router: { document: CircuitDocument; replaces: string | undefined; router: Router } | null =
+    null;
 
   constructor(context: BenchContext) {
     this.context = context;
@@ -380,6 +392,12 @@ export class Editor {
     return isLimited(type) ? this.context.access.get().limits(type)?.model : undefined;
   }
 
+  /** What an instrument is called, if it is one of the simpler models. */
+  nameOf({ type, model }: Part): string | undefined {
+    if (!model || !isLimited(type)) return undefined;
+    return modelsOf(type).find(({ id }) => id === model)?.name;
+  }
+
   /** The models of an instrument to choose from, simplest first. Empty if there is no choice. */
   modelsFor(type: string): InstrumentModel[] {
     if (!isLimited(type)) return [];
@@ -425,8 +443,8 @@ export class Editor {
     return this.context.settings.get(rightAngles);
   }
 
-  #wireStyle({ corners }: Extract<Mode, { kind: 'wire' }>) {
-    return this.rightAngles ? { shaped: corners.length > 0 } : { direct: true };
+  #wireStyle({ shaped }: WireInHand) {
+    return this.rightAngles ? { shaped } : { direct: true };
   }
 
   /** Switching it on also straightens the slanted wires that are already there. */
@@ -443,47 +461,65 @@ export class Editor {
   }
 
   beginWire(from: WireTarget): void {
-    this.mode.set({ kind: 'wire', from, corners: [] });
+    if (!this.document) return;
+    const hand = takeWire(this.document, this.catalog, from);
+    this.mode.set({ kind: 'wire', ...hand });
+    if (hand.replaces) this.previewWire(from.at);
   }
 
-  /** The path from the last corner to the pointer, found around everything in the way. */
-  #wireCorners(mode: Extract<Mode, { kind: 'wire' }>, to: WireTarget | Point): Point[] {
-    const document = this.document;
+  /** The path to the pointer, found around everything in the way. */
+  #wirePath(hand: WireInHand, to: WireTarget | Point): Point[] {
+    const { document } = this;
     if (!document) return [];
-    if (!this.rightAngles)
-      return simplifyPath([mode.from.at, ...mode.corners, 'at' in to ? to.at : to]);
-    const router = new Router(document, this.catalog);
-    const endOf = (target: WireTarget) =>
-      (target.kind === 'end' && router.end(target.end)) || { at: target.at };
-    const lastCorner = mode.corners.at(-1);
-    const start = lastCorner ? { at: lastCorner } : endOf(mode.from);
-    const goal = 'kind' in to ? endOf(to) : { at: to };
-    return simplifyPath([mode.from.at, ...mode.corners, ...router.route(start, goal), goal.at]);
+    if (!this.rightAngles) return drawWire(hand, to, undefined);
+    const known = this.#router;
+    if (known?.document !== document || known.replaces !== hand.replaces) {
+      const ignore = new Set(hand.replaces ? [hand.replaces] : []);
+      const router = new Router(document, this.catalog, ignore);
+      this.#router = { document, replaces: hand.replaces, router };
+    }
+    return drawWire(hand, to, this.#router?.router);
+  }
+
+  /** Whether the wire in the hand would connect something here that it does not already join. */
+  #joins(hand: WireInHand, to: WireTarget | Point): to is WireTarget {
+    if (!('kind' in to) || !this.document) return false;
+    if (to.kind === 'wire' && to.wire === hand.replaces) return false;
+    return !areOnOneWire(this.document, hand.from, to);
   }
 
   previewWire(to: WireTarget | Point): void {
     const mode = this.mode.get();
     if (mode.kind !== 'wire') return;
-    this.view?.setOverlay({
-      wire: { points: this.#wireCorners(mode, to), joins: 'kind' in to },
-    });
+    const goal = 'kind' in to ? to.at : to;
+    const hand = withHeading(mode, goal);
+    if (hand !== mode) this.mode.set({ ...mode, heading: hand.heading });
+    const joins = this.#joins(hand, to);
+    // On the wire that it comes from there is nothing to join, so nothing is drawn there.
+    const points = 'kind' in to && !joins ? [] : this.#wirePath(hand, to);
+    const overlay: Overlay = points.length > 1 ? { wire: { points, joins } } : {};
+    const { replaces } = hand;
+    if (replaces) this.preview((draft) => dropWire(draft, replaces), overlay);
+    else this.view?.setOverlay(overlay);
   }
 
   /** Fixes the path drawn so far, so that the wire goes on from here. */
   addCorner(at: Point): void {
     const mode = this.mode.get();
-    if (mode.kind !== 'wire') return;
-    if (samePoint(at, mode.corners.at(-1) ?? mode.from.at)) return;
-    const corners = this.#wireCorners(mode, at).slice(1);
-    this.mode.set({ ...mode, corners });
+    if (mode.kind !== 'wire' || samePoint(at, lastPoint(mode))) return;
+    const corners = this.#wirePath(mode, at).slice(1);
+    this.mode.set({ ...mode, corners, shaped: true, heading: undefined });
   }
 
   finishWire(to: WireTarget): void {
     const mode = this.mode.get();
     if (mode.kind !== 'wire') return;
-    const corners = this.#wireCorners(mode, to).slice(1, -1);
+    const joins = this.#joins(mode, to);
+    const corners = joins ? this.#wirePath(mode, to).slice(1, -1) : [];
     this.cancel();
+    if (!joins) return;
     this.store?.edit('Add wire', (draft) => {
+      if (mode.replaces) dropWire(draft, mode.replaces);
       connect(draft, this.catalog, mode.from, to, corners, this.#wireStyle(mode));
     });
   }
@@ -491,15 +527,19 @@ export class Editor {
   /** Ends the wire in the open. It can be continued later. Returns the loose end. */
   finishWireLoose(at: Point): { junction: string; heading: Point } | undefined {
     const mode = this.mode.get();
-    if (mode.kind !== 'wire' || samePoint(at, mode.from.at)) {
-      this.cancel();
+    if (mode.kind !== 'wire') return undefined;
+    const path = this.#wirePath(mode, at);
+    this.cancel();
+    const { replaces } = mode;
+    const before = path.at(-2);
+    if (!before) {
+      // Taken back all the way, so nothing is left of it.
+      if (replaces) this.store?.edit('Delete wire', (draft) => dropWire(draft, replaces));
       return undefined;
     }
-    const path = this.#wireCorners(mode, at);
-    this.cancel();
-    const before = path.at(-2) ?? mode.from.at;
     let junction = '';
     this.store?.edit('Add wire', (draft) => {
+      if (replaces) dropWire(draft, replaces);
       const end = addJunction(draft, at);
       if ('junction' in end) junction = end.junction;
       const corners = path.slice(1, -1);

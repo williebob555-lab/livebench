@@ -12,6 +12,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { type ComponentProps, type ComponentType, useEffect, useRef, useState } from 'react';
+import { PinArea } from '../pins/pin-area.tsx';
 import { attachPointer } from '../pointer.ts';
 import { BenchView } from '../scene/bench-view.ts';
 import { DEFAULT_SCALE } from '../scene/camera.ts';
@@ -113,7 +114,7 @@ export function BenchPanel() {
         <span className="ws-divider" />
         <Zoom />
       </div>
-      <Legend />
+      <PinArea legend={<Legend />} />
       <HoverCard />
       <Popups />
     </div>

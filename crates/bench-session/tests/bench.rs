@@ -473,9 +473,13 @@ fn real_parts_stray_and_stay_through_edits_and_rewinding() {
         rig.frame().voltage(2)
     };
     close(middle(&mut rig), 5.0, 1e-3);
+    assert!(rig.bench.real_params("R1").is_empty());
     rig.bench.set_spread(Some(1)).unwrap();
     let first = middle(&mut rig);
     assert!((first - 5.0).abs() > 1e-3 && (first - 5.0).abs() < 0.5, "{first}");
+    let [upper, lower] = ["R1", "R2"].map(|r| rig.bench.real_params(r)["resistance"]);
+    close(first, 10.0 * lower / (upper + lower), 1e-3);
+    assert!(rig.bench.real_params("R9").is_empty());
     rig.bench.set_spread(Some(2)).unwrap();
     assert!((middle(&mut rig) - first).abs() > 1e-3);
 

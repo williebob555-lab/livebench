@@ -2,6 +2,7 @@ import type { ParamDefinition, PartDefinition } from '../types.ts';
 import {
   aspect,
   BLACK,
+  body,
   choice,
   number,
   on,
@@ -231,6 +232,7 @@ export const logicAnalyzer: PartDefinition = {
   symbol: { bounds: { x: -9, y: -5, width: 18, height: 10 }, strokes: [] },
   face: {
     aspect: aspect(SIZE),
+    body: body(SIZE, 64),
     width: { default: 30, min: 16, max: 80 },
     sockets: {
       ground: { at: pin(0), lead: 'clip', color: BLACK },

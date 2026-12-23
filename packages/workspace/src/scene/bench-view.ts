@@ -15,7 +15,8 @@ import { Application, Container, Sprite, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { type Level, levelsOf } from '../live/logic.ts';
-import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
+import { LiveReadings, type Reading, swingOf } from '../live/readings.ts';
+import { SteadyReadings } from '../live/steady.ts';
 import { isBoard, stripAt } from '../wiring/boards.ts';
 import type { Landing } from '../wiring/edits.ts';
 import {
@@ -53,7 +54,7 @@ const VISIBLE_SHAKE = 7;
 /** In metres. Small movements are shown larger than they are. */
 const FULL_EXCURSION = 4e-4;
 const VOLTAGE_FLOOR = 1e-3;
-const CURRENT_FLOOR = 1e-9;
+const CURRENT_FLOOR = 1e-6;
 /** Seconds that the ring around a new connection takes, and the flash along a new wire. */
 const RING = 0.32;
 const FLASH = 0.3;
@@ -186,7 +187,10 @@ export class BenchView {
   #document: CircuitDocument | null = null;
   #rows: Row[] = [];
   #readings: LiveReadings | null = null;
+  /** For the edited circuit, until its first frame arrives. */
+  #nextReadings: LiveReadings | null = null;
   #frame: Frame | null = null;
+  readonly #tagValues = new SteadyReadings();
   #options: ViewOptions = {
     voltage: true,
     current: true,
@@ -336,7 +340,15 @@ export class BenchView {
   }
 
   setLive(live: LiveCircuit | null): void {
-    this.#readings = live && new LiveReadings(live, this.#catalog);
+    const next = live && new LiveReadings(live, this.#catalog);
+    // While a circuit is edited, the last frame stays until there is one of the new circuit.
+    // Otherwise every colour and number would go out for a moment at each step of a slider.
+    if (next && this.#frame && this.#readings?.circuit.document.id === next.circuit.document.id) {
+      this.#nextReadings = next;
+      return;
+    }
+    this.#readings = next;
+    this.#nextReadings = null;
     this.#frame = null;
     this.#voltagePeak.reset();
     this.#currentPeak.reset();
@@ -544,7 +556,7 @@ export class BenchView {
     const had = this.#pulled !== null;
     if (points && points.length > 0) {
       const path = simplifyPath([...points]);
-      if (this.#pulled) this.#pulled.retarget(path);
+      if (this.#pulled) this.#pulled.retargetSquarely(path);
       else this.#pulled = new Trace(path, [path[0] as Point, path[0] as Point]);
       if (this.#options.reducedMotion) this.#pulled = new Trace(path);
     } else {
@@ -958,7 +970,14 @@ export class BenchView {
     this.#lookInside(seconds);
     this.#stir(seconds);
     const { reducedMotion, current } = this.#options;
-    if (frame && this.#readings && frame.netVoltages.length === this.#netCount()) {
+    const edited = this.#nextReadings;
+    if (edited && frame && frame !== this.#frame && edited.fits(frame)) {
+      if (!this.#readings?.hasSameNets(edited)) this.#clearTags();
+      this.#readings = edited;
+      this.#nextReadings = null;
+      this.#sinceReadout = READOUT_INTERVAL;
+    }
+    if (frame && this.#readings?.fits(frame)) {
       const isNew = frame !== this.#frame;
       this.#frame = frame;
       this.#clock.tick(frame, seconds, current && !reducedMotion);
@@ -999,7 +1018,11 @@ export class BenchView {
       const target =
         symbols ||
         // What is in the hand stays the thing it is.
-        (id === this.#hovered && !this.#hoveredEnd && this.#rested >= REST && this.#hold === NOBODY)
+        (id === this.#hovered &&
+          !view.definition.readFromOutside &&
+          !this.#hoveredEnd &&
+          this.#rested >= REST &&
+          this.#hold === NOBODY)
           ? 1
           : 0;
       if (view.inside === target) continue;
@@ -1021,10 +1044,6 @@ export class BenchView {
     });
     this.#ribbons.upload();
     this.#dirty = true;
-  }
-
-  #netCount(): number {
-    return this.#readings?.circuit.compiled.netCount ?? -1;
   }
 
   #applyFrame(seconds: number): void {
@@ -1183,6 +1202,7 @@ export class BenchView {
   #clearTags(): void {
     for (const tag of this.#tags.removeChildren()) tag.destroy();
     this.#tagTexts.clear();
+    this.#tagValues.clear();
   }
 
   #updateTags(frame: Frame | null): void {
@@ -1195,7 +1215,7 @@ export class BenchView {
     if (this.#tagTexts.size === 0) this.#placeTags(document, readings);
     for (const [net, text] of this.#tagTexts) {
       const reading = readings.voltage(frame, net);
-      const shown = reading ? describeReading(reading, 'V') : '–';
+      const shown = reading ? this.#tagValues.line(String(net), reading, 'V') : '–';
       if (text.text !== shown) text.text = shown;
     }
   }

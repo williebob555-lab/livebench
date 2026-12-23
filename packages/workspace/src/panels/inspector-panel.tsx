@@ -1,16 +1,17 @@
 import { type PartDefinition, partKey } from '@livebench/catalog';
 import { compileNetlist, type Part, type Problem, type Wire } from '@livebench/document';
 import { useBench, useSetting } from '@livebench/module';
-import { Button, formatQuantity, Segmented, useObservable } from '@livebench/ui';
+import { Button, Segmented, useObservable } from '@livebench/ui';
 import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { partOfDevice } from '../editor.ts';
-import { describeReading } from '../live/readings.ts';
+import type { SteadyReading } from '../live/steady.ts';
 import { ownedParts } from '../settings.ts';
 import { bridgedParts } from '../wiring/boards.ts';
-import { useDocument, useEditor, useLive } from './hooks.ts';
+import { useDocument, useEditor, useLive, useSteady } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
 import { PartPicture } from './part-symbol.tsx';
+import { RealValues } from './real-values.tsx';
 import { TruthTableSection } from './truth-table.tsx';
 
 /** Everything about what is selected: readings now, settings, and how it works. */
@@ -29,7 +30,7 @@ export function InspectorPanel() {
       {parts.length === 1 && part && definition ? (
         <PartDetails key={part.id} part={part} definition={definition} />
       ) : parts.length === 0 && wires.length === 1 && wire ? (
-        <WireDetails wire={wire} />
+        <WireDetails key={wire.id} wire={wire} />
       ) : selection.size > 0 ? (
         <SelectionDetails count={parts.length} total={selection.size} />
       ) : (
@@ -51,7 +52,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
         <PartPicture definition={definition} params={part.params} preset={part.preset} />
         <div>
           <NameField part={part} />
-          <small>{definition.name}</small>
+          <small>{editor.nameOf(part) ?? definition.name}</small>
           <Ownership part={part} definition={definition} />
         </div>
       </header>
@@ -77,6 +78,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
           )}
         </section>
       )}
+      {definition.simulation.kind === 'model' && <RealValues part={part} definition={definition} />}
       <section className="ws-explain">
         <Explanation title="How it works" text={definition.explanation.howItWorks} open />
         <Explanation title="In depth" text={definition.explanation.inDepth} />
@@ -177,8 +179,22 @@ function PartFailure({ part }: { part: Part }) {
   );
 }
 
+/** A mean, and below it the alternating part if there is one. */
+function ReadingCell({ reading }: { reading: SteadyReading | undefined }) {
+  if (!reading) return <td>–</td>;
+  return (
+    <td>
+      {reading.mean}
+      {reading.swing !== undefined && (
+        <small title="How strongly it swings around that, as an RMS value">{reading.swing}</small>
+      )}
+    </td>
+  );
+}
+
 function PartReadings({ part, definition }: { part: Part; definition: PartDefinition }) {
   const live = useLive();
+  const steady = useSteady();
   if (!live || definition.board || definition.simulation.kind === 'none') return null;
   const { readings, frame } = live;
   if (!(part.id in readings.circuit.document.parts)) return null;
@@ -205,8 +221,12 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
                 <th scope="row" title={terminal.help}>
                   {terminal.label}
                 </th>
-                <td>{voltage ? describeReading(voltage, 'V') : '–'}</td>
-                <td>{current ? describeReading(current, 'A') : '–'}</td>
+                <ReadingCell
+                  reading={voltage && steady.reading(`${terminal.id} V`, voltage, 'V')}
+                />
+                <ReadingCell
+                  reading={current && steady.reading(`${terminal.id} A`, current, 'A')}
+                />
               </tr>
             );
           })}
@@ -216,13 +236,13 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
         {power && (
           <>
             <dt>Power</dt>
-            <dd>{formatQuantity(power.mean, 'W')}</dd>
+            <dd>{steady.number('power', power.mean, 'W')}</dd>
           </>
         )}
         {temperature && (
           <>
             <dt>Temperature</dt>
-            <dd>{`${temperature.now.toFixed(0)}\u202f°C`}</dd>
+            <dd>{steady.number('temperature', temperature.now, '°C')}</dd>
           </>
         )}
       </dl>
@@ -233,6 +253,7 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
 function WireDetails({ wire }: { wire: Wire }) {
   const editor = useEditor();
   const live = useLive();
+  const steady = useSteady();
   const document = useDocument();
   const net = live?.readings.wireNet(wire.id);
   const voltage = live?.readings.voltage(live.frame, net);
@@ -272,10 +293,12 @@ function WireDetails({ wire }: { wire: Wire }) {
       />
       <dl className="ws-facts">
         <dt>Voltage</dt>
-        <dd>{voltage ? describeReading(voltage, 'V') : '–'}</dd>
+        <dd>{voltage ? steady.line('voltage', voltage, 'V') : '–'}</dd>
         <dt>Current here</dt>
         <dd>
-          {current ? describeReading({ ...current, mean: Math.abs(current.mean) }, 'A') : '–'}
+          {current
+            ? steady.line('current', { ...current, mean: Math.abs(current.mean) }, 'A')
+            : '–'}
         </dd>
       </dl>
       <section>
@@ -352,7 +375,7 @@ function CircuitDetails() {
           type="button"
           className="ws-problem"
           disabled={error.devices.length === 0}
-          onClick={() => show(error.devices)}
+          onClick={() => show(error.devices.map(partOfDevice))}
         >
           <TriangleAlert aria-hidden="true" />
           {error.message}

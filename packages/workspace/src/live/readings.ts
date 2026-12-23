@@ -7,7 +7,6 @@ import {
 import { deviceId, terminalKey } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
-import { formatQuantity } from '@livebench/ui';
 import { wireShares } from '../wiring/currents.ts';
 
 /** The three values a frame has for every quantity. */
@@ -47,6 +46,8 @@ export class LiveReadings {
   readonly #terminals = new Map<string, CurrentTerm[]>();
   readonly #open = new Set<string>();
   readonly #wires = new Map<string, CurrentTerm[]>();
+  /** How many readings a frame of this circuit has. */
+  readonly #count: number;
 
   constructor(circuit: LiveCircuit, catalog: Catalog) {
     this.circuit = circuit;
@@ -62,6 +63,7 @@ export class LiveReadings {
         position += 1;
       }
     });
+    this.#count = position;
 
     for (const part of Object.values(circuit.document.parts)) {
       const definition = catalog.get(part.type);
@@ -85,6 +87,21 @@ export class LiveReadings {
         ),
       );
     }
+  }
+
+  /** Whether a frame can be one of this circuit. */
+  fits(frame: Frame): boolean {
+    return (
+      frame.netVoltages.length === this.circuit.compiled.netCount &&
+      frame.deviceReadings.length === this.#count
+    );
+  }
+
+  /** Whether every wire is on the same net as before, so that only values were changed. */
+  hasSameNets(other: LiveReadings): boolean {
+    const mine = this.circuit.compiled.wireNets;
+    const theirs = other.circuit.compiled.wireNets;
+    return mine.size === theirs.size && [...mine].every(([wire, net]) => theirs.get(wire) === net);
   }
 
   wireNet(wire: string): number | undefined {
@@ -168,16 +185,4 @@ function sum(frame: Frame, terms: CurrentTerm[]): Reading {
     varying += swingOf({ now: 0, mean: itsMean, rms: itsRms }) ** 2;
   }
   return { now, mean, rms: Math.sqrt(mean * mean + varying) };
-}
-
-/** A mean, with the alternating part beside it when there is a noticeable one. */
-export function describeReading(reading: Reading, unit: string): string {
-  const varying = swingOf(reading);
-  if (varying < 0.02 * Math.abs(reading.mean) || varying < 1e-12) {
-    return formatQuantity(reading.mean, unit);
-  }
-  const wave = `~${formatQuantity(varying, unit)}`;
-  return Math.abs(reading.mean) < 0.02 * varying
-    ? wave
-    : `${formatQuantity(reading.mean, unit)} ${wave}`;
 }

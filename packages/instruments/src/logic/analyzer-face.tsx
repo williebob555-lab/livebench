@@ -3,7 +3,7 @@ import { formatQuantity } from '@livebench/ui';
 import { LAMPS, zoomed } from '../scope/controls.tsx';
 import { centredAt, Face, FaceKey } from '../shared/face.tsx';
 import { Knob } from '../shared/knob.tsx';
-import { socketOn } from '../shared/layout.ts';
+import { displayOn, socketOn } from '../shared/layout.ts';
 import { MenuKnob, NextPageKey, SoftKey, useMenus } from '../shared/menu.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import { Display } from './display.tsx';
@@ -12,6 +12,9 @@ import { screenWidth } from './params.ts';
 import { useAnalyzer } from './use-analyzer.ts';
 
 const SIZE = { width: 1500, height: 800 };
+/** Centre and size of the screen. */
+const LCD = [520, 340, 900, 540] as const;
+export const ANALYZER_DISPLAY = displayOn(SIZE, LCD);
 const at = (terminal: string) => socketOn(logicAnalyzer, SIZE, terminal);
 const COLUMNS = [1124, 1223, 1322, 1421] as const;
 const PINS = [
@@ -158,7 +161,7 @@ export function LogicAnalyzer({ instrument }: { instrument: Instrument }) {
 
   return (
     <Face label="Logic analyzer" className="lb-logic" {...SIZE} art={art}>
-      <div className="lb-lcd-frame" style={centredAt(520, 340, 900, 540)}>
+      <div className="lb-lcd-frame" style={centredAt(...LCD)}>
         <Display analyzer={analyzer} menu={menu} onMenu={panel.setMenu} onZoomTime={zoomTime} />
       </div>
       {[0, 1, 2, 3, 4].map((index) => (
