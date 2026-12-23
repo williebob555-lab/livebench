@@ -217,6 +217,7 @@ const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
   window: 'Win',
   interval: 'Intv',
   runt: 'Runt',
+  video: 'Video',
   serial: 'Serial',
 };
 

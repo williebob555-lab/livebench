@@ -990,3 +990,75 @@ fn mask_test_can_stop_the_scope_and_start_later() {
     assert!((6..=8).contains(&tested), "{tested}");
     assert_eq!((failed, status), (0, 1));
 }
+
+/// Two pictures of composite video, 0 V in the sync pulses and 0.3 V or more elsewhere. Returns the
+/// start of the first field's vertical sync in the second picture too.
+fn video(standard: VideoStandard) -> (Record, f64, f64) {
+    let (lines, line) = match standard {
+        VideoStandard::Ntsc => (525, 1.001 / 15_750.0),
+        VideoStandard::Pal => (625, 64e-6),
+    };
+    // Half lines before, in and after the vertical sync.
+    let part = if standard == VideoStandard::Ntsc { 6 } else { 5 };
+    let mut r = Record::new();
+    r.push(0.0, 0.3);
+    // Counted from the vertical sync of the first field, which starts 100 lines after the start.
+    let origin = 100.0 * line;
+    for half in -200i32..4 * lines - 200 {
+        let t = origin + f64::from(half) * line / 2.0;
+        // One field is an odd number of half lines.
+        let place = (half.rem_euclid(2 * lines)).rem_euclid(lines);
+        let width = if place < part {
+            line / 2.0 - 4.7e-6
+        } else if place < 2 * part || place >= lines - part {
+            2.35e-6
+        } else if half.rem_euclid(2) == 0 {
+            4.7e-6
+        } else {
+            continue;
+        };
+        r.push(t + 1e-6, 0.3);
+        r.push(t + 1.1e-6, 0.0);
+        r.push(t + 1.1e-6 + width, 0.0);
+        r.push(t + 1.2e-6 + width, 0.3);
+        if width == 4.7e-6 {
+            r.push(t + 20e-6, 0.8);
+            r.push(t + 50e-6, 0.4);
+        }
+    }
+    (r, origin + 1e-6, line)
+}
+
+#[test]
+fn video_trigger_finds_lines_and_fields() {
+    use VideoPoint::*;
+    for (standard, lines, first) in
+        [(VideoStandard::Ntsc, 525.0, 4), (VideoStandard::Pal, 625.0, 1)]
+    {
+        let (signal, sync, line) = video(standard);
+        let found = |point| {
+            let polarity = Polarity::Positive;
+            events(&signal, TriggerKind::Video { standard, polarity, level: 0.15, point }, 0.02)
+        };
+        let any = found(AnyLine);
+        assert!(any.windows(2).all(|w| (w[1] - w[0] - line).abs() < 1e-7), "{standard:?}");
+        assert!(any.len() as f64 >= 2.0 * lines - 1.0, "{}", any.len());
+
+        let odd = found(FirstField);
+        assert_eq!(odd.len(), 2);
+        close(odd[0], sync + 12e-6, 1e-6);
+        close(odd[1] - odd[0], lines * line, 1e-7);
+        let even = found(SecondField);
+        close(even[0] - odd[0], lines / 2.0 * line, 1e-7);
+        assert_eq!(found(AnyField).len(), odd.len() + even.len());
+
+        // Line 100 of the first field, and one of the second, which starts after 262.5 or 312.5.
+        for number in [100u16, 400] {
+            let at = found(Line { number });
+            close(at[0] - sync, f64::from(number - first) * line, 1e-6);
+            close(at[1] - at[0], lines * line, 1e-7);
+        }
+        // Even the line with which the vertical sync starts, once the pictures have been counted.
+        close(found(Line { number: first })[0], sync + lines * line, 1e-6);
+    }
+}

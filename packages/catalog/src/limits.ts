@@ -98,6 +98,7 @@ export const fullLimits: InstrumentLimits = {
       'window',
       'interval',
       'runt',
+      'video',
       'pattern',
       'serial',
     ],

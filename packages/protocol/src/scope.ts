@@ -11,6 +11,8 @@ export type TimeCondition =
   | { is: 'longerThan'; time: number }
   | { is: 'between'; min: number; max: number };
 
+export type VideoPoint = 'anyLine' | 'line' | 'anyField' | 'firstField' | 'secondField';
+
 /** Levels are in volts as the channel displays them, after its probe factor. */
 export type ScopeTrigger =
   | { type: 'edge'; slope: Slope; level: number }
@@ -22,6 +24,14 @@ export type ScopeTrigger =
   | { type: 'held'; level: number; time: number }
   | { type: 'window'; low: number; high: number }
   | { type: 'interval'; slope: Slope; level: number; time: TimeCondition }
+  /** The sync pulses are below the level, or above it if the polarity is negative. */
+  | {
+      type: 'video';
+      standard: 'ntsc' | 'pal';
+      polarity: Polarity;
+      level: number;
+      point: { at: Exclude<VideoPoint, 'line'> } | { at: 'line'; number: number };
+    }
   /** Needs `ScopeSettings.bus`. */
   | { type: 'bus'; wanted: BusWanted };
 

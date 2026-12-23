@@ -6,6 +6,7 @@
 
 use crate::bus::Wanted;
 use crate::source::Segment;
+use crate::video::{VideoPoint, VideoStandard, VideoSync};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +65,9 @@ pub enum TriggerKind {
     /// A given time passes from one edge to the next in the same direction.
     /// The event is the second edge.
     Interval { slope: Slope, level: f64, time: Condition },
+    /// A line or field starts in a composite video signal. The sync pulses are below `level`, or
+    /// above it if the polarity is negative.
+    Video { standard: VideoStandard, polarity: Polarity, level: f64, point: VideoPoint },
     /// Something happens on the bus that is being read. A [`Detector`] never finds it, because it
     /// takes more than one waveform.
     Bus { wanted: Wanted },
@@ -117,6 +121,7 @@ pub struct Detector {
     second: Comparator,
     /// When the pulse or transition being timed began.
     since: Option<f64>,
+    video: Option<VideoSync>,
 }
 
 impl Detector {
@@ -126,6 +131,7 @@ impl Detector {
             | TriggerKind::Pulse { level, .. }
             | TriggerKind::Timeout { level, .. }
             | TriggerKind::Held { level, .. }
+            | TriggerKind::Video { level, .. }
             | TriggerKind::Interval { level, .. } => (level, level),
             TriggerKind::Transition { low, high, .. }
             | TriggerKind::Runt { low, high, .. }
@@ -137,12 +143,29 @@ impl Detector {
             first: Comparator::new(a, hysteresis),
             second: Comparator::new(b, hysteresis),
             since: None,
+            video: match kind {
+                TriggerKind::Video { standard, point, .. } => Some(VideoSync::new(standard, point)),
+                _ => None,
+            },
         }
     }
 
     pub fn feed(&mut self, s: Segment, mut event: impl FnMut(f64)) {
         match self.kind {
             TriggerKind::Bus { .. } => {}
+            TriggerKind::Video { polarity, .. } => {
+                let crossing = self.first.feed(s);
+                let Some(video) = &mut self.video else { return };
+                let enters = |rising| rising == (polarity == Polarity::Negative);
+                match crossing {
+                    Some((t, rising)) if enters(rising) => {
+                        video.enter(t, &mut event);
+                        video.stay(s.t1, false, &mut event);
+                    }
+                    Some((t, _)) => video.stay(t, true, &mut event),
+                    None => video.stay(s.t1, false, &mut event),
+                }
+            }
             TriggerKind::Edge { slope, .. } => {
                 if let Some((t, rising)) = self.first.feed(s)
                     && (slope == Slope::Either || (slope == Slope::Rising) == rising)

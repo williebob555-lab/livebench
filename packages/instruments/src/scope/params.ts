@@ -12,6 +12,7 @@ import type {
   Slope,
   SpectrumWindow,
   TimeCondition,
+  VideoPoint,
 } from '@livebench/protocol';
 import type { RunState } from '../shared/run-state.ts';
 import {
@@ -62,6 +63,7 @@ export interface ScopeParams extends BusParams {
     | 'window'
     | 'interval'
     | 'runt'
+    | 'video'
     | 'pattern'
     | 'serial';
   triggerSource: ChannelKey;
@@ -71,6 +73,9 @@ export interface ScopeParams extends BusParams {
   triggerLowerLevel: number;
   triggerWhen: 'longer' | 'shorter' | 'equal';
   triggerTime: number;
+  videoStandard: 'ntsc' | 'pal';
+  videoSync: VideoPoint;
+  videoLine: number;
   decodeSource: ChannelKey;
   triggerMode: 'auto' | 'normal';
   holdoff: number;
@@ -224,6 +229,17 @@ function trigger(p: ScopeParams): ScopeTrigger {
       return { type: 'interval', slope, level, time };
     case 'runt':
       return { type: 'runt', polarity, low, high };
+    case 'video': {
+      const at = p.videoSync;
+      const last = p.videoStandard === 'ntsc' ? 525 : 625;
+      return {
+        type: 'video',
+        standard: p.videoStandard,
+        polarity,
+        level,
+        point: at === 'line' ? { at, number: Math.min(last, Math.round(p.videoLine)) } : { at },
+      };
+    }
     case 'serial':
       return { type: 'bus', wanted: wanted(p) };
     case 'pattern':

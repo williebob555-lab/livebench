@@ -112,6 +112,19 @@ function menuParams(menu: ParamMenu, p: ScopeParams): string[] {
           'holdoff',
         ];
       }
+      if (type === 'video') {
+        return [
+          'triggerType',
+          'triggerSource',
+          'videoStandard',
+          'videoSync',
+          ...(p.videoSync === 'line' ? ['videoLine'] : []),
+          'triggerPolarity',
+          'triggerLevel',
+          'triggerMode',
+          'holdoff',
+        ];
+      }
       const timed = !['edge', 'window', 'timeout'].includes(type);
       return [
         'triggerType',
