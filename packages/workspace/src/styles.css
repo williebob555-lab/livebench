@@ -264,6 +264,12 @@
 .ws-pins > * {
   pointer-events: auto;
 }
+.ws-pins > .ws-legend {
+  pointer-events: none;
+}
+.ws-legend-current {
+  pointer-events: auto;
+}
 .ws-pins > .ws-pins-middle {
   margin-bottom: auto;
   pointer-events: none;
@@ -349,6 +355,11 @@
 }
 button.ws-pinned-tool {
   cursor: pointer;
+}
+.ws-pinned-tool canvas {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .ws-pinned-face {
   position: absolute;

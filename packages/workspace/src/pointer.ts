@@ -393,6 +393,10 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const part = editor.document?.parts[id];
     const definition = part && editor.catalog.get(part.type);
     if (hit?.kind !== 'control' || !definition) return;
+    if (hit.control.kind === 'press') {
+      editor.context.devices[definition.type]?.press?.(editor.context, id);
+      return;
+    }
     const { kind, param } = hit.control;
     // The file may leave out what is at its default.
     const now = effectiveParams(definition, part)[param];

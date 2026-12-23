@@ -4,6 +4,7 @@ import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from '.
 import { audioFile, audioInput, audioOutput } from './audio-io.ts';
 import { breadboard } from './breadboard.ts';
 import { comparator, dualComparator } from './comparators.ts';
+import { componentTester } from './component-tester.ts';
 import {
   changeoverSwitch,
   potentiometer,
@@ -123,6 +124,7 @@ export const catalog = new Catalog([
   powerSupply,
   oscilloscope,
   logicAnalyzer,
+  componentTester,
   multimeter,
   audioInput,
   audioFile,

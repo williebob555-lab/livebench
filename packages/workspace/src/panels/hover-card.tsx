@@ -130,6 +130,7 @@ const HINTS: Record<PartControl['kind'], string> = {
   turn: 'Drag the pointer around to turn the knob',
   push: 'Hold to press',
   pulse: 'Click for one pulse',
+  press: 'Click to press it',
   toggle: 'Click to switch',
 };
 

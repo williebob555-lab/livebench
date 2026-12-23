@@ -51,7 +51,9 @@ describe.each(catalog.all())('$type', (definition) => {
     }
     const params = definition.params.map((param) => param.id);
     for (const id of definition.label ?? []) expect(params).toContain(id);
-    for (const { param } of definition.controls ?? []) expect(params).toContain(param);
+    for (const control of definition.controls ?? []) {
+      if (control.kind !== 'press') expect(params).toContain(control.param);
+    }
   });
 
   test('has a truth table that fits its terminals', () => {

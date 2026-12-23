@@ -65,6 +65,7 @@ const KIT: Record<string, true | string[]> = {
   'hantek-dso2d15': true,
   'korad-u202': true,
   multimeter: true,
+  'lcr-t4': true,
 };
 
 /** The logic chips of the kit, all of the 74HC family. */

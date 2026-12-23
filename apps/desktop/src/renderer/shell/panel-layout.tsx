@@ -17,12 +17,14 @@ const GAP = 10;
 const theme: DockviewTheme = { name: 'livebench', className: 'dockview-livebench', gap: GAP };
 
 const DEFAULT_SIDE_WIDTH = 280;
+const DEFAULT_MINIMUM_WIDTH = 100;
 const DEFAULT_BELOW_HEIGHT = 300;
 const DEFAULT_FLOATING_HEIGHT = 310;
 
 /** The dockable panels of all modules. The user's arrangement is kept across restarts. */
 export function PanelLayout() {
   const app = useApp();
+  const main = useRef<HTMLElement>(null);
   const cleanup = useRef<(() => void) | null>(null);
   const components = useMemo(
     () => Object.fromEntries(app.panels.map((panel) => [panel.id, panel.component])),
@@ -32,6 +34,9 @@ export function PanelLayout() {
 
   const onReady = ({ api }: DockviewReadyEvent) => {
     if (!restore(app, api)) arrange(app, api);
+    keepWide(app, api);
+    const adding = api.onDidMovePanel(() => keepWide(app, api));
+    const joining = api.onDidAddPanel(() => keepWide(app, api));
     const saving = api.onDidLayoutChange(() => {
       const layout = api.toJSON();
       app.settings.set(layoutSetting, withGaps(layout));
@@ -45,14 +50,20 @@ export function PanelLayout() {
         arrange(app, api);
       },
     };
+    // Dockview gives the focus to a tab when it is clicked.
+    const area = main.current;
+    area?.addEventListener('click', releaseTab);
     cleanup.current = () => {
+      area?.removeEventListener('click', releaseTab);
       saving.dispose();
+      adding.dispose();
+      joining.dispose();
       app.panelHost = null;
     };
   };
 
   return (
-    <main className="panels">
+    <main ref={main} className="panels">
       <DockviewReact
         theme={theme}
         components={components}
@@ -61,6 +72,29 @@ export function PanelLayout() {
       />
     </main>
   );
+}
+
+/**
+ * No panel can be made so narrow that its buttons and fields are cut off. A saved layout that is
+ * narrower, from an earlier version, is widened.
+ */
+function keepWide(app: App, api: DockviewApi): void {
+  for (const group of api.groups) {
+    const widths = group.panels.map(
+      ({ id }) => app.panels.find((panel) => panel.id === id)?.minimumWidth ?? 0,
+    );
+    const minimumWidth = Math.max(DEFAULT_MINIMUM_WIDTH, ...widths);
+    if (group.minimumWidth !== minimumWidth) group.api.setConstraints({ minimumWidth });
+    const isFloating = group.api.location.type === 'floating';
+    if (!isFloating && group.width < minimumWidth) group.api.setSize({ width: minimumWidth });
+  }
+}
+
+/** A tab that was clicked would keep the keyboard, and Space is for running the circuit. */
+function releaseTab({ detail }: MouseEvent): void {
+  const focused = document.activeElement;
+  // A press of Enter is a click too, but without a count.
+  if (detail > 0 && focused instanceof HTMLElement && focused.closest('.dv-tab')) focused.blur();
 }
 
 type GridNode = SerializedDockview['grid']['root'];

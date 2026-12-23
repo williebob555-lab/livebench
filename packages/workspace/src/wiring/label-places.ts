@@ -1,5 +1,5 @@
 import type { Catalog, PartDefinition, Point } from '@livebench/catalog';
-import { type CircuitDocument, type Part, packageOf } from '@livebench/document';
+import { type CircuitDocument, type Part, packageOf, partToBench } from '@livebench/document';
 import { packageLook, partLook } from '@livebench/looks';
 import { labelLines } from '../labels.ts';
 import { type Box, boxesOverlap, partBox, placedTerminals, wirePath } from './geometry.ts';
@@ -99,6 +99,9 @@ function boxesAt(side: LabelSide, part: Box, lines: readonly string[], onRight: 
   }
 }
 
+/** What is printed on a board, such as the number of a column, takes up about this much. */
+const PRINT = 0.7;
+
 const known = new WeakMap<CircuitDocument, ReadonlyMap<string, LabelPlace>>();
 
 /**
@@ -116,7 +119,15 @@ export function placeLabels(
   const taken: { box: Box; cost: number; of?: string }[] = [];
   for (const part of Object.values(document.parts)) {
     const definition = catalog.get(part.type);
-    if (!definition || definition.board) continue;
+    if (!definition) continue;
+    if (definition.board) {
+      for (const { at } of definition.board.labels) {
+        const { x, y } = partToBench(part, at);
+        const box = { x: x - PRINT / 2, y: y - PRINT / 2, width: PRINT, height: PRINT };
+        taken.push({ box, cost: COST.label });
+      }
+      continue;
+    }
     const box = visibleBox(part, definition);
     taken.push({ box, cost: COST.part, of: part.id });
     if (definition.simulation.kind === 'ground' || definition.face) continue;

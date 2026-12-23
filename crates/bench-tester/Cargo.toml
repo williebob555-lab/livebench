@@ -1,0 +1,17 @@
+[package]
+name = "bench-tester"
+description = "Tells what part is in the socket of a component tester, by measuring it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bench-engine = { path = "../bench-engine" }
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

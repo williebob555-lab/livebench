@@ -28,6 +28,8 @@ export interface BenchModule {
    * it to the screen. Undefined for a model without one.
    */
   displays?: Record<string, (model: string | undefined) => ToolDisplay | undefined>;
+  /** Parts that the bench draws itself, but a module brings to life. By part type. */
+  devices?: Record<string, DeviceContribution>;
   /** Cards that the user can pin over the bench. Put them up with `BenchContext.pins.toggle`. */
   pins?: PinContribution[];
   /** Runs once after the window has opened. The returned function runs before it closes. */
@@ -37,6 +39,23 @@ export interface BenchModule {
 export type FaceComponent = ComponentType<{ partId: string }>;
 /** `model` is one of the part's `models` in the catalog, or anything else for its best one. */
 export type PictureComponent = ComponentType<{ model: string }>;
+
+export interface DeviceContribution {
+  /**
+   * What the part's `screen` in the catalog shows. Gives the same picture for the same part of the
+   * open circuit every time.
+   */
+  picture?(context: BenchContext, partId: string): LivePicture;
+  /** Its control of the kind 'press' was clicked. */
+  press?(context: BenchContext, partId: string): void;
+}
+
+export interface LivePicture {
+  /** With the aspect ratio of the screen. Its size never changes. */
+  canvas: HTMLCanvasElement;
+  /** Calls back whenever something else is on the canvas. Returns how to stop. */
+  subscribe(listener: () => void): () => void;
+}
 
 /** A part of a front panel, in fractions of its width and height. */
 export interface ToolDisplay {
@@ -67,6 +86,8 @@ export interface PanelContribution {
   placement: 'centre' | 'left' | 'right' | 'below' | 'closed' | 'floating';
   /** Preferred width at the sides and floating, or height below, in pixels. */
   size?: number;
+  /** The narrowest that it can be used, in pixels. */
+  minimumWidth?: number;
   /** For the command that shows the panel, where 'Show' and its title do not say enough. */
   command?: Partial<Pick<CommandContribution, 'title' | 'description' | 'keywords' | 'shortcut'>>;
 }
