@@ -2,7 +2,7 @@
 
 ## 0.4.0
 
-- Start over: the first key beside the timeline, or Home, brings time back to 0 s with everything discharged, cool and whole.
+- Start over: the first key beside the timeline, or Ctrl+Home, brings time back to 0 s with everything discharged, cool and whole. Home only goes back to the oldest recorded moment.
 - A new timeline. It keeps its scale while time runs, zooms finely around the pointer, and shows failures and changes as marks that you can click. Click the time to type one.
 - Dragging the timeline holds time, and lets it go on afterwards.
 - One press of Escape closes the settings.
