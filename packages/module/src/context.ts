@@ -36,6 +36,12 @@ export interface LiveCircuit {
   readings: string[][];
 }
 
+export interface DataSheets {
+  has(type: string, preset?: string): boolean;
+  /** Opens the sheet beside the bench. */
+  open(type: string, preset?: string): void;
+}
+
 /** What the shell offers to every feature. */
 export interface BenchContext {
   /** The open circuit, or null on the start screen. Watch it: opening a file replaces it. */
@@ -64,6 +70,8 @@ export interface BenchContext {
   insights: Readonly<Record<string, FaceComponent>>;
   /** Still pictures of instruments, by part type. For the shop and other places without a circuit. */
   pictures: Readonly<Record<string, PictureComponent>>;
+  /** Data sheets of real parts, by part type and preset. */
+  dataSheets: DataSheets;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;
   runCommand(id: string): void;

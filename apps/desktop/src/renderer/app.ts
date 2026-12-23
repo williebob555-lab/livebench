@@ -63,6 +63,7 @@ export class App implements BenchContext {
   readonly faces: BenchContext['faces'];
   readonly insights: BenchContext['insights'];
   readonly pictures: BenchContext['pictures'];
+  readonly dataSheets: BenchContext['dataSheets'];
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
@@ -79,6 +80,11 @@ export class App implements BenchContext {
     this.faces = Object.assign({}, ...modules.map((module) => module.faces));
     this.insights = Object.assign({}, ...modules.map((module) => module.insights));
     this.pictures = Object.assign({}, ...modules.map((module) => module.pictures));
+    const sheets = modules.find((module) => module.dataSheets)?.dataSheets;
+    this.dataSheets = {
+      has: (type, preset) => sheets?.has(type, preset) ?? false,
+      open: (type, preset) => sheets?.open(this, type, preset),
+    };
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
     this.audio = new AudioLink(this.core, this.settings);
     this.#theme = new ThemeController(this.settings, desktop);

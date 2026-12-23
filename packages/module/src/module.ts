@@ -22,6 +22,8 @@ export interface BenchModule {
   insights?: Record<string, FaceComponent>;
   /** Still pictures of the models of a part, by part type. They fill the width they are given. */
   pictures?: Record<string, PictureComponent>;
+  /** Shows what is known about real parts. At most one module has it. */
+  dataSheets?: DataSheetsContribution;
   /** Runs once after the window has opened. The returned function runs before it closes. */
   start?(context: BenchContext): (() => void) | undefined;
 }
@@ -36,8 +38,15 @@ export interface PanelContribution {
   component: FunctionComponent;
   /** Where it appears in the default layout. The user can move it anywhere afterwards. */
   placement: 'centre' | 'left' | 'right' | 'below' | 'closed';
+  /** Where a closed panel opens, next to the centre. Below it if this is left out. */
+  opens?: 'left' | 'right' | 'below';
   /** Preferred width at the sides, or height below, in pixels. */
   size?: number;
+}
+
+export interface DataSheetsContribution {
+  has(type: string, preset?: string): boolean;
+  open(context: BenchContext, type: string, preset?: string): void;
 }
 
 /** A page that fills the window below the title bar, in place of the bench or start screen. */

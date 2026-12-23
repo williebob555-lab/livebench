@@ -1,6 +1,6 @@
 import { type CommandContribution, useBench, useShortcut } from '@livebench/module';
 import { Kbd, useObservable } from '@livebench/ui';
-import { Lock } from 'lucide-react';
+import { BookOpenText, Lock } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { commands } from '../commands.ts';
 import type { Popup } from '../editor.ts';
@@ -208,6 +208,14 @@ function MenuPopup() {
     const command = commands.find((candidate) => candidate.id === `workspace.${name}`);
     return command ? [command] : [];
   });
+  const sheetKey = useShortcut('datasheets.open');
+  const [part, ...others] = [...context.selection.get()].flatMap(
+    (id) => editor.document?.parts[id] ?? [],
+  );
+  const hasSheet =
+    part !== undefined &&
+    others.length === 0 &&
+    context.dataSheets.has(part.type, part.preset ?? editor.catalog.get(part.type)?.defaultPreset);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => list.current?.querySelector('button')?.focus(), []);
   return (
@@ -242,6 +250,22 @@ function MenuPopup() {
           <Shortcut command={command} />
         </button>
       ))}
+      {hasSheet && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            editor.popup.set(null);
+            context.runCommand('datasheets.open');
+          }}
+        >
+          <span className="ws-menu-icon">
+            <BookOpenText />
+          </span>
+          Data sheet
+          {sheetKey && <Kbd>{sheetKey}</Kbd>}
+        </button>
+      )}
     </div>
   );
 }

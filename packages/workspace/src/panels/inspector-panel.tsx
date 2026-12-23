@@ -1,8 +1,8 @@
 import type { PartDefinition } from '@livebench/catalog';
 import { compileNetlist, type Part, type Problem, type Wire } from '@livebench/document';
-import { useBench } from '@livebench/module';
-import { Button, formatQuantity, Segmented, useObservable } from '@livebench/ui';
-import { ChevronRight, TriangleAlert } from 'lucide-react';
+import { useBench, useShortcut } from '@livebench/module';
+import { Button, formatQuantity, Kbd, Segmented, useObservable } from '@livebench/ui';
+import { BookOpenText, ChevronRight, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { partOfDevice } from '../editor.ts';
 import { describeReading } from '../live/readings.ts';
@@ -40,7 +40,9 @@ export function InspectorPanel() {
 function PartDetails({ part, definition }: { part: Part; definition: PartDefinition }) {
   const editor = useEditor();
   const [showAll, setShowAll] = useState(false);
-  const Insight = useBench().insights[definition.type];
+  const bench = useBench();
+  const sheetKey = useShortcut('datasheets.open');
+  const Insight = bench.insights[definition.type];
   const basic = definition.params.filter((param) => !param.advanced);
   const advanced = definition.params.filter((param) => param.advanced);
   return (
@@ -52,6 +54,11 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
           <small>{definition.name}</small>
         </div>
       </header>
+      {bench.dataSheets.has(part.type, part.preset ?? definition.defaultPreset) && (
+        <Button onClick={() => bench.runCommand('datasheets.open')}>
+          <BookOpenText aria-hidden="true" /> Data sheet {sheetKey && <Kbd>{sheetKey}</Kbd>}
+        </Button>
+      )}
       <p className="ws-summary">{definition.explanation.summary}</p>
       <PartFailure part={part} />
       <PartReadings part={part} definition={definition} />

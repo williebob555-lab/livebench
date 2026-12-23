@@ -92,12 +92,15 @@ function addPanel(
   options: { inactive?: boolean } = {},
 ): void {
   const base = { id: panel.id, component: panel.id, title: panel.title };
-  const placement = panel.placement === 'closed' ? 'below' : panel.placement;
+  const placement = panel.placement === 'closed' ? (panel.opens ?? 'below') : panel.placement;
 
   // Panels with the same place share a group as tabs.
-  const neighbour = app.panels.find(
-    (other) => other.id !== panel.id && other.placement === placement && api.getPanel(other.id),
-  );
+  // One that opens beside the centre keeps its own width.
+  const neighbour = panel.opens
+    ? undefined
+    : app.panels.find(
+        (other) => other.id !== panel.id && other.placement === placement && api.getPanel(other.id),
+      );
   if (neighbour) {
     api.addPanel({
       ...base,
@@ -112,6 +115,8 @@ function addPanel(
   }
   const direction = placement;
   const centre = app.panels.find((other) => other.placement === 'centre' && api.getPanel(other.id));
+  // The room comes from the centre, not from the panels at the side.
+  const widths = api.groups.map((group) => ({ group, width: group.api.width }));
   api.addPanel({
     ...base,
     ...(placement === 'below'
@@ -119,4 +124,11 @@ function addPanel(
       : { initialWidth: panel.size ?? DEFAULT_SIDE_WIDTH }),
     position: centre ? { referencePanel: centre.id, direction } : { direction },
   });
+  if (placement === 'below' || options.inactive) return;
+  const added = api.getPanel(panel.id)?.group;
+  for (const { group, width } of widths) {
+    const isCentre = centre && group.panels.some((other) => other.id === centre.id);
+    group.api.setSize({ width: isCentre ? width - (panel.size ?? DEFAULT_SIDE_WIDTH) : width });
+    if (isCentre) added?.api.setSize({ width: panel.size ?? DEFAULT_SIDE_WIDTH });
+  }
 }
