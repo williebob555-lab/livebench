@@ -89,8 +89,16 @@ export function boxAround(points: Iterable<Point>): Box | undefined {
 }
 
 /** Everything drawn in the circuit, or undefined if it is empty. */
-export function documentBox(document: CircuitDocument, catalog: Catalog): Box | undefined {
-  const points: Point[] = [];
+export function documentBox(
+  document: CircuitDocument,
+  catalog: Catalog,
+  /** What else has to be in view, such as the names of the parts. */
+  more: readonly Box[] = [],
+): Box | undefined {
+  const points: Point[] = more.flatMap((box) => [
+    box,
+    { x: box.x + box.width, y: box.y + box.height },
+  ]);
   for (const part of Object.values(document.parts)) {
     const definition = catalog.get(part.type);
     if (!definition) continue;

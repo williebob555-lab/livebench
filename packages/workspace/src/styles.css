@@ -596,7 +596,38 @@ button.ws-pinned-tool {
   text-anchor: middle;
 }
 
+.ws-return {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 2px dashed var(--danger);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--panel-sunken) 90%, transparent);
+  text-align: center;
+}
+.ws-return > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.ws-return .ws-symbol {
+  width: 3.5rem;
+}
+.ws-return p {
+  margin: 0;
+  font-weight: 600;
+}
+.ws-return small {
+  color: var(--ink-3);
+}
 .ws-parts {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;

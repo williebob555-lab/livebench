@@ -206,7 +206,7 @@ test('the wheel zooms around the pointer and moves nothing', async ({ launch }) 
   await bench.move(0, 0);
   // Steps of every size, as smooth wheels send them.
   for (const step of [-6, -30, -100, -45, -12, -3]) await page.mouse.wheel(0, step);
-  await expect(page.locator('.ws-zoom')).toHaveText('137%');
+  await expect(page.locator('.ws-zoom')).toHaveText('127%');
   // The resistor is still under the pointer.
   await bench.click(0, 0);
   await expect(page.locator('.ws-inspector').getByRole('textbox', { name: 'Name' })).toHaveValue(
@@ -296,6 +296,45 @@ test('the inspector holds still while a slider moves', async ({ launch }) => {
   await page.mouse.up();
   const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
   expect(seen).toEqual([expect.stringMatching(/there$/)]);
+});
+
+test('a part dragged back into the parts list is deleted', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  await bench.add('resistor', -4, -3);
+  await bench.add('capacitor', 4, -3);
+  await page.keyboard.press('Escape');
+  const list = await page.locator('.ws-parts').boundingBox();
+  if (!list) throw new Error('No parts list');
+  const over = [list.x + list.width / 2, list.y + list.height / 2] as const;
+
+  // Out over the list and back again changes nothing.
+  await bench.move(-4, -3);
+  await page.mouse.down();
+  await page.mouse.move(...over, { steps: 6 });
+  await expect(page.getByText('Let go to delete R1')).toBeVisible();
+  await bench.move(-4, -3);
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await expect(inspector).toContainText('2 parts on the bench');
+
+  await bench.move(-4, -3);
+  await page.mouse.down();
+  await page.mouse.move(...over, { steps: 6 });
+  await page.mouse.up();
+  await expect(inspector).toContainText('1 part on the bench');
+  await page.keyboard.press('Control+z');
+  await expect(inspector).toContainText('2 parts on the bench');
+
+  // A new part that is carried back is not placed.
+  await page.getByRole('button', { name: 'Resistor', exact: true }).first().hover();
+  await page.mouse.down();
+  await bench.move(0, 3);
+  await page.mouse.move(...over, { steps: 6 });
+  await page.mouse.up();
+  await bench.click(0, 3);
+  await expect(inspector).toContainText('2 parts on the bench');
 });
 
 test('a wire is taken back by going back along it', async ({ launch }) => {

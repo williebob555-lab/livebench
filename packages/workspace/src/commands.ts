@@ -21,6 +21,7 @@ import {
   StickyNote,
   Trash2,
   Waypoints,
+  Wrench,
 } from 'lucide-react';
 import { type Editor, editorFor } from './editor.ts';
 import { WireIcon } from './panels/icons.tsx';
@@ -34,8 +35,15 @@ import {
   showVoltage,
 } from './settings.ts';
 
+/** One press of the zoom buttons or keys. */
+const ZOOM_STEP = 1.2;
+
 const hasSelection = (context: BenchContext) =>
   context.circuit.get() !== null && context.selection.get().size > 0;
+/** The selected parts that have failed. */
+export const brokenParts = (context: BenchContext): string[] =>
+  [...context.selection.get()].filter((id) => editorFor(context).failureOf(id));
+
 const hasCircuit = (context: BenchContext) => context.circuit.get() !== null;
 
 /** The selected instrument, if it is the only thing selected and has a display. */
@@ -174,6 +182,18 @@ export const commands: CommandContribution[] = [
     run: act((editor) => editor.duplicate()),
   },
   {
+    id: 'workspace.repair',
+    title: 'Put in a fresh one',
+    description: 'Replaces the selected parts that have failed.',
+    icon: Wrench,
+    keywords: ['repair', 'replace', 'broken', 'burnt', 'fix'],
+    menu: { name: 'Edit', group: 3 },
+    enabled: (context) => brokenParts(context).length > 0,
+    run: act((editor) => {
+      for (const id of brokenParts(editor.context)) editor.repair(id);
+    }),
+  },
+  {
     id: 'workspace.delete',
     title: 'Delete',
     description: 'Removes the selection and the wires attached to it.',
@@ -302,7 +322,7 @@ export const commands: CommandContribution[] = [
     shortcut: ['Plus', '='],
     menu: { name: 'View', group: 2 },
     enabled: hasCircuit,
-    run: act((editor) => editor.zoomBy(1.4)),
+    run: act((editor) => editor.zoomBy(ZOOM_STEP)),
   },
   {
     id: 'workspace.zoomOut',
@@ -311,7 +331,7 @@ export const commands: CommandContribution[] = [
     shortcut: '-',
     menu: { name: 'View', group: 2 },
     enabled: hasCircuit,
-    run: act((editor) => editor.zoomBy(1 / 1.4)),
+    run: act((editor) => editor.zoomBy(1 / ZOOM_STEP)),
   },
   toggle(
     'showVoltage',

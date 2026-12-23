@@ -61,6 +61,7 @@ import {
   type WireTarget,
 } from './wiring/edits.ts';
 import { documentBox, LEAVES, partBox, samePoint, snap } from './wiring/geometry.ts';
+import { labelBoxes } from './wiring/label-places.ts';
 import { contactAt, parkLead, putLead } from './wiring/leads.ts';
 import { Router } from './wiring/routing.ts';
 
@@ -132,6 +133,11 @@ export class Editor {
   readonly cables = new CableLayer();
   /** The probe or clip that is being moved. */
   readonly heldLead = new Observable<HeldLead | null>(null);
+
+  /** What is held over the parts list at the moment, and would be put back there. */
+  readonly returning = new Observable<ReadonlySet<string> | null>(null);
+  /** The parts list on screen. */
+  bay: HTMLElement | null = null;
 
   view: BenchView | null = null;
   /** Last pointer position on the bench, for actions that need a place. */
@@ -633,13 +639,36 @@ export class Editor {
   remove(): void {
     const ids = this.selection;
     if (ids.size === 0) return;
-    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => {
-      removeItems(draft, ids);
-      // Parts whose board is gone turn back into symbols.
-      const stranded = Object.values(draft.parts).filter((part) => part.onBoard);
-      plugIn(draft, this.catalog, new Set(stranded.map((part) => part.id)));
-    });
+    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => this.#takeOut(draft, ids));
     this.select([]);
+  }
+
+  #takeOut(draft: CircuitDocument, ids: ReadonlySet<string>): void {
+    removeItems(draft, ids);
+    // Parts whose board is gone turn back into symbols.
+    const stranded = Object.values(draft.parts).filter((part) => part.onBoard);
+    plugIn(draft, this.catalog, new Set(stranded.map((part) => part.id)));
+  }
+
+  /** Whether this place on screen is in the parts list, where things can be put back. */
+  isInBay({ clientX, clientY }: PointerEvent): boolean {
+    const box = this.bay?.getBoundingClientRect();
+    return (
+      box !== undefined &&
+      clientX >= box.left &&
+      clientX <= box.right &&
+      clientY >= box.top &&
+      clientY <= box.bottom
+    );
+  }
+
+  /** The selection is held over the parts list: shows the circuit as it would be without it. */
+  offerReturn(): void {
+    if (this.returning.get()) return;
+    const ids = this.selection;
+    this.returning.set(ids);
+    this.view?.hold(null);
+    this.preview((draft) => this.#takeOut(draft, ids));
   }
 
   /** Lets the selected wires, or all wires of the selected parts, find a new path. */
@@ -781,6 +810,11 @@ export class Editor {
     });
   }
 
+  /** What happened to a part that has failed, or undefined if it is fine. */
+  failureOf(part: string) {
+    return this.context.status.get()?.failures.find(({ device }) => partOfDevice(device) === part);
+  }
+
   /** Puts a fresh part in the place of a broken one. */
   repair(part: string): void {
     const broken = this.context.status
@@ -868,7 +902,9 @@ export class Editor {
   zoomBy(factor: number): void {
     const { view } = this;
     if (!view) return;
-    view.flyTo({ centre: view.camera.centre, scale: view.camera.scale * factor });
+    const { width, height } = view.camera;
+    view.stopFlight();
+    view.zoomTowards(factor, { x: width / 2, y: height / 2 });
   }
 
   /** Shows the selection, or the whole circuit if nothing is selected. */
@@ -891,7 +927,7 @@ export class Editor {
       );
       return;
     }
-    const box = documentBox(document, this.catalog);
+    const box = documentBox(document, this.catalog, labelBoxes(document, this.catalog));
     view.flyTo(box ? view.camera.fitting(box) : { centre: { x: 0, y: 0 }, scale: DEFAULT_SCALE });
   }
 

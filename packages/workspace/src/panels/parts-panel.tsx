@@ -1,7 +1,7 @@
 import { type PartCategory, partKey } from '@livebench/catalog';
 import { useBench, useSetting } from '@livebench/module';
 import { IconButton, Tooltip, useObservable } from '@livebench/ui';
-import { Lock, PackageOpen, Search } from 'lucide-react';
+import { Lock, PackageOpen, Search, Trash2 } from 'lucide-react';
 import { type CSSProperties, useMemo, useRef, useState } from 'react';
 import { quickPartCommand } from '../quick-parts.ts';
 import {
@@ -29,6 +29,8 @@ export function PartsPanel() {
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState<PartCategory>('power');
   const list = useRef<HTMLDivElement>(null);
+  /** Whether the pointer has left the list since it was last pressed there. */
+  const wasOut = useRef(false);
   const sections = useRef(new Map<PartCategory, HTMLElement>());
   const { settings } = useBench();
   const [ownOnly, setOwnOnly] = useSetting(settings, onlyOwned);
@@ -71,7 +73,22 @@ export function PartsPanel() {
   };
 
   return (
-    <div className="ws-parts">
+    <div
+      className="ws-parts"
+      ref={(element) => {
+        editor.bay = element;
+      }}
+      onPointerDown={() => {
+        wasOut.current = false;
+      }}
+      onPointerLeave={() => {
+        wasOut.current = true;
+      }}
+      onPointerUp={() => {
+        // A new part that was carried out and back again is put back.
+        if (wasOut.current && editor.mode.get().kind === 'place') editor.cancel();
+      }}
+    >
       <div className="ws-parts-top">
         <label className="ws-search">
           <Search aria-hidden="true" />
@@ -139,6 +156,38 @@ export function PartsPanel() {
           ))}
         </nav>
       </div>
+      <ReturnTray />
+    </div>
+  );
+}
+
+/** Covers the list while something from the bench is held over it. */
+function ReturnTray() {
+  const editor = useEditor();
+  const ids = useObservable(editor.returning);
+  const document = useDocument();
+  if (!ids || !document) return null;
+  const parts = [...ids].flatMap((id) => document.parts[id] ?? []);
+  return (
+    <div className="ws-return" role="status">
+      <div>
+        {parts.slice(0, 6).map((part) => {
+          const definition = editor.catalog.get(part.type);
+          return (
+            definition && (
+              <PartPicture
+                key={part.id}
+                definition={definition}
+                params={part.params}
+                preset={part.preset}
+              />
+            )
+          );
+        })}
+      </div>
+      <Trash2 aria-hidden="true" />
+      <p>Let go to delete {editor.describe(ids)}</p>
+      <small>Undo brings it back.</small>
     </div>
   );
 }

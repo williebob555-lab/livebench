@@ -369,6 +369,8 @@ const STAY = 2;
 /** Two wires that run on from each other at a junction where a third one branches off. */
 interface Trunk {
   junction: string;
+  /** From the far end of the first to that of the second, without going back over itself. */
+  course: Point[];
   /** Both start at the junction. */
   arms: [Arm, Arm];
 }
@@ -402,16 +404,17 @@ function trunkAt(
   if (arms.some(({ wire, path }) => wire.direct || wire.plugged || path.length < 2)) {
     return undefined;
   }
-  return { junction, arms: [a, b] };
+  const course = withoutLoops([...[...a.path].reverse(), ...b.path]);
+  return { junction, course, arms: [a, b] };
 }
 
 /** Moves a junction along the two wires that run through it. Their course stays as it is. */
-function moveBranch(draft: CircuitDocument, { junction, arms }: Trunk, to: Point): void {
-  const [a, b] = arms;
-  const whole = simplifyPath([...[...a.path].reverse(), ...b.path]);
-  const hit = nearestOnPath(whole, to);
+function moveBranch(draft: CircuitDocument, trunk: Trunk, to: Point): void {
+  const { junction, course } = trunk;
+  const [a, b] = trunk.arms;
+  const hit = nearestOnPath(course, to);
   const item = draft.junctions[junction];
-  if (!hit || !item) return;
+  if (!hit || !item || samePoint(item.at, to)) return;
   item.at = { ...to };
   const end: Endpoint = { junction };
   // Both are given from the junction outwards.
@@ -419,8 +422,8 @@ function moveBranch(draft: CircuitDocument, { junction, arms }: Trunk, to: Point
     const via = simplifyPath(path).slice(1, -1);
     wire.via = sameEndpoint(wire.from, end) ? via : via.reverse();
   };
-  setVia(a.wire, [to, ...whole.slice(0, hit.segment + 1).reverse()]);
-  setVia(b.wire, [to, ...whole.slice(hit.segment + 1)]);
+  setVia(a.wire, [to, ...course.slice(0, hit.segment + 1).reverse()]);
+  setVia(b.wire, [to, ...course.slice(hit.segment + 1)]);
 }
 
 /** The grid points of a path between its two ends. */
@@ -448,9 +451,9 @@ function branchElsewhere(
     const trunk = trunkAt(draft, catalog, near, wire);
     const start = router.end(far);
     if (!trunk || !start || trunk.arms.some((arm) => moving.has(arm.wire.id))) continue;
-    const [a, b] = trunk.arms;
-    const here = a.path[0] as Point;
-    const goals = pointsInside([...[...a.path].reverse(), ...b.path]).map((at) =>
+    const here = trunk.arms[0].path[0] as Point;
+    // Where the two wires ran back over each other, the junction may be on neither any more.
+    const goals = pointsInside(trunk.course).map((at) =>
       samePoint(at, here) ? { at } : { at, extra: STAY },
     );
     const path = router.routeToAny(start, goals);
@@ -502,14 +505,17 @@ export function moveSegment(
   to: Point,
 ): void {
   const wire = draft.wires[wireId];
-  const path = wire && wirePath(draft, catalog, wire);
+  const path = wire && simplifyPath(wirePath(draft, catalog, wire) ?? []);
   const a = path?.[segment];
   const b = path?.[segment + 1];
   if (!wire || !path || !a || !b) return;
   const horizontal = a.y === b.y;
   const router = new Router(draft, catalog, new Set([wireId]));
   const starts = segment === 0 ? trunkAt(draft, catalog, wire.from, wire) : undefined;
-  const ends = segment + 2 === path.length ? trunkAt(draft, catalog, wire.to, wire) : undefined;
+  const last = segment + 2 === path.length ? trunkAt(draft, catalog, wire.to, wire) : undefined;
+  // Two ends on the same wire cannot both move along it.
+  const isShared = last?.arms.some((arm) => starts?.arms.some(({ wire }) => wire === arm.wire));
+  const ends = isShared ? undefined : last;
   const line = horizontal ? a.y : a.x;
   const wanted = horizontal ? to.y : to.x;
 
@@ -540,16 +546,16 @@ export function moveSegment(
     slides.find((slide) => !router.overlaps(slide.path));
   if (!chosen) return;
   if (starts && chosen.starts) moveBranch(draft, starts, chosen.starts);
-  // Looked up again, because both ends may be on the same wire.
-  const last = chosen.ends && trunkAt(draft, catalog, wire.to, wire);
-  if (last && chosen.ends) moveBranch(draft, last, chosen.ends);
+  if (ends && chosen.ends) moveBranch(draft, ends, chosen.ends);
   wire.via = chosen.path.slice(1, -1);
   wire.shaped = true;
 }
 
 /** Whether a junction can move this far without leaving the straight line of its two wires. */
-function isAlong({ arms }: Trunk, from: Point, to: Point): boolean {
+function isAlong({ arms, course }: Trunk, from: Point, to: Point): boolean {
   if (samePoint(from, to)) return true;
+  if ((nearestOnPath(course, from)?.distance ?? 1) > 1e-9) return false;
+  if ((nearestOnPath(course, to)?.distance ?? 1) > 1e-9) return false;
   return arms.some(({ path }) => {
     const [start, next] = path as [Point, Point];
     const hit = nearestOnPath([start, next], to);

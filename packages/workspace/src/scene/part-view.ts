@@ -55,6 +55,11 @@ export interface PartCondition {
 }
 
 /** One part on the bench. Made again when the part changes in the document, unless it only moves. */
+/** Light that is too weak to be seen. From there on it fades in. */
+const FAINT = 0.003;
+/** Radius of the red mark, in grid units. */
+const WARNING_SIZE = 0.5;
+
 export class PartView {
   #part: Part;
   /** Where it was when it was drawn. Everything in it is placed around this point. */
@@ -186,6 +191,19 @@ export class PartView {
 
   get outline(): Box {
     return this.#outline;
+  }
+
+  /** The box for a frame around it, which leaves out the text beside the part. */
+  get frame(): Box {
+    const { x, y, width, height } = this.#seen;
+    const by = { x: this.#part.at.x - this.#origin.x, y: this.#part.at.y - this.#origin.y };
+    return { x: x + by.x, y: y + by.y, width, height };
+  }
+
+  /** Whether this place is on the red mark of a part that has failed. */
+  isOnWarning(at: Point): boolean {
+    const { x, y } = this.#warning.position;
+    return this.#warning.visible && Math.hypot(at.x - x, at.y - y) <= WARNING_SIZE * 1.2;
   }
 
   get conductors(): readonly Conducting[] {
@@ -445,7 +463,7 @@ export class PartView {
     const { outline } = this;
     const palette = this.#palette;
     this.#warning
-      .circle(0, 0, 0.5 * DETAIL)
+      .circle(0, 0, WARNING_SIZE * DETAIL)
       .fill(palette.danger)
       .moveTo(-0.18 * DETAIL, -0.18 * DETAIL)
       .lineTo(0.18 * DETAIL, 0.18 * DETAIL)
@@ -542,7 +560,8 @@ export class PartView {
     this.condition = condition;
     const temperature = condition?.temperature ?? 0;
     const heat = Math.min(1, Math.max(0, (temperature - HOT_FROM) / (HOT_FULL - HOT_FROM)));
-    this.#glow.visible = showHeat && heat > 0;
+    // A lamp is meant to be this hot, and shows it with its light.
+    this.#glow.visible = showHeat && heat > 0 && !this.definition.isHeater;
     this.#glow.alpha = 0.25 + 0.65 * heat;
     this.#glow.tint = heat < 0.5 ? this.#palette.danger : this.#palette.caution;
     const shown = this.#glow.visible ? `${Math.round(temperature)}\u202f°C` : '';
@@ -556,9 +575,9 @@ export class PartView {
 
     this.#shines.forEach((shine, index) => {
       const light = Math.min(1, condition?.lights[index] ?? 0);
-      shine.visible = light > 0.003;
+      shine.visible = light > FAINT;
       // Eyes respond roughly to the cube root of light, so a dim LED is clearly visible.
-      shine.alpha = Math.cbrt(light);
+      shine.alpha = (Math.cbrt(light) - Math.cbrt(FAINT)) / (1 - Math.cbrt(FAINT));
     });
   }
 
