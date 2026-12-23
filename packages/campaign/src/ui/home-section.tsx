@@ -10,6 +10,8 @@ export function HomeSection() {
   const progress = useObservable(campaign.progress);
   const next = campaign.next();
   const started = progress.passed.size > 0;
+  // The start screen says what to do about it.
+  if (useObservable(campaign.lost)) return null;
   return (
     <section>
       <h2 className="lb-section-title">Campaign</h2>

@@ -250,7 +250,7 @@ export class App implements BenchContext {
     else this.showScreen(null);
   };
 
-  readonly openCircuit = (path: string, create: () => CircuitDocument): Promise<boolean> =>
+  readonly openCircuit = (path: string, create: () => CircuitDocument) =>
     this.session.openOrCreate(path, create);
   readonly startCircuit = (document: CircuitDocument): Promise<boolean> =>
     this.session.begin(document);

@@ -47,6 +47,8 @@ export interface DesktopApi {
     state(): Promise<FolderState>;
     /** Asks for a folder. Returns null if the user cancelled. */
     choose(): Promise<FolderState | null>;
+    /** Goes on with the folder that was `found`. */
+    useFound(): Promise<FolderState>;
     /** Moves one version of a circuit to the "Older versions" folder. */
     setAside(path: string): Promise<void>;
     /** Moves a circuit within the folder. Fails if there already is a file at `to`. */
@@ -94,6 +96,8 @@ export interface OpenedFile {
   path: string;
   name: string;
   text: string;
+  /** There was no such file, so it was made. */
+  created?: boolean;
 }
 
 export interface ChooseRequest {
@@ -130,6 +134,10 @@ export interface FolderState {
   path: string | null;
   /** The folder was chosen but cannot be read now. */
   missing: boolean;
+  /** Where it may be instead. */
+  found: string | null;
+  /** Set once after it has changed its place, so that open files are looked for in the new one. */
+  moved: { from: string; to: string; byItself: boolean } | null;
   /** Newest first. */
   circuits: FolderCircuit[];
 }

@@ -15,6 +15,7 @@ export function CampaignScreen() {
   const view = useObservable(campaign.view);
   const progress = useObservable(campaign.progress);
   const circuit = useObservable(bench.circuit);
+  const lost = useObservable(campaign.lost);
   return (
     <main className="campaign">
       <header className="campaign-header">
@@ -37,6 +38,13 @@ export function CampaignScreen() {
           <strong className="lb-reading">{formatMoney(progress.money)}</strong>
         </div>
       </header>
+      {lost && (
+        <p className="campaign-lost">
+          Your LiveBench folder is not where it was, so your progress and circuits are missing here.
+          They come back as soon as the folder is found.
+          <Button onClick={() => bench.runCommand('file.folder')}>Find it…</Button>
+        </p>
+      )}
       {view === 'tree' ? (
         <div className="campaign-body">
           <SkillTree />

@@ -17,6 +17,8 @@
 - The name LiveBench at the top left leads back to the main menu.
 - Challenges save themselves while you work, and stay out of the lists of recent and unsaved circuits.
 - A speaker output shows the right level when the circuit also has a loudspeaker driver, and the two-way crossover plays the woofer on the left and the tweeter on the right.
+- The LiveBench folder can be moved: LiveBench looks for it and goes on with your circuits and your campaign, also in the middle of a challenge. If it cannot be found, LiveBench asks where it is instead of starting an empty one.
+- Changing the folder in the settings brings all circuits along.
 
 ## 0.4.0
 

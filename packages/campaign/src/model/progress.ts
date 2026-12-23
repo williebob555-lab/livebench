@@ -10,6 +10,7 @@ export type CampaignEvent = { id: string; at: number } & (
   | { kind: 'bought'; equipment: string; price: number }
   | { kind: 'destroyed'; skill: string; parts: { type: string; price: number }[] }
   | { kind: 'studied'; skill: string; step: string }
+  | { kind: 'begun'; skill: string }
 );
 
 export interface Progress {
@@ -20,6 +21,8 @@ export interface Progress {
   equipment: ReadonlySet<string>;
   /** Steps of the theory that are done: '<skill>/<step>' */
   studied: ReadonlySet<string>;
+  /** Skills whose challenge has been opened. */
+  begun: ReadonlySet<string>;
 }
 
 export type SkillState = 'locked' | 'open' | 'passed';
@@ -38,6 +41,7 @@ export function summarize(events: Iterable<CampaignEvent>, startingMoney: number
   const bonuses = new Set<string>();
   const equipment = new Set<string>();
   const studied = new Set<string>();
+  const begun = new Set<string>();
   let cents = Math.round(startingMoney * 100);
   /** Passing or buying the same thing on two devices before they synced counts once. */
   const first = (set: Set<string>, key: string) => !set.has(key) && set.add(key);
@@ -60,9 +64,12 @@ export function summarize(events: Iterable<CampaignEvent>, startingMoney: number
       case 'studied':
         studied.add(stepKey(event.skill, event.step));
         break;
+      case 'begun':
+        begun.add(event.skill);
+        break;
     }
   }
-  return { money: cents / 100, passed, bonuses, equipment, studied };
+  return { money: cents / 100, passed, bonuses, equipment, studied, begun };
 }
 
 export function skillState(skill: Skill, progress: Progress): SkillState {
@@ -101,6 +108,8 @@ const isEvent = (value: unknown): value is CampaignEvent => {
       return Array.isArray(event.parts) && event.parts.every((p) => Number.isFinite(p?.price));
     case 'studied':
       return typeof event.skill === 'string' && typeof event.step === 'string';
+    case 'begun':
+      return typeof event.skill === 'string';
     default:
       return false;
   }
