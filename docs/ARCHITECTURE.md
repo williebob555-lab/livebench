@@ -67,19 +67,20 @@ packages/
   instruments/      fronts of the oscilloscope, power supply and meter.
   campaign/         skill tree, challenges, shop, and what is unlocked.
   audio/            the audio parts' devices on the bench, sound settings, level meters.
+  notepad/          the calculator and notepad that floats above the bench.
 apps/desktop/       main, preload, renderer shell, packaging.
 ```
 
 Dependencies point one way only:
 
 ```
-apps/desktop ─► workspace, instruments, audio, campaign ─► module ─► ui, document ─► catalog ─► protocol
+apps/desktop ─► workspace, instruments, audio, campaign, notepad ─► module ─► ui, document ─► catalog ─► protocol
 workspace, campaign, audio ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
 ```
 
-`workspace`, `instruments`, `audio` and `campaign` never import each other. They meet
+`workspace`, `instruments`, `audio`, `campaign` and `notepad` never import each other. They meet
 through the document, the protocol and the contribution API (section 8).
 
 ## 4. Circuit document (`packages/document`)
@@ -260,6 +261,10 @@ command and `defaults` of a module's `gestures` are only where they start. Show 
 **Whatever has to stay in view is a pin.** The bench stacks pinned cards in its corners, where they
 never cover each other. A module offers a card in `pins`, and says in `displays` where instruments
 have their screens. `BenchContext.pins` puts cards up and takes them down.
+
+**Values travel as text** such as `4.7 kΩ` on the system's clipboard. The notepad writes them, number
+fields read them, and Paste on the bench puts one into the selected part. Copying parts writes
+their names there, so that whatever was copied last is what gets pasted.
 
 ### The LiveBench folder
 

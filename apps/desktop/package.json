@@ -24,6 +24,7 @@
     "@livebench/document": "workspace:*",
     "@livebench/instruments": "workspace:*",
     "@livebench/module": "workspace:*",
+    "@livebench/notepad": "workspace:*",
     "@livebench/protocol": "workspace:*",
     "@livebench/ui": "workspace:*",
     "@livebench/workspace": "workspace:*",
