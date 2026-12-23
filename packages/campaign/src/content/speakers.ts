@@ -1,7 +1,65 @@
-import type { Skill } from '../model/types.ts';
+import type { GivenPart, Skill, Solution } from '../model/types.ts';
+import { ground, signalSource, supply, voltage } from './bench.ts';
 
 const amplifier = { kind: 'voltage', plus: 'amplifier.out', minus: 'amplifier.ref' } as const;
 const tweeter = { kind: 'voltage', plus: 'tweeter.plus', minus: 'tweeter.minus' } as const;
+
+const woofer = voltage('woofer.plus', 'woofer.minus');
+
+const wooferPart = (y: number, x = 24): GivenPart => ({
+  id: 'woofer',
+  type: 'loudspeaker',
+  role: 'Woofer',
+  at: { x, y },
+  preset: '6.5 inch woofer',
+});
+
+const tweeterPart = (y: number, x = 24): GivenPart => ({
+  id: 'tweeter',
+  type: 'loudspeaker',
+  role: 'Tweeter',
+  at: { x, y },
+  params: {
+    re: 6.4,
+    le: 0.00005,
+    bl: 2.5,
+    mms: 0.0004,
+    fs: 900,
+    qms: 2,
+    sd: 0.0007,
+    xmax: 0.0005,
+    power_rating: 20,
+  },
+});
+
+/** Second order for the tweeter. The woofer gets a coil, and with `steep` also a capacitor. */
+const crossover = (from: `${string}.${string}`, steep: boolean): Solution => ({
+  parts: {
+    c: { type: 'capacitor', params: { capacitance: 1e-5 } },
+    lt: { type: 'inductor', params: { inductance: 0.0005, resistance: 0.2 } },
+    lw: { type: 'inductor', params: { inductance: 0.0015, resistance: 0.3 } },
+    ...(steep && { cw: { type: 'capacitor', params: { capacitance: 1.5e-5 } } }),
+  },
+  wires: [
+    [from, 'c.a'],
+    ['c.b', 'tweeter.plus'],
+    ['lt.a', 'tweeter.plus'],
+    ['lt.b', 'tweeter.minus'],
+    [from, 'lw.a'],
+    ['lw.b', 'woofer.plus'],
+    ...((steep
+      ? [
+          ['cw.a', 'woofer.plus'],
+          ['cw.b', 'woofer.minus'],
+        ]
+      : []) as Solution['wires']),
+  ],
+});
+
+const pushPull: Solution['parts'] = {
+  q1: { type: 'npn', preset: 'BD139' },
+  q2: { type: 'pnp', preset: 'BD140' },
+};
 
 export const speakers: Skill[] = [
   {
@@ -10,8 +68,8 @@ export const speakers: Skill[] = [
     title: 'Save the tweeter',
     summary: 'Small speakers break when they get bass, so keep it away from them.',
     after: ['let-the-music-through'],
-    at: { x: 0, y: 0 },
-    glyph: 'M4 9h4l6-5v16l-6-5H4zM17 9l4 6M21 9l-4 6',
+    at: { x: 8.5, y: 4.2 },
+    picture: [{ type: 'loudspeaker', scale: 0.72 }],
     parts: ['loudspeaker', 'inductor'],
     challenge: {
       brief:
@@ -133,9 +191,137 @@ export const speakers: Skill[] = [
     title: 'What a speaker asks for',
     summary: 'Eight ohms is only a nickname. Measure what the amplifier really sees.',
     after: ['let-the-music-through'],
-    at: { x: 0, y: 1 },
-    glyph: 'M3 17c4 0 4-11 6-11s2 9 5 9 4-3 7-5M3 20h18',
-    parts: ['loudspeaker'],
+    at: { x: 6.5, y: 10.5 },
+    picture: [{ type: 'loudspeaker' }],
+    parts: ['loudspeaker', 'inductor'],
+    challenge: {
+      brief:
+        "The label says 8 Ω, but this speaker asks for less and less current as the notes get higher. Some amplifiers don't like that. **Make it look the same at 10 kHz as at 1 kHz.**",
+      lesson:
+        "A speaker's **impedance** is what the amplifier feels, and it is different for every note. The voice coil is a coil after all, so its impedance climbs with frequency. At the bottom there is a second surprise: at its **resonance** the cone swings so willingly that it generates a voltage of its own, and pushes back against the amplifier. There the impedance can be five times the number on the label.\n\nYou can balance the climb. A resistor and a capacitor in a row, across the speaker, take exactly the current that the coil refuses. This is called a **Zobel network**. Take R close to the resistance of the voice coil, and C = L ÷ R².\n\nIt matters for crossovers, which are calculated for a fixed number of ohms, and it keeps some amplifiers from oscillating.",
+      hints: [
+        'Connect the speaker to the amplifier and compare the current at 1 kHz and 10 kHz.',
+        'Then a resistor and a capacitor in a row, across the speaker.',
+        'The voice coil has 6.4 Ω and 0.5 mH, so C = 0.0005 ÷ 6.4², about 12 µF.',
+        'For the bonus, balance the resonance with a coil, a capacitor and a resistor in a row: about 12 mH, 800 µF and 7 Ω in total.',
+      ],
+      given: [
+        signalSource(
+          'amplifier',
+          'Amplifier',
+          { x: 0, y: 0 },
+          { frequency: 1000, amplitude: 1, output_resistance: 0.05 },
+        ),
+        wooferPart(1),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['amplifier.ref', 'ground.gnd'],
+        ['woofer.minus', 'amplifier.ref'],
+      ],
+      tests: [
+        {
+          id: 'middle',
+          set: [{ part: 'amplifier', param: 'frequency', value: 1000 }],
+          settle: 0.1,
+          window: 0.01,
+        },
+        {
+          id: 'high',
+          set: [{ part: 'amplifier', param: 'frequency', value: 10000 }],
+          settle: 0.1,
+          window: 0.001,
+        },
+        {
+          id: 'resonance',
+          set: [{ part: 'amplifier', param: 'frequency', value: 50 }],
+          settle: 1,
+          window: 0.1,
+        },
+      ],
+      goals: [
+        {
+          id: 'middle',
+          text: 'At 1 kHz, the amplifier gives 0.25 to 0.4 A from peak to peak',
+          test: 'middle',
+          measure: { quantity: 'peak_to_peak', signal: { kind: 'current', into: 'amplifier.ref' } },
+          min: 0.25,
+          max: 0.4,
+          unit: 'A',
+        },
+        {
+          id: 'high',
+          text: 'At 10 kHz, also 0.25 to 0.4 A',
+          test: 'high',
+          measure: { quantity: 'peak_to_peak', signal: { kind: 'current', into: 'amplifier.ref' } },
+          min: 0.25,
+          max: 0.4,
+          unit: 'A',
+        },
+        {
+          id: 'sound',
+          text: 'And the speaker still gets at least 1.8 V',
+          test: 'middle',
+          measure: { quantity: 'peak_to_peak', signal: woofer },
+          min: 1.8,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'resonance',
+          text: 'Balance the resonance too: the same at 50 Hz',
+          reward: 15,
+          goals: [
+            {
+              id: 'resonance',
+              test: 'resonance',
+              measure: {
+                quantity: 'peak_to_peak',
+                signal: { kind: 'current', into: 'amplifier.ref' },
+              },
+              min: 0.25,
+              max: 0.4,
+              unit: 'A',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: {
+        goals: {
+          parts: {
+            r: { type: 'resistor', params: { resistance: 6.8 } },
+            c: { type: 'capacitor', params: { capacitance: 1.2e-5 } },
+          },
+          wires: [
+            ['amplifier.out', 'woofer.plus'],
+            ['r.a', 'woofer.plus'],
+            ['r.b', 'c.a'],
+            ['c.b', 'woofer.minus'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            r: { type: 'resistor', params: { resistance: 6.8 } },
+            c: { type: 'capacitor', params: { capacitance: 1.2e-5 } },
+            r2: { type: 'resistor', params: { resistance: 6.8 } },
+            l: { type: 'inductor', params: { inductance: 0.0125, resistance: 0.7 } },
+            c2: { type: 'capacitor', params: { capacitance: 8e-4 } },
+          },
+          wires: [
+            ['amplifier.out', 'woofer.plus'],
+            ['r.a', 'woofer.plus'],
+            ['r.b', 'c.a'],
+            ['c.b', 'woofer.minus'],
+            ['r2.a', 'woofer.plus'],
+            ['r2.b', 'l.a'],
+            ['l.b', 'c2.a'],
+            ['c2.b', 'woofer.minus'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'share-the-work',
@@ -143,9 +329,106 @@ export const speakers: Skill[] = [
     title: 'Share the work',
     summary: 'A crossover sends each speaker the notes it is good at.',
     after: ['save-the-tweeter', 'what-a-speaker-asks'],
-    at: { x: 1, y: 0 },
-    glyph: 'M2 12h6M8 12l6-6h8M8 12l6 6h8',
-    parts: [],
+    at: { x: 15, y: 6.5 },
+    picture: [{ type: 'inductor' }, { type: 'capacitor', params: { capacitance: 1e-5 } }],
+    parts: ['loudspeaker', 'inductor'],
+    challenge: {
+      brief:
+        'The woofer is strong but slow, the tweeter quick but fragile. **Send the low notes to one and the high notes to the other.**',
+      lesson:
+        'A **crossover** is two filters that start from the same point. The tweeter gets its capacitor, as before. The woofer gets the opposite: a coil in line, which lets the bass through and holds the treble back.\n\nWhere the two meet is the **crossover frequency**. Both speakers play there together, so their sound adds up. That is also where most of the art lies: the filters shift the timing of the waves, and if they do it differently, the two speakers can work against each other in that region.\n\nWith one part per speaker, each filter falls gently. With two parts, twice as steep: a coil across the tweeter, a capacitor across the woofer.',
+      hints: [
+        'Both branches start at the amplifier: a capacitor to the tweeter, a coil to the woofer.',
+        'Take 10 µF for the tweeter and between 1 and 2 mH for the woofer.',
+        'If too much bass reaches the tweeter, put 0.5 mH across it.',
+        'For the bonus, put about 15 µF across the woofer.',
+      ],
+      given: [
+        signalSource(
+          'amplifier',
+          'Amplifier',
+          { x: 0, y: 0 },
+          { frequency: 1000, amplitude: 3, output_resistance: 0.05 },
+        ),
+        tweeterPart(-7),
+        wooferPart(1),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['amplifier.ref', 'ground.gnd'],
+        ['woofer.minus', 'amplifier.ref'],
+        ['tweeter.minus', 'woofer.minus'],
+      ],
+      tests: [
+        {
+          id: 'bass',
+          set: [{ part: 'amplifier', param: 'frequency', value: 100 }],
+          settle: 0.3,
+          window: 0.05,
+        },
+        {
+          id: 'treble',
+          set: [{ part: 'amplifier', param: 'frequency', value: 8000 }],
+          settle: 0.1,
+          window: 0.0025,
+        },
+      ],
+      goals: [
+        {
+          id: 'woofer-bass',
+          text: 'At 100 Hz, the woofer gets at least 85 %',
+          test: 'bass',
+          measure: { quantity: 'gain', input: amplifier, output: woofer, frequency: 100 },
+          min: 0.85,
+          unit: '%',
+        },
+        {
+          id: 'tweeter-bass',
+          text: 'And the tweeter at most 5 %',
+          test: 'bass',
+          measure: { quantity: 'gain', input: amplifier, output: tweeter, frequency: 100 },
+          max: 0.05,
+          unit: '%',
+        },
+        {
+          id: 'tweeter-treble',
+          text: 'At 8 kHz, the tweeter gets at least 85 %',
+          test: 'treble',
+          measure: { quantity: 'gain', input: amplifier, output: tweeter, frequency: 8000 },
+          min: 0.85,
+          unit: '%',
+        },
+        {
+          id: 'woofer-treble',
+          text: 'And the woofer at most 35 %',
+          test: 'treble',
+          measure: { quantity: 'gain', input: amplifier, output: woofer, frequency: 8000 },
+          max: 0.35,
+          unit: '%',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'steep',
+          text: 'Leave the woofer at most 5 % at 8 kHz',
+          reward: 10,
+          goals: [
+            {
+              id: 'woofer',
+              test: 'treble',
+              measure: { quantity: 'gain', input: amplifier, output: woofer, frequency: 8000 },
+              max: 0.05,
+              unit: '%',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: {
+        goals: crossover('amplifier.out', false),
+        bonuses: crossover('amplifier.out', true),
+      },
+    },
   },
   {
     id: 'push-and-pull',
@@ -153,9 +436,127 @@ export const speakers: Skill[] = [
     title: 'Push and pull',
     summary: 'One transistor pushes the cone out, the other pulls it back.',
     after: ['what-a-speaker-asks'],
-    at: { x: 1, y: 1 },
-    glyph: 'M12 11V3M9 6l3-3 3 3M12 13v8M9 18l3 3 3-3',
-    parts: ['npn', 'pnp'],
+    at: { x: 13, y: 12.5 },
+    picture: [
+      { type: 'npn', preset: 'BD139' },
+      { type: 'pnp', preset: 'BD140' },
+    ],
+    parts: ['npn', 'pnp', 'loudspeaker', 'diode', 'voltage-source'],
+    challenge: {
+      brief:
+        'This preamp has the voltage for a loud speaker, but not the current. **Add two transistors, one that pushes and one that pulls.**',
+      lesson:
+        'A speaker needs current in both directions. An **NPN** transistor from the positive supply pushes, and a **PNP** from the negative supply pulls. Both follow the same input, and each rests while the other works. This is **class B**, and it wastes far less than a stage that is always on.\n\nIt has one famous flaw. Neither transistor does anything until its base is 0.65 V away from zero, so the wave has a flat step where they hand over. This **crossover distortion** is worst on quiet notes, exactly where you hear it most.\n\nThe cure is to keep both of them just barely awake. Two diodes between the bases hold them 1.3 V apart, so that one starts before the other stops. That is **class AB**, and nearly every audio amplifier works this way.',
+      hints: [
+        'NPN: collector to +12 V. PNP: collector to −12 V. Both emitters to the speaker.',
+        'The transistors have to carry half an ampere: choose BD139 and BD140, not the small ones.',
+        'Both bases to the preamp is enough for the goals. Look at the wave near zero on the scope.',
+        'For the bonus: a 470 Ω resistor from each supply to its base, two diodes in a row between the bases, and the preamp in the middle of the diodes. Add 0.5 Ω at each emitter.',
+      ],
+      given: [
+        signalSource(
+          'preamp',
+          'Preamp',
+          { x: 0, y: 0 },
+          { frequency: 1000, amplitude: 4, output_resistance: 47 },
+        ),
+        supply('positive', '+12 V supply', { x: 8, y: 0 }, { voltage: 12 }),
+        supply('negative', '−12 V supply', { x: 8, y: 8 }, { voltage: 12 }),
+        wooferPart(1, 30),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['preamp.ref', 'ground.gnd'],
+        ['positive.minus', 'preamp.ref'],
+        ['negative.plus', 'positive.minus'],
+        ['woofer.minus', 'positive.minus'],
+      ],
+      tests: [{ id: 'on', settle: 0.3, window: 0.01 }],
+      goals: [
+        {
+          id: 'loud',
+          text: 'The speaker gets at least 5 V from peak to peak',
+          test: 'on',
+          measure: { quantity: 'peak_to_peak', signal: woofer },
+          min: 5,
+          unit: 'V',
+        },
+        {
+          id: 'clean',
+          text: 'With less than 12 % distortion',
+          test: 'on',
+          measure: { quantity: 'distortion', signal: woofer, frequency: 1000 },
+          max: 0.12,
+          unit: '%',
+        },
+        {
+          id: 'centred',
+          text: 'No steady voltage on it, at most 50 mV',
+          test: 'on',
+          measure: { quantity: 'mean', signal: woofer },
+          min: -0.05,
+          max: 0.05,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'clean',
+          text: 'Close the gap: less than 1 % distortion',
+          reward: 15,
+          goals: [
+            {
+              id: 'clean',
+              test: 'on',
+              measure: { quantity: 'distortion', signal: woofer, frequency: 1000 },
+              max: 0.01,
+              unit: '%',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: {
+        goals: {
+          parts: pushPull,
+          wires: [
+            ['preamp.out', 'q1.base'],
+            ['preamp.out', 'q2.base'],
+            ['positive.plus', 'q1.collector'],
+            ['negative.minus', 'q2.collector'],
+            ['q1.emitter', 'woofer.plus'],
+            ['q2.emitter', 'woofer.plus'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            ...pushPull,
+            d1: { type: 'diode', preset: '1N4148' },
+            d2: { type: 'diode', preset: '1N4148' },
+            r1: { type: 'resistor', params: { resistance: 470, power_rating: 1 } },
+            r2: { type: 'resistor', params: { resistance: 470, power_rating: 1 } },
+            e1: { type: 'resistor', params: { resistance: 0.5, power_rating: 1 } },
+            e2: { type: 'resistor', params: { resistance: 0.5, power_rating: 1 } },
+          },
+          wires: [
+            ['positive.plus', 'q1.collector'],
+            ['negative.minus', 'q2.collector'],
+            ['positive.plus', 'r1.a'],
+            ['r1.b', 'q1.base'],
+            ['q1.base', 'd1.anode'],
+            ['d1.cathode', 'preamp.out'],
+            ['preamp.out', 'd2.anode'],
+            ['d2.cathode', 'q2.base'],
+            ['q2.base', 'r2.a'],
+            ['r2.b', 'negative.minus'],
+            ['q1.emitter', 'e1.a'],
+            ['e1.b', 'woofer.plus'],
+            ['q2.emitter', 'e2.a'],
+            ['e2.b', 'woofer.plus'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'build-powered-speaker',
@@ -163,8 +564,160 @@ export const speakers: Skill[] = [
     title: 'Build: powered speaker',
     summary: 'Amplifier, crossover and two speakers, tuned by ear and by measurement.',
     after: ['share-the-work', 'push-and-pull'],
-    at: { x: 2, y: 0.5 },
-    glyph: 'M6 2h12v20H6zM12 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M12 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
-    parts: [],
+    at: { x: 20.5, y: 10.5 },
+    picture: 'powered-speaker',
+    parts: ['npn', 'pnp', 'opamp', 'loudspeaker', 'inductor', 'diode', 'voltage-source'],
+    challenge: {
+      brief:
+        'The box that turns a phone into a sound system. **An amplifier, a crossover and two speakers, all yours.** When it works, connect your own music and listen.',
+      lesson:
+        'Everything on this path comes together: an op-amp for the gain, two transistors for the strength, and a crossover behind them.\n\nThe important wire is the **feedback**. Take it from the emitters of the transistors, where the speaker is connected, and not from the output of the op-amp. Then the op-amp sees the gap between the transistors as an error and jumps across it. What was 10 % distortion becomes a fraction of a percent.\n\nThe op-amp has to be fast for that. The gap lasts only microseconds, and at high notes there is less time and less spare gain. That is why real amplifiers combine both cures: feedback, and diodes that keep the transistors awake.',
+      hints: [
+        'Op-amp with a gain of about 14: 1 kΩ to ground and 13 kΩ as feedback.',
+        'Its output drives both bases. BD139 to +12 V, BD140 to −12 V.',
+        'Take the feedback from the emitters.',
+        'Then the crossover from "Share the work", starting at the emitters.',
+      ],
+      given: [
+        signalSource(
+          'phone',
+          'Phone',
+          { x: 0, y: 0 },
+          { frequency: 1000, amplitude: 0.3, output_resistance: 50 },
+        ),
+        supply('positive', '+12 V supply', { x: 8, y: 0 }, { voltage: 12 }),
+        supply('negative', '−12 V supply', { x: 8, y: 8 }, { voltage: 12 }),
+        tweeterPart(-7, 38),
+        wooferPart(1, 38),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['phone.ref', 'ground.gnd'],
+        ['positive.minus', 'phone.ref'],
+        ['negative.plus', 'positive.minus'],
+        ['woofer.minus', 'positive.minus'],
+        ['tweeter.minus', 'woofer.minus'],
+      ],
+      tests: [
+        {
+          id: 'bass',
+          set: [{ part: 'phone', param: 'frequency', value: 100 }],
+          settle: 0.5,
+          window: 0.05,
+        },
+        {
+          id: 'treble',
+          set: [{ part: 'phone', param: 'frequency', value: 8000 }],
+          settle: 0.1,
+          window: 0.0025,
+        },
+        {
+          id: 'silence',
+          set: [{ part: 'phone', param: 'amplitude', value: 0 }],
+          settle: 0.1,
+          window: 0.01,
+        },
+      ],
+      goals: [
+        {
+          id: 'woofer',
+          text: 'At 100 Hz, the woofer gets at least 6 V from peak to peak',
+          test: 'bass',
+          measure: { quantity: 'peak_to_peak', signal: woofer },
+          min: 6,
+          unit: 'V',
+        },
+        {
+          id: 'tweeter-safe',
+          text: 'And the tweeter at most 0.5 V',
+          test: 'bass',
+          measure: { quantity: 'peak_to_peak', signal: tweeter },
+          max: 0.5,
+          unit: 'V',
+        },
+        {
+          id: 'tweeter',
+          text: 'At 8 kHz, the tweeter gets at least 6 V',
+          test: 'treble',
+          measure: { quantity: 'peak_to_peak', signal: tweeter },
+          min: 6,
+          unit: 'V',
+        },
+        {
+          id: 'clean',
+          text: 'The bass has less than 1 % distortion',
+          test: 'bass',
+          measure: { quantity: 'distortion', signal: woofer, frequency: 100 },
+          max: 0.01,
+          unit: '%',
+        },
+        {
+          id: 'silent',
+          text: 'In silence, no steady voltage on the woofer, at most 20 mV',
+          test: 'silence',
+          measure: { quantity: 'mean', signal: woofer },
+          min: -0.02,
+          max: 0.02,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'hifi',
+          text: 'Bring the distortion of the bass below 0.05 %',
+          reward: 10,
+          goals: [
+            {
+              id: 'clean',
+              test: 'bass',
+              measure: { quantity: 'distortion', signal: woofer, frequency: 100 },
+              max: 0.0005,
+              unit: '%',
+            },
+          ],
+        },
+        {
+          id: 'cool',
+          text: 'Take less than 20 mA from the +12 V supply in silence',
+          reward: 10,
+          goals: [
+            {
+              id: 'idle',
+              test: 'silence',
+              measure: { quantity: 'mean', signal: { kind: 'current', into: 'positive.minus' } },
+              max: 0.02,
+              unit: 'A',
+            },
+          ],
+        },
+      ],
+      reward: 60,
+      solutions: {
+        goals: {
+          parts: {
+            ...pushPull,
+            ...crossover('q1.emitter', false).parts,
+            u: { type: 'opamp', preset: 'TL072' },
+            r1: { type: 'resistor', params: { resistance: 1000 } },
+            r2: { type: 'resistor', params: { resistance: 13_000 } },
+          },
+          wires: [
+            ['phone.out', 'u.in+'],
+            ['positive.plus', 'u.v+'],
+            ['negative.minus', 'u.v-'],
+            ['u.out', 'q1.base'],
+            ['u.out', 'q2.base'],
+            ['positive.plus', 'q1.collector'],
+            ['negative.minus', 'q2.collector'],
+            ['q1.emitter', 'q2.emitter'],
+            ['q1.emitter', 'r2.a'],
+            ['r2.b', 'u.in-'],
+            ['r1.a', 'u.in-'],
+            ['r1.b', 'ground.gnd'],
+            ...crossover('q1.emitter', false).wires,
+          ],
+        },
+      },
+    },
   },
 ];

@@ -10,7 +10,27 @@ export interface Path {
   promise: string;
   /** The device that the last challenge builds. */
   build: string;
+  /** Where its name is printed on the map, on the same grid as the skills. */
+  sign: Point;
+  /** Colour of its wires and its name on the map, as #rrggbb. */
+  color: string;
 }
+
+export interface PartPicture {
+  type: string;
+  preset?: string;
+  params?: Record<string, ParamValue>;
+  /** Default 1, which fills the place. */
+  scale?: number;
+  /** Lies the other way round. */
+  turned?: boolean;
+  /** Colour that it shines in once the skill is passed. */
+  light?: string;
+}
+
+/** The devices at the end of the paths. They are drawn in ui/map/builds.ts. */
+export type Build =
+  'bench-supply' | 'tone-stack' | 'headphone-amp' | 'overdrive' | 'powered-speaker';
 
 /** One stop on the skill tree: an idea, the parts it needs, and a challenge that proves it. */
 export interface Skill {
@@ -22,10 +42,13 @@ export interface Skill {
   summary: string;
   /** Opens as soon as one of these is passed. Empty for the very first skill. */
   after: string[];
-  /** Column and row on the tree. Rows are relative to the path. */
+  /**
+   * Place on the map. The centre is 0, 0, where the introduction ends and the paths begin. Leave
+   * three or more units to the neighbours. Everything else on the map follows from this.
+   */
   at: Point;
-  /** Line drawing in a 24 by 24 box. */
-  glyph: string;
+  /** The real thing that stands for it on the map: one or two parts, a chip, or what gets built. */
+  picture: PartPicture[] | { chip: string } | Build;
   /** Catalog types. On loan while working on the challenge, and kept after passing it. */
   parts: string[];
   /** Equipment that comes with passing. */

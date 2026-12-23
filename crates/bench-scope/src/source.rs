@@ -131,19 +131,27 @@ impl Record {
 
     /// Combines two waveforms, as a scope's maths channel does.
     pub fn combined(a: &dyn Source, b: &dyn Source, op: MathOp, from: f64, to: f64) -> Self {
-        let (a, b) = (Self::copied(a, from, to), Self::copied(b, from, to));
         let mut out = Self::new();
-        let (mut i, mut j) = (0, 0);
-        // Walk both sets of times so that neither waveform loses a corner.
-        while i < a.len() && j < b.len() {
-            let (ta, tb) = (a.times[i], b.times[j]);
-            let t = ta.min(tb);
-            if t >= a.times[0].max(b.times[0]) {
-                out.push(t, op.apply(a.value_near(i, t), b.value_near(j, t)));
+        together(a, b, from, to, |t, a, b| {
+            out.push(t, op.apply(a, b));
+        });
+        out
+    }
+
+    /// The lower of two waveforms, with a corner where one takes over from the other.
+    pub fn lowest(a: &dyn Source, b: &dyn Source, from: f64, to: f64) -> Self {
+        let mut out = Self::new();
+        let mut last: Option<(f64, f64, f64)> = None;
+        together(a, b, from, to, |t, a, b| {
+            if let Some((t0, a0, b0)) = last
+                && (a0 - b0) * (a - b) < 0.0
+            {
+                let meet = Segment { t0, v0: a0 - b0, t1: t, v1: a - b }.crossing(0.0);
+                out.push(meet, Segment { t0, v0: a0, t1: t, v1: a }.at(meet));
             }
-            i += usize::from(ta <= tb);
-            j += usize::from(tb <= ta);
-        }
+            out.push(t, a.min(b));
+            last = Some((t, a, b));
+        });
         out
     }
 
@@ -168,6 +176,22 @@ impl Record {
             v1: f64::from(self.values[next]),
         }
         .at(t)
+    }
+}
+
+/// Calls `f` with the time and both values at every corner of either waveform, so that neither
+/// loses one.
+fn together(a: &dyn Source, b: &dyn Source, from: f64, to: f64, mut f: impl FnMut(f64, f64, f64)) {
+    let (a, b) = (Record::copied(a, from, to), Record::copied(b, from, to));
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() && j < b.len() {
+        let (ta, tb) = (a.times[i], b.times[j]);
+        let t = ta.min(tb);
+        if t >= a.times[0].max(b.times[0]) {
+            f(t, a.value_near(i, t), b.value_near(j, t));
+        }
+        i += usize::from(ta <= tb);
+        j += usize::from(tb <= ta);
     }
 }
 

@@ -6,6 +6,7 @@
     { "path": "../protocol" },
     { "path": "../catalog" },
     { "path": "../document" },
+    { "path": "../looks" },
     { "path": "../ui" },
     { "path": "../module" }
   ]

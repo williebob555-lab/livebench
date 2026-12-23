@@ -61,6 +61,7 @@ packages/
   document/         circuit document, edits, undo, file format, netlist extraction.
   catalog/          part definitions: terminals, parameters, symbols, explanations.
   ui/               design tokens and controls.
+  looks/            drawings of the real parts and cables, for the bench, lists and the map.
   module/           the contribution API through which features join the shell.
   workspace/        bench surface: camera, placing, wiring, selection, animation.
   instruments/      fronts of the oscilloscope, power supply and meter.
@@ -73,6 +74,7 @@ Dependencies point one way only:
 
 ```
 apps/desktop ─► workspace, instruments, audio, campaign ─► module ─► ui, document ─► catalog ─► protocol
+workspace, campaign ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
 ```
@@ -243,6 +245,10 @@ file is the only place that knows all of them. Every action is a command with a
 title and a plain-language description, so menus, shortcuts and search always
 agree and everything can be found by name.
 
+**Controls can be changed by the user**, so no key is ever written into a component. `shortcut` of a
+command and `defaults` of a module's `gestures` are only where they start. Show a key with
+`useShortcut(commandId)`, and ask `BenchContext.controls.isGesture(id, event)` for the mouse.
+
 ### The LiveBench folder
 
 The user can choose a folder that a sync service shares between devices (`main/bench-folder.ts`).
@@ -267,6 +273,11 @@ LiveBench/
 `packages/campaign` holds the skill tree, its challenges and the shop. A circuit belongs to the
 campaign if its document has `campaign`. All others are free of rules.
 
+- **The map** is painted on canvases (`ui/map`). A skill only states its place on a grid, with the
+  centre at 0, 0, and the part that stands for it, which `packages/looks` draws. Wires, the places
+  of names and the size of the map follow from that. Only devices that get built have drawings of
+  their own (`ui/map/builds.ts`). A test keeps pictures and names from overlapping. Transparent
+  buttons above the canvas serve the pointer, keyboard and screen readers.
 - **Locking** goes through `BenchContext.access`, which the campaign sets for the open circuit.
   Whatever offers parts asks `access.part(type)`, and instruments ask `access.limits(type)`. Parts
   already in a circuit keep working. Without a campaign circuit, everything is available.

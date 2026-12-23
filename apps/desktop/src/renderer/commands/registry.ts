@@ -1,12 +1,22 @@
-import type { BenchContext, CommandContribution, MenuName } from '@livebench/module';
-import { editsText, formatShortcut, isTyping, matchesShortcut } from './shortcuts.ts';
+import {
+  type BenchContext,
+  type CommandContribution,
+  type ControlAction,
+  type Controls,
+  type MenuName,
+  matchesShortcut,
+} from '@livebench/module';
+import { editsText, isTyping } from './shortcuts.ts';
 
 /** Every action in the app. Menus, shortcuts, buttons and search all come from here. */
 export class CommandRegistry {
   readonly #commands = new Map<string, CommandContribution>();
   readonly #context: BenchContext;
 
-  constructor(context: BenchContext, commands: CommandContribution[]) {
+  readonly #controls: Controls;
+
+  constructor(context: BenchContext, commands: CommandContribution[], controls: Controls) {
+    this.#controls = controls;
     this.#context = context;
     for (const command of commands) {
       if (this.#commands.has(command.id)) throw new Error(`Command '${command.id}' exists twice`);
@@ -53,23 +63,41 @@ export class CommandRegistry {
   }
 
   shortcut(command: CommandContribution): string | undefined {
-    const [first] = shortcutsOf(command);
-    return first && formatShortcut(first);
+    return this.#controls.shortcut(command.id);
   }
 
   listen(target: Window): void {
+    /** Runs when Space is released, unless the mouse was used with it. */
+    let onRelease: string | null = null;
+    const release = () => {
+      this.#controls.spaceHeld = false;
+      onRelease = null;
+    };
+    target.addEventListener('pointerdown', () => (onRelease = null), { capture: true });
+    target.addEventListener('blur', release);
+    target.addEventListener('keyup', (event) => {
+      if (event.key !== ' ') return;
+      const id = onRelease;
+      release();
+      if (id) this.run(id);
+    });
     target.addEventListener('keydown', (event) => {
       if (event.defaultPrevented) return;
+      const isSpace = event.key === ' ' && !isTyping(event.target);
+      if (isSpace) this.#controls.spaceHeld = true;
       const command = this.all().find((candidate) =>
-        shortcutsOf(candidate).some(
-          (shortcut) =>
-            matchesShortcut(shortcut, event) &&
-            (!isTyping(event.target) || (hasModifier(shortcut) && !editsText(shortcut))),
-        ),
+        this.#controls
+          .of(candidate.id)
+          .some(
+            (shortcut) =>
+              matchesShortcut(shortcut, event) &&
+              (!isTyping(event.target) || (hasModifier(shortcut) && !editsText(shortcut))),
+          ),
       );
       if (!command) return;
       event.preventDefault();
-      this.run(command.id);
+      if (!isSpace || !this.#controls.usesSpace()) this.run(command.id);
+      else if (!event.repeat) onRelease = command.id;
     });
   }
 
@@ -83,8 +111,15 @@ export class CommandRegistry {
   }
 }
 
-const shortcutsOf = (command: CommandContribution): string[] =>
-  typeof command.shortcut === 'string' ? [command.shortcut] : (command.shortcut ?? []);
+/** How a command appears among the controls that the user can change. */
+export const commandControl = (command: CommandContribution): ControlAction => ({
+  id: command.id,
+  title: command.title,
+  description: command.description,
+  group: command.menu?.name ?? 'More',
+  kind: 'key',
+  defaults: typeof command.shortcut === 'string' ? [command.shortcut] : (command.shortcut ?? []),
+});
 
 const hasModifier = (shortcut: string): boolean => /(^|\+)(Mod|Alt)\+|^F\d+$/.test(shortcut);
 

@@ -8,8 +8,8 @@ export const introduction: Skill[] = [
     title: 'Close the loop',
     summary: 'Current only flows when it has a way back.',
     after: [],
-    at: { x: 0, y: 0 },
-    glyph: 'M12 4a7 7 0 1 1-6.1 3.6M5 4v4h4M9 12h2l1-3 2 6 1-3h1',
+    at: { x: 1, y: 19 },
+    picture: [{ type: 'lamp', light: '#ffd27a' }],
     parts: ['battery', 'lamp', 'switch', 'ground'],
     challenge: {
       brief:
@@ -107,8 +107,8 @@ export const introduction: Skill[] = [
     title: 'Set the current',
     summary: 'A resistor decides how much current a voltage can push.',
     after: ['close-the-loop'],
-    at: { x: 1, y: 0 },
-    glyph: 'M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4',
+    at: { x: -1, y: 14.6 },
+    picture: [{ type: 'resistor', params: { resistance: 680 } }],
     parts: ['resistor', 'led'],
     gift: 'meter-basic',
     challenge: {
@@ -195,8 +195,8 @@ export const introduction: Skill[] = [
     title: 'Split the voltage',
     summary: 'Two resistors in a row share a voltage. So does every volume knob.',
     after: ['set-the-current'],
-    at: { x: 2, y: 0 },
-    glyph: 'M12 2v3M9 5h6v6H9zM12 11v2M9 13h6v6H9zM12 19v3M12 12h9',
+    at: { x: 1.5, y: 10.2 },
+    picture: [{ type: 'potentiometer' }],
     parts: ['potentiometer'],
     challenge: {
       brief:
@@ -297,8 +297,8 @@ export const introduction: Skill[] = [
     summary:
       'Sound is a voltage that keeps changing. A capacitor passes the change and blocks the rest.',
     after: ['split-the-voltage'],
-    at: { x: 3, y: 0 },
-    glyph: 'M2 12c1.5-5 3-5 4 0M10 6v12M14 6v12M18 12c1 5 2.5 5 4 0M6 12h4M14 12h4',
+    at: { x: -1, y: 6.6 },
+    picture: [{ type: 'capacitor', params: { capacitance: 1e-6 } }],
     parts: ['capacitor', 'signal-source'],
     gift: 'scope-pocket',
     challenge: {

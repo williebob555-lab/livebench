@@ -5,6 +5,7 @@ import { advise } from './advice.ts';
 import {
   AutoSetKey,
   ChannelMenuKey,
+  ForceKey,
   LAMPS,
   LevelKnob,
   MenuKey,
@@ -31,29 +32,10 @@ const FUNCTION_KEYS = [
   [905, 526],
 ] as const;
 
-const twoLines = (first: string, second: string) => (
-  <>
-    {first}
-    <br />
-    {second}
-  </>
-);
 const UNUSED_KEYS: Pick<FaceKeyProps, 'at' | 'name' | 'look' | 'children'>[] = [
-  {
-    at: [1178, 77, 63, 43],
-    name: 'Save/Recall',
-    look: 'dark',
-    children: twoLines('SAVE/', 'RECALL'),
-  },
   { at: [1178, 148, 63, 43], name: 'Utility', look: 'dark', children: 'UTILITY' },
   { at: [1281, 217, 42, 42], name: 'Save to USB', look: 'round' },
   { at: [1393, 217, 42, 42], name: 'Decode', look: 'round' },
-  {
-    at: [1529, 389, 63, 43],
-    name: 'Force Trig',
-    look: 'dark',
-    children: twoLines('FORCE', 'TRIG'),
-  },
 ];
 
 /** A working model of the Hantek DSO2D15's front panel. */
@@ -102,6 +84,7 @@ export function Hantek({ instrument }: { instrument: Instrument }) {
       </NextPageKey>
 
       <MenuKnob panel={panel} at={[1062, 119, 56]} name="V0" />
+      <MenuKey panel={panel} id="storage" at={[1178, 77, 63, 43]} look="dark" />
       <MenuKey panel={panel} id="measure" at={[1267, 77, 63, 43]} look="dark" />
       <MenuKey panel={panel} id="acquire" at={[1355, 77, 63, 43]} look="dark" />
       <MenuKey panel={panel} id="cursor" at={[1267, 148, 63, 43]} look="dark" />
@@ -149,6 +132,8 @@ export function Hantek({ instrument }: { instrument: Instrument }) {
       <TimeKnob panel={panel} at={[1391, 522, 98]} />
       <LevelKnob panel={panel} at={[1526, 236, 66]} />
       <MenuKey panel={panel} id="trigger" at={[1529, 324, 63, 43]} look="dark" />
+
+      <ForceKey panel={panel} at={[1529, 389, 63, 43]} look="dark" />
 
       {UNUSED_KEYS.map(({ name, ...key }) => (
         <FaceKey key={name} name={name} help="Not simulated yet." onPress={() => {}} {...key} />

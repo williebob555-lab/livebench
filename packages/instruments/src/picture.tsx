@@ -7,6 +7,7 @@ import {
   type CorePort,
   type FaceComponent,
   type LiveCircuit,
+  SettingsStore,
 } from '@livebench/module';
 import type { Frame, ScopeMeasurements, ScopeRequest, ScopeScreen } from '@livebench/protocol';
 import { Observable } from '@livebench/ui';
@@ -62,6 +63,7 @@ class Still {
       core: this.#core,
       live: new Observable<LiveCircuit | null>({ document, compiled, readings: [] }),
       notify: () => {},
+      settings: new SettingsStore({}, () => {}),
     } as Partial<BenchContext> as BenchContext;
   }
 

@@ -27,6 +27,11 @@ struct Repair {
 }
 
 #[derive(Deserialize)]
+struct SetSpread {
+    draw: Option<u64>,
+}
+
+#[derive(Deserialize)]
 struct Play {
     direction: Direction,
     speed: f64,
@@ -70,6 +75,10 @@ pub fn run(session: &Session, command: &str, args: Value) -> Result<Value, Value
         "circuit.repair" => {
             let Repair { device } = parse(args)?;
             on(session, move |bench| bench.repair(&device))
+        }
+        "circuit.setSpread" => {
+            let SetSpread { draw } = parse(args)?;
+            on(session, move |bench| bench.set_spread(draw))
         }
         "circuit.status" => on(session, |bench| status(bench)),
         "transport.play" => {
