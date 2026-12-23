@@ -337,6 +337,24 @@ impl Generator {
         (ctl[self.rise_time] * ctl[self.mod_frequency]).clamp(ON_CORNER, 0.1)
     }
 
+    /// Frequency of the fastest sine in the signal, 0 for none. The other shapes have corners that
+    /// time steps end on.
+    fn fastest_sine(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
+        if ctl[self.on] < 0.5 {
+            return 0.0;
+        }
+        let mut fastest = 0.0;
+        if ctl[self.shape].round() == 0.0 {
+            let f = self.carrier(ctl, aux, 0.0).max(self.carrier(ctl, aux, dt));
+            fastest = f + self.deviation(ctl, f);
+        }
+        let is_modulated = ctl[self.modulation] >= 0.5 && !self.is_burst(ctl);
+        if is_modulated && !matches!(ctl[self.mod_shape].round() as usize, 1..=3) {
+            fastest = fastest.max(ctl[self.mod_frequency]);
+        }
+        fastest
+    }
+
     /// Time after `dt` until the waveform next bends sharply.
     fn next_corner(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
         if ctl[self.on] < 0.5 {
@@ -426,6 +444,13 @@ impl Wave {
             Wave::Port { port, gain, scale } => {
                 ports.get(*port).map_or(0.0, |p| p.1.at(t)) * ctl[*gain] * scale
             }
+        }
+    }
+
+    pub fn fastest_sine(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
+        match self {
+            Wave::Generator(g) => g.fastest_sine(ctl, aux, dt),
+            _ => 0.0,
         }
     }
 
