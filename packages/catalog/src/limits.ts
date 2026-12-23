@@ -1,15 +1,26 @@
 import type { ParamValue } from './types.ts';
 
-/**
+/*
  * What an instrument can do, as data, so that a basic and a better version share all their code.
- * The values below are those of the real instruments. A panel uses them unless it is given others.
+ * Every model has a front panel of its own. A part without a model is the best one.
  */
+
+export type ScopeModel = 'pocket' | 'twoChannel' | 'hantek';
+export type SupplyModel = 'adapter' | 'adjustable' | 'korad';
+export type MeterModel = 'bargain' | 'handheld' | 'bench';
+
 export interface ScopeLimits {
+  model: ScopeModel;
   channels: 1 | 2;
   /** Frequency in hertz at which a sine reads 30% low. Faster edges look slower. */
   bandwidth: number;
   /** Resolution of the converter. Fewer bits show as steps in the trace. */
   bits: number;
+  /** Samples per second and samples per sweep with one channel. Two channels share them. */
+  sampleRate: number;
+  memory: number;
+  /** Values of the `acquireMode` parameter. The first is the fallback. */
+  acquireModes: string[];
   /** RMS noise at the input, in volts, before the probe factor. */
   noise: number;
   minSecondsPerDiv: number;
@@ -30,6 +41,7 @@ export interface ScopeLimits {
 }
 
 export interface SupplyLimits {
+  model: SupplyModel;
   /** Equal to `maxVoltage` for a supply that cannot be adjusted. */
   minVoltage: number;
   maxVoltage: number;
@@ -40,9 +52,12 @@ export interface SupplyLimits {
   maxCurrent: number;
   currentStep: number;
   overCurrentProtection: boolean;
+  /** False if the output is live whenever the supply is on. */
+  outputSwitch: boolean;
 }
 
 export interface MeterLimits {
+  model: MeterModel;
   /** Significant digits, 3 to 6. */
   digits: number;
   /** Largest error as a fraction of the reading. Each meter has its own fixed error. */
@@ -61,9 +76,13 @@ export type LimitedPart = keyof InstrumentLimits;
 
 export const fullLimits: InstrumentLimits = {
   'hantek-dso2d15': {
+    model: 'hantek',
     channels: 2,
     bandwidth: 150e6,
     bits: 8,
+    sampleRate: 1e9,
+    memory: 8e6,
+    acquireModes: ['normal', 'average', 'peak', 'highResolution'],
     // Hantek does not state a figure, so none is made up.
     noise: 0,
     minSecondsPerDiv: 2e-9,
@@ -78,6 +97,7 @@ export const fullLimits: InstrumentLimits = {
     generator: { maxFrequency: 25e6, maxAmplitude: 7 },
   },
   'korad-u202': {
+    model: 'korad',
     minVoltage: 0,
     maxVoltage: 30,
     voltageStep: 0.01,
@@ -85,13 +105,103 @@ export const fullLimits: InstrumentLimits = {
     maxCurrent: 5.1,
     currentStep: 1e-3,
     overCurrentProtection: true,
+    outputSwitch: true,
   },
   multimeter: {
+    model: 'bench',
     digits: 5,
     accuracy: 0,
     modes: ['dcVolts', 'acVolts', 'dcAmps', 'acAmps'],
   },
 };
+
+const pocketScope: ScopeLimits = {
+  model: 'pocket',
+  channels: 1,
+  bandwidth: 200e3,
+  bits: 8,
+  sampleRate: 1e6,
+  memory: 1000,
+  acquireModes: ['normal'],
+  noise: 0.02,
+  minSecondsPerDiv: 5e-6,
+  minVoltsPerDiv: 0.02,
+  maxVoltsPerDiv: 10,
+  triggerTypes: ['edge'],
+  measurements: 0,
+  cursors: false,
+  math: false,
+  spectrum: false,
+  autoSet: false,
+  generator: null,
+};
+
+/** The simpler models. None of them copies a real device. */
+const simpler: { [T in LimitedPart]: Record<string, InstrumentLimits[T]> } = {
+  'hantek-dso2d15': {
+    pocket: pocketScope,
+    twoChannel: {
+      ...pocketScope,
+      model: 'twoChannel',
+      channels: 2,
+      bandwidth: 20e6,
+      sampleRate: 100e6,
+      memory: 4000,
+      acquireModes: ['normal', 'average'],
+      noise: 0.005,
+      minSecondsPerDiv: 50e-9,
+      minVoltsPerDiv: 0.005,
+      measurements: 2,
+      cursors: true,
+      autoSet: true,
+    },
+  },
+  'korad-u202': {
+    adapter: {
+      model: 'adapter',
+      minVoltage: 9,
+      maxVoltage: 9,
+      voltageStep: 1,
+      minCurrentLimit: 0.5,
+      maxCurrent: 0.5,
+      currentStep: 0.5,
+      overCurrentProtection: false,
+      outputSwitch: false,
+    },
+    adjustable: {
+      model: 'adjustable',
+      minVoltage: 0,
+      maxVoltage: 15,
+      voltageStep: 0.1,
+      minCurrentLimit: 0.05,
+      maxCurrent: 1,
+      currentStep: 0.05,
+      overCurrentProtection: false,
+      outputSwitch: true,
+    },
+  },
+  multimeter: {
+    bargain: {
+      model: 'bargain',
+      digits: 3,
+      accuracy: 0.02,
+      modes: ['dcVolts', 'acVolts', 'dcAmps'],
+    },
+    handheld: {
+      model: 'handheld',
+      digits: 4,
+      accuracy: 0.005,
+      modes: fullLimits.multimeter.modes,
+    },
+  },
+};
+
+export const isLimited = (type: string): type is LimitedPart => type in fullLimits;
+
+/** What a model of an instrument can do. Without a model, or with an unknown one, everything. */
+export function limitsOf<T extends LimitedPart>(type: T, model?: string): InstrumentLimits[T] {
+  return (model && simpler[type][model]) || fullLimits[type];
+}
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -117,6 +227,9 @@ const RULES: {
       Object.assign(result, { ch1On: true, ch2On: false, triggerSource: 'ch1', fftSource: 'ch1' });
       for (const slot of [1, 2, 3, 4]) result[`measure${slot}Source`] = 'ch1';
     }
+    if (!limits.acquireModes.includes(String(p.acquireMode))) {
+      result.acquireMode = limits.acquireModes[0] ?? 'normal';
+    }
     if (!limits.triggerTypes.includes(String(p.triggerType))) {
       result.triggerType = limits.triggerTypes[0] ?? 'edge';
     }
@@ -140,6 +253,7 @@ const RULES: {
     voltage: clamp(Number(p.voltage), limits.minVoltage, limits.maxVoltage),
     currentLimit: clamp(Number(p.currentLimit), limits.minCurrentLimit, limits.maxCurrent),
     ocp: limits.overCurrentProtection && p.ocp === true,
+    on: !limits.outputSwitch || p.on === true,
   }),
   multimeter: (p, limits) =>
     ({

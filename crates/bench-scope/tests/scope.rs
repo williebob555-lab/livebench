@@ -48,6 +48,8 @@ fn settings() -> ScopeSettings {
         stopped_at: None,
         sweeps: 4,
         columns: 500,
+        sampling: None,
+        averages: 0,
     }
 }
 
@@ -409,12 +411,12 @@ fn view_scales_inputs_and_has_the_documented_layout() {
     let double = |at: usize| f64::from_le_bytes(section[at..at + 8].try_into().unwrap());
     let (channels, columns, sweeps, fields) = (int(8), int(12), int(16), int(28));
     assert_eq!((int(0), channels, columns), (section.len(), 3, 500));
-    let body = 80 + channels * fields * 8 + sweeps * 32;
+    let body = 96 + channels * fields * 8 + sweeps * 32;
     assert_eq!(section.len(), body + sweeps * channels * columns * 8);
     // Channel 1 reads 1 V through its x10 factor; channel 2 is off; maths is 1 - 0.5.
-    close(double(80 + 8), 1.0, 1e-3);
-    assert!(double(80 + fields * 8).is_nan());
-    close(double(80 + 2 * fields * 8 + 8), 0.5, 1e-3);
+    close(double(96 + 8), 1.0, 1e-3);
+    assert!(double(96 + fields * 8).is_nan());
+    close(double(96 + 2 * fields * 8 + 8), 0.5, 1e-3);
 }
 
 #[test]
@@ -448,7 +450,17 @@ fn view_is_fast_enough_for_every_frame() {
 
 #[test]
 fn view_shows_the_same_when_rewound_and_after_the_past_changes() {
-    let mut r = request();
+    let sampling = |oversampling| Some(Sampling { interval: 3.3e-6, oversampling });
+    for (sampling, averages) in
+        [(None, 0), (sampling(1.0), 0), (sampling(64.0), 0), (sampling(1.0), 4)]
+    {
+        let mut r = request();
+        (r.settings.sampling, r.settings.averages) = (sampling, averages);
+        shows_the_same_when_rewound(r);
+    }
+}
+
+fn shows_the_same_when_rewound(mut r: ScopeRequest) {
     r.spectrum = Some(FrequencyRequest {
         channel: 0,
         settings: SpectrumSettings { size_log2: 8, ..Default::default() },
@@ -504,7 +516,7 @@ fn layout_matches_the_file_the_user_interface_is_tested_with() {
 }
 
 fn limited(source: &Record, front_end: FrontEnd) -> Limited<Record> {
-    Limited { source: source.clone(), front_end, channel: 0 }
+    Limited { source: source.clone(), front_end, sampling: None, channel: 0 }
 }
 
 #[test]
@@ -542,4 +554,99 @@ fn resolution_and_noise_have_the_stated_size() {
         .visit(0.0, 1.0, &mut |_, v| noise.extend(v.iter().map(|v| f64::from(*v) - 1.234)));
     let rms = (noise.iter().map(|v| v * v).sum::<f64>() / noise.len() as f64).sqrt();
     close(rms, 0.02, 3e-4);
+}
+
+fn sampled(source: &Record, interval: f64, oversampling: f64) -> Limited<Record> {
+    let front_end = FrontEnd { step: 0.04, ..FrontEnd::IDEAL };
+    let sampling = Some(Sampling { interval, oversampling });
+    Limited { source: source.clone(), front_end, sampling, channel: 0 }
+}
+
+fn values(source: &dyn Source) -> Vec<f64> {
+    let (from, to) = source.range().unwrap();
+    let mut out = Vec::new();
+    source.visit(from, to, &mut |_, v| out.extend(v.iter().map(|v| f64::from(*v))));
+    out
+}
+
+#[test]
+fn samples_miss_what_happens_between_them_and_averages_do_not() {
+    // A glitch of 1 us between two samples that are 10 us apart.
+    let glitch = pulses(&[(503e-6, 1e-6)], 1e-3);
+    let highest = |s: &dyn Source| values(s).into_iter().fold(f64::MIN, f64::max);
+    close(highest(&glitch), 5.0, 1e-9);
+    close(highest(&sampled(&glitch, 10e-6, 1.0)), 0.0, 1e-9);
+    // A tenth of an interval at 5 V.
+    close(highest(&sampled(&glitch, 10e-6, 10_000.0)), 0.5, 1e-2);
+}
+
+#[test]
+fn too_few_samples_show_a_false_slow_wave() {
+    // 10.1 kHz sampled at 10 kS/s looks like 100 Hz.
+    let fast = sine(10_100.0, 1.0, 50e-3);
+    let m = measure(&sampled(&fast, 100e-6, 1.0), 0.0, 45e-3).unwrap();
+    close(m.frequency.unwrap(), 100.0, 1.0);
+    // The trigger counts at the input and is not fooled.
+    let mut scope = Scope::new(ScopeSettings {
+        time_per_div: 4e-3,
+        sampling: Some(Sampling { interval: 100e-6, oversampling: 1.0 }),
+        ..settings()
+    });
+    scope.frame(&[Some(&fast)], Some(&fast), 50e-3);
+    close(scope.trigger_rate(50e-3).unwrap(), 10_100.0, 1.0);
+}
+
+#[test]
+fn a_long_straight_piece_is_sampled_in_steps() {
+    let mut ramp = Record::new();
+    ramp.push(0.0, 0.0);
+    ramp.push(1.0, 1.0);
+    let v = values(&sampled(&ramp, 0.01, 1.0));
+    assert_eq!(v.len(), 101);
+    assert!(v.iter().all(|v| ((v / 0.04).round() - v / 0.04).abs() < 1e-4));
+    // Averaged readings tell finer steps apart.
+    close(values(&sampled(&ramp, 0.01, 256.0))[50], 0.505, 1.3e-3);
+}
+
+#[test]
+fn averaging_keeps_what_repeats_and_shrinks_noise() {
+    let mut r = request();
+    r.math = None;
+    r.settings.averages = 16;
+    r.settings.hysteresis = 0.3;
+    r.channels[0].gain = 1.0;
+    let noisy = FrontEnd { noise: 0.1, ..FrontEnd::IDEAL };
+    r.channels[0].front_end = Some(noisy);
+    r.settings.sampling = Some(Sampling { interval: 0.5e-6, oversampling: 1.0 });
+    let a = sine(1000.0, 1.0, 60e-3);
+    let mut scope = Scope::new(r.settings);
+    let input =
+        Limited { source: a.clone(), front_end: noisy, sampling: r.settings.sampling, channel: 0 };
+    let frame = scope.frame(&[Some(&input)], Some(&a), 60e-3);
+    let averaged = frame.averaged.unwrap();
+    assert_eq!((frame.sweeps.len(), averaged.count), (1, 16));
+    let trigger = frame.sweeps[0].acquisition.trigger.unwrap();
+    let mut errors = Vec::new();
+    averaged.traces[0].as_ref().unwrap().visit(0.0, 1.0, &mut |t, v| {
+        errors.extend(
+            t.iter().zip(v).map(|(t, v)| f64::from(*v) - (TAU * 1000.0 * (t - trigger)).sin()),
+        );
+    });
+    let rms = (errors.iter().map(|e| e * e).sum::<f64>() / errors.len() as f64).sqrt();
+    // 0.1 V divided by the root of 16, and a little less where a point falls between samples.
+    assert!((0.015..0.027).contains(&rms), "{rms}");
+}
+
+#[test]
+fn single_waits_for_every_sweep_of_an_average() {
+    let a = sine(1000.0, 1.0, 40e-3);
+    let mode = Mode::Single { armed_at: 5e-3 };
+    let mut scope = Scope::new(ScopeSettings { mode, averages: 4, ..settings() });
+    let mut at = |now: f64| {
+        let frame = scope.frame(&[Some(&a)], Some(&a), now);
+        (frame.status, frame.averaged.map_or(0, |a| a.count))
+    };
+    assert_eq!(at(9.5e-3), (Status::Triggered, 2));
+    assert_eq!(at(20e-3), (Status::Stopped, 4));
+    assert_eq!(at(39e-3), (Status::Stopped, 4));
 }

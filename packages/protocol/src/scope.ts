@@ -37,6 +37,15 @@ export interface ScopeSettings {
   /** Finished sweeps to return, for persistence. */
   sweeps: number;
   columns: number;
+  /** How the inputs are sampled. Leave it out to draw every bend of the waveform. */
+  sampling?: {
+    /** Seconds between two samples. */
+    interval: number;
+    /** Converter readings averaged into each sample. With 1, what happens in between is missed. */
+    oversampling: number;
+  };
+  /** Sweeps averaged into the one returned. Leave it out to get each sweep as it is. */
+  averages?: number;
 }
 
 export type SpectrumWindow = 'hann' | 'flatTop' | 'blackmanHarris' | 'rectangular';
@@ -137,11 +146,15 @@ export interface ScopeScreen {
   measurements: (ScopeMeasurements | null)[];
   /** Phase of channel 2 relative to channel 1, in degrees. Positive when it leads. */
   phase: number;
+  /** Sweeps in the average so far. 0 without averaging. */
+  averaged: number;
+  /** Triggers per second, counted at the input before sampling. NaN when they do not repeat. */
+  triggerRate: number;
   spectrum: ScopeSpectrum | null;
 }
 
 const STATUS: ScopeStatus[] = ['armed', 'triggered', 'free', 'roll', 'stopped'];
-const HEADER_BYTES = 80;
+const HEADER_BYTES = 96;
 
 /** Reads the screens from `offset` to the end. The layout is in `crates/bench-scope/src/view.rs`. */
 export function decodeScopeScreens(data: ArrayBuffer, offset: number): ScopeScreen[] {
@@ -183,6 +196,7 @@ function decodeScreen(data: ArrayBuffer, view: DataView, start: number): ScopeSc
 
   const [phase = Number.NaN, resolution = Number.NaN] = doubles(2);
   const [fundamental = Number.NaN, level = 0, thd = 0, thdPlusNoise = 0] = doubles(4);
+  const [averaged = 0, triggerRate = Number.NaN] = doubles(2);
   const harmonicLevels = doubles(harmonics);
   const measurements = Array.from({ length: channels }, () => toMeasurements(doubles(fields)));
   const ranges = Array.from({ length: sweepCount }, () => doubles(4));
@@ -200,6 +214,8 @@ function decodeScreen(data: ArrayBuffer, view: DataView, start: number): ScopeSc
     sweeps,
     measurements,
     phase,
+    averaged,
+    triggerRate,
     spectrum:
       bins === 0
         ? null

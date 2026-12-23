@@ -68,12 +68,13 @@
   line-height: 1.12;
   text-align: center;
   cursor: pointer;
-  background: linear-gradient(#36383c, #1b1c1e 70%, #242528);
+  background: linear-gradient(145deg, #3b3d42, #1b1c1e 70%, #242528);
+  /* One lamp at the upper left lights every instrument. */
   box-shadow:
-    0 0 0 calc(2.5 * var(--u)) #17181a,
-    inset 0 calc(1.5 * var(--u)) 0 rgb(255 255 255 / 0.22),
-    inset 0 calc(-3 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 0.5),
-    0 calc(5 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 0.5);
+    0 0 0 calc(2.5 * var(--rim, 1) * var(--u)) var(--rim-color, #17181a),
+    inset calc(1.2 * var(--u)) calc(1.5 * var(--u)) 0 rgb(255 255 255 / 0.24),
+    inset calc(-2 * var(--u)) calc(-3 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 0.42),
+    calc(3.5 * var(--u)) calc(5 * var(--u)) calc(6 * var(--u)) rgb(0 0 0 / 0.5);
 }
 .lb-face-key:hover {
   filter: brightness(1.18);
@@ -82,11 +83,11 @@
   transform: translateY(calc(1.5 * var(--u)));
   box-shadow:
     0 0 0 calc(2.5 * var(--u)) #17181a,
-    inset 0 calc(3 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 0.5);
+    inset calc(2 * var(--u)) calc(3 * var(--u)) calc(4 * var(--u)) rgb(0 0 0 / 0.5);
 }
 .lb-face-key[data-look='light'] {
   color: #2b2d31;
-  background: linear-gradient(#c3c6ca, #a2a5aa 75%, #b1b4b9);
+  background: linear-gradient(145deg, #d0d3d7, #a2a5aa 75%, #b1b4b9);
 }
 /* Lit from inside: the colour fills the key and spills over its edge. */
 .lb-face-key[data-look='light'][data-lit] {
@@ -104,7 +105,7 @@
   border-radius: 50%;
 }
 .lb-face-key[data-look='round'] {
-  background: radial-gradient(circle at 42% 30%, #54565b, #26272a 72%);
+  background: radial-gradient(circle at 32% 26%, #5d5f65, #26272a 72%);
 }
 .lb-face-key[data-look='round'][data-lit] {
   background: radial-gradient(
@@ -118,7 +119,7 @@
 }
 .lb-face-key[data-look='oval'] {
   font-size: calc(21 * var(--u));
-  background: radial-gradient(ellipse at 45% 25%, #55575c, #232427 75%);
+  background: radial-gradient(ellipse at 32% 22%, #5d5f65, #232427 75%);
 }
 .lb-face-key svg {
   width: calc(24 * var(--u));
@@ -135,7 +136,7 @@
   border-radius: 50%;
   cursor: ns-resize;
   touch-action: none;
-  filter: drop-shadow(0 calc(9 * var(--u)) calc(7 * var(--u)) rgb(0 0 0 / 0.6));
+  filter: drop-shadow(calc(6 * var(--u)) calc(9 * var(--u)) calc(7 * var(--u)) rgb(0 0 0 / 0.55));
 }
 .lb-face-knob svg {
   display: block;
@@ -156,6 +157,13 @@
   stroke: #eceef1;
   stroke-width: 3.2;
   stroke-linecap: round;
+}
+.lb-face-knob .shine {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.38;
 }
 .lb-face-knob:hover .top {
   fill: #3d3f44;
@@ -226,7 +234,7 @@
 }
 
 /* The scope's display. One `--p` is one of its 800 pixels. */
-.lb-hantek-lcd {
+.lb-lcd-frame {
   position: absolute;
   container-type: size;
   overflow: hidden;
@@ -641,7 +649,7 @@
   stroke-width: 4;
 }
 .lb-korad .lb-face-key {
-  background: radial-gradient(circle at 40% 28%, #8d9094, #3a3c3f 45%, #1b1c1e 90%);
+  background: radial-gradient(circle at 32% 26%, #9da0a5, #3a3c3f 45%, #1b1c1e 90%);
 }
 .lb-korad .lb-face-key[data-lit] {
   background: radial-gradient(circle at 45% 35%, #fff, #d7dadf 60%, #8d9094);
@@ -773,7 +781,7 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  filter: drop-shadow(0 calc(12 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 0.55));
+  filter: drop-shadow(calc(8 * var(--u)) calc(12 * var(--u)) calc(10 * var(--u)) rgb(0 0 0 / 0.55));
 }
 .lb-meter-knob svg {
   display: block;
@@ -793,4 +801,306 @@
   stroke: #ff9a57;
   stroke-width: 7;
   stroke-linecap: round;
+}
+
+/* Lamps, and the switches and keys of the simpler instruments. */
+.lb-lamp {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 30%,
+    color-mix(in oklab, #fff calc(var(--glow) * 90%), var(--on)),
+    color-mix(in oklab, var(--on) calc(15% + var(--glow) * 85%), #10110f) 70%
+  );
+  box-shadow:
+    0 0 0 calc(4 * var(--u)) #101113,
+    0 0 calc(34 * var(--glow) * var(--u)) calc(6 * var(--glow) * var(--u)) var(--on);
+  --on: #3fe06a;
+}
+.lb-lamp[data-color='red'] {
+  --on: #ff3527;
+}
+.lb-rocker {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  place-items: center;
+  padding: 0;
+  border: calc(7 * var(--u)) solid #08080a;
+  border-radius: calc(12 * var(--u));
+  background: linear-gradient(90deg, #45474c, #2b2c30 49%, #0b0b0d 51%, #1c1d20);
+  color: #f1f2f4;
+  font-weight: 600;
+  font-size: calc(44 * var(--u));
+}
+.lb-rocker[data-upright] {
+  grid-template: 1fr 1fr / none;
+  background: linear-gradient(#45474c, #2b2c30 49%, #0b0b0d 51%, #1c1d20);
+}
+/* The pressed half lies deeper, in shadow. */
+.lb-rocker[aria-pressed='true'] {
+  background: linear-gradient(90deg, #0b0b0d, #1c1d20 49%, #55575d 51%, #3a3c41);
+}
+.lb-rocker[data-upright][aria-pressed='true'] {
+  background: linear-gradient(#0b0b0d, #1c1d20 49%, #55575d 51%, #3a3c41);
+}
+.lb-rocker i {
+  font-style: normal;
+}
+.lb-slide {
+  position: absolute;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  border-radius: calc(12 * var(--u));
+  background: #0b2f2d;
+  box-shadow: inset calc(4 * var(--u)) calc(5 * var(--u)) calc(8 * var(--u)) rgb(0 0 0 / 0.6);
+}
+/* The handle. */
+.lb-slide::before {
+  content: '';
+  position: absolute;
+  inset: calc(7 * var(--u)) auto calc(7 * var(--u)) calc(100% / var(--slots) * var(--slot));
+  width: calc(100% / var(--slots));
+  border-radius: calc(8 * var(--u));
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(7 * var(--u)),
+      rgb(0 0 0 / 0.3) 0 calc(10 * var(--u))
+    )
+    center / 50% 60% no-repeat,
+    linear-gradient(145deg, #f4f5f7, #a9adb4);
+  opacity: 0.32;
+  transition: left var(--quick);
+}
+.lb-slide button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8fc7c1;
+  font-weight: 700;
+  font-size: calc(25 * var(--u));
+}
+.lb-slide [aria-checked='true'] {
+  color: #fff;
+}
+
+/* Pocket scope */
+.lb-pocket .lb-face-content {
+  --print: #eafffc;
+}
+.lb-pocket .lb-face-key {
+  font-size: calc(46 * var(--u));
+  --rim: 2;
+  --rim-color: #0a3331;
+}
+.lb-pocket .lb-face-key svg {
+  width: calc(34 * var(--u));
+  stroke: #d7d9dd;
+}
+.lb-pocket .lb-lcd {
+  background: #04070c;
+  --channel-1: #ffe14a;
+  --bench-grid: #3a5568;
+  font-size: calc(26 * var(--p));
+}
+.lb-pocket-line {
+  position: absolute;
+  inset: 0 calc(16 * var(--p)) auto;
+  display: flex;
+  align-items: center;
+  gap: calc(34 * var(--p));
+  height: calc(30 / 480 * 100%);
+  color: #7fd8ff;
+  white-space: nowrap;
+}
+.lb-pocket-line b {
+  color: #ffe14a;
+}
+footer.lb-pocket-line {
+  inset: auto calc(16 * var(--p)) calc(6 * var(--p));
+}
+.lb-pocket-line button {
+  margin-left: auto;
+  width: calc(28 * var(--p));
+  height: calc(28 * var(--p));
+  padding: 0;
+  border: 0;
+  background: #7fd8ff;
+  color: #04070c;
+  font-weight: 800;
+  font-size: calc(22 * var(--p));
+}
+.lb-pocket-line button[data-tone='hint'] {
+  background: #ffb300;
+}
+.lb-pocket-line button[data-tone='problem'] {
+  background: #ff5a4d;
+}
+.lb-scope-plot[data-coarse] canvas {
+  image-rendering: pixelated;
+}
+
+/* Two-channel scope */
+.lb-two .lb-face-content {
+  --print: #35373d;
+}
+.lb-two .name {
+  font-weight: 800;
+  font-size: 23px;
+  letter-spacing: 0.5px;
+}
+.lb-two .rating {
+  font-size: 21px;
+  text-anchor: end;
+}
+.lb-two .panels rect {
+  fill: #d0cab8;
+  stroke: #fffdf2;
+  stroke-width: 2;
+}
+.lb-two .lb-face-key {
+  --rim: 0.8;
+  --rim-color: #8b8676;
+}
+.lb-two .lb-face-key[data-look='light']:not([data-lit]) {
+  background: linear-gradient(145deg, #7d818b, #575b66 70%, #636773);
+  color: #fff;
+}
+.lb-two .lb-face-knob .skirt {
+  fill: #3a3d47;
+  stroke: #60646f;
+}
+.lb-two .lb-face-knob .rim {
+  fill: #7f8490;
+}
+.lb-two .lb-face-knob .top {
+  fill: #565b67;
+}
+.lb-two .lb-lcd {
+  --bench-grid: #5e6675;
+  background: #050a14;
+}
+
+/* Wall adapter and adjustable supply */
+.lb-adapter .label {
+  --print: #232428;
+}
+.lb-adapter .label text {
+  fill: #232428;
+}
+.lb-adjustable .lb-face-content {
+  --print: #22272f;
+}
+.lb-adjustable .line {
+  stroke-width: 4;
+}
+.lb-adjustable .meter-card text {
+  fill: #1b1c1e;
+}
+.lb-adjustable .ink {
+  fill: none;
+  stroke: #1b1c1e;
+  stroke-width: 3;
+}
+.lb-needles {
+  position: absolute;
+}
+.lb-needles svg {
+  position: absolute;
+  overflow: hidden;
+}
+.lb-needles g {
+  transform-origin: 0 0;
+  transition: rotate 180ms ease-out;
+}
+.lb-needles path {
+  fill: none;
+  stroke-width: 4;
+}
+.lb-needles .needle {
+  stroke: #c8202a;
+}
+.lb-needles .shade {
+  stroke: #000;
+  opacity: 0.18;
+}
+.lb-adjustable .lb-face-knob .notch {
+  stroke-width: 5;
+  stroke: #ff5a3c;
+}
+
+/* The simpler multimeters */
+.lb-meter-bargain .lb-meter-lcd {
+  background: linear-gradient(150deg, #b4bda6, #98a38a);
+}
+.lb-meter-bargain .lb-meter-dial [role='radio'],
+.lb-meter-handheld .lb-meter-dial [role='radio'] {
+  color: #f0f1f3;
+}
+.lb-meter-bargain .lb-meter-dial [role='radio'][aria-checked='true'] {
+  color: #ffd52e;
+}
+.lb-meter-bargain .lb-meter-knob .mark {
+  stroke: #ffd52e;
+}
+.lb-meter-handheld .lb-meter-dial [role='radio'][aria-checked='true'] {
+  color: #6cc7ff;
+}
+.lb-meter-handheld .lb-meter-knob .mark {
+  stroke: #6cc7ff;
+}
+
+.lb-picture {
+  pointer-events: none;
+}
+
+/* Inspector */
+.lb-insight {
+  display: grid;
+  gap: var(--space-2);
+}
+.lb-insight p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.lb-operating-point {
+  margin: 0;
+}
+.lb-operating-point svg {
+  width: 100%;
+  font-size: 10px;
+}
+.lb-operating-point text {
+  fill: var(--ink-2);
+}
+.lb-operating-point figcaption {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.lb-operating-point .axis,
+.lb-operating-point .limit,
+.lb-operating-point .guide {
+  fill: none;
+  stroke: var(--line-strong);
+}
+.lb-operating-point .area {
+  fill: var(--accent);
+  opacity: 0.08;
+}
+.lb-operating-point .limit {
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
+.lb-operating-point .limit[data-active] {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.lb-operating-point .guide {
+  stroke-dasharray: 3 3;
+}
+.lb-operating-point circle {
+  fill: var(--accent);
 }

@@ -220,6 +220,8 @@ export interface PartDefinition {
   defaultPreset?: string;
   control?: PartControl;
   face?: FaceDefinition;
+  /** Other front panels, for the simpler models of an instrument. Read them with `faceOf`. */
+  models?: Record<string, FaceDefinition>;
   /** Groups of terminals that are one piece of metal inside the part. */
   joined?: string[][];
   /** For a breadboard. Its holes are its terminals, and other parts are plugged into them. */
