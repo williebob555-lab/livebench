@@ -96,6 +96,8 @@ export class CommandRegistry {
       );
       if (!command) return;
       event.preventDefault();
+      // Holding a key repeats steps and moves. Saving, opening and closing happen once.
+      if (event.repeat && command.menu?.name === 'File') return;
       if (!isSpace || !this.#controls.usesSpace()) this.run(command.id);
       else if (!event.repeat) onRelease = command.id;
     });
