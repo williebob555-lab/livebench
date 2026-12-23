@@ -58,7 +58,8 @@ const pinsOf = (definition: PartDefinition): Pin[] => {
           ? 'Supply, 2 to 6 V. 100 nF from here to ground.'
           : terminal.id === 'gnd'
             ? 'Ground.'
-            : (terminal.help ?? ''),
+            : // The catalog names the pins in lower case, and the drawing in upper case.
+              (terminal.help ?? '').replace(/\b(\d?q[a-h]?\d?)\b/g, (pin) => pin.toUpperCase()),
     };
   });
 };

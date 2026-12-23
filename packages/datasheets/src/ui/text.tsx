@@ -12,7 +12,7 @@ export function showValue(value: number, unit: string): string {
 
 /** 'V_CE(sat)' with everything after the underscore set lower, as it is printed. */
 export function Symbols({ text }: { text: string }) {
-  return text.split(/([A-Za-zθβ]_[A-Za-z0-9()+−-]+)/).map((piece, index) => {
+  return text.split(/([A-Za-zθβ]_[A-Za-zθ0-9()+−-]+)/).map((piece, index) => {
     const [base, below] = piece.split('_');
     if (index % 2 === 0) return <Fragment key={index}>{piece}</Fragment>;
     return (
@@ -22,6 +22,20 @@ export function Symbols({ text }: { text: string }) {
       </span>
     );
   });
+}
+
+/** The same inside of a drawing, where there is no `<sub>`. */
+export function SvgSymbols({ text }: { text: string }) {
+  const [base, below] = text.split('_');
+  if (!below) return text;
+  return (
+    <>
+      {base}
+      <tspan dy="0.25em" fontSize="0.7em">
+        {below}
+      </tspan>
+    </>
+  );
 }
 
 export function Paragraphs({ text }: { text: string }) {

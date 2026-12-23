@@ -179,7 +179,8 @@ impl Bench {
         let one = |id, points| Curve { id, lines: vec![Line { held: None, points }] };
         Ok(match self.model.as_str() {
             "diode" | "led" => {
-                let rated = self.param(if self.model == "led" { "rated_current" } else { "max_current" });
+                let rated =
+                    self.param(if self.model == "led" { "rated_current" } else { "max_current" });
                 let mut points = Vec::new();
                 for i in steps(1e-6, rated, 40) {
                     points.push((self.drop(i)?, i));

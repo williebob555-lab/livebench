@@ -1,4 +1,5 @@
 import type { DataSheet, Drawing, Pin, UprightBody } from '../types.ts';
+import { SvgSymbols } from './text.tsx';
 
 interface Props {
   sheet: DataSheet;
@@ -86,7 +87,7 @@ function ThreeLegs({
               {number}
             </text>
             <text className="ds-name" x={label} y={reach + 5}>
-              {name}
+              <SvgSymbols text={name} />
             </text>
           </g>
         );
@@ -157,7 +158,7 @@ function DualInLine({ id, pins, pin }: Shared) {
               y={y}
               style={{ textAnchor: left ? 'end' : 'start' }}
             >
-              {name}
+              <SvgSymbols text={name} />
             </text>
           </g>
         );
@@ -221,7 +222,7 @@ function Axial({
               height={lead}
             />
             <text className="ds-name" x={x} y={across / 2 + 2.6}>
-              {name}
+              <SvgSymbols text={name} />
             </text>
           </g>
         );
@@ -302,7 +303,7 @@ function Upright({
               {number}
             </text>
             <text className="ds-name" x={label} y={reach + 5}>
-              {name}
+              <SvgSymbols text={name} />
             </text>
           </g>
         );

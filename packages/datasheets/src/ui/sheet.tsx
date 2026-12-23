@@ -196,7 +196,7 @@ function RowName({ row, cite }: { row: Rating | Characteristic; cite: boolean })
   return (
     <td>
       <span className="ds-row-name">
-        {row.name} {row.symbol && <Symbols text={row.symbol} />}
+        <Symbols text={row.name} /> {row.symbol && <Symbols text={row.symbol} />}
         {cite && <Cite index={row.source ?? 0} />}
       </span>
       {row.at && (

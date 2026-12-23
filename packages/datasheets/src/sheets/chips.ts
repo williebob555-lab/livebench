@@ -321,10 +321,10 @@ export const chips: DataSheet[] = [
     ...DIP,
     packageName: 'DIP-4',
     pins: pins([
-      ['ANODE', 'anode', 'Current into the LED. Through a resistor.'],
-      ['CATHODE', 'cathode', 'Current out of the LED.'],
-      ['EMITTER', 'emitter', 'Current leaves the transistor here.'],
-      ['COLLECTOR', 'collector', 'Current enters the transistor here.'],
+      ['Anode', 'anode', 'Current into the LED. Through a resistor.'],
+      ['Cathode', 'cathode', 'Current out of the LED.'],
+      ['Emitter', 'emitter', 'Current leaves the transistor here.'],
+      ['Collector', 'collector', 'Current enters the transistor here.'],
     ]),
     variants: [
       {
