@@ -4,7 +4,13 @@ import { describe, expect, test, vi } from 'vitest';
 import { equipment, paths, skillById, skills } from './content/index.ts';
 import { relatives } from './content/relatives.ts';
 import { campaignAccess, upgradeInstruments } from './model/access.ts';
-import { addListening, hasListening, restoreGiven, startingCircuit } from './model/check.ts';
+import {
+  addListening,
+  hasListening,
+  prepareCheck,
+  restoreGiven,
+  startingCircuit,
+} from './model/check.ts';
 import {
   type CampaignEvent,
   type Progress,
@@ -320,7 +326,35 @@ describe('what goes with a challenge', () => {
     expect(hasListening(document)).toBe(true);
     // Each place gets a cable for the sound and one to ground.
     expect(placedLeads(document).filter(({ lead }) => lead.on)).toHaveLength(2 * c.listen.length);
+    // Beside or below the circuit, never on it.
+    const speakers = Object.values(document.parts).filter(({ id }) => id.startsWith('listen-'));
+    for (const { at, width = 0 } of speakers) {
+      for (const part of Object.values(document.parts)) {
+        if (part.id.startsWith('listen-')) continue;
+        const isCovered =
+          part.at.x > at.x - 2 && part.at.x < at.x + width + 2 && part.at.y > at.y - 2;
+        expect(isCovered && part.at.y < at.y + 16, part.name).toBe(false);
+      }
+    }
   });
+
+  test.each(written)(
+    '$skill.id is tested the same after its given knobs are turned',
+    ({ skill, c }) => {
+      const document = startingCircuit(skill, c, catalog);
+      const test = () => prepareCheck(document, c, catalog, () => true);
+      const before = JSON.stringify(test());
+      for (const { id } of c.given) {
+        const part = document.parts[id];
+        if (!part) continue;
+        part.at = { x: part.at.x + 1, y: part.at.y };
+        for (const param of catalog.get(part.type)?.params ?? []) {
+          if (param.kind === 'switch') part.params[param.id] = !part.params[param.id];
+        }
+      }
+      expect(JSON.stringify(test())).toBe(before);
+    },
+  );
 
   test.each(written)('$skill.id gets deleted parts back with their wires', ({ skill, c }) => {
     const whole = startingCircuit(skill, c, catalog);

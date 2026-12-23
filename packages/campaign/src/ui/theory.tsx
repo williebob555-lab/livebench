@@ -1,3 +1,4 @@
+import { nearestStandard, standardValues } from '@livebench/catalog';
 import { Button, formatQuantity, NumberField, parseQuantity, useObservable } from '@livebench/ui';
 import { Check, ChevronDown, Copy, RotateCcw } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
@@ -117,8 +118,13 @@ function Step({ step, challenge, done, onDone }: StepProps) {
       {sum && (
         <Calculation step={step} sum={sum} challenge={challenge} done={done} onDone={onDone} />
       )}
-      <h4>On your bench</h4>
-      <Prose text={use} />
+      {/* It names the result, so it waits until there is one. */}
+      {(!sum || done) && (
+        <>
+          <h4>On your bench</h4>
+          <Prose text={use} />
+        </>
+      )}
     </>
   );
 }
@@ -264,7 +270,13 @@ function Calculation({ step, sum, challenge, done, onDone }: CalculationProps) {
       </p>
       {solved && (
         <>
-          {sum.choose !== undefined && !changed && <Choice value={sum.choose} unit={unit} />}
+          <Choice
+            key={value}
+            value={value}
+            unit={unit}
+            part={sum.choose !== undefined}
+            {...(changed || sum.choose === undefined ? {} : { recommended: sum.choose })}
+          />
           {sum.measuredBy && !changed && (
             <Measured prediction={sum.measuredBy} challenge={challenge} />
           )}
@@ -279,14 +291,27 @@ function Calculation({ step, sum, challenge, done, onDone }: CalculationProps) {
   );
 }
 
-/** The standard value to take, ready for the part. */
-function Choice({ value, unit }: { value: number; unit: string }) {
+interface ChoiceProps {
+  value: number;
+  unit: string;
+  /** It is the value of a part that comes in certain sizes only. */
+  part: boolean;
+  /** What the challenge was solved with. */
+  recommended?: number;
+}
+
+/** The result, ready for a part or the calculator. */
+function Choice({ value, unit, part, recommended }: ChoiceProps) {
   const [copied, setCopied] = useState(false);
-  const text = formatQuantity(value, unit);
+  if (!Number.isFinite(value)) return null;
+  const isStandard = part && value > 0;
+  const steps = standardValues(unit === 'Ω' ? 'E24' : 'E12');
+  const best = recommended ?? (isStandard ? nearestStandard(value, steps) : value);
+  const text = unit === '%' ? formatValue(best, unit) : formatQuantity(best, unit);
   return (
     <div className="step-choice">
       <p>
-        Nearest standard value: <strong>{text}</strong>
+        {isStandard ? 'Nearest standard value' : 'Result'}: <strong>{text}</strong>
       </p>
       <Button
         onClick={() =>
@@ -299,7 +324,7 @@ function Choice({ value, unit }: { value: number; unit: string }) {
       >
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? 'Copied' : 'Copy'}
       </Button>
-      {copied && <p>Select the part on the bench and paste.</p>}
+      {copied && isStandard && <p>Select the part on the bench and paste.</p>}
     </div>
   );
 }

@@ -92,6 +92,8 @@ export class Campaign {
   #news: Winnings | null = null;
   #own: CampaignEvent[] = [];
   #others: CampaignEvent[] = [];
+  /** What the last test was given. */
+  #tested: string | null = null;
   /** Counts circuits and edits, so that a late result is not mistaken for a current one. */
   #revision = 0;
 
@@ -231,6 +233,7 @@ export class Campaign {
     }
     const revision = this.#revision;
     this.check.set({ kind: 'running' });
+    this.#tested = JSON.stringify(prepared.trial);
     try {
       const report = await this.#bench.core.request('trial.run', prepared.trial);
       if (this.#bench.circuit.get() !== store) return;
@@ -245,7 +248,7 @@ export class Campaign {
         kind: 'done',
         result,
         broken: broken.length,
-        outdated: revision !== this.#revision,
+        outdated: revision !== this.#revision && this.#isOutdated(),
         cost,
         winnings,
       });
@@ -267,8 +270,19 @@ export class Campaign {
   #edited(): void {
     this.#revision += 1;
     const check = this.check.get();
-    if (check.kind === 'done') this.check.set({ ...check, outdated: true });
-    else if (check.kind !== 'running') this.check.set({ kind: 'idle' });
+    if (check.kind === 'done') {
+      const outdated = this.#isOutdated();
+      if (outdated !== check.outdated) this.check.set({ ...check, outdated });
+    } else if (check.kind !== 'running') this.check.set({ kind: 'idle' });
+  }
+
+  /** Moving parts and turning given knobs, as many challenges ask for, does not change the test. */
+  #isOutdated(): boolean {
+    const challenge = this.current.get()?.challenge;
+    const document = this.#bench.circuit.get()?.get();
+    if (!challenge || !document) return true;
+    const prepared = prepareCheck(document, challenge, catalog, () => true);
+    return 'kind' in prepared || JSON.stringify(prepared.trial) !== this.#tested;
   }
 
   #charge(skill: Skill, result: CheckResult): number {

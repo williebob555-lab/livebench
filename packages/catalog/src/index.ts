@@ -9,4 +9,5 @@ export * from './parts/index.ts';
 export * from './parts/instruments.ts';
 export * from './parts/logic-analyzer.ts';
 export { legName } from './pinout.ts';
+export * from './series.ts';
 export * from './types.ts';

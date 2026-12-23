@@ -23,6 +23,10 @@
 - A wire between two empty holes no longer freezes the readings.
 - Knobs turn wherever you take them, and boards have a grip to move them by.
 - The multimeter measures resistance and finds connections with a beep, and tells you when the circuit is still powered. Auto Set finds slow signals.
+- The steps of a challenge no longer give their answer away, and every result can be copied, also with values of your own.
+- If a small transistor burns, the challenge says to choose a power transistor.
+- "Connect my speakers" puts the speakers close to the circuit.
+- Flipping a switch or moving parts no longer makes the last test out of date.
 
 ## 0.4.0
 
