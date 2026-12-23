@@ -147,6 +147,7 @@ function score(command: CommandContribution, words: string[]): number {
   const title = command.title.toLowerCase();
   const keywords = (command.keywords ?? []).join(' ').toLowerCase();
   const description = command.description.toLowerCase();
+  // A command that is called exactly that comes before those that say more.
   let total = title === words.join(' ') ? 10 : 1;
   for (const word of words) {
     if (title.startsWith(word)) total += 8;

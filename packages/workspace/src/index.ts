@@ -14,6 +14,7 @@ export const workspaceModule: BenchModule = {
       title: 'Bench',
       component: BenchPanel,
       placement: 'centre',
+      minimumWidth: 420,
     },
     {
       id: 'workspace.parts',
