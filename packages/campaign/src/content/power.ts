@@ -15,7 +15,7 @@ export const power: Skill[] = [
     parts: ['diode'],
     challenge: {
       brief:
-        'A transformer gives a voltage that changes direction 50 times a second. Electronics want it to stay on one side. **Let the load only ever see positive voltage.**',
+        'A transformer gives a voltage that changes direction 50 times a second, or 60 in North America. Electronics want it to stay on one side. **Let the load only ever see positive voltage.**',
       lesson:
         'A **diode** conducts from anode to cathode and blocks the other way. In line with an alternating voltage it lets the positive half of each wave through and cuts off the rest. That is **rectifying**.\n\nIt costs something: a silicon diode keeps about 0.7 V for itself while it conducts. Compare both sides on the scope.\n\nWith one diode, half of the time nothing arrives. Four of them, arranged as a **bridge**, turn the negative half around instead of throwing it away. Then two diodes conduct at any moment, and the loss is 1.4 V.',
       hints: [
@@ -23,11 +23,20 @@ export const power: Skill[] = [
         'For the bonus, both ends of the load must be free to swap ends of the transformer. Remove the wire that joins them.',
         'Bridge: from each end of the transformer, one diode points to the top of the load, and one points to it from the bottom.',
       ],
+      debrief: {
+        shown:
+          'You turned alternating current into one that only flows forward. Every wall adapter begins with this step.',
+        tries: [
+          'Put a 1N5819 in place of the diode. It keeps only about 0.3 V for itself.',
+          'Lower the source to 1 V and look again. The diode now eats most of the wave.',
+        ],
+        real: 'The stripe on a diode marks the cathode, where the current comes out. For practice at home, use an adapter that gives a low alternating voltage, and never the outlet itself.\n\nTake care with the scope on a bridge: the clips of all its probes are joined to each other and to earth. Connect them to the same point only.',
+      },
       given: [
         {
           id: 'mains',
           type: 'signal-source',
-          role: 'Transformer',
+          role: 'Transformer output',
           at: { x: 0, y: 0 },
           rotation: 90,
           params: { frequency: 50, amplitude: 10, output_resistance: 1 },
@@ -141,10 +150,20 @@ export const power: Skill[] = [
         'It takes hundreds of microfarads: 470 µF does it.',
         'For the bonus, use a bridge of four diodes. Remove the wire that joins the transformer to the load.',
       ],
+      debrief: {
+        shown:
+          'A capacitor bridged the gaps, and the ripple followed from the load, the time and the size. When old amplifiers start to hum, it is usually because these capacitors have dried out.',
+        tries: [
+          'Make the load 100 Ω. Ten times the current gives ten times the ripple.',
+          'Compare a bridge and 470 µF with a single diode and 1000 µF. More capacitance or more peaks: both work.',
+          'Look at the current through a diode. It comes in short, tall spikes.',
+        ],
+        real: 'The stripe on an electrolytic capacitor marks its minus side. Choose one rated well above the peak voltage. It stays charged after you switch off, so let the load drain it before you touch anything.',
+      },
       given: [
         signalSource(
           'mains',
-          'Transformer',
+          'Transformer output',
           { x: 0, y: 0 },
           { frequency: 50, amplitude: 17, output_resistance: 1 },
         ),
@@ -249,6 +268,15 @@ export const power: Skill[] = [
         'If the resistor burns, check its power at 14 V. Resistors take 0.25 W unless you choose a bigger one.',
         'For the bonus, the resistor needs to be about 300 Ω, and rated for 0.5 W.',
       ],
+      debrief: {
+        shown:
+          'The Zener took whatever current was needed to keep its voltage. The same trick protects the inputs of many devices from voltages that are too high.',
+        tries: [
+          'Take the load away. The Zener now has to carry its current as well, and gets warmer.',
+          'Make the resistor 2.2 kΩ and set the supply to 10 V. Too little is left for the Zener, and the voltage sinks.',
+        ],
+        real: 'The stripe marks the cathode, and in this circuit it points to plus. A Zener from an assortment is usually accurate to 5 %, so expect 4.8 to 5.4 V.',
+      },
       given: [
         supply('rough', 'Unsteady supply', { x: 0, y: 0 }, { voltage: 12 }),
         resistor('load', 'Load', { x: 22, y: 0 }, { resistance: 1000 }),
@@ -366,12 +394,21 @@ export const power: Skill[] = [
       brief:
         'A small computer needs exactly 5 V, whether it sleeps or works. The rectified supply still has 3 V of ripple. **Give it 5 V that does not move.**',
       lesson:
-        'A **voltage regulator** measures its own output, compares it with a built-in reference, and corrects a transistor inside many thousand times a second. It is feedback again, packed into three legs: in, common and out.\n\nIt needs headroom. A 7805 gives 5 V only while its input stays about 2 V above that, even at the bottom of the ripple.\n\nThe difference turns into heat: P = (Vin − Vout) × I. That is why a regulator often sits on a metal heat sink. If it gets too hot or the current is too high, it protects itself and lets the voltage drop.',
+        'A **voltage regulator** measures its own output, compares it with a built-in reference, and corrects a transistor inside many thousand times a second. Comparing the result with the target and correcting it is called **feedback**, and here it is packed into three legs: in, common and out.\n\nIt needs headroom. A 7805 gives 5 V only while its input stays about 2 V above that, even at the bottom of the ripple.\n\nThe difference turns into heat: P = (Vin − Vout) × I. That is why a regulator often sits on a metal heat sink. If it gets too hot or the current is too high, it protects itself and lets the voltage drop.',
       hints: [
         'In to the raw supply, common to ground, out to the load.',
         'The number tells the voltage: 7805 gives 5 V, 7812 gives 12 V.',
         'For the bonus, calm the input with a large electrolytic capacitor first.',
       ],
+      debrief: {
+        shown:
+          'The regulator swallowed 3 V of ripple and a sudden load without letting its output move. One of these sits in almost everything that plugs into a wall.',
+        tries: [
+          'Lower the raw supply until its dips come within 2 V of the output. The ripple breaks through.',
+          'Read the power that the regulator turns into heat, first asleep and then busy.',
+        ],
+        real: 'With the print facing you, the legs of an L7805 are in, ground and out. Put 0.33 µF at its input and 0.1 µF at its output, close to the legs, or it may oscillate. Above about 1 W it needs a heat sink.',
+      },
       given: [
         signalSource(
           'raw',
@@ -490,10 +527,20 @@ export const power: Skill[] = [
         '240 Ω from out to the adjust pin, and the knob from there to ground, with its wiper.',
         'With 5 mA through it, a knob of 2.5 kΩ gives up to 13 V. Turning up has to add resistance.',
       ],
+      debrief: {
+        shown:
+          'From raw alternating current to a clean voltage that you can set, and it survives a short circuit. That is a complete power supply, and everything else on your bench depends on one.',
+        tries: [
+          'Short the output and watch the regulator limit the current and heat up.',
+          'Add 10 µF from the adjust pin to ground. Even less ripple gets through.',
+          'Set 5 V and make the load 20 Ω. The regulator turns more power into heat than the load gets.',
+        ],
+        real: 'Start from a finished adapter that gives low voltage, and leave the wiring of the outlet to a certified one. The regulator needs a real heat sink. Test it with your multimeter before you connect anything that you care about.',
+      },
       given: [
         signalSource(
           'mains',
-          'Transformer',
+          'Transformer output',
           { x: 0, y: 0 },
           { frequency: 50, amplitude: 20, output_resistance: 1 },
         ),

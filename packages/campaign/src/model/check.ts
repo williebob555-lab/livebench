@@ -8,6 +8,7 @@ import {
   createDocument,
   type Endpoint,
   endpointPosition,
+  type Part,
   removeItems,
   sameEndpoint,
   terminalKey,
@@ -24,6 +25,7 @@ import type {
   ChallengeSignal,
   GivenPart,
   Goal,
+  Listening,
   Skill,
   Solution,
   TerminalName,
@@ -56,21 +58,55 @@ export function startingCircuit(skill: Skill, challenge: Challenge, catalog: Cat
   const document = createDocument(skill.title);
   document.campaign = { skill: skill.id };
   restoreGiven(document, challenge, catalog);
-  for (const [from, to] of challenge.wired) {
-    const a = endpointPosition(document, catalog, endpoint(from));
-    const b = endpointPosition(document, catalog, endpoint(to));
-    // One corner is enough, because given parts stand on a common rail.
-    const corner = a && b && a.x !== b.x && a.y !== b.y ? [{ x: a.x, y: b.y }] : [];
-    addWire(document, endpoint(from), endpoint(to), corner);
-  }
   return document;
 }
 
-/** Puts back given parts that were deleted. Used inside a document edit. */
+/** Puts back given parts that were deleted, with the wires that they had at the start. */
 export function restoreGiven(draft: CircuitDocument, challenge: Challenge, catalog: Catalog) {
+  const missing = new Set(
+    challenge.given.filter(({ id }) => !draft.parts[id]).map((given) => given.id),
+  );
   for (const given of challenge.given) {
-    if (!draft.parts[given.id]) placeGiven(draft, given, catalog);
+    if (missing.has(given.id)) placeGiven(draft, given, catalog);
   }
+  for (const [from, to] of challenge.wired) {
+    if (!missing.has(split(from)[0]) && !missing.has(split(to)[0])) continue;
+    const a = endpointPosition(draft, catalog, endpoint(from));
+    const b = endpointPosition(draft, catalog, endpoint(to));
+    // One corner is enough, because given parts stand on a common rail.
+    const corner = a && b && a.x !== b.x && a.y !== b.y ? [{ x: a.x, y: b.y }] : [];
+    addWire(draft, endpoint(from), endpoint(to), corner);
+  }
+}
+
+const isListening = (part: Part): boolean => part.id.startsWith('listen-');
+
+export const hasListening = (document: CircuitDocument): boolean =>
+  Object.values(document.parts).some(isListening);
+
+/** Connects the computer's speakers to the places worth hearing, beside everything on the bench. */
+export function addListening(draft: CircuitDocument, places: Listening[], catalog: Catalog): void {
+  const output = catalog.get('audio-output');
+  if (!output) throw new Error('The catalog has no speaker output');
+  const right = Math.max(...Object.values(draft.parts).map(({ at }) => at.x));
+  places.forEach(({ signal, loudest, side }, index) => {
+    const speaker = addPart(
+      draft,
+      output,
+      { x: Math.round(right) + 14 + 16 * index, y: 2 },
+      {
+        id: `listen-${side ?? 'both'}`,
+        // Hardly loads the circuit, so that listening does not change what is measured.
+        params: { full_scale: loudest, input_resistance: 1e7, ...(side && { side }) },
+      },
+    );
+    const touch = (name: TerminalName) => {
+      const at = endpointPosition(draft, catalog, endpoint(name));
+      return at && { at, on: endpoint(name) };
+    };
+    const [tip, clip] = [touch(signal), touch('ground.gnd')];
+    speaker.leads = { ...(tip && { in: tip }), ...(clip && { ref: clip }) };
+  });
 }
 
 /** Adds the parts and wires of a solution. Lets tests prove that a challenge can be passed. */

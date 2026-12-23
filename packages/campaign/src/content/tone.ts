@@ -43,6 +43,16 @@ export const tone: Skill[] = [
         'The corner should lie between 210 Hz and 1 kHz. Pick 500 Hz and calculate C for R = 1 kΩ.',
         'For the bonus, follow the first filter with a second one that has a ten times larger resistor and a ten times smaller capacitor.',
       ],
+      debrief: {
+        shown:
+          'Two parts told low notes from high ones. This filter is hidden everywhere: in tone knobs, in hiss filters, and in front of every sound card.',
+        tries: [
+          'Set the recording to 500 Hz, then to 5 kHz, and compare what comes through.',
+          'Make the capacitor ten times larger. The corner moves down, and voices would turn dull.',
+        ],
+        real: 'Capacitors are often 10 or 20 % off, so the corner lands a little beside your sum. For audio that rarely matters. Find it by turning up the frequency until 71 % is left.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         {
           id: 'player',
@@ -171,6 +181,15 @@ export const tone: Skill[] = [
         'Aim for a corner near 350 Hz. With 1 kΩ to ground, that is about 0.5 µF.',
         'For the bonus, let the second capacitor use the 10 kΩ of the recorder as its resistor.',
       ],
+      debrief: {
+        shown:
+          'The same two parts, swapped, and the rumble is gone. A mixing desk calls it low cut, and a microphone often has a switch for it.',
+        tries: [
+          'Listen at 50 Hz and at 1 kHz, with your filter and without it.',
+          "Take your resistor away. The recorder's own 10 kΩ still makes a filter, with its corner ten times lower.",
+        ],
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         signalSource(
           'player',
@@ -284,6 +303,16 @@ export const tone: Skill[] = [
         'Standard values add up side by side: 2.2 µF and 0.33 µF.',
         'For the bonus, try a larger resistor in front.',
       ],
+      debrief: {
+        shown:
+          'A coil and a capacitor picked one note out of three. Every radio finds its station this way, and every wah pedal its voice.',
+        tries: [
+          'Sweep the recording slowly from 500 Hz to 2 kHz and listen for the peak.',
+          'Give the coil 50 Ω of wire resistance. The peak gets lower and wider, because the swing loses energy.',
+        ],
+        real: 'Coils of 10 mH are not in most assortments. With one of 1 mH, use ten times the capacitance and expect a blunter peak, because the resistor in front has to be smaller too.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         signalSource(
           'player',
@@ -403,6 +432,16 @@ export const tone: Skill[] = [
         'Mind the direction: position 0 is at end A.',
         'For the bonus, connect end A to the filtered signal, end B to the guitar, and the wiper to the amplifier.',
       ],
+      debrief: {
+        shown:
+          'You made a control that a player can feel. Blending two signals with one knob is an idea you can use again and again.',
+        tries: [
+          'Listen at 5 kHz while you turn the knob.',
+          'Build both versions and compare them at the middle of the turn.',
+        ],
+        real: 'Potentiometers come in two kinds. B, or linear, changes evenly and suits this blend. A, or logarithmic, is made for volume, because we hear in ratios.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         signalSource(
           'player',
@@ -574,6 +613,17 @@ export const tone: Skill[] = [
         'Bass lies between end A of Treble and Middle. Connect its wiper to its end B, so that turning it up adds resistance.',
         'Middle lies between Bass and ground: end A to ground, the wiper to the lower end of Bass.',
       ],
+      debrief: {
+        shown:
+          'This is the circuit that shaped fifty years of guitar sound, and it is now yours to change.',
+        tries: [
+          'Set the preamp to 80 Hz, 500 Hz and 5 kHz, and find the knob that rules each one.',
+          'Use 560 pF for the treble capacitor. The scoop in the middle moves down, toward the British sound.',
+          'Put a recording from the parts list in place of the preamp and play with the knobs.',
+        ],
+        real: 'It takes away most of the signal, so it needs an amplifier behind it with an input of 1 MΩ or so. Keep the wires short, because at these resistances they pick up hum.',
+      },
+      listen: [{ signal: 'input.a', loudest: 0.5 }],
       given: [
         signalSource(
           'player',

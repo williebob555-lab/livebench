@@ -57,6 +57,15 @@ export const amplifiers: Skill[] = [
         'The lamp takes far more than 100 mA for a moment while it is cold. An S8050 can handle that.',
         'For the bonus, let one transistor feed the base of another.',
       ],
+      debrief: {
+        shown:
+          'A few milliamps controlled a hundred. A microcontroller drives motors, relays and lamps in exactly this way.',
+        tries: [
+          'Make the base resistor 100 kΩ. The transistor stays half open, the lamp is dim, and the transistor gets warm.',
+          'Read the voltage from collector to emitter while the lamp is on. It is close to zero, which is why so little is lost.',
+        ],
+        real: 'An S8050 and a 2N3904 look alike, but their legs can be in a different order. Check the data sheet or your component tester first. For a motor or a relay, add a diode across it, because its coil kicks back when you switch it off.',
+      },
       given: [
         {
           id: 'supply',
@@ -203,8 +212,18 @@ export const amplifiers: Skill[] = [
         'Microphone to the + input. The op-amp also needs both supplies: +9 V on top and −9 V below.',
         'One resistor from the output to the − input, a second from the − input to ground.',
         'The gain is 1 + R2 ÷ R1. For ten, R2 has to be nine times R1.',
-        'No standard resistor is nine times another. Two in a row can be: 82 kΩ and 8.2 kΩ make 90.2 kΩ.',
+        'For the bonus, 18 kΩ and 2 kΩ are exactly nine to one. Two in a row work as well: 82 kΩ and 8.2 kΩ make 90.2 kΩ, over 10 kΩ.',
       ],
+      debrief: {
+        shown:
+          'Two resistors set the gain, and the op-amp made it come true. Preamps, mixers and equalizers are built on this one idea.',
+        tries: [
+          'Raise the microphone to 1 V. The output runs into the supplies, and the tops are cut flat.',
+          'Take away the resistor to ground. The gain falls to exactly one.',
+        ],
+        real: "A JRC4558 holds two op-amps. Connect the unused one's output to its − input, and its + input to ground, so that it stays quiet. Put 0.1 µF from each supply pin to ground.\n\nWithout a second supply, you can make a middle voltage from two resistors. The headphone amp and the overdrive pedal show how.",
+      },
+      listen: [{ signal: 'load.a', loudest: 1.5 }],
       given: [
         signalSource(
           'microphone',
@@ -346,6 +365,17 @@ export const amplifiers: Skill[] = [
         'That alone has a gain of about 6. Split the emitter resistor and put a large capacitor across the bigger part.',
         'With 82 Ω left in the path of the signal, the gain is about 40.',
       ],
+      debrief: {
+        shown:
+          'One transistor, held halfway open, made a whisper into a signal. The first transistor radios were little more than a few of these in a row.',
+        tries: [
+          'Take the bypass capacitor away. The gain drops to about 6, and the wave gets cleaner.',
+          'Raise the pickup to 200 mV and watch the wave hit the top and the bottom.',
+          'Swap the 2N3904 for another NPN. The gain hardly moves, because the resistors decide.',
+        ],
+        real: 'Before you connect a signal, measure the collector. It should rest at 4 to 6 V. If it sits near 9 V or near zero, check the resistors at the base.',
+      },
+      listen: [{ signal: 'load.a', loudest: 1 }],
       given: [
         signalSource(
           'pickup',
@@ -437,6 +467,16 @@ export const amplifiers: Skill[] = [
         'The emitter rests at −0.7 V, so block that with a large capacitor before the headphones.',
         'For the bonus, use the version that draws no more current than the wave needs.',
       ],
+      debrief: {
+        shown:
+          'The wave did not grow, but now it can do work. Between a weak source and a heavy load there is nearly always a follower.',
+        tries: [
+          'Connect the headphones to the preamp directly and compare.',
+          'With the transistor version, make the emitter resistor larger. The lower half of the wave is cut off once the resistor can no longer pull enough.',
+        ],
+        real: 'In the transistor version, more than 8 V stand across the resistor all the time. With 470 Ω that is 0.15 W, not far from what a small resistor can take.',
+      },
+      listen: [{ signal: 'load.a', loudest: 1 }],
       given: [
         signalSource(
           'preamp',
@@ -554,6 +594,17 @@ export const amplifiers: Skill[] = [
         'Then add an NPN to the battery and a PNP to ground. Both bases go to the op-amp, both emitters to the output. Move the feedback resistor to the emitters.',
         'For 40 Hz into 32 Ω, the output capacitor needs 220 µF or more. For the bonus, compare how fast the op-amps are.',
       ],
+      debrief: {
+        shown:
+          'Gain, strength, a middle voltage and feedback around it all: that is a complete amplifier, and the ones you can buy have the same parts inside.',
+        tries: [
+          "Take the feedback from the op-amp's output again. You can hear and see the gap at zero come back.",
+          'Halve the output capacitor and listen to the bass.',
+          'Put a recording from the parts list in place of the phone and listen to your own music.',
+        ],
+        real: 'Before you plug in headphones, measure their output with the multimeter: after a few seconds it should show no steady voltage. Start with the volume down, and not with the headphones on your ears.',
+      },
+      listen: [{ signal: 'headphone.plus', loudest: 2.5 }],
       given: [
         signalSource(
           'phone',
@@ -622,10 +673,10 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'With less than 1 % distortion',
+          text: 'With less than 2 % distortion',
           test: 'loud',
           measure: { quantity: 'distortion', signal: headphone, frequency: 1000 },
-          max: 0.01,
+          max: 0.02,
           unit: '%',
         },
         {

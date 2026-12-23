@@ -203,6 +203,8 @@ function run(
     stopStore = store.subscribe(show);
     show();
     editor.fit();
+    // Again when the cards of this circuit are up, so that none of them covers it.
+    requestAnimationFrame(() => requestAnimationFrame(() => editor.fit()));
   });
   cleanups.push(() => stopStore());
   follow(context.selection, () => view.setSelection(context.selection.get()));
@@ -212,6 +214,15 @@ function run(
     const parts = (error?.devices ?? []).map((device) => device.split(':')[0] ?? device);
     view.setFaulty(new Set(parts), new Set(error?.nets));
   });
+
+  editor.covers = () => {
+    const bench = host.closest('.ws-bench');
+    const origin = host.getBoundingClientRect();
+    return [...(bench?.querySelectorAll('.ws-pin, .ws-pins-middle > *, .ws-legend, .ws-bar') ?? [])]
+      .map((card) => card.getBoundingClientRect())
+      .filter(({ width, height }) => width > 0 && height > 0)
+      .map(({ x, y, width, height }) => ({ x: x - origin.x, y: y - origin.y, width, height }));
+  };
 
   const observer = new ResizeObserver(() => view.resize(host.clientWidth, host.clientHeight));
   observer.observe(host);
