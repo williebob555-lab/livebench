@@ -481,6 +481,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
 
   const move = (event: PointerEvent) => {
     latest = event;
+    // The button was let go where the app could not see it, such as in another window.
+    if ((drag || pressed) && event.buttons === 0) abandon();
     const screen = screenOf(event);
     const at = camera.toBench(screen);
     editor.pointer = at;
@@ -582,6 +584,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   surface.addEventListener('pointermove', move, { signal });
   surface.addEventListener('pointerup', up, { signal });
   surface.addEventListener('pointercancel', abandon, { signal });
+  // After a release there is nothing left to abandon.
+  surface.addEventListener('lostpointercapture', abandon, { signal });
   surface.addEventListener('dblclick', doubleClick, { signal });
   surface.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
   surface.addEventListener('wheel', turnWheel, { signal, passive: false });

@@ -74,6 +74,18 @@ export class DocumentStore {
     this.#set(next);
   }
 
+  /**
+   * Puts a circuit that was just opened in order, without a step to undo and without counting it as
+   * changed. For what looks different but connects the same. Does nothing after the first edit.
+   */
+  prepare(recipe: Recipe): void {
+    if (this.#past.length > 0 || this.#future.length > 0 || this.#gesture) return;
+    const next = freeze(previewEdit(this.#current, recipe), true);
+    if (next === this.#current) return;
+    if (!this.isModified()) this.#saved = next;
+    this.#set(next);
+  }
+
   gesture(label: string): Gesture {
     this.#gesture?.commit();
     const base = this.#current;

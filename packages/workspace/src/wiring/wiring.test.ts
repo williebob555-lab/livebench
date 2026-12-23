@@ -5,6 +5,7 @@ import {
   type CircuitDocument,
   compileNetlist,
   createDocument,
+  DocumentStore,
   type Endpoint,
   type Rotation,
   terminalKey,
@@ -32,6 +33,7 @@ import {
 } from './edits.ts';
 import { partBox, placedTerminals, wirePath } from './geometry.ts';
 import { Router } from './routing.ts';
+import { shareWays } from './sharing.ts';
 
 let circuit: CircuitDocument;
 beforeEach(() => {
@@ -623,4 +625,27 @@ describe('wires of one connection', () => {
       true,
     );
   });
+});
+
+test('a circuit that is opened gets its joints without counting as changed', () => {
+  const source = place('voltage-source', 0, 0, 90);
+  const near = place('resistor', 6, -6);
+  const far = place('resistor', 6, -10);
+  const plus = at(source, 'plus');
+  const start = new Router(circuit, catalog).end(plus)?.at ?? { x: 0, y: 0 };
+  // As they come from a file: both leave the source on the same way.
+  wire(plus, at(near, 'a'), [{ x: start.x, y: -6 }]);
+  wire(plus, at(far, 'a'), [{ x: start.x, y: -10 }]);
+  const nets = [netOf(near, 'a'), netOf(far, 'a')];
+
+  const store = new DocumentStore(circuit);
+  store.prepare((draft) => shareWays(draft, catalog));
+  circuit = store.get();
+  expect(Object.values(circuit.junctions).map((junction) => junction.at)).toEqual([
+    { x: start.x, y: -6 },
+  ]);
+  expect(Object.keys(circuit.wires)).toHaveLength(3);
+  expect([netOf(near, 'a'), netOf(far, 'a')]).toEqual(nets);
+  expect(store.isModified()).toBe(false);
+  expect(store.history().undo).toBeNull();
 });

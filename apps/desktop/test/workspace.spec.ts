@@ -322,11 +322,12 @@ test('a part dragged back into the parts list is deleted', async ({ launch }) =>
   if (!list) throw new Error('No parts list');
   const over = [list.x + list.width / 2, list.y + list.height / 2] as const;
 
-  // Out over the list and back again changes nothing.
-  await bench.move(-4, -3);
-  await page.mouse.down();
-  // Again if needed: the machine's own pointer appears when another test's window closes.
+  // Out over the list and back again changes nothing. Tried again if needed, because the machine's
+  // own pointer comes into play when the window of another test closes.
   await expect(async () => {
+    await bench.move(-4, -3);
+    await page.mouse.up();
+    await page.mouse.down();
     await page.mouse.move(...over, { steps: 6 });
     await expect(page.getByText('Let go to delete R1')).toBeVisible({ timeout: 500 });
   }).toPass();

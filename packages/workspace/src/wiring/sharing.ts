@@ -160,6 +160,11 @@ export function shareWay(draft: CircuitDocument, catalog: Catalog, id: string): 
   tidyJunctions(draft);
 }
 
+/** The same for every connection of a circuit. */
+export function shareWays(draft: CircuitDocument, catalog: Catalog): void {
+  for (const id of Object.keys(draft.wires)) shareWay(draft, catalog, id);
+}
+
 /** A wire with the pieces of one grid unit that it is made of. */
 interface Strand {
   wire: Wire;
