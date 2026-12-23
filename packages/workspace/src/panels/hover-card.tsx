@@ -58,12 +58,14 @@ function describe(
     const current = live?.readings.terminalCurrent(live.frame, part.id, terminal.id);
     if (voltage) rows.push(['Voltage', volts(voltage)]);
     if (current) rows.push(['Current into part', amperes(current)]);
-    const isHole = editor.catalog.get(part.type)?.board !== undefined;
+    const board = editor.catalog.get(part.type)?.board;
+    const isHole = board !== undefined;
+    const joined = board?.isSoldered ? 'Connected to no other hole' : 'The lit holes are connected';
     return {
       title: isHole ? terminal.label : `${part.name}: ${terminal.label}`,
       ...(terminal.help && { text: terminal.help }),
       rows,
-      hint: isHole ? 'The lit holes are connected. Drag for a wire' : 'Drag to draw a wire',
+      hint: isHole ? `${joined}. Drag for a wire` : 'Drag to draw a wire',
     };
   }
   if (hit.kind === 'wire') {

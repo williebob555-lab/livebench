@@ -168,7 +168,13 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
   const wireNets = new Map(
     Object.values(document.wires).map((wire) => [wire.id, numberOf(endpointKey(wire.from))]),
   );
-  return { netlist: { devices }, netCount: numbers.size, terminalNets, wireNets, problems };
+  // As the engine counts them. Nets that no device is on, such as a wire between two empty holes,
+  // are not simulated.
+  const netCount = devices.reduce(
+    (count, { nets }) => Math.max(count, ...nets.map((n) => n + 1)),
+    0,
+  );
+  return { netlist: { devices }, netCount, terminalNets, wireNets, problems };
 }
 
 function earthedTerminals(definition: PartDefinition | undefined): string[] {

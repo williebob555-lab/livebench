@@ -4,8 +4,12 @@ import type { Box } from '../wiring/geometry.ts';
 const MIN_SCALE = 5;
 const MAX_SCALE = 140;
 export const DEFAULT_SCALE = 24;
+/** From here on, names and notes are easy to read. */
+const LEGIBLE = 0.75 * DEFAULT_SCALE;
 /** Grid units that stay free around a circuit that is fitted into the view. */
 const ROOM = 4;
+/** Pixels around a large one, which needs the space more. */
+const NARROW_ROOM = 16;
 
 /** Every rectangle between the edges of `covers` that touches none of them. */
 function openAreas(whole: Box, covers: readonly Box[]): Box[] {
@@ -86,10 +90,17 @@ export class Camera {
    */
   fitting(box: Box, covers: readonly Box[] = []): { centre: Point; scale: number } {
     const scaleIn = (area: Box) =>
-      Math.min(
-        area.width / (box.width + 2 * ROOM),
-        area.height / (box.height + 2 * ROOM),
-        1.5 * DEFAULT_SCALE,
+      Math.max(
+        Math.min(
+          area.width / (box.width + 2 * ROOM),
+          area.height / (box.height + 2 * ROOM),
+          1.5 * DEFAULT_SCALE,
+        ),
+        Math.min(
+          (area.width - 2 * NARROW_ROOM) / box.width,
+          (area.height - 2 * NARROW_ROOM) / box.height,
+          LEGIBLE,
+        ),
       );
     const whole = { x: 0, y: 0, width: this.width, height: this.height };
     const middle = (area: Box) => ({ x: area.x + area.width / 2, y: area.y + area.height / 2 });

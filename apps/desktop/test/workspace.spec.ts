@@ -254,6 +254,23 @@ test('instruments keep their size beside the parts while zooming', async ({ laun
   expect((await seen()).shown / before.shown).toBeCloseTo(Math.exp(0.36), 2);
 });
 
+test('a knob turns wherever it is taken', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  await bench.add('potentiometer', 0, 0);
+  const position = inspector.getByRole('slider', { name: 'Position slider' });
+  await expect(position).toHaveValue('0.5');
+  // Its pointer is up, and it is taken at the bottom.
+  await bench.drag([0.1, 0.25], [-0.6, -0.3]);
+  await expect.poll(async () => Number(await position.inputValue())).toBeGreaterThan(0.6);
+  // Undo takes all of the turn back in one step, and the part has not been moved.
+  await page.keyboard.press('Control+z');
+  await expect(position).toHaveValue('0.5');
+  await bench.click(0, 0);
+  await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('RV1');
+});
+
 test('with real tolerances a resistor shows what it really is', async ({ launch }) => {
   const { page, command } = await launch();
   const bench = await openBench(page);
