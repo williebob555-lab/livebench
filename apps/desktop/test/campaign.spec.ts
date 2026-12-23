@@ -191,3 +191,48 @@ test('the skill tree works with the keyboard, and the goals stay in view with th
   await expect(page.getByRole('button', { name: 'Pin the goals to the bench' })).toBeVisible();
   await expect(card).toBeHidden();
 });
+
+test('a step of the theory is worked out, remembered and used on the bench', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  await writeFile(join(progress, 'laptop-1234.json'), log('close-the-loop'));
+  const { page, electron } = await launch();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Go to the bench' }).click();
+
+  const step = page.getByRole('button', { name: 'The resistor sets the current' });
+  await step.click();
+  const answer = page.getByLabel('R, resistance');
+  await answer.fill('0.7');
+  await answer.press('Enter');
+  await expect(page.getByText('The digits are right')).toBeVisible();
+  await answer.fill('700 ohm');
+  await answer.press('Enter');
+  await expect(page.getByText('That is right.')).toBeVisible();
+
+  // Other values give another result, and the recommendation is only for the challenge's own.
+  await expect(page.getByText('Nearest standard value: 680')).toBeVisible();
+  await page.getByLabel('I, the current that you want').fill('5 mA');
+  await page.getByLabel('I, the current that you want').press('Enter');
+  await expect(page.getByRole('math').last()).toHaveAccessibleName(/1\.4\skΩ$/);
+  await expect(page.getByText('Nearest standard value')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to the values of this challenge' }).click();
+
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByText('Select the part on the bench and paste.')).toBeVisible();
+  expect(await electron.evaluate(({ clipboard }) => clipboard.readText())).toBe('680 Ω');
+
+  await expect(step.getByLabel('Done')).toBeVisible();
+  await page.getByRole('button', { name: 'Next: Check your choice' }).click();
+  await expect(page.getByRole('button', { name: 'Check your choice' })).toBeInViewport();
+  await expect
+    .poll(async () => {
+      const files = await readdir(progress);
+      const texts = await Promise.all(files.map((name) => readFile(join(progress, name), 'utf8')));
+      return texts.join();
+    })
+    .toContain('"studied"');
+});

@@ -6,6 +6,7 @@
 - Music for the start screen, the workspace and the campaign: put your recordings into Music in your LiveBench folder. It fades out while a circuit uses your speakers or microphone.
 - The sounds of the bench are softer. The other versions are in Settings.
 - Connecting a wire while time runs no longer burns parts for no reason, and a repaired circuit stays repaired when you go back in time.
+- Every challenge can be worked out step by step: what each part is for, the formula behind it, and a calculation with the values of the challenge. Try it yourself or let LiveBench show you, change the values to see what they do, and copy the result into a part. All of it is optional.
 
 ## 0.4.0
 

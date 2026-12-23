@@ -21,6 +21,7 @@ import {
   parseLog,
   serializeLog,
   skillState,
+  stepKey,
   summarize,
 } from './model/progress.ts';
 import type { Equipment, Skill } from './model/types.ts';
@@ -167,6 +168,12 @@ export class Campaign {
     if (this.progress.get().money < item.price || this.owned().includes(item)) return;
     this.#record({ kind: 'bought', equipment: item.id, price: item.price });
     this.#bench.cues.give('bought');
+  }
+
+  /** Remembers that a step of the theory is done. */
+  study(skill: Skill, step: string): void {
+    if (this.progress.get().studied.has(stepKey(skill.id, step))) return;
+    this.#record({ kind: 'studied', skill: skill.id, step });
   }
 
   restoreGivenParts(): void {

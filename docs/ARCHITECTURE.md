@@ -339,6 +339,11 @@ campaign if its document has `campaign`. All others are free of rules.
   that the challenge put on the bench. Given parts are tested with the challenge's values, so their
   knobs are free to explore. A test can also press buttons and flip switches while it runs
   (`actions`), which is how a circuit that counts or remembers is checked.
+- **Every challenge has optional steps** in `content/theory`: what a part is for, the law, and a sum with
+  the challenge's values. A formula is written once (`model/formula.ts`) and is set in type,
+  filled in and calculated from that. `pnpm test:engine` holds formulas against the simulation
+  wherever a goal measures what they predict, and standard values that a step recommends must
+  be part of a solution. Done steps are kept in the progress log and earn nothing.
 - **Every challenge carries a solution** that `pnpm test:engine` runs through the real engine, so a
   change to a model or a goal cannot make one impossible.
 - **Progress is a log per device** (`BenchContext.logs`), read together and never written by another
