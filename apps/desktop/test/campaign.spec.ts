@@ -156,6 +156,62 @@ test('a burnt part is replaced by passing, and the circuit is saved without aski
     .toBe(680);
 });
 
+test('the wheel zooms the skill tree around the pointer and moves nothing', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  await writeFile(join(progress, 'laptop.json'), log('close-the-loop'));
+  const { electron, page } = await launch();
+  await electron.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]?.setSize(1000, 640),
+  );
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  const middle = async (name: RegExp) => {
+    const box = await page.getByRole('button', { name }).boundingBox();
+    if (!box) throw new Error(`${name} is not on the map`);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const [here, there] = [/^Split the voltage,/, /^Let the music through,/] as const;
+  const distance = async () => {
+    const [a, b] = [await middle(here), await middle(there)];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  // The map glides to its place when it opens.
+  let last = Number.NaN;
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = (await middle(here)).x;
+      return Math.abs(last - before);
+    })
+    .toBeLessThan(0.01);
+  const start = await middle(here);
+  const apart = await distance();
+  await page.mouse.move(start.x, start.y);
+  // Steps of every size, as smooth wheels send them.
+  const turn = async (direction: number) => {
+    for (const step of [6, 30, 100, 45, 12, 3]) await page.mouse.wheel(0, direction * step);
+  };
+  const expectStill = async () => {
+    const now = await middle(here);
+    expect(Math.hypot(now.x - start.x, now.y - start.y)).toBeLessThan(1.5);
+  };
+  await turn(-1);
+  await expect.poll(distance).toBeGreaterThan(apart * 1.2);
+  await expectStill();
+  await turn(1);
+  await expect.poll(distance).toBeLessThan(apart * 1.01);
+  await expectStill();
+  // The page around the map has not moved either.
+  expect(
+    await page.evaluate(() =>
+      [...document.querySelectorAll('*')].every((element) => element.scrollTop === 0),
+    ),
+  ).toBe(true);
+});
+
 test('the skill tree works with the keyboard, and the goals stay in view with the inspector', async ({
   launch,
   folder,

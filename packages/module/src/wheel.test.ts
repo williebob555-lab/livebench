@@ -1,16 +1,15 @@
 import { expect, test } from 'vitest';
-import type { GestureId } from './gestures.ts';
-import { Wheel } from './wheel.ts';
+import { Wheel, type WheelGesture } from './wheel.ts';
 
 const STILL = { ctrlKey: false, shiftKey: false, altKey: false, metaKey: false };
 
 /** Plays the vertical steps of one movement, and lists what each of them did. */
 function play(
   steps: { x?: number; y?: number; at: number; ctrlKey?: boolean; altKey?: boolean }[],
-  plain: GestureId = 'workspace.zoom',
+  plain: WheelGesture = 'zoom',
 ) {
   const wheel = new Wheel((gesture, event) =>
-    event.altKey ? gesture === 'workspace.scrollUp' : gesture === plain,
+    event.altKey ? gesture === 'scrollUp' : gesture === plain,
   );
   return steps.map(({ x = 0, y = 0, at, ...keys }) =>
     wheel.turn({
@@ -56,7 +55,5 @@ test('a key pressed in the middle changes what the wheel does', () => {
 });
 
 test('the plain wheel can be mapped to moving the view', () => {
-  expect(play([{ x: 2, y: 30, at: 0 }], 'workspace.scrollUp')).toEqual([
-    { kind: 'pan', x: -2, y: -30 },
-  ]);
+  expect(play([{ x: 2, y: 30, at: 0 }], 'scrollUp')).toEqual([{ kind: 'pan', x: -2, y: -30 }]);
 });

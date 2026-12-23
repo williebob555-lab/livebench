@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './app.ts';
 
 /** Pixels per grid unit at 100 %. */
@@ -11,7 +11,8 @@ async function openBench(page: Page, { withParts = true } = {}) {
   if (!withParts) await page.getByRole('tab', { name: 'Parts' }).getByRole('button').click();
   const canvas = page.locator('.ws-canvas canvas');
   await expect(canvas).toBeVisible();
-  const box = await canvas.boundingBox();
+  // The bench grows when a panel closes.
+  const box = withParts ? await canvas.boundingBox() : await resting(canvas);
   if (!box) throw new Error('The bench has no size');
   const centre = { x: Math.floor(box.width / 2), y: Math.floor(box.height / 2) };
   const at = (x: number, y: number) =>
@@ -232,6 +233,28 @@ test('the wheel zooms around the pointer and moves nothing', async ({ launch }) 
   );
 });
 
+test('instruments keep their size beside the parts while zooming', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  await bench.add('korad', 0, 0);
+  await page.keyboard.press('Escape');
+  const face = page.locator('.ws-face');
+  const seen = () =>
+    face.evaluate((element: HTMLElement) => ({
+      shown: element.getBoundingClientRect().width,
+      laidOut: element.offsetWidth,
+    }));
+  const before = await seen();
+  await bench.move(0, 0);
+  for (const step of [-100, -100, -100]) await page.mouse.wheel(0, step);
+  // Scaled as a picture at first, and laid out at its new size once the zoom rests.
+  await expect.poll(async () => (await seen()).shown / before.shown).toBeCloseTo(Math.exp(0.36), 2);
+  await expect
+    .poll(async () => (await seen()).laidOut / before.shown)
+    .toBeCloseTo(Math.exp(0.36), 1);
+  expect((await seen()).shown / before.shown).toBeCloseTo(Math.exp(0.36), 2);
+});
+
 test('with real tolerances a resistor shows what it really is', async ({ launch }) => {
   const { page, command } = await launch();
   const bench = await openBench(page);
@@ -377,6 +400,17 @@ test('a wire is taken back by going back along it', async ({ launch }) => {
   await expect(inspector).toContainText('R1: B is not connected');
 });
 
+/** Where something is once it has stopped moving. */
+async function resting(locator: Locator) {
+  for (let before = ''; ; ) {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error('It is not on screen');
+    if (JSON.stringify(box) === before) return box;
+    before = JSON.stringify(box);
+    await locator.page().waitForTimeout(400);
+  }
+}
+
 for (const scale of [1, 1.25, 1.5]) {
   test(`a probe points at the cursor on a display scaled to ${100 * scale} %`, async ({
     launch,
@@ -397,8 +431,8 @@ for (const scale of [1, 1.25, 1.5]) {
         await page.mouse.move(middle.x, middle.y);
         await page.keyboard.press('Home');
         const handle = page.locator(`.ws-tip[data-lead="${lead}"] .ws-tip-area`);
-        const area = await handle.boundingBox();
-        if (!area) throw new Error('The probe is not on screen');
+        // The view glides there.
+        const area = await resting(handle);
         // Taken by its handle, well away from the tip.
         await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
         await page.mouse.down();

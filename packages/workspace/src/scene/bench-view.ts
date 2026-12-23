@@ -1,3 +1,4 @@
+import { ZOOM_GLIDE } from '@livebench/module';
 import { Pace } from './pace.ts';
 import 'pixi.js/unsafe-eval';
 import type { Catalog, Point } from '@livebench/catalog';
@@ -50,9 +51,9 @@ const STRIPPED = 0.5;
 const REST = 0.18;
 const FADE = 0.16;
 /** Seconds without zooming until parts are painted for the new size. */
-const SETTLED = 0.12;
-/** Seconds in which most of a turn of the wheel has been followed. */
-const ZOOM_GLIDE = 0.045;
+const SETTLED = 0.2;
+/** Parts whose names are made sharp in one picture, so that none of them takes long. */
+const AT_ONCE = 6;
 const READOUT_INTERVAL = 0.12;
 /** Fluttering this many times a second is still seen as movement. */
 const VISIBLE_SHAKE = 7;
@@ -237,7 +238,19 @@ export class BenchView {
   #cameraMoved = true;
 
   /** Called when the view has moved, so that other layers can follow. */
+  /** What the last picture shows. The camera itself may be ahead of it. */
+  readonly shown = new Camera();
+  /** The devicePixelRatio of the last picture. */
+  #shownRatio = 0;
+  /** Parts whose names are still too coarse or too fine for the present zoom. */
+  #unsharp: PartView[] = [];
+  /**
+   * Called just before each picture that shows another part of the bench, so that what lies above
+   * the picture always moves together with it.
+   */
   onCamera: (camera: Camera) => void = () => {};
+  /** Called when a zoom has come to rest. */
+  onRest: (camera: Camera) => void = () => {};
   /** Called when the display scales change, for the legend. */
   onScales: (scales: Scales) => void = () => {};
   /** Called when parts are drawn away from their place, with a way to look up how far. */
@@ -979,18 +992,20 @@ export class BenchView {
     this.#grid.setView(camera.width, camera.height, origin.x, origin.y, scale);
     // Wires never get thinner than they can be seen.
     this.#ribbons.setView(Math.max(WIRE_HALF_WIDTH, 1 / scale), this.#options.voltage);
-    const resolution = this.#textResolution();
-    const labels = scale >= 11;
-    this.#sinceZoom = 0;
-    for (const view of this.#parts.values()) {
-      view.setResolution(resolution);
-      view.setLabelsVisible(labels);
+    const { shown } = this;
+    if (scale !== shown.scale || window.devicePixelRatio !== this.#shownRatio) {
+      // Pictures and texts are only scaled for now. Making them again would hold up the zoom.
+      this.#sinceZoom = 0;
+      this.#shownRatio = window.devicePixelRatio;
+      const labels = scale >= 11;
+      for (const view of this.#parts.values()) view.setLabelsVisible(labels);
     }
-    for (const text of this.#tagTexts.values()) text.resolution = resolution;
-    for (const text of this.#notes.children) (text as Text).resolution = resolution;
+    shown.resize(camera.width, camera.height);
+    shown.centre = camera.centre;
+    shown.scale = scale;
     this.#drawOutlines();
     this.#drawOverlay();
-    this.onCamera(camera);
+    this.onCamera(shown);
   }
 
   // Simulation
@@ -1030,24 +1045,37 @@ export class BenchView {
       this.#applyFrame(0);
     }
     this.#playEffects(seconds, frame);
+    this.#sharpen(seconds);
+    if (!this.#dirty || !this.#pace.allows(seconds)) return false;
     if (this.#cameraMoved) {
       this.#applyCamera();
       this.#cameraMoved = false;
     }
-    this.#sharpen(seconds);
-    if (!this.#dirty || !this.#pace.allows(seconds)) return false;
     this.#dirty = false;
     this.#app.render();
     return true;
   }
 
-  /** Has parts painted for the present zoom once it rests. */
+  /** Has everything painted for the present zoom once it rests. */
   #sharpen(seconds: number): void {
+    if (this.#unsharp.length > 0) {
+      const resolution = this.#textResolution();
+      for (const view of this.#unsharp.splice(0, AT_ONCE)) {
+        if (this.#parts.get(view.part.id) === view) view.setResolution(resolution);
+      }
+      this.#dirty = true;
+    }
     if (this.#sinceZoom === Number.POSITIVE_INFINITY) return;
     this.#sinceZoom += seconds;
     if (this.#sinceZoom < SETTLED) return;
     const detail = detailFor(this.camera.scale * window.devicePixelRatio);
     for (const view of this.#parts.values()) view.setDetail(detail);
+    this.#unsharp = [...this.#parts.values()];
+    const resolution = this.#textResolution();
+    for (const text of this.#tagTexts.values()) text.resolution = resolution;
+    for (const text of this.#notes.children) (text as Text).resolution = resolution;
+    this.#dirty = true;
+    this.onRest(this.shown);
     this.#sinceZoom = Number.POSITIVE_INFINITY;
   }
 
@@ -1283,6 +1311,7 @@ export class BenchView {
     }
     for (const [net, { at }] of longest) {
       const text = new Text({
+        autoGenerateMipmaps: true,
         text: '',
         style: {
           fontFamily: FONT,
@@ -1496,6 +1525,7 @@ export class BenchView {
     for (const child of this.#notes.removeChildren()) child.destroy();
     for (const note of Object.values(document.notes)) {
       const text = new Text({
+        autoGenerateMipmaps: true,
         text: note.text,
         style: {
           fontFamily: FONT,

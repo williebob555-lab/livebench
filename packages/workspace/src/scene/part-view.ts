@@ -498,6 +498,7 @@ export class PartView {
     options: { color: number; weight?: string; anchor?: Point; edge?: number },
   ): Text {
     const view = new Text({
+      autoGenerateMipmaps: true,
       text,
       style: {
         fontFamily: FONT,
@@ -732,6 +733,7 @@ function levelMark(level: Level, radius: number): Container {
   drawing.circle(0, 0, radius * DETAIL).stroke({ width: 0.05 * DETAIL, color: 0x0b1416 });
   drawing.scale.set(1 / DETAIL);
   const text = new Text({
+    autoGenerateMipmaps: true,
     text: { H: '1', L: '0', '?': '?' }[level],
     style: { fontFamily: FONT, fontSize: TEXT_PIXELS, fontWeight: '700', fill: digit },
     anchor: 0.5,

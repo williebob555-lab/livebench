@@ -1,4 +1,5 @@
 import type { Point } from '@livebench/catalog';
+import { useBench, Wheel, ZOOM_GLIDE } from '@livebench/module';
 import { IconButton, useObservable } from '@livebench/ui';
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -23,6 +24,7 @@ const DRAG_THRESHOLD = 4;
  */
 export function SkillTree() {
   const campaign = useCampaign();
+  const { controls } = useBench();
   const progress = useObservable(campaign.progress);
   const chosen = useObservable(campaign.selected);
   const selected = chosen ?? campaign.next().id;
@@ -134,7 +136,7 @@ export function SkillTree() {
       }
       const zoomTo = zooming.current;
       if (zoomTo) {
-        const share = calm.matches ? 1 : 1 - Math.exp((before - now) / 70);
+        const share = calm.matches ? 1 : 1 - Math.exp((before - now) / 1000 / ZOOM_GLIDE);
         const left = zoomTo.scale / camera.current.scale;
         const isNear = Math.abs(Math.log(left)) < 0.002;
         place(zoomedAt(camera.current, view.current, zoomTo.around, isNear ? left : left ** share));
@@ -170,26 +172,25 @@ export function SkillTree() {
   useEffect(() => {
     const element = frame.current;
     if (!element) return;
-    // React listens passively, which cannot keep the window from scrolling.
-    const wheel = (event: WheelEvent) => {
+    // The wheel does here what it does on the bench, also after the user has changed that.
+    const wheel = new Wheel((gesture, event) => controls.isGesture(`workspace.${gesture}`, event));
+    const turn = (event: WheelEvent) => {
       event.preventDefault();
-      const bounds = element.getBoundingClientRect();
-      const pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-      const { deltaX, deltaY, deltaMode, ctrlKey } = event;
-      // As on the bench: two fingers move the map, and pinching, which arrives with Ctrl, zooms.
-      const isTouchpad = deltaMode === 0 && (deltaX !== 0 || Math.abs(deltaY) < 40);
-      if (isTouchpad && !ctrlKey) {
+      const step = wheel.turn(event);
+      if (step.kind === 'zoom') {
+        const bounds = element.getBoundingClientRect();
+        zoom(step.factor, { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
+      } else if (step.kind === 'pan') {
         target.current = null;
         zooming.current = null;
         const { x, y, scale } = camera.current;
-        place({ x: x + deltaX / scale, y: y + deltaY / scale, scale });
-        return;
+        place({ x: x - step.x / scale, y: y - step.y / scale, scale });
       }
-      zoom(Math.exp(-pixels(event) * (isTouchpad ? 0.012 : 0.0013)), pointer);
     };
-    element.addEventListener('wheel', wheel, { passive: false });
-    return () => element.removeEventListener('wheel', wheel);
-  }, [place, zoom]);
+    // React listens passively, which cannot keep the window from scrolling.
+    element.addEventListener('wheel', turn, { passive: false });
+    return () => element.removeEventListener('wheel', turn);
+  }, [controls, place, zoom]);
 
   /** Moves the map only if a place is hidden or close to the edge. */
   const reveal = ({ x, y }: Point) => {
@@ -291,7 +292,3 @@ export function SkillTree() {
     </div>
   );
 }
-
-/** Wheels report lines on some systems and pixels on others. */
-const pixels = ({ deltaY, deltaMode }: WheelEvent): number =>
-  deltaMode === WheelEvent.DOM_DELTA_LINE ? deltaY * 32 : deltaY;

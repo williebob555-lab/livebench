@@ -15,6 +15,7 @@ import { type ComponentProps, type ComponentType, useEffect, useRef, useState } 
 import { PinArea } from '../pins/pin-area.tsx';
 import { attachPointer } from '../pointer.ts';
 import { BenchView } from '../scene/bench-view.ts';
+import type { Camera } from '../scene/camera.ts';
 import { DEFAULT_SCALE } from '../scene/camera.ts';
 import {
   flowDirection,
@@ -146,10 +147,25 @@ function run(
   view.canvas.tabIndex = 0;
   view.canvas.setAttribute('aria-label', 'Bench');
   view.onScales = (scales) => editor.scales.set(scales);
+  // Laying out all front panels takes several pictures' time, and their texts and borders jump from
+  // one whole pixel to the next. So they are only scaled as pictures until the zoom rests.
+  let laidOut = 0;
+  const placeLayer = (camera: Camera) => {
+    const { x, y } = camera.toScreen({ x: 0, y: 0 });
+    const zoom = camera.scale / laidOut;
+    layer.style.transform = `translate(${x}px, ${y}px)${zoom === 1 ? '' : ` scale(${zoom})`}`;
+    layer.style.willChange = zoom === 1 ? '' : 'transform';
+  };
+  const layOut = (camera: Camera) => {
+    if (laidOut === camera.scale) return;
+    laidOut = camera.scale;
+    layer.style.setProperty('--ws-scale', String(laidOut));
+    placeLayer(camera);
+  };
+  view.onRest = layOut;
   view.onCamera = (camera) => {
-    const origin = camera.toScreen({ x: 0, y: 0 });
-    layer.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
-    layer.style.setProperty('--ws-scale', String(camera.scale));
+    if (laidOut === 0) layOut(camera);
+    placeLayer(camera);
     editor.cables.cameraChanged();
     pointer.cameraChanged();
   };
@@ -243,8 +259,8 @@ function run(
     last = now;
     context.core.requestFrame();
     const drawn = view.update(seconds, context.core.frame.get());
-    editor.cables.update(seconds, view.camera);
-    editor.zoom.set(view.camera.scale / DEFAULT_SCALE);
+    editor.cables.update(seconds, view.shown);
+    editor.zoom.set(view.shown.scale / DEFAULT_SCALE);
     sincePulse += seconds;
     if (drawn && sincePulse >= PULSE) {
       sincePulse = 0;

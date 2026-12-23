@@ -1,6 +1,6 @@
 import { effectiveParams, type ParamValue, type PartDefinition } from '@livebench/catalog';
 import { Brush, type Extent, type Pen } from './light.ts';
-import { Model, type Turn } from './model.ts';
+import { Model, pixels, type Turn } from './model.ts';
 import { type Look, lookOf } from './parts.ts';
 
 export type { Turn };
@@ -22,10 +22,7 @@ export function partLook(
 export const shadowRoom = (height: number): number => 0.3 + 2.2 * height;
 
 export function makeCanvas(extent: Extent, unit: number): { canvas: OffscreenCanvas; pen: Pen } {
-  const canvas = new OffscreenCanvas(
-    Math.max(1, Math.ceil(extent.width * unit)),
-    Math.max(1, Math.ceil(extent.height * unit)),
-  );
+  const canvas = new OffscreenCanvas(pixels(extent.width, unit), pixels(extent.height, unit));
   const pen = canvas.getContext('2d');
   if (!pen) throw new Error('2D canvas is not available');
   pen.setTransform(unit, 0, 0, unit, -extent.x * unit, -extent.y * unit);
@@ -37,6 +34,17 @@ const grown = ({ x, y, width, height }: Extent, by: number): Extent => ({
   y: y - by,
   width: width + 2 * by,
   height: height + 2 * by,
+});
+
+/**
+ * Grown to whole pixels. A picture that is squeezed from its pixels into a slightly smaller box
+ * would change its size a little whenever it is painted again for another zoom.
+ */
+export const inPixels = ({ x, y, width, height }: Extent, unit: number): Extent => ({
+  x,
+  y,
+  width: pixels(width, unit) / unit,
+  height: pixels(height, unit) / unit,
 });
 
 /** The box that a turned part takes up around its origin. */
@@ -81,7 +89,7 @@ const FINE = 50;
 function buildPart(look: Look, turn: Turn, unit: number): PartPictures {
   const fine = unit < FINE ? 2 : 1;
   const build = (extent: Extent, make: (model: Model) => void) => {
-    const placed = grown(turnedExtent(extent, turn), 0.08);
+    const placed = inPixels(grown(turnedExtent(extent, turn), 0.08), unit);
     const model = new Model(placed, turn, unit * fine);
     make(model);
     return {
@@ -90,8 +98,8 @@ function buildPart(look: Look, turn: Turn, unit: number): PartPictures {
     };
   };
   const { model, picture: art } = build(look.extent, (model) => look.build?.(model));
-  const extent = grown(art.extent, shadowRoom(look.height));
   const coarse = fine * (unit > 40 ? 2 : 1);
+  const extent = inPixels(grown(art.extent, shadowRoom(look.height)), (unit * fine) / coarse);
   const { moving } = look;
   return {
     art,
@@ -121,7 +129,7 @@ function reduced(
 
 function drawFlat(look: Look, turn: Turn, unit: number): PartPictures {
   const paint = (piece: Pick<Look, 'extent' | 'paint'>): Picture => {
-    const extent = grown(turnedExtent(piece.extent, turn), 0.08);
+    const extent = inPixels(grown(turnedExtent(piece.extent, turn), 0.08), unit);
     const { canvas, pen } = makeCanvas(extent, unit);
     pen.rotate(((turn.rotation ?? 0) * Math.PI) / 180);
     if (turn.mirrored) pen.scale(-1, 1);
@@ -129,7 +137,7 @@ function drawFlat(look: Look, turn: Turn, unit: number): PartPictures {
     return { canvas, extent };
   };
   const art = paint(look);
-  const extent = grown(art.extent, shadowRoom(look.height));
+  const extent = inPixels(grown(art.extent, shadowRoom(look.height)), unit);
   const shadow = makeCanvas(extent, unit);
   const drawShadow = (blur: number, right: number, down: number, alpha: number) => {
     const { pen } = shadow;

@@ -2,7 +2,7 @@ import { useShortcut } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { formatQuantity, IconButton, useObservable } from '@livebench/ui';
 import { Pause, Play } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { describeSpeed, SPEEDS, stepChoices } from '../transport.ts';
 import { useApp } from './shell.tsx';
 import { Timeline } from './timeline.tsx';
@@ -95,6 +95,9 @@ export function CommandButton({ id, pressed }: { id: string; pressed?: boolean }
   );
 }
 
+/** How far the wheel turns for one step, in pixels. A notch of a usual wheel is more than this. */
+const WHEEL_STEP = 60;
+
 type Motion = 'paused' | 'forward' | 'backward';
 
 const motionOf = (frame: Frame | null): Motion => {
@@ -114,6 +117,7 @@ function Speed() {
   const { transport } = useApp();
   const speed = useObservable(transport.speed);
   const limited = useSpeedLimit();
+  const turned = useRef(0);
   const nearest = SPEEDS.reduce(
     (best, candidate, index) =>
       Math.abs(Math.log(candidate / speed)) < Math.abs(Math.log((SPEEDS[best] ?? 1) / speed))
@@ -140,7 +144,13 @@ function Speed() {
         onChange={(event) => choose(Number(event.target.value))}
         // Keys such as Space go back to controlling time.
         onPointerUp={(event) => event.currentTarget.blur()}
-        onWheel={(event) => choose(nearest - Math.sign(event.deltaY))}
+        onWheel={({ deltaY, deltaMode }) => {
+          // Smooth wheels send many small turns.
+          turned.current += deltaMode === WheelEvent.DOM_DELTA_LINE ? deltaY * 33 : deltaY;
+          if (Math.abs(turned.current) < WHEEL_STEP) return;
+          choose(nearest - Math.sign(turned.current));
+          turned.current = 0;
+        }}
       />
       <output className="lb-reading" htmlFor="speed">
         {limited !== null ? (
