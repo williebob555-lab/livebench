@@ -44,7 +44,7 @@ const bargainArt = (
     </text>
     <circle cx="350" cy="690" r="272" fill="#2d2e32" />
     <circle cx="350" cy="690" r="272" fill="none" stroke="#f2c316" strokeWidth="4" />
-    <path className="line" d="M100 990H600" opacity="0.4" />
+    <path className="line" d="M100 974H600" opacity="0.4" />
     <Jack {...bargain('amps')} color="#26272a" label="A" />
     <Jack {...bargain('common')} color="#26272a" label="COM" />
     <Jack {...bargain('volts')} color="#d3202c" label="V" />
@@ -91,7 +91,7 @@ const handheldArt = (
     </text>
     <circle cx="360" cy="800" r="204" fill="#26272b" />
     <path
-      d="M110 1118H610V1360H110Z"
+      d="M88 1126H632V1344H88Z"
       fill="#2a2b30"
       stroke="#8a8e96"
       strokeWidth="2"

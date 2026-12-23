@@ -29,7 +29,8 @@ export const instruments: BenchModule = {
     }),
     [powerSupply.type]: pictureOf(powerSupply, SupplyFace, {
       params: { on: true, voltage: 12, currentLimit: 0.8 },
-      signals: ({ voltage }) => [() => Number(voltage), () => 0.342, () => 0, () => 0],
+      // Current out of a terminal counts as negative.
+      signals: ({ voltage }) => [() => Number(voltage), () => -0.342, () => 0, () => 0],
     }),
     [multimeter.type]: pictureOf(multimeter, MeterFace, {
       params: { power: true, mode: 'dcVolts' },

@@ -1,4 +1,9 @@
-import { type Catalog, defaultParams, effectiveParams, type PartDefinition } from '@livebench/catalog';
+import {
+  type Catalog,
+  defaultParams,
+  effectiveParams,
+  type PartDefinition,
+} from '@livebench/catalog';
 import type { Netlist, NetlistDevice } from '@livebench/protocol';
 import type { CircuitDocument, Endpoint, Part, PartId, WireId } from './types.ts';
 
