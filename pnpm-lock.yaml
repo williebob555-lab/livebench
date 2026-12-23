@@ -132,6 +132,9 @@ importers:
       '@livebench/document':
         specifier: workspace:*
         version: link:../document
+      '@livebench/looks':
+        specifier: workspace:*
+        version: link:../looks
       '@livebench/module':
         specifier: workspace:*
         version: link:../module

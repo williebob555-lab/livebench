@@ -1,3 +1,5 @@
+import { limitsOf } from '@livebench/catalog';
+import { useBench } from '@livebench/module';
 import { Button, useObservable } from '@livebench/ui';
 import { equipment, skills } from '../content/index.ts';
 import { bestGrade } from '../model/access.ts';
@@ -57,9 +59,14 @@ interface OfferProps {
 
 function Offer({ item, owned, inUse, outclassed, money }: OfferProps) {
   const campaign = useCampaign();
+  const Picture = useBench().pictures[item.instrument];
+  const { model } = item.limits ?? limitsOf(item.instrument);
   const missing = item.price - money;
   return (
     <article className="offer" data-in-use={inUse || undefined}>
+      <div className="offer-picture" data-instrument={item.instrument}>
+        {Picture && <Picture model={model} />}
+      </div>
       <h3>{item.name}</h3>
       <p>{item.summary}</p>
       <dl>
