@@ -1,6 +1,6 @@
 //! A running circuit with a timeline that can be moved in both directions.
 
-use crate::circuit::{Circuit, Failed, Layout, check_param};
+use crate::circuit::{Cause, Circuit, Failed, Layout, Thermal, check_param};
 use crate::error::{EngineError, Warning};
 use crate::history::{Pin, Recorder, Signal, SignalId};
 use crate::netlist::{Net, Netlist, Value};
@@ -76,12 +76,25 @@ impl Config {
 /// A recorded change by the user.
 #[derive(Clone)]
 enum Edit {
-    Param { slot: usize, value: f64, glide: bool },
+    Param {
+        slot: usize,
+        value: f64,
+        glide: bool,
+    },
     Circuit(Arc<Circuit>),
     MaxStep(f64),
     Tolerances(Tolerances),
     Fragile(bool),
     Noise(bool),
+    /// Skips the time in which parts warm up and wear out.
+    Aged(Arc<Aged>),
+}
+
+/// Per device: temperatures of junction and body, and damage.
+struct Aged {
+    tj: Vec<f64>,
+    tc: Vec<f64>,
+    damage: Vec<f64>,
 }
 
 #[derive(Clone)]
@@ -89,6 +102,14 @@ struct Entry {
     /// Applied when the simulation stands at this step, before moving on.
     step: u64,
     change: Edit,
+}
+
+/// How much heat every part has produced and what it has suffered, at one time.
+#[derive(Clone)]
+pub struct Wear {
+    time: f64,
+    work: Vec<f64>,
+    damage: Vec<f64>,
 }
 
 /// What happened while time passed.
@@ -218,6 +239,11 @@ fn apply(s: &mut State, change: &Edit) -> Result<(), EngineError> {
         }
         Edit::Tolerances(t) => s.tolerances = *t,
         Edit::Fragile(f) => s.fragile = *f,
+        Edit::Aged(aged) => {
+            s.tj.clone_from(&aged.tj);
+            s.tc.clone_from(&aged.tc);
+            s.damage.clone_from(&aged.damage);
+        }
         Edit::Noise(on) => {
             s.noise = *on;
             for v in [&mut s.hiss_level, &mut s.hiss_from, &mut s.hiss_to] {
@@ -741,6 +767,92 @@ impl Simulation {
     /// Turns the noise that parts make on or off.
     pub fn set_noise(&mut self, on: bool) -> Result<(), EngineError> {
         self.change(Edit::Noise(on))
+    }
+
+    /// Finds out whether the parts would last for `horizon` seconds if everything
+    /// went on as during the last `window` seconds, without computing all of that
+    /// time. Warming up takes parts many seconds, so it skips to the temperatures
+    /// that they are heading for, and looks again because heat changes currents.
+    /// What would not last fails, as [`Simulation::failures`] then tells.
+    ///
+    /// `since` is the time from which the circuit did what it does all the time.
+    pub fn endure(
+        &mut self,
+        since: &Wear,
+        horizon: f64,
+        max_steps: u64,
+    ) -> Result<(), EngineError> {
+        /// Heat and current settle on each other within a few rounds.
+        const ROUNDS: usize = 4;
+        /// A change that makes no difference, in °C.
+        const NEAR: f64 = 3.0;
+        /// How far towards its limit a part may be put before it is certain.
+        const CAUTION: f64 = 0.8;
+
+        let broken = self.now.failures.len();
+        let window = self.now.time() - since.time;
+        if !self.now.heating || window <= 0.0 {
+            return Ok(());
+        }
+        let mut before = since.clone();
+        for round in 1..=ROUNDS {
+            if self.now.failures.len() > broken {
+                return Ok(());
+            }
+            let s = &self.now;
+            let span = s.time() - before.time;
+            let mut aged = Aged { tj: s.tj.clone(), tc: s.tc.clone(), damage: s.damage.clone() };
+            let mut warmest = aged.tj.clone();
+            let mut is_steady = true;
+            for (d, info) in s.circuit.devices.iter().enumerate() {
+                if s.circuit.failed[d] {
+                    continue;
+                }
+                let wear = (s.damage[d] - before.damage[d]).max(0.0) / span;
+                is_steady &= wear == 0.0;
+                aged.damage[d] = s.damage[d] + wear * horizon;
+                let Thermal::Body { r_jc, r_ca, .. } = info.thermal else { continue };
+                let power = ((s.work[d] - before.work[d]) / span).max(0.0);
+                let tc = s.ambient + power * r_ca;
+                let tj = tc + power * r_jc;
+                is_steady &= (tj - s.tj[d]).abs() < NEAR;
+                warmest[d] = tj;
+                let limit = info
+                    .ratings
+                    .iter()
+                    .find(|r| r.cause == Cause::Overheated)
+                    .map_or(f64::INFINITY, |r| r.limit);
+                if tj > limit {
+                    aged.damage[d] = 1.0;
+                }
+                let share = ((limit - s.ambient) * CAUTION / (tj - s.ambient).max(1e-9)).min(1.0);
+                aged.tj[d] = s.ambient + (tj - s.ambient) * share;
+                aged.tc[d] = s.ambient + (tc - s.ambient) * share;
+            }
+            let is_last = is_steady || round == ROUNDS;
+            if is_last {
+                if aged.damage.iter().all(|&damage| damage < 1.0) {
+                    return Ok(());
+                }
+                aged.tj = warmest;
+            } else {
+                aged.damage.clone_from(&s.damage);
+            }
+            self.change(Edit::Aged(Arc::new(aged)))?;
+            before = self.wear();
+            let time = if is_last { 1e-3 } else { window };
+            self.advance_until(self.now.time() + time, max_steps)?;
+            if is_last {
+                return Ok(());
+            }
+        }
+        Ok(())
+    }
+
+    /// Where the parts stand now, to be compared by [`Simulation::endure`].
+    pub fn wear(&self) -> Wear {
+        let s = &self.now;
+        Wear { time: s.time(), work: s.work.clone(), damage: s.damage.clone() }
     }
 
     // --- Audio ---

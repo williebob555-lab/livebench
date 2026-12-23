@@ -60,6 +60,8 @@ export interface TrialRunReport {
   values: Record<string, number | null>;
   /** Parts destroyed in this run, first one first. */
   failures: TrialFailure[];
+  /** Parts that lasted for the test, but would not if the circuit stayed on. */
+  worn: TrialFailure[];
   /** Why the run could not be finished. */
   error: { code: string; message: string; devices?: string[]; device?: string } | null;
 }

@@ -273,6 +273,8 @@ export interface PartDefinition {
   symbolFor?(params: Record<string, ParamValue>, preset?: string): SymbolDefinition;
   /** Parameters written next to the part on the bench. */
   label?: string[];
+  /** For parts whose settings decide which of them matter. */
+  labelFor?(params: Record<string, ParamValue>): string[];
   presets?: PartPreset[];
   /** The real part a new one starts as. */
   defaultPreset?: string;

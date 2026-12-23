@@ -88,6 +88,16 @@ export const hasListening = (document: CircuitDocument): boolean =>
 export function addListening(draft: CircuitDocument, places: Listening[], catalog: Catalog): void {
   const output = catalog.get('audio-output');
   if (!output) throw new Error('The catalog has no speaker output');
+  const { terminalNets } = compileNetlist(draft, catalog);
+  // The clip goes beside the tip if it can, so that the cable leaves the circuit alone.
+  const returnOf = (signal: TerminalName): TerminalName => {
+    const [id] = split(signal);
+    const terminals = catalog.get(draft.parts[id]?.type ?? '')?.terminals ?? [];
+    const grounded = terminals.find(
+      (terminal) => terminalNets.get(terminalKey(id, terminal.id)) === 0,
+    );
+    return grounded ? `${id}.${grounded.id}` : 'ground.gnd';
+  };
   const right = Math.max(...Object.values(draft.parts).map(({ at }) => at.x));
   places.forEach(({ signal, loudest, side }, index) => {
     const speaker = addPart(
@@ -104,7 +114,7 @@ export function addListening(draft: CircuitDocument, places: Listening[], catalo
       const at = endpointPosition(draft, catalog, endpoint(name));
       return at && { at, on: endpoint(name) };
     };
-    const [tip, clip] = [touch(signal), touch('ground.gnd')];
+    const [tip, clip] = [touch(signal), touch(returnOf(signal))];
     speaker.leads = { ...(tip && { in: tip }), ...(clip && { ref: clip }) };
   });
 }
@@ -235,6 +245,8 @@ export interface GoalResult {
   met: boolean;
   /** Null if it could not be measured. */
   value: number | null;
+  /** A part broke during this test, so what came after says nothing about the circuit. */
+  cutShort: boolean;
 }
 
 export interface DestroyedPart {
@@ -243,6 +255,8 @@ export interface DestroyedPart {
   type: string;
   given: boolean;
   failure: TrialFailure;
+  /** It lasted for the test, but would not for long. */
+  later: boolean;
 }
 
 export interface CheckResult {
@@ -266,13 +280,20 @@ export function gradeReport(
     number | null
   >;
   const grade = (goal: Omit<Goal, 'text'>, bonus?: string): GoalResult => {
-    const value = values[goalKey(goal, bonus)] ?? null;
-    return { value, met: value !== null && isWithin(value, goal) };
+    const cutShort = report.runs.some(
+      ({ id, failures }) => id === goal.test && failures.length > 0,
+    );
+    const value = cutShort ? null : (values[goalKey(goal, bonus)] ?? null);
+    return { value, met: value !== null && isWithin(value, goal), cutShort };
   };
 
   const given = new Set(challenge.given.map((g) => g.id));
   const destroyed = new Map<string, DestroyedPart>();
-  for (const failure of report.runs.flatMap((run) => run.failures)) {
+  const failures = [
+    ...report.runs.flatMap((run) => run.failures.map((failure) => ({ failure, later: false }))),
+    ...report.runs.flatMap((run) => run.worn.map((failure) => ({ failure, later: true }))),
+  ];
+  for (const { failure, later } of failures) {
     // Parts made of several devices have ids like '<part>:<device>'.
     const id = failure.device.split(':')[0] as string;
     const part = document.parts[id];
@@ -283,6 +304,7 @@ export function gradeReport(
       type: part.type,
       given: given.has(id),
       failure,
+      later,
     });
   }
 

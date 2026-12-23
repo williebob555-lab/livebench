@@ -462,7 +462,7 @@ export const distortion: Skill[] = [
       goals: [
         {
           id: 'boost',
-          text: 'A quiet 10 mV note comes out with at least 0.2 V',
+          text: 'A quiet note of 10 mV comes out with at least 0.2 V, both from peak to peak',
           test: 'quiet',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 0.2,
@@ -470,7 +470,7 @@ export const distortion: Skill[] = [
         },
         {
           id: 'limit',
-          text: 'A note twenty times louder stays below 2 V',
+          text: 'A note twenty times louder stays below 2 V from peak to peak',
           test: 'loud',
           measure: { quantity: 'peak_to_peak', signal: output },
           max: 2,
@@ -489,7 +489,7 @@ export const distortion: Skill[] = [
       bonuses: [
         {
           id: 'tight',
-          text: 'Keep the bass tight: a quiet 80 Hz note gets less than 0.05 V',
+          text: 'Keep the bass tight: a quiet 80 Hz note gets less than 0.05 V from peak to peak',
           reward: 10,
           goals: [
             {

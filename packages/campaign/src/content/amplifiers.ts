@@ -205,7 +205,7 @@ export const amplifiers: Skill[] = [
     parts: ['opamp', 'voltage-source'],
     challenge: {
       brief:
-        'This microphone gives waves of 0.1 V. The recorder wants 1 V. **Amplify by exactly ten.** Not nine and not eleven.',
+        'This microphone gives waves of 0.2 V from peak to peak. The recorder wants 2 V. **Amplify by exactly ten.** Not nine and not eleven.',
       lesson:
         'An **op-amp** compares its two inputs and amplifies the difference 100 000 times or more. Alone that is useless, because the output only slams from one supply to the other.\n\nThe trick is **feedback**. Send part of the output back to the − input, and the op-amp moves its output until both inputs are equal. If two resistors feed back a tenth of the output, the output has to be ten times the input. The op-amp does the work, but the resistors set the gain: **1 + R2 ÷ R1**.\n\nThe spare gain is what keeps it exact. It shrinks as the frequency rises, so a cheap op-amp runs out of it at the top of the audio range.',
       hints: [
@@ -263,7 +263,7 @@ export const amplifiers: Skill[] = [
       goals: [
         {
           id: 'gain',
-          text: 'The recorder gets 1.9 to 2.1 V from peak to peak',
+          text: 'The recorder gets 2 V from peak to peak, within 5 %',
           test: 'middle',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 1.9,
@@ -356,7 +356,7 @@ export const amplifiers: Skill[] = [
     parts: ['npn', 'pnp', 'electrolytic-capacitor'],
     challenge: {
       brief:
-        'A guitar pickup gives waves of 20 mV, too small for the next stage. **Make them at least 25 times bigger with a single transistor**, and keep the shape of the wave.',
+        'A guitar pickup swings by 20 mV to each side, too small for the next stage. **Make them at least 25 times bigger with a single transistor**, and keep the shape of the wave.',
       lesson:
         'As a switch, the transistor is either on or off. An amplifier needs it **halfway open**, so it can go both ways. Setting that resting point is called **biasing**. Aim for a collector that rests near the middle of the supply.\n\nTwo resistors hold the base at a steady voltage. The emitter follows 0.65 V below it, and the emitter resistor turns that into a steady current. Now the resistors decide, and not the transistor, whose β varies wildly.\n\nThe wave comes in through a coupling capacitor. It wiggles the current, and the collector resistor turns the wiggle into a large voltage, upside down. The gain is about **collector resistor ÷ emitter resistor**. To get more, let a large capacitor bypass part of the emitter resistor. The part that remains keeps the wave clean.',
       hints: [

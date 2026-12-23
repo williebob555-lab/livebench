@@ -62,7 +62,7 @@
       "at": { "x": 12, "y": -4 },
       "rotation": 90,
       "mirrored": false,
-      "params": { "resistance": 470, "power_rating": 0.25 }
+      "params": { "resistance": 1000, "power_rating": 0.25 }
     },
     "d1": {
       "id": "d1",
@@ -91,7 +91,7 @@
       "at": { "x": 12, "y": 16 },
       "rotation": 90,
       "mirrored": false,
-      "params": { "resistance": 470, "power_rating": 0.25 }
+      "params": { "resistance": 1000, "power_rating": 0.25 }
     },
     "q1": {
       "id": "q1",
@@ -101,7 +101,7 @@
       "rotation": 0,
       "mirrored": false,
       "preset": "TIP41C",
-      "params": {}
+      "params": { "case_to_ambient": 8 }
     },
     "e1": {
       "id": "e1",
@@ -129,7 +129,7 @@
       "rotation": 180,
       "mirrored": true,
       "preset": "TIP42C",
-      "params": {}
+      "params": { "case_to_ambient": 8 }
     },
     "ls": {
       "id": "ls",

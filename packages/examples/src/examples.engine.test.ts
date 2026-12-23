@@ -62,6 +62,8 @@ async function measure(id: string, measures: Measure[], conditions: Conditions =
   const [run] = (JSON.parse(reply.json) as TrialReport).runs;
   expect(run?.error).toBeNull();
   expect(run?.failures).toEqual([]);
+  // Nor would anything burn if it were left running.
+  expect(run?.worn).toEqual([]);
   return measures.map((_, index) => run?.values[String(index)] ?? Number.NaN);
 }
 

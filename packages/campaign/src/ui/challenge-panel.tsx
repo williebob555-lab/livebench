@@ -1,3 +1,4 @@
+import { catalog } from '@livebench/catalog';
 import { useBench } from '@livebench/module';
 import { Button, Dialog, formatQuantity, IconButton, useObservable } from '@livebench/ui';
 import { Flame, GraduationCap, Pin, PinOff, Play, Volume2 } from 'lucide-react';
@@ -170,10 +171,25 @@ const causes: Record<DestroyedPart['failure']['cause'], [text: string, unit: str
   blown: ['blew', 'A'],
 };
 
-function explainFailure({ name, failure }: DestroyedPart): string {
+/** What helps a part that gets too hot. */
+function wayOut(type: string): string {
+  const { params = [] } = catalog.get(type) ?? {};
+  const sink = params.find(({ id }) => id === 'case_to_ambient');
+  if (sink) return `Give it less work or a heat sink, which lowers its "${sink.label}".`;
+  return params.some(({ id }) => id === 'power_rating')
+    ? 'Give it less work or a higher power rating.'
+    : 'Give it less work.';
+}
+
+function explainFailure({ name, type, failure, later }: DestroyedPart): string {
   const [text, unit] = causes[failure.cause];
   const value = formatQuantity(failure.value, unit);
   const limit = formatQuantity(failure.limit, unit);
+  if (later) {
+    return failure.cause === 'overheated'
+      ? `${name} would burn if the circuit stayed on. It is heading for ${value}, and it can take ${limit}. ${wayOut(type)}`
+      : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.`;
+  }
   const time = formatQuantity(failure.time, 's', 2);
   return `${name} ${text} after ${time}: ${value}, and it can take ${limit}.`;
 }

@@ -302,7 +302,7 @@ export const power: Skill[] = [
             { part: 'rough', param: 'voltage', value: 14 },
             { part: 'load', param: 'resistance', value: 1000 },
           ],
-          settle: 20,
+          settle: 1,
           window: 0.01,
         },
         {

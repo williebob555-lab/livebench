@@ -154,6 +154,8 @@ export const signalSource: PartDefinition = {
     strokes: [{ d: circle(0, 0, 0.85) }, { d: 'M-.5 0C-.35 -.6 -.15 -.6 0 0S.35 .6 .5 0' }],
   },
   label: ['frequency', 'amplitude'],
+  // Noise has no frequency.
+  labelFor: ({ shape }) => [shape === 5 || shape === 6 ? 'shape' : 'frequency', 'amplitude'],
   explanation: {
     summary: 'Produces a test tone of any pitch, size and shape.',
     howItWorks:
