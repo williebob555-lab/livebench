@@ -1,4 +1,7 @@
 import type { Skill } from '../model/types.ts';
+import { ground, resistor, signalSource, supply, voltage } from './bench.ts';
+
+const load = voltage('load.a', 'load.b');
 
 export const power: Skill[] = [
   {
@@ -127,6 +130,104 @@ export const power: Skill[] = [
     at: { x: -11, y: 2 },
     glyph: 'M2 17l4-9 4 4 4-4 4 4 4-4M2 21h20',
     parts: ['electrolytic-capacitor', 'transformer'],
+    challenge: {
+      brief:
+        'After the diode, the voltage still falls to zero between the waves, and an amplifier would hum loudly. **Keep the load above 12 V all the time.**',
+      lesson:
+        'A large capacitor after the diodes works like a water tank. Each peak fills it, and between the peaks it carries the load on its own. What remains is a small sawtooth called **ripple**.\n\nHow much it falls depends on the load, the time and the size: ΔV = I × t ÷ C. With 0.15 A, 20 ms and 4700 µF that is 0.6 V. With a bridge there are twice as many peaks, so the time halves, and the ripple with it.\n\nThe price is paid by the diodes. They now conduct only for a moment at each peak, and the whole charge has to pass in that moment. These short, high currents are normal, and rectifier diodes are made for them.\n\n**Electrolytic capacitors** have a plus and a minus. Connected the wrong way, they fail, sometimes with a bang.',
+      hints: [
+        'Start with one diode, as in "One way only".',
+        'Then an electrolytic capacitor across the load, plus on top.',
+        'It takes thousands of microfarads: 4700 µF does it.',
+        'For the bonus, use a bridge of four diodes. Remove the wire that joins the transformer to the load.',
+      ],
+      given: [
+        signalSource(
+          'mains',
+          'Transformer',
+          { x: 0, y: 0 },
+          { frequency: 50, amplitude: 17, output_resistance: 1 },
+        ),
+        resistor('load', 'Load', { x: 26, y: 0 }, { resistance: 100, power_rating: 5 }),
+        ground({ x: 26, y: 4 }),
+      ],
+      wired: [
+        ['load.b', 'ground.gnd'],
+        ['mains.ref', 'load.b'],
+      ],
+      tests: [{ id: 'on', settle: 0.4, window: 0.1 }],
+      goals: [
+        {
+          id: 'floor',
+          text: 'The load never falls below 12 V',
+          test: 'on',
+          measure: { quantity: 'min', signal: load },
+          min: 12,
+          unit: 'V',
+        },
+        {
+          id: 'ripple',
+          text: 'The ripple is at most 1.5 V',
+          test: 'on',
+          measure: { quantity: 'peak_to_peak', signal: load },
+          max: 1.5,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'smooth',
+          text: 'Bring the ripple below 0.4 V',
+          reward: 10,
+          goals: [
+            {
+              id: 'ripple',
+              test: 'on',
+              measure: { quantity: 'peak_to_peak', signal: load },
+              max: 0.4,
+              unit: 'V',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: {
+        goals: {
+          parts: {
+            d: { type: 'diode', preset: '1N4001' },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.0047 } },
+          },
+          wires: [
+            ['mains.out', 'd.anode'],
+            ['d.cathode', 'load.a'],
+            ['c.plus', 'load.a'],
+            ['c.minus', 'load.b'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            d1: { type: 'diode', preset: '1N4001' },
+            d2: { type: 'diode', preset: '1N4001' },
+            d3: { type: 'diode', preset: '1N4001' },
+            d4: { type: 'diode', preset: '1N4001' },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.0047 } },
+          },
+          removes: [['mains.ref', 'load.b']],
+          wires: [
+            ['mains.out', 'd1.anode'],
+            ['d1.cathode', 'load.a'],
+            ['mains.ref', 'd2.anode'],
+            ['d2.cathode', 'load.a'],
+            ['load.b', 'd3.anode'],
+            ['d3.cathode', 'mains.out'],
+            ['load.b', 'd4.anode'],
+            ['d4.cathode', 'mains.ref'],
+            ['c.plus', 'load.a'],
+            ['c.minus', 'load.b'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'hold-a-voltage',
@@ -137,6 +238,120 @@ export const power: Skill[] = [
     at: { x: -10, y: 6 },
     glyph: 'M2 12h6M16 12h6M8 7v10l8-5zM13 7h3v10h3',
     parts: ['zener'],
+    challenge: {
+      brief:
+        'This supply wanders between 10 and 14 V, but the circuit behind it needs 5 V. **Hold 5 V, whatever the supply does.**',
+      lesson:
+        'Every diode gives in when the reverse voltage gets high enough. A **Zener diode** is built to do that at an exact voltage and to survive it. Connected backwards, it holds the voltage where it is, because it takes whatever current is needed for that.\n\nThe resistor in front takes the rest of the voltage, and it has to be chosen for both extremes. At the lowest supply voltage, enough current must be left over for the Zener. At the highest, neither the resistor nor the Zener may get too hot: P = V² ÷ R.\n\nThat also shows the limits of the idea. The current flows all the time, used or not. For anything beyond a few milliamps, people use a regulator.',
+      hints: [
+        'A resistor from the supply to the load, and a 5.1 V Zener across the load, with its cathode on top.',
+        'At 10 V, 4.9 V are left for the resistor. It has to carry the 5 mA of the load and at least 5 mA for the Zener.',
+        'If the resistor burns, check its power at 14 V. Resistors take 0.25 W unless you choose a bigger one.',
+        'For the bonus, the resistor needs to be about 300 Ω, and rated for 0.5 W.',
+      ],
+      given: [
+        supply('rough', 'Unsteady supply', { x: 0, y: 0 }, { voltage: 12 }),
+        resistor('load', 'Load', { x: 22, y: 0 }, { resistance: 1000 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['rough.minus', 'ground.gnd'],
+        ['load.b', 'rough.minus'],
+      ],
+      tests: [
+        {
+          id: 'low',
+          set: [
+            { part: 'rough', param: 'voltage', value: 10 },
+            { part: 'load', param: 'resistance', value: 1000 },
+          ],
+          settle: 1,
+          window: 0.01,
+        },
+        {
+          id: 'high',
+          set: [
+            { part: 'rough', param: 'voltage', value: 14 },
+            { part: 'load', param: 'resistance', value: 1000 },
+          ],
+          settle: 20,
+          window: 0.01,
+        },
+        {
+          id: 'heavy',
+          set: [
+            { part: 'rough', param: 'voltage', value: 10 },
+            { part: 'load', param: 'resistance', value: 330 },
+          ],
+          settle: 1,
+          window: 0.01,
+        },
+      ],
+      goals: [
+        {
+          id: 'low',
+          text: 'With 10 V in, the load gets 4.7 to 5.7 V',
+          test: 'low',
+          measure: { quantity: 'mean', signal: load },
+          min: 4.7,
+          max: 5.7,
+          unit: 'V',
+        },
+        {
+          id: 'high',
+          text: 'With 14 V in, still 4.7 to 5.7 V',
+          test: 'high',
+          measure: { quantity: 'mean', signal: load },
+          min: 4.7,
+          max: 5.7,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'heavy',
+          text: 'Also manage 4.7 V with a load three times as heavy',
+          reward: 10,
+          goals: [
+            {
+              id: 'heavy',
+              test: 'heavy',
+              measure: { quantity: 'mean', signal: load },
+              min: 4.7,
+              max: 5.7,
+              unit: 'V',
+            },
+          ],
+        },
+      ],
+      reward: 25,
+      solutions: {
+        goals: {
+          parts: {
+            r: { type: 'resistor', params: { resistance: 470 } },
+            z: { type: 'zener', preset: 'BZX55C5V1' },
+          },
+          wires: [
+            ['rough.plus', 'r.a'],
+            ['r.b', 'load.a'],
+            ['z.cathode', 'load.a'],
+            ['z.anode', 'ground.gnd'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            r: { type: 'resistor', params: { resistance: 300, power_rating: 0.5 } },
+            z: { type: 'zener', preset: 'BZX55C5V1' },
+          },
+          wires: [
+            ['rough.plus', 'r.a'],
+            ['r.b', 'load.a'],
+            ['z.cathode', 'load.a'],
+            ['z.anode', 'ground.gnd'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'keep-it-steady',
@@ -146,7 +361,114 @@ export const power: Skill[] = [
     after: ['fill-the-gaps', 'hold-a-voltage'],
     at: { x: -15, y: 4 },
     glyph: 'M6 7h12v8H6zM2 11h4M18 11h4M12 15v5M9 11h6',
-    parts: ['regulator', 'fuse'],
+    parts: ['regulator', 'electrolytic-capacitor', 'zener'],
+    challenge: {
+      brief:
+        'A small computer needs exactly 5 V, whether it sleeps or works. The rectified supply still has 3 V of ripple. **Give it 5 V that does not move.**',
+      lesson:
+        'A **voltage regulator** measures its own output, compares it with a built-in reference, and corrects a transistor inside many thousand times a second. It is feedback again, packed into three legs: in, common and out.\n\nIt needs headroom. A 7805 gives 5 V only while its input stays about 2 V above that, even at the bottom of the ripple.\n\nThe difference turns into heat: P = (Vin − Vout) × I. That is why a regulator often sits on a metal heat sink. If it gets too hot or the current is too high, it protects itself and lets the voltage drop.',
+      hints: [
+        'In to the raw supply, common to ground, out to the load.',
+        'The number tells the voltage: 7805 gives 5 V, 7812 gives 12 V.',
+        'For the bonus, calm the input with a large electrolytic capacitor first.',
+      ],
+      given: [
+        signalSource(
+          'raw',
+          'Rectified supply',
+          { x: 0, y: 0 },
+          { frequency: 100, amplitude: 1.5, offset: 11, output_resistance: 2 },
+        ),
+        resistor('load', 'Computer', { x: 26, y: 0 }, { resistance: 50, power_rating: 2 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['raw.ref', 'ground.gnd'],
+        ['load.b', 'raw.ref'],
+      ],
+      tests: [
+        {
+          id: 'asleep',
+          set: [{ part: 'load', param: 'resistance', value: 5000 }],
+          settle: 0.5,
+          window: 0.1,
+        },
+        {
+          id: 'busy',
+          set: [{ part: 'load', param: 'resistance', value: 50 }],
+          settle: 0.5,
+          window: 0.1,
+        },
+      ],
+      goals: [
+        {
+          id: 'asleep',
+          text: 'Asleep, it gets 4.9 to 5.1 V',
+          test: 'asleep',
+          measure: { quantity: 'mean', signal: load },
+          min: 4.9,
+          max: 5.1,
+          unit: 'V',
+        },
+        {
+          id: 'busy',
+          text: 'Busy, it gets 4.9 to 5.1 V',
+          test: 'busy',
+          measure: { quantity: 'mean', signal: load },
+          min: 4.9,
+          max: 5.1,
+          unit: 'V',
+        },
+        {
+          id: 'ripple',
+          text: 'With at most 20 mV of ripple',
+          test: 'busy',
+          measure: { quantity: 'peak_to_peak', signal: load },
+          max: 0.02,
+          unit: 'V',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'calm',
+          text: 'Bring the ripple below 0.2 mV',
+          reward: 10,
+          goals: [
+            {
+              id: 'ripple',
+              test: 'busy',
+              measure: { quantity: 'peak_to_peak', signal: load },
+              max: 0.0002,
+              unit: 'V',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: {
+        goals: {
+          parts: { u: { type: 'regulator', preset: '7805' } },
+          wires: [
+            ['raw.out', 'u.in'],
+            ['u.common', 'ground.gnd'],
+            ['u.out', 'load.a'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            u: { type: 'regulator', preset: '7805' },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.0047 } },
+          },
+          wires: [
+            ['raw.out', 'u.in'],
+            ['u.common', 'ground.gnd'],
+            ['u.out', 'load.a'],
+            ['c.plus', 'u.in'],
+            ['c.minus', 'ground.gnd'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'build-bench-supply',
@@ -156,6 +478,148 @@ export const power: Skill[] = [
     after: ['keep-it-steady'],
     at: { x: -19.5, y: 6 },
     glyph: 'M3 6h18v12H3zM6 9h7v4H6zM17 10h1M17 14h1M6 16h7',
-    parts: [],
+    parts: ['transformer', 'fuse'],
+    challenge: {
+      brief:
+        'The most useful tool on any bench, and you can build it. **A knob that sets anything from 1.5 to 12 V, no hum, and no damage when somebody shorts the output.**',
+      lesson:
+        'The first half is familiar: transformer, bridge, large capacitor. New is the **LM317**, a regulator that you can adjust. It keeps exactly 1.25 V between its output and its adjust pin, and nothing more.\n\nPut 240 Ω between those two pins, and 1.25 V ÷ 240 Ω = 5 mA flow through it, always. The same 5 mA flow on through the knob to ground. So the voltage across the knob rises evenly as you turn it, and the output sits 1.25 V above: Vout = 1.25 V × (1 + R2 ÷ R1).\n\nIn a short circuit, the regulator limits the current, heats up and switches itself back. Real supplies like your Korad let you choose that limit.',
+      hints: [
+        'Bridge and a capacitor of several thousand microfarads first. Remove nothing: nothing is connected yet but the ground.',
+        'LM317: in to the capacitor, out to the load.',
+        '240 Ω from out to the adjust pin, and the knob from there to ground, with its wiper.',
+        'With 5 mA through it, a knob of 2.5 kΩ gives up to 13 V. Turning up has to add resistance.',
+      ],
+      given: [
+        signalSource(
+          'mains',
+          'Transformer',
+          { x: 0, y: 0 },
+          { frequency: 50, amplitude: 20, output_resistance: 1 },
+        ),
+        {
+          id: 'knob',
+          type: 'potentiometer',
+          role: 'Voltage',
+          at: { x: 22, y: -10 },
+          params: { resistance: 2500, position: 0.5, power_rating: 0.5 },
+        },
+        resistor('load', 'Load', { x: 34, y: 0 }, { resistance: 120, power_rating: 10 }),
+        ground({ x: 34, y: 4 }),
+      ],
+      wired: [['load.b', 'ground.gnd']],
+      tests: [
+        {
+          id: 'up',
+          set: [
+            { part: 'knob', param: 'position', value: 1 },
+            { part: 'load', param: 'resistance', value: 120 },
+          ],
+          settle: 0.5,
+          window: 0.1,
+        },
+        {
+          id: 'down',
+          set: [
+            { part: 'knob', param: 'position', value: 0 },
+            { part: 'load', param: 'resistance', value: 120 },
+          ],
+          settle: 0.5,
+          window: 0.1,
+        },
+        {
+          id: 'short',
+          set: [
+            { part: 'knob', param: 'position', value: 1 },
+            { part: 'load', param: 'resistance', value: 0.1 },
+          ],
+          settle: 0.5,
+          window: 0.1,
+        },
+      ],
+      goals: [
+        {
+          id: 'up',
+          text: 'Knob up: at least 12 V at the load',
+          test: 'up',
+          measure: { quantity: 'mean', signal: load },
+          min: 12,
+          unit: 'V',
+        },
+        {
+          id: 'ripple',
+          text: 'With at most 20 mV of ripple',
+          test: 'up',
+          measure: { quantity: 'peak_to_peak', signal: load },
+          max: 0.02,
+          unit: 'V',
+        },
+        {
+          id: 'down',
+          text: 'Knob down: at most 1.5 V',
+          test: 'down',
+          measure: { quantity: 'mean', signal: load },
+          min: 0.5,
+          max: 1.5,
+          unit: 'V',
+        },
+        {
+          id: 'short',
+          text: 'Shorted: never more than 2.5 A, and nothing breaks',
+          test: 'short',
+          measure: { quantity: 'max', signal: { kind: 'current', into: 'load.a' } },
+          min: 0.01,
+          max: 2.5,
+          unit: 'A',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'clean',
+          text: 'Bring the ripple below 2 mV',
+          reward: 15,
+          goals: [
+            {
+              id: 'ripple',
+              test: 'up',
+              measure: { quantity: 'peak_to_peak', signal: load },
+              max: 0.002,
+              unit: 'V',
+            },
+          ],
+        },
+      ],
+      reward: 50,
+      solutions: {
+        goals: {
+          parts: {
+            d1: { type: 'diode', preset: '1N5404' },
+            d2: { type: 'diode', preset: '1N5404' },
+            d3: { type: 'diode', preset: '1N5404' },
+            d4: { type: 'diode', preset: '1N5404' },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.0047, max_voltage: 35 } },
+            u: { type: 'regulator', preset: 'LM317' },
+            r: { type: 'resistor', params: { resistance: 240 } },
+          },
+          wires: [
+            ['mains.out', 'd1.anode'],
+            ['d1.cathode', 'c.plus'],
+            ['mains.ref', 'd2.anode'],
+            ['d2.cathode', 'c.plus'],
+            ['c.minus', 'd3.anode'],
+            ['d3.cathode', 'mains.out'],
+            ['c.minus', 'd4.anode'],
+            ['d4.cathode', 'mains.ref'],
+            ['c.minus', 'ground.gnd'],
+            ['c.plus', 'u.in'],
+            ['u.out', 'load.a'],
+            ['u.out', 'r.a'],
+            ['r.b', 'u.common'],
+            ['u.common', 'knob.wiper'],
+            ['knob.a', 'ground.gnd'],
+          ],
+        },
+      },
+    },
   },
 ];
