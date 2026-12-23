@@ -190,21 +190,34 @@ export class Brush {
 
   /** Printed on the part. It turns with the part, but is never upside down or mirrored. */
   print(text: string, at: Point, size: number, color: string, maxWidth?: number): void {
-    const { pen } = this;
-    pen.save();
-    pen.translate(at.x, at.y);
-    if (this.#mirrored) pen.scale(-1, 1);
-    const turned = this.#mirrored ? (360 - this.#rotation) % 360 : this.#rotation;
-    if (turned === 180 || turned === 90) pen.rotate(Math.PI);
-    // Fonts below one pixel are not reliable, so the text is laid out large and scaled down.
-    pen.scale(size / 100, size / 100);
-    pen.font = '600 100px "Inter Variable", "Segoe UI", system-ui, sans-serif';
-    pen.textAlign = 'center';
-    pen.textBaseline = 'middle';
-    pen.fillStyle = color;
-    pen.fillText(text, 0, 4, maxWidth === undefined ? undefined : (maxWidth * 100) / size);
-    pen.restore();
+    printText(this.pen, text, at, size, color, this.#rotation, this.#mirrored, maxWidth);
   }
+}
+
+/** Writes on a part that lies turned, so that it can be read from below or from the right. */
+export function printText(
+  pen: Pen,
+  text: string,
+  at: Point,
+  size: number,
+  color: string,
+  rotation: number,
+  mirrored: boolean,
+  maxWidth?: number,
+): void {
+  pen.save();
+  pen.translate(at.x, at.y);
+  if (mirrored) pen.scale(-1, 1);
+  const turned = mirrored ? (360 - rotation) % 360 : rotation;
+  if (turned === 180 || turned === 90) pen.rotate(Math.PI);
+  // Fonts below one pixel are not reliable, so the text is laid out large and scaled down.
+  pen.scale(size / 100, size / 100);
+  pen.font = '600 100px "Inter Variable", "Segoe UI", system-ui, sans-serif';
+  pen.textAlign = 'center';
+  pen.textBaseline = 'middle';
+  pen.fillStyle = color;
+  pen.fillText(text, 0, 4, maxWidth === undefined ? undefined : (maxWidth * 100) / size);
+  pen.restore();
 }
 
 export interface Extent {

@@ -1,6 +1,7 @@
 import { useBench } from '@livebench/module';
 import { Switch, useObservable } from '@livebench/ui';
 import { useEffect } from 'react';
+import { Body } from './body.tsx';
 import { DeviceSelect } from './device-select.tsx';
 import { Face, FullScaleField } from './face.tsx';
 import { Fader } from './fader.tsx';
@@ -22,6 +23,7 @@ export function MicrophoneFace({ partId }: { partId: string }) {
     <Face
       controls={controls}
       title="Microphone"
+      body={<Body type="audio-input" />}
       actions={
         <Switch
           label="Use my microphone"

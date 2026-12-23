@@ -1,12 +1,13 @@
 import type { BoardDefinition, PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
 import { type Part, packageOf, partToBench } from '@livebench/document';
-import { type Look, partLook, turnedExtent } from '@livebench/looks';
+import { type Look, packageLook, partLook, turnedExtent } from '@livebench/looks';
 import type { CanvasPalette } from '@livebench/ui';
 import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text } from 'pixi.js';
 import { labelLines } from '../labels.ts';
 import { type Box, labelLayout, partBox, symbolOf } from '../wiring/geometry.ts';
 import { drawBreadboard } from './breadboard.ts';
-import { type PartTextures, partTextures, type Shared } from './part-textures.ts';
+import { LIFT, type Pose } from './motion.ts';
+import { type Appearance, appearanceOf, type PartTextures } from './part-textures.ts';
 import { DETAIL, flattenPath, roundCorners } from './polyline.ts';
 import type { Ribbon } from './ribbons.ts';
 
@@ -37,34 +38,46 @@ const BURNT = 0x5a4f49;
 export interface PartCondition {
   temperature: number;
   damage: number;
+  /** The worst rating in use, as a fraction of its limit. */
+  stress: number;
   light: number;
 }
 
-/** One part on the bench. Made again whenever the part changes in the document. */
+/** One part on the bench. Made again when the part changes in the document, unless it only moves. */
 export class PartView {
-  readonly part: Part;
+  #part: Part;
+  /** Where it was when it was drawn. Everything in it is placed around this point. */
+  readonly #origin: Point;
   readonly definition: PartDefinition;
-  readonly box: Box;
+  #box: Box;
   /** What it takes up as an object, together with its symbol. */
-  readonly outline: Box;
+  #outline: Box;
   readonly look: Look | undefined;
-  readonly conductors: Conducting[];
-  readonly shadow = new Sprite();
+  #conductors: Conducting[];
+  readonly shadow = new Container();
+  readonly #shadowArt = new Sprite();
   /** Its symbol, drawn under the wires. */
   readonly body = new Container();
   /** The part itself, drawn over its symbol and the conductors inside it. */
   readonly cover = new Container();
   readonly #art = new Sprite();
   readonly #moving = new Sprite();
-  #textures: Shared<PartTextures> | null = null;
-  #unit = 0;
+  readonly #appearance: Appearance | undefined;
+  readonly #leave: (() => void) | undefined;
+  #excursion = 0;
+  /** Called when there are sharper pictures to show. */
+  onRepaint: () => void = () => {};
   #inside = 0;
   #burnt = false;
-  readonly heat = new Graphics();
+  readonly heat = new Container();
+  readonly #glow = new Graphics();
   /** Drawn over the wires, and added to what is behind it. */
-  readonly light = new Graphics();
+  readonly light = new Container();
+  readonly #shine = new Graphics();
   /** Upright text and marks, drawn on top. */
   readonly text = new Container();
+  /** What the readings said last. */
+  condition: PartCondition | null = null;
   readonly #texts: Text[] = [];
   readonly #marks: Text[] = [];
   readonly #warning = new Graphics();
@@ -75,33 +88,43 @@ export class PartView {
   readonly isOn: boolean;
 
   constructor(part: Part, definition: PartDefinition, palette: CanvasPalette, isOn = false) {
-    this.part = part;
+    this.#part = part;
+    this.#origin = part.at;
+    this.shadow.addChild(this.#shadowArt);
+    this.heat.addChild(this.#glow);
+    this.light.addChild(this.#shine);
     this.isOn = isOn;
     this.definition = definition;
     this.#palette = palette;
-    this.box = partBox(part, definition);
+    this.#box = partBox(part, definition);
     const symbol = symbolOf(definition, part);
-    // Its painted look has the pins of the symbol, not those of the real package.
-    this.look = packageOf(part, definition)
-      ? undefined
+    const real = packageOf(part, definition);
+    this.look = real
+      ? packageLook(real, part.params, part.preset)
       : partLook(definition, part.params, part.preset);
-    this.outline = this.box;
+    this.#outline = this.box;
     if (this.look) {
       const { x, y, width, height } = turnedExtent(this.look.extent, part);
-      this.outline = union(this.box, { x: part.at.x + x, y: part.at.y + y, width, height });
-      this.cover.addChild(this.#art, this.#moving);
-      this.cover.position.set(part.at.x, part.at.y);
-      this.shadow.position.set(part.at.x, part.at.y);
+      this.#outline = union(this.box, { x: part.at.x + x, y: part.at.y + y, width, height });
+      const painted = new Container();
+      painted.addChild(this.#art, this.#moving);
+      painted.position.set(part.at.x, part.at.y);
+      this.cover.addChild(painted);
+      this.#appearance = appearanceOf(this.look, definition, part);
+      this.#leave = this.#appearance.use(() => this.#showPictures());
+      this.#showPictures();
     }
 
     const moving = (isOn ? symbol.states?.on : symbol.states?.off) ?? [];
-    this.conductors = [...(symbol.conductors ?? []), ...moving].map((conductor) => {
+    this.#conductors = [...(symbol.conductors ?? []), ...moving].map((conductor) => {
       const points = roundCorners(flattenPath(conductor.d), 0.09);
       return {
         ribbon: { points: points.map((point) => partToBench(part, point)) },
         from: conductor.from,
         to: conductor.to,
-        covered: this.look && coveredPart(points, this.look.extent),
+        covered: this.look?.hasLegs
+          ? ([-1, Number.MAX_SAFE_INTEGER] as [number, number])
+          : this.look && coveredPart(points, this.look.extent),
       };
     });
     if (definition.board) this.#drawBoard(definition.board);
@@ -131,6 +154,63 @@ export class PartView {
     );
     this.#drawWarning();
     this.setInside(0);
+  }
+
+  get part(): Part {
+    return this.#part;
+  }
+
+  get box(): Box {
+    return this.#box;
+  }
+
+  get outline(): Box {
+    return this.#outline;
+  }
+
+  get conductors(): readonly Conducting[] {
+    return this.#conductors;
+  }
+
+  /** Takes the part from the document again after nothing but its place has changed. */
+  moveTo(part: Part): void {
+    const by = { x: part.at.x - this.#part.at.x, y: part.at.y - this.#part.at.y };
+    const moved = <T extends Point>(point: T): T => ({
+      ...point,
+      x: point.x + by.x,
+      y: point.y + by.y,
+    });
+    this.#part = part;
+    this.#box = moved(this.#box);
+    this.#outline = moved(this.#outline);
+    this.#conductors = this.#conductors.map((conductor) => ({
+      ...conductor,
+      ribbon: { points: conductor.ribbon.points.map(moved) },
+    }));
+  }
+
+  /** Draws it away from its place, turned or lifted. */
+  setPose(pose: Pose, opacity = 1): void {
+    const { lift, flip, angle, rides } = pose;
+    const { at } = this.#part;
+    const size = 1 + LIFT.size * lift;
+    const place = (layer: Container, shift: Point, width: number, height: number) => {
+      layer.pivot.set(this.#origin.x, this.#origin.y);
+      layer.position.set(at.x + pose.x + shift.x * lift, at.y + pose.y + shift.y * lift);
+      layer.scale.set(width, height);
+      layer.alpha = pose.shown * opacity;
+    };
+    for (const layer of [this.body, this.cover, this.heat, this.light]) {
+      place(layer, LIFT.body, flip * size, size);
+      layer.angle = angle;
+    }
+    // Text stays upright and readable while the part turns.
+    place(this.text, LIFT.body, 1, 1);
+    // On a board that is carried, the shadow still falls right beside it.
+    const wide = rides ? size : 1 + LIFT.shadowSize * lift;
+    place(this.shadow, rides ? LIFT.body : LIFT.shadow, flip * wide, wide);
+    this.shadow.angle = angle;
+    if (!rides) this.shadow.alpha *= 1 - LIFT.shadowAlpha * Math.max(0, lift);
   }
 
   #drawBoard(board: BoardDefinition): void {
@@ -193,14 +273,17 @@ export class PartView {
         { offset: 1, color: 'rgba(255,255,255,0)' },
       ],
     });
-    this.heat.circle(0, 0, radius * DETAIL).fill(gradient);
-    this.heat.position.set(x + width / 2, y + height / 2);
-    this.heat.scale.set(1 / DETAIL, (0.5 + 0.5 * Math.min(1, (height + 2) / (width + 2))) / DETAIL);
-    this.heat.visible = false;
+    this.#glow.circle(0, 0, radius * DETAIL).fill(gradient);
+    this.#glow.position.set(x + width / 2, y + height / 2);
+    this.#glow.scale.set(
+      1 / DETAIL,
+      (0.5 + 0.5 * Math.min(1, (height + 2) / (width + 2))) / DETAIL,
+    );
+    this.#glow.visible = false;
   }
 
   #drawLight(symbol: SymbolDefinition): void {
-    this.light.visible = false;
+    this.#shine.visible = false;
     if (!symbol.light) return;
     const { at, radius, color } = symbol.light;
     const centre = partToBench(this.part, at);
@@ -217,9 +300,9 @@ export class PartView {
         { offset: 1, color: `${color}00` },
       ],
     });
-    this.light.circle(0, 0, radius * DETAIL).fill(gradient);
-    this.light.position.set(centre.x, centre.y);
-    this.light.scale.set(1 / DETAIL);
+    this.#shine.circle(0, 0, radius * DETAIL).fill(gradient);
+    this.#shine.position.set(centre.x, centre.y);
+    this.#shine.scale.set(1 / DETAIL);
   }
 
   #addLabel(): void {
@@ -306,40 +389,42 @@ export class PartView {
     }
   }
 
-  /** Paints the part finely enough for `unit` pixels per grid unit. */
+  /** Asks for pictures that are sharp at `unit` pixels per grid unit. */
   setDetail(unit: number): void {
-    if (!this.look || unit === this.#unit) return;
-    this.#unit = unit;
-    const old = this.#textures;
-    this.#textures = partTextures(this.look, this.definition, this.part, unit);
-    const { art, shadow, moving } = this.#textures.value;
+    this.#appearance?.want(unit);
+  }
+
+  #showPictures(): void {
+    if (!this.#appearance) return;
+    const { art, shadow, moving } = this.#appearance.textures;
     const place = (sprite: Sprite, { texture, extent }: PartTextures['art']) => {
       sprite.texture = texture;
       sprite.position.set(extent.x, extent.y);
       sprite.setSize(extent.width, extent.height);
     };
     place(this.#art, art);
-    place(this.shadow, shadow);
-    this.shadow.position.set(this.part.at.x + shadow.extent.x, this.part.at.y + shadow.extent.y);
+    place(this.#shadowArt, shadow);
+    const { x, y } = this.#origin;
+    this.#shadowArt.position.set(x + shadow.extent.x, y + shadow.extent.y);
     this.#moving.visible = moving !== undefined;
     if (moving) {
       this.#moving.texture = moving.texture;
       this.#moving.anchor.set(0.5);
-      this.#moving.setSize(moving.extent.width, moving.extent.height);
       this.#moving.position.set(
         moving.extent.x + moving.extent.width / 2,
         moving.extent.y + moving.extent.height / 2,
       );
+      this.setExcursion(this.#excursion);
     }
-    old?.release();
+    this.onRepaint();
   }
 
   /** 0 shows the part as an object, 1 its symbol and the current inside a case like glass. */
   setInside(inside: number): void {
     this.#inside = inside;
     if (!this.look) return;
-    this.cover.alpha = 1 - (1 - GLASS) * inside;
-    this.shadow.alpha = 1 - 0.75 * inside;
+    for (const child of this.cover.children) child.alpha = 1 - (1 - GLASS) * inside;
+    this.#shadowArt.alpha = 1 - 0.75 * inside;
     this.body.visible = inside > 0;
     this.#showBody();
     for (const mark of this.#marks) mark.visible = this.#texts[0]?.visible !== false && inside > 0;
@@ -351,12 +436,14 @@ export class PartView {
   }
 
   #showBody(): void {
-    this.body.alpha = (this.look ? this.#inside : 1) * (this.#burnt ? 0.45 : 1);
+    const alpha = (this.look ? this.#inside : 1) * (this.#burnt ? 0.45 : 1);
+    for (const child of this.body.children) child.alpha = alpha;
   }
 
   /** Moves the cone of a loudspeaker: positive is towards the viewer. */
   setExcursion(share: number): void {
-    const extent = this.#textures?.value.moving?.extent;
+    this.#excursion = share;
+    const extent = this.#appearance?.textures.moving?.extent;
     if (!extent) return;
     const size = 1 + 0.07 * share;
     this.#moving.setSize(extent.width * size, extent.height * size);
@@ -365,12 +452,13 @@ export class PartView {
   }
 
   setCondition(condition: PartCondition | null, showHeat: boolean): void {
+    this.condition = condition;
     const temperature = condition?.temperature ?? 0;
     const heat = Math.min(1, Math.max(0, (temperature - HOT_FROM) / (HOT_FULL - HOT_FROM)));
-    this.heat.visible = showHeat && heat > 0;
-    this.heat.alpha = 0.25 + 0.65 * heat;
-    this.heat.tint = heat < 0.5 ? this.#palette.danger : this.#palette.caution;
-    const shown = this.heat.visible ? `${Math.round(temperature)}\u202f°C` : '';
+    this.#glow.visible = showHeat && heat > 0;
+    this.#glow.alpha = 0.25 + 0.65 * heat;
+    this.#glow.tint = heat < 0.5 ? this.#palette.danger : this.#palette.caution;
+    const shown = this.#glow.visible ? `${Math.round(temperature)}\u202f°C` : '';
     if (this.#temperature.text !== shown) this.#temperature.text = shown;
 
     const damage = condition?.damage ?? 0;
@@ -380,18 +468,18 @@ export class PartView {
     this.#showBody();
 
     const light = Math.min(1, condition?.light ?? 0);
-    this.light.visible = light > 0.003;
+    this.#shine.visible = light > 0.003;
     // Eyes respond roughly to the cube root of light, so a dim LED is clearly visible.
-    this.light.alpha = Math.cbrt(light);
+    this.#shine.alpha = Math.cbrt(light);
   }
 
   destroy(): void {
-    this.shadow.destroy();
+    this.shadow.destroy({ children: true });
     this.cover.destroy({ children: true });
-    this.#textures?.release();
+    this.#leave?.();
     this.body.destroy({ children: true });
-    this.heat.destroy();
-    this.light.destroy();
+    this.heat.destroy({ children: true });
+    this.light.destroy({ children: true });
     this.text.destroy({ children: true });
   }
 }

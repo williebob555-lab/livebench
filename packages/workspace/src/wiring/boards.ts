@@ -45,10 +45,15 @@ export function unplug(draft: CircuitDocument, ids: ReadonlySet<string>): void {
 }
 
 /** Shows a part as its real package while it lies on a board, and as a symbol elsewhere. */
-export function fitToBoard(draft: CircuitDocument, catalog: Catalog, part: Part): void {
+export function fitToBoard(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  part: Part,
+  boards = boardsOf(draft, catalog),
+): void {
   const definition = catalog.get(part.type);
   if (!definition || definition.board || definition.face) return;
-  const lies = boardsOf(draft, catalog).some((board) => {
+  const lies = boards.some((board) => {
     const its = catalog.get(board.type);
     return its !== undefined && boxContains(partBox(board, its), part.at);
   });
@@ -78,7 +83,8 @@ export function plugIn(draft: CircuitDocument, catalog: Catalog, ids: ReadonlySe
     const part = draft.parts[id];
     const definition = part && catalog.get(part.type);
     if (!part || !definition || definition.board) continue;
-    fitToBoard(draft, catalog, part);
+    fitToBoard(draft, catalog, part, boards);
+    if (holes.size === 0) continue;
     for (const { at, end } of placedTerminals(part, definition)) {
       const hole = holes.get(pointKey(at));
       const wire = hole && addWire(draft, end, { ...hole });

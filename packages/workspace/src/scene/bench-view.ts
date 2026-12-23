@@ -1,10 +1,16 @@
 import 'pixi.js/unsafe-eval';
 import type { Catalog, Point } from '@livebench/catalog';
-import { type CircuitDocument, type Endpoint, type Part, partToBench } from '@livebench/document';
+import {
+  type CircuitDocument,
+  type Endpoint,
+  endpointPosition,
+  type Part,
+  partToBench,
+} from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
-import { Application, Container, Text } from 'pixi.js';
+import { Application, Container, Sprite, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
@@ -12,6 +18,7 @@ import { stripAt } from '../wiring/boards.ts';
 import type { Landing } from '../wiring/edits.ts';
 import {
   type Box,
+  boxAround,
   endpointId,
   placedTerminals,
   simplifyPath,
@@ -20,17 +27,21 @@ import {
 } from '../wiring/geometry.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
-import { detailFor } from './part-textures.ts';
+import { FOLLOW, Pose, share, Trace, tieEnds, VANISH } from './motion.ts';
+import { detailFor, solderJoint } from './part-textures.ts';
 import { FONT, PartView } from './part-view.ts';
 import { roundCorners } from './polyline.ts';
 import { type Ribbon, RibbonLayer, type RibbonState } from './ribbons.ts';
 import { Shapes } from './shapes.ts';
+import { SmokeLayer } from './smoke.ts';
 
 const CORNER = 0.8;
 const WIRE_HALF_WIDTH = 0.105;
 /** Seconds the pointer rests on a part before its case turns to glass, and how long that takes. */
 const REST = 0.18;
 const FADE = 0.16;
+/** Seconds without zooming until parts are painted for the new size. */
+const SETTLED = 0.12;
 const READOUT_INTERVAL = 0.12;
 /** Fluttering this many times a second is still seen as movement. */
 const VISIBLE_SHAKE = 7;
@@ -38,6 +49,13 @@ const VISIBLE_SHAKE = 7;
 const FULL_EXCURSION = 4e-4;
 const VOLTAGE_FLOOR = 1e-3;
 const CURRENT_FLOOR = 1e-9;
+/** Seconds that the ring around a new connection takes, and the flash along a new wire. */
+const RING = 0.32;
+const FLASH = 0.3;
+/** More rings than this at once would only be noise. */
+const MOST_RINGS = 24;
+/** In °C. An overloaded part smokes once it is this hot, and a broken one until it has cooled. */
+const SMOKES_FROM = 65;
 
 export interface ViewOptions {
   voltage: boolean;
@@ -67,6 +85,8 @@ export interface Overlay {
 
 type RibbonSource =
   | { kind: 'wire'; wire: string }
+  /** The wire being drawn, or one that was just taken away. */
+  | { kind: 'loose' }
   | {
       kind: 'conductor';
       part: string;
@@ -74,6 +94,22 @@ type RibbonSource =
       to: string | undefined;
       covered: [number, number] | undefined;
     };
+
+/** Something that is over in a moment. */
+interface Ring {
+  at: Point;
+  t: number;
+  kind: 'joined' | 'plugged';
+}
+
+/** What the user holds: it follows the hand between the points of the grid. */
+interface Hold {
+  ids: ReadonlySet<string>;
+  /** From the grid point to the hand. */
+  by: Point;
+}
+
+const NOBODY: Hold = { ids: new Set(), by: { x: 0, y: 0 } };
 
 interface Row extends RibbonState {
   source: RibbonSource;
@@ -95,6 +131,7 @@ export class BenchView {
   readonly #bodies = new Container();
   readonly #shadows = new Container();
   readonly #covers = new Container();
+  readonly #joints = new Container();
   readonly #marks = new Shapes();
   readonly #lights = new Container();
   readonly #texts = new Container();
@@ -112,6 +149,30 @@ export class BenchView {
   readonly #clock = new FlowClock();
   readonly #voltagePeak = new ScaleTracker(VOLTAGE_FLOOR);
   readonly #currentPeak = new ScaleTracker(CURRENT_FLOOR);
+
+  /** In front of the parts that lie on the bench. */
+  readonly #raisedShadows = new Container();
+  readonly #raised = new Container();
+  readonly #footprints = new Shapes();
+  readonly #rings = new Shapes();
+  readonly #smoke = new SmokeLayer();
+  readonly #poses = new Map<string, Pose>();
+  readonly #junctionPoses = new Map<string, Pose>();
+  readonly #traces = new Map<string, Trace>();
+  readonly #flashes = new Map<string, number>();
+  readonly #failed = new Set<string>();
+  #leaving: { view: PartView; pose: Pose; t: number }[] = [];
+  #leavingWires: { points: Point[]; t: number }[] = [];
+  #ringing: Ring[] = [];
+  #hold = NOBODY;
+  /** The wire being drawn, and the one that was drawn a moment ago. */
+  #pulled: Trace | null = null;
+  #released: readonly Point[] | null = null;
+  /** The document to show from the next frame on. */
+  #next: CircuitDocument | null = null;
+  /** The document as it was when nothing was in the hand. */
+  #settled: CircuitDocument | null = null;
+  #isStirring = false;
 
   #palette: CanvasPalette;
   #document: CircuitDocument | null = null;
@@ -132,6 +193,8 @@ export class BenchView {
   #hoveredEnd: string | null = null;
   #rested = 0;
   #shake = 0;
+  /** Seconds since the camera moved, until every part is painted for the new zoom. */
+  #sinceZoom = Number.POSITIVE_INFINITY;
   #faulty: { parts: ReadonlySet<string>; nets: ReadonlySet<number> } = {
     parts: new Set(),
     nets: new Set(),
@@ -152,6 +215,8 @@ export class BenchView {
   onCamera: (camera: Camera) => void = () => {};
   /** Called when the display scales change, for the legend. */
   onScales: (scales: Scales) => void = () => {};
+  /** Called when parts are drawn away from their place, with a way to look up how far. */
+  onStir: (offsetOf: (part: string) => Point) => void = () => {};
   scales: Scales = { voltage: 1, current: 1e-3 };
 
   static async create(host: HTMLElement, catalog: Catalog): Promise<BenchView> {
@@ -183,6 +248,7 @@ export class BenchView {
     this.#world.addChild(
       this.#boards,
       this.#strips.graphics,
+      this.#footprints.graphics,
       this.#shadows,
       this.#ribbons.shadow,
       this.#heat,
@@ -190,11 +256,16 @@ export class BenchView {
       this.#bodies,
       this.#ribbons.mesh,
       this.#covers,
+      this.#joints,
       this.#marks.graphics,
+      this.#raisedShadows,
+      this.#raised,
       this.#lights,
       this.#notes,
       this.#texts,
       this.#tags,
+      this.#smoke.container,
+      this.#rings.graphics,
       this.#overlayMarks.graphics,
     );
     app.stage.addChild(this.#grid.mesh, this.#world);
@@ -223,7 +294,7 @@ export class BenchView {
     this.#palette = readCanvasPalette();
     const palette = this.#palette;
     this.#app.renderer.background.color = palette.bench;
-    this.#grid.setColor(palette['bench-grid']);
+    this.#grid.setColors(palette.bench, palette['bench-grid'], dark);
     this.#ribbons.setStyle(
       {
         negative: palette['voltage-negative'],
@@ -238,11 +309,12 @@ export class BenchView {
       dark,
     );
     this.#lights.blendMode = dark ? 'add' : 'normal';
+    this.#smoke.setTheme(dark);
+    this.#clearLeaving();
     for (const view of this.#parts.values()) view.destroy();
     this.#parts.clear();
     const document = this.#document;
-    this.#document = null;
-    if (document) this.setDocument(document);
+    if (document) this.#show(document);
     this.cameraChanged();
   }
 
@@ -293,35 +365,191 @@ export class BenchView {
 
   setOverlay(overlay: Overlay): void {
     this.#overlay = overlay;
+    this.#pull(overlay.wire?.points);
     this.#drawStrips();
     this.#drawOverlay();
   }
 
+  /** Shows this circuit from the next frame on. Whatever changed moves there. */
   setDocument(document: CircuitDocument): void {
-    if (document === this.#document) return;
+    this.#next = document;
+  }
+
+  /** Which parts and junctions are in the hand, and how far that is from where they would land. */
+  hold(ids: ReadonlySet<string> | null, by: Point = { x: 0, y: 0 }): void {
+    if (ids) this.#rested = 0;
+    this.#hold = ids ? { ids, by } : NOBODY;
+    this.#isStirring = true;
+  }
+
+  #show(document: CircuitDocument): void {
+    const before = this.#document;
+    const isSame = before?.id === document.id;
+    const isAnimated = isSame && !this.#options.reducedMotion;
     this.#document = document;
+    if (!isSame) this.#forgetMotion();
     for (const [id, view] of this.#parts) {
-      if (document.parts[id] === view.part) continue;
-      view.destroy();
+      const part = document.parts[id];
+      if (part === view.part) continue;
+      const pose = this.#poses.get(id) ?? new Pose();
+      if (part && isAnimated) {
+        displace(pose, view.part, part);
+        this.#poses.set(id, pose);
+      }
+      if (part && isOnlyMoved(view.part, part)) {
+        view.moveTo(part);
+        continue;
+      }
+      // Anything but another value makes it look like another thing, so the two are blended.
+      const changesShape =
+        !part || part.onBoard !== view.part.onBoard || part.type !== view.part.type;
       this.#parts.delete(id);
+      if (isAnimated && changesShape) this.#leaving.push({ view, pose: clonePose(pose), t: 0 });
+      else view.destroy();
+      if (!part) this.#poses.delete(id);
     }
     for (const part of Object.values(document.parts)) {
       const definition = this.#catalog.get(part.type);
-      // Instruments are drawn by their own front panel, in a layer above this one.
-      if (!definition || definition.face || this.#parts.has(part.id)) continue;
+      if (!definition) continue;
+      const old = before?.parts[part.id];
+      if (definition.face) {
+        if (!old || old === part || !isAnimated) continue;
+        const pose = this.#poses.get(part.id) ?? new Pose();
+        displace(pose, old, part);
+        this.#poses.set(part.id, pose);
+        continue;
+      }
+      if (this.#parts.has(part.id)) continue;
+      if (isAnimated && !old) {
+        const pose = new Pose();
+        pose.shown = 0;
+        pose.lift = 1;
+        this.#poses.set(part.id, pose);
+      }
       this.#addPart(new PartView(part, definition, this.#palette, this.#switchedOn.has(part.id)));
     }
-    this.#buildRibbons(document);
+    if (isAnimated) this.#moveJunctions(before, document);
+    this.#traceWires(document, isAnimated);
+    if (this.#hold === NOBODY) {
+      if (isAnimated && this.#settled) this.#celebrate(this.#settled, document);
+      this.#settled = document;
+    }
+    this.#buildRows(document);
     this.#drawNotes(document);
     this.#drawMarks();
     this.#clearTags();
     this.cameraChanged();
+    this.#isStirring = true;
     this.#applyFrame(0);
+  }
+
+  #forgetMotion(): void {
+    this.#clearLeaving();
+    this.#poses.clear();
+    this.#junctionPoses.clear();
+    this.#traces.clear();
+    this.#flashes.clear();
+    this.#failed.clear();
+    this.#ringing = [];
+    this.#settled = null;
+    this.#smoke.clear();
+  }
+
+  #clearLeaving(): void {
+    for (const { view } of this.#leaving) view.destroy();
+    this.#leaving = [];
+    this.#leavingWires = [];
+  }
+
+  #moveJunctions(before: CircuitDocument | null, document: CircuitDocument): void {
+    for (const { id, at } of Object.values(document.junctions)) {
+      const old = before?.junctions[id]?.at;
+      if (!old || (old.x === at.x && old.y === at.y)) continue;
+      const pose = this.#junctionPoses.get(id) ?? new Pose();
+      pose.x += old.x - at.x;
+      pose.y += old.y - at.y;
+      this.#junctionPoses.set(id, pose);
+    }
+    for (const id of this.#junctionPoses.keys()) {
+      if (!document.junctions[id]) this.#junctionPoses.delete(id);
+    }
+  }
+
+  /** Sends every wire on its way from the shape it is drawn in to its new one. */
+  #traceWires(document: CircuitDocument, isAnimated: boolean): void {
+    for (const [id, trace] of this.#traces) {
+      if (document.wires[id]) continue;
+      this.#traces.delete(id);
+      this.#flashes.delete(id);
+      if (isAnimated) this.#leavingWires.push({ points: [...trace.points], t: 0 });
+    }
+    for (const wire of Object.values(document.wires)) {
+      if (wire.plugged) continue;
+      const path = wirePath(document, this.#catalog, wire);
+      if (!path) {
+        this.#traces.delete(wire.id);
+        continue;
+      }
+      const target = simplifyPath(path);
+      const known = this.#traces.get(wire.id);
+      if (known && isAnimated) known.retarget(target);
+      else {
+        // A wire that was just drawn goes on from the way it lay in the hand.
+        const drawn = known || !isAnimated ? undefined : this.#takeReleased(target);
+        this.#traces.set(wire.id, new Trace(target, drawn));
+      }
+    }
+  }
+
+  #takeReleased(target: readonly Point[]): Point[] | undefined {
+    const drawn = this.#released;
+    const [first, last] = [target[0], target.at(-1)];
+    const start = drawn?.[0];
+    if (!drawn || !start || !first || !last) return undefined;
+    const near = (point: Point) => Math.hypot(point.x - start.x, point.y - start.y) < 0.5;
+    if (!near(first) && !near(last)) return undefined;
+    this.#released = null;
+    return near(first) ? [...drawn] : [...drawn].reverse();
+  }
+
+  /** Shows where something was connected since the user last let go. */
+  #celebrate(before: CircuitDocument, document: CircuitDocument): void {
+    const known = new Set(Object.values(before.wires).map(connectionKey));
+    for (const wire of Object.values(document.wires)) {
+      if (known.has(connectionKey(wire))) continue;
+      const ends = wire.plugged ? [wire.from] : [wire.from, wire.to];
+      for (const end of ends) {
+        const at = endpointPosition(document, this.#catalog, end);
+        if (!at || this.#ringing.length >= MOST_RINGS) continue;
+        this.#ringing.push({ at, t: 0, kind: wire.plugged ? 'plugged' : 'joined' });
+      }
+      if (!wire.plugged) this.#flashes.set(wire.id, 0);
+    }
+  }
+
+  /** The wire in the hand follows the pointer. */
+  #pull(points: readonly Point[] | undefined): void {
+    const had = this.#pulled !== null;
+    if (points && points.length > 0) {
+      const path = simplifyPath([...points]);
+      if (this.#pulled) this.#pulled.retarget(path);
+      else this.#pulled = new Trace(path, [path[0] as Point, path[0] as Point]);
+      if (this.#options.reducedMotion) this.#pulled = new Trace(path);
+    } else {
+      // Unless a new wire takes it over in the next frame, it was let go.
+      if (this.#pulled) this.#released = this.#pulled.points;
+      this.#pulled = null;
+    }
+    this.#isStirring = true;
+    if (had !== (this.#pulled !== null) && this.#document) this.#buildRows(this.#document);
   }
 
   #addPart(view: PartView): void {
     view.setResolution(this.#textResolution());
     view.setDetail(detailFor(this.camera.scale * window.devicePixelRatio));
+    view.onRepaint = () => {
+      this.#dirty = true;
+    };
     const { id } = view.part;
     view.setInside(this.#insides.get(id) ?? (this.#options.symbols ? 1 : 0));
     this.#parts.set(view.part.id, view);
@@ -331,19 +559,19 @@ export class BenchView {
     this.#heat.addChild(view.heat);
     this.#lights.addChild(view.light);
     this.#texts.addChild(view.text);
+    const pose = this.#poses.get(id);
+    if (pose) view.setPose(pose);
   }
 
-  #buildRibbons(document: CircuitDocument): void {
-    const ribbons: Ribbon[] = [];
+  /** One row for every wire and every conductor in a part, in a fixed order. */
+  #buildRows(document: CircuitDocument): void {
     const rows: Row[] = [];
-    const add = (ribbon: Ribbon, key: string, source: RibbonSource) => {
-      if (ribbon.points.length < 2) return;
+    const add = (key: string, source: RibbonSource, opacity = 1) => {
       let motion = this.#motions.get(key);
       if (!motion) {
         motion = { phase: 0, flow: 0, swing: 0 };
         this.#motions.set(key, motion);
       }
-      ribbons.push(ribbon);
       rows.push({
         source,
         motion,
@@ -357,30 +585,245 @@ export class BenchView {
         emphasis: 0,
         faulty: false,
         covered: source.kind === 'conductor' ? source.covered : undefined,
-        inside: 0,
+        inside: source.kind === 'conductor' ? (this.#parts.get(source.part)?.inside ?? 0) : 0,
+        opacity,
+        flash: null,
       });
     };
-    for (const wire of Object.values(document.wires)) {
-      const path = wirePath(document, this.#catalog, wire);
-      if (!path) continue;
-      add({ points: roundCorners(simplifyPath(path), CORNER) }, wire.id, {
-        kind: 'wire',
-        wire: wire.id,
-      });
+    for (const id of this.#traces.keys()) {
+      if (document.wires[id]) add(id, { kind: 'wire', wire: id });
     }
     for (const [id, view] of this.#parts) {
-      view.conductors.forEach(({ ribbon, from, to, covered }, index) => {
-        add(ribbon, `${id}#${index}`, { kind: 'conductor', part: id, from, to, covered });
+      view.conductors.forEach(({ from, to, covered }, index) => {
+        add(`${id}#${index}`, { kind: 'conductor', part: id, from, to, covered });
       });
     }
-    for (const row of rows) {
-      if (row.source.kind === 'conductor') {
-        row.inside = this.#parts.get(row.source.part)?.inside ?? 0;
+    for (const _ of this.#leavingWires) add('leaving', { kind: 'loose' });
+    if (this.#pulled) add('pulled', { kind: 'loose' });
+    this.#rows = rows;
+    this.#layRibbons(document);
+    this.#refreshEmphasis();
+  }
+
+  /** The shapes of the rows, as they are drawn now. */
+  #layRibbons(document: CircuitDocument): void {
+    const ribbons: Ribbon[] = [];
+    for (const [id, trace] of this.#traces) {
+      const wire = document.wires[id];
+      if (!wire) continue;
+      const start = this.#drawnEnd(document, wire.from);
+      const end = this.#drawnEnd(document, wire.to);
+      const points = start && end ? tieEnds(trace.points, start, end) : trace.points;
+      ribbons.push({ points: roundCorners(simplifyPath([...points]), CORNER), isWire: true });
+    }
+    for (const [id, view] of this.#parts) {
+      const pose = this.#poses.get(id);
+      for (const { ribbon } of view.conductors) {
+        ribbons.push(
+          pose ? { points: ribbon.points.map((point) => pose.apply(point, view.part.at)) } : ribbon,
+        );
       }
     }
-    this.#rows = rows;
+    for (const { points } of this.#leavingWires) {
+      ribbons.push({ points: roundCorners(points, CORNER) });
+    }
+    if (this.#pulled)
+      ribbons.push({ points: roundCorners(this.#pulled.points, CORNER), isWire: true });
     this.#ribbons.setRibbons(ribbons);
-    this.#refreshEmphasis();
+  }
+
+  /** Where a terminal or junction is drawn now. Undefined if that is where it belongs. */
+  #drawnEnd(document: CircuitDocument, end: Endpoint): Point | undefined {
+    const at = endpointPosition(document, this.#catalog, end);
+    if (!at) return undefined;
+    if ('junction' in end) {
+      const pose = this.#junctionPoses.get(end.junction);
+      return pose ? { x: at.x + pose.x, y: at.y + pose.y } : at;
+    }
+    const part = document.parts[end.part];
+    const pose = this.#poses.get(end.part);
+    return part && pose ? pose.apply(at, part.at) : at;
+  }
+
+  /** Moves everything on that is not yet where it belongs. */
+  #stir(seconds: number): void {
+    const document = this.#document;
+    if (!document || !this.#isStirring) return;
+    const { reducedMotion } = this.#options;
+    const { ids, by } = this.#hold;
+    let isMoving = false;
+    const advance = (id: string, poses: Map<string, Pose>) => {
+      const held = ids.has(id) ? by : null;
+      let pose = poses.get(id);
+      if (!pose) {
+        if (!held) return undefined;
+        pose = new Pose();
+        poses.set(id, pose);
+      }
+      if (reducedMotion) pose.finish(held);
+      else pose.advance(seconds, held);
+      if (pose.isStill) poses.delete(id);
+      isMoving ||= !pose.isStill;
+      return pose;
+    };
+    const carriesBoard = [...ids].some((id) => this.#parts.get(id)?.definition.board);
+    for (const [id, view] of this.#parts) {
+      const pose = advance(id, this.#poses);
+      if (!pose) continue;
+      if (ids.has(id)) pose.rides = carriesBoard && view.part.onBoard === true;
+      view.setPose(pose);
+      const isRaised = ids.has(id) && view.look !== undefined;
+      (isRaised ? this.#raised : this.#covers).addChild(view.cover);
+      (isRaised ? this.#raisedShadows : this.#shadows).addChild(view.shadow);
+    }
+    for (const part of Object.values(document.parts)) {
+      if (!this.#parts.has(part.id)) advance(part.id, this.#poses);
+    }
+    for (const id of Object.keys(document.junctions)) advance(id, this.#junctionPoses);
+
+    const near = share(seconds, FOLLOW.wire);
+    for (const trace of this.#traces.values()) {
+      trace.advance(near);
+      isMoving ||= !trace.isStill;
+    }
+    this.#pulled?.advance(share(seconds, FOLLOW.pulled));
+    isMoving ||= this.#pulled !== null && !this.#pulled.isStill;
+
+    const wires = this.#leavingWires.length;
+    for (const wire of this.#leavingWires) wire.t += seconds / VANISH;
+    this.#leavingWires = this.#leavingWires.filter(({ t }) => t < 1);
+    this.#leaving = this.#leaving.filter((item) => {
+      item.t += seconds / VANISH;
+      if (item.t >= 1) {
+        item.view.destroy();
+        return false;
+      }
+      // Taken off the bench.
+      item.pose.lift = Math.max(item.pose.lift, item.t);
+      item.view.setPose(item.pose, 1 - item.t);
+      return true;
+    });
+    isMoving ||= this.#leaving.length > 0 || this.#leavingWires.length > 0;
+
+    if (wires !== this.#leavingWires.length) {
+      this.#buildRows(document);
+      this.#applyFrame(0);
+    } else this.#layRibbons(document);
+    this.#updateRows();
+    this.#drawMarks();
+    this.#drawOutlines();
+    this.#drawOverlay();
+    this.#drawFootprints();
+    this.onStir((id) => {
+      const pose = this.#poses.get(id);
+      const part = pose && document.parts[id];
+      if (!part) return { x: 0, y: 0 };
+      const { x, y } = pose.apply(part.at, part.at);
+      return { x: x - part.at.x, y: y - part.at.y };
+    });
+    this.#isStirring = isMoving;
+  }
+
+  /** Fades and flashes of single wires. */
+  #updateRows(): void {
+    let leaving = 0;
+    this.#rows.forEach((row, index) => {
+      const { source } = row;
+      if (source.kind === 'loose') {
+        const wire = this.#leavingWires[leaving];
+        leaving += 1;
+        row.opacity = wire ? 1 - wire.t : 1;
+      } else if (source.kind === 'conductor') {
+        row.opacity = this.#poses.get(source.part)?.shown ?? 1;
+      }
+      this.#ribbons.setState(index, row);
+    });
+    this.#ribbons.upload();
+  }
+
+  /** The place on the grid where what is in the hand would come to lie. */
+  #drawFootprints(): void {
+    const shapes = this.#footprints.clear();
+    const color = this.#palette['bench-ink'];
+    const line = 1.5 / this.camera.scale;
+    for (const id of this.#hold.ids) {
+      const view = this.#parts.get(id);
+      if (!view || view.definition.board) continue;
+      shapes
+        .box(view.outline, 0.3)
+        .fill({ color, alpha: 0.05 })
+        .stroke({ width: line, color, alpha: 0.28 });
+    }
+  }
+
+  /** Rings, flashes and smoke: whatever goes by without changing where things are. */
+  #playEffects(seconds: number, frame: Frame | null): void {
+    const { reducedMotion } = this.#options;
+    if (reducedMotion) {
+      this.#ringing = [];
+      this.#flashes.clear();
+      return;
+    }
+    if (this.#flashes.size > 0) {
+      this.#rows.forEach((row, index) => {
+        if (row.source.kind !== 'wire') return;
+        const { wire } = row.source;
+        const t = this.#flashes.get(wire);
+        if (t === undefined) return;
+        const next = t + seconds / FLASH;
+        if (next >= 1) this.#flashes.delete(wire);
+        else this.#flashes.set(wire, next);
+        const length = lengthOf(this.#traces.get(wire)?.points ?? []);
+        row.flash = next >= 1 ? null : -1 + (length + 2) * next;
+        this.#ribbons.setState(index, row);
+      });
+      this.#ribbons.upload();
+      this.#dirty = true;
+    }
+    if (this.#ringing.length > 0) {
+      for (const ring of this.#ringing) ring.t += seconds / RING;
+      this.#ringing = this.#ringing.filter(({ t }) => t < 1);
+      this.#drawRings();
+      this.#dirty = true;
+    }
+    // Smoke belongs to the time in the circuit, not to that of the user.
+    const passed = frame?.playing ? seconds * (frame.backward ? -1 : 1) : 0;
+    if (passed > 0) this.#feedSmoke(passed);
+    if (passed !== 0 && !this.#smoke.isEmpty) {
+      this.#smoke.update(passed);
+      this.#dirty = true;
+    }
+  }
+
+  #feedSmoke(seconds: number): void {
+    for (const [id, { condition, box }] of this.#parts) {
+      if (!condition) continue;
+      const { damage, temperature, stress } = condition;
+      const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const isBroken = damage >= 1;
+      if (isBroken && !this.#failed.has(id)) {
+        this.#failed.add(id);
+        this.#smoke.burst(at);
+        const pose = this.#poses.get(id) ?? new Pose();
+        pose.kick(16);
+        this.#poses.set(id, pose);
+        this.#isStirring = true;
+      }
+      const heat = Math.min(1, Math.max(0, (temperature - SMOKES_FROM) / 70));
+      const rate = isBroken ? 11 * heat : stress > 0.97 ? Math.min(14, 8 * stress) * heat : 0;
+      if (rate > 0) this.#smoke.smoulder(id, at, rate, seconds);
+    }
+  }
+
+  #drawRings(): void {
+    const shapes = this.#rings.clear();
+    const palette = this.#palette;
+    for (const { at, t, kind } of this.#ringing) {
+      const out = 1 - (1 - t) ** 3;
+      const alpha = (1 - t) ** 1.5;
+      const radius = kind === 'plugged' ? 0.3 + 0.4 * out : 0.3 + 0.95 * out;
+      shapes.circle(at, radius).stroke({ width: 0.11 * (1 - 0.6 * t), color: palette.good, alpha });
+    }
   }
 
   // Camera
@@ -437,9 +880,8 @@ export class BenchView {
     this.#ribbons.setView(Math.max(WIRE_HALF_WIDTH, 1 / scale), this.#options.voltage);
     const resolution = this.#textResolution();
     const labels = scale >= 11;
-    const detail = detailFor(scale * window.devicePixelRatio);
+    this.#sinceZoom = 0;
     for (const view of this.#parts.values()) {
-      view.setDetail(detail);
       view.setResolution(resolution);
       view.setLabelsVisible(labels);
     }
@@ -454,8 +896,19 @@ export class BenchView {
 
   /** Advances the animation. Returns whether anything was drawn. */
   update(seconds: number, frame: Frame | null): boolean {
+    const next = this.#next;
+    this.#next = null;
+    if (next && next !== this.#document) this.#show(next);
+    if (this.#released) {
+      // Nobody took the wire over, so it goes.
+      this.#leavingWires.push({ points: [...this.#released], t: 0 });
+      this.#released = null;
+      this.#isStirring = true;
+      if (this.#document) this.#buildRows(this.#document);
+    }
     this.#fly(seconds);
     this.#lookInside(seconds);
+    this.#stir(seconds);
     const { reducedMotion, current } = this.#options;
     if (frame && this.#readings && frame.netVoltages.length === this.#netCount()) {
       const isNew = frame !== this.#frame;
@@ -466,14 +919,26 @@ export class BenchView {
       this.#frame = null;
       this.#applyFrame(0);
     }
+    this.#playEffects(seconds, frame);
     if (this.#cameraMoved) {
       this.#applyCamera();
       this.#cameraMoved = false;
     }
+    this.#sharpen(seconds);
     if (!this.#dirty) return false;
     this.#dirty = false;
     this.#app.render();
     return true;
+  }
+
+  /** Has parts painted for the present zoom once it rests. */
+  #sharpen(seconds: number): void {
+    if (this.#sinceZoom === Number.POSITIVE_INFINITY) return;
+    this.#sinceZoom += seconds;
+    if (this.#sinceZoom < SETTLED) return;
+    const detail = detailFor(this.camera.scale * window.devicePixelRatio);
+    for (const view of this.#parts.values()) view.setDetail(detail);
+    this.#sinceZoom = Number.POSITIVE_INFINITY;
   }
 
   /** Turns the case of the part under the pointer to glass, and the others back. */
@@ -484,7 +949,11 @@ export class BenchView {
     for (const [id, view] of this.#parts) {
       if (!view.look) continue;
       const target =
-        symbols || (id === this.#hovered && !this.#hoveredEnd && this.#rested >= REST) ? 1 : 0;
+        symbols ||
+        // What is in the hand stays the thing it is.
+        (id === this.#hovered && !this.#hoveredEnd && this.#rested >= REST && this.#hold === NOBODY)
+          ? 1
+          : 0;
       if (view.inside === target) continue;
       const step = reducedMotion ? 1 : seconds / FADE;
       const inside =
@@ -571,6 +1040,7 @@ export class BenchView {
     readings: LiveReadings,
     source: RibbonSource,
   ): { start?: Reading | undefined; end?: Reading | undefined; current?: Reading | undefined } {
+    if (source.kind === 'loose') return {};
     if (source.kind === 'wire') {
       return {
         start: readings.voltage(frame, readings.wireNet(source.wire)),
@@ -605,6 +1075,7 @@ export class BenchView {
 
   #isFaulty(source: RibbonSource): boolean {
     const { parts, nets } = this.#faulty;
+    if (source.kind === 'loose') return false;
     if (source.kind === 'conductor') return parts.has(source.part);
     const net = this.#readings?.wireNet(source.wire);
     return net !== undefined && nets.has(net);
@@ -625,6 +1096,7 @@ export class BenchView {
         {
           temperature: value('temperature')?.now ?? 0,
           damage: Math.max(value('damage')?.now ?? 0, value('failed')?.now ?? 0),
+          stress: value('stress')?.now ?? 0,
           light: light ? (value(light.reading)?.mean ?? 0) : 0,
         },
         this.#options.heat,
@@ -642,7 +1114,7 @@ export class BenchView {
       else this.#switchedOn.add(part.id);
       this.#addPart(new PartView(part, definition, this.#palette, !isOn));
     }
-    this.#buildRibbons(this.#document);
+    this.#buildRows(this.#document);
   }
 
   // Voltage tags: one per net, on its longest piece of wire.
@@ -708,6 +1180,7 @@ export class BenchView {
     for (const row of this.#rows) {
       const { source } = row;
       const id = source.kind === 'wire' ? source.wire : null;
+      if (source.kind === 'loose') continue;
       row.emphasis = id && this.#selection.has(id) ? 0.85 : id && id === this.#hovered ? 0.35 : 0;
     }
     this.#rows.forEach((row, index) => {
@@ -737,10 +1210,11 @@ export class BenchView {
       shapes.stroke({ width: line, color, alpha });
     };
     for (const [id, view] of this.#parts) {
-      if (this.#faulty.parts.has(id)) outline(view.outline, palette.danger, 1, true);
-      else if (this.#selection.has(id)) outline(view.outline, palette.accent, 1, true);
+      const box = this.#drawnBox(view);
+      if (this.#faulty.parts.has(id)) outline(box, palette.danger, 1, true);
+      else if (this.#selection.has(id)) outline(box, palette.accent, 1, true);
       else if (id === this.#hovered && !view.look) {
-        outline(view.outline, palette['bench-ink'], 0.35, false);
+        outline(box, palette['bench-ink'], 0.35, false);
       }
     }
     for (const note of Object.values(this.#document?.notes ?? {})) {
@@ -752,6 +1226,20 @@ export class BenchView {
       shapes.circle(junction.at, 0.45);
       shapes.stroke({ width: line, color: palette.accent });
     }
+  }
+
+  /** The box around a part where it is drawn now. */
+  #drawnBox(view: PartView): Box {
+    const pose = this.#poses.get(view.part.id);
+    const { x, y, width, height } = view.outline;
+    if (!pose) return view.outline;
+    const corners = [
+      { x, y },
+      { x: x + width, y },
+      { x, y: y + height },
+      { x: x + width, y: y + height },
+    ].map((corner) => pose.apply(corner, view.part.at));
+    return boxAround(corners) ?? view.outline;
   }
 
   /** Terminals, junctions and control handles. */
@@ -775,40 +1263,39 @@ export class BenchView {
         .stroke({ width: hovered ? 0.12 : 0.08, color: palette['bench-ink'] });
     };
     this.#drawStrips();
-    const solder = (at: Point, radius: number) => {
-      shapes
-        .circle(at, radius + 0.045)
-        .fill(palette['wire-edge'])
-        .circle(at, radius)
-        .fill(0x9aa3ad)
-        .circle({ x: at.x - 0.16 * radius, y: at.y - 0.22 * radius }, 0.7 * radius)
-        .fill(0xc9d0d7)
-        .circle({ x: at.x - 0.32 * radius, y: at.y - 0.42 * radius }, 0.27 * radius)
-        .fill(0xffffff);
+    for (const joint of this.#joints.removeChildren()) joint.destroy();
+    // The seed is where it belongs, so a joint keeps its looks while it moves.
+    const solder = (at: Point, width: number, seed: Point) => {
+      const { texture, extent } = solderJoint(Math.round(seed.x * 7 + seed.y * 13));
+      const joint = new Sprite({ texture, anchor: 0.5 });
+      joint.setSize(extent.width * width, extent.height * width);
+      joint.position.set(at.x, at.y);
+      this.#joints.addChild(joint);
     };
     for (const [id, view] of this.#parts) {
       if (view.definition.board) continue;
+      const pose = this.#poses.get(id);
+      const drawn = (at: Point) => (pose ? pose.apply(at, view.part.at) : at);
       for (const terminal of placedTerminals(view.part, view.definition)) {
         const key = `${id}/${terminal.end.terminal}`;
         const wires = joined.get(key) ?? 0;
         const hovered = key === this.#hoveredEnd;
-        if (hovered || wires === 0) ring(terminal.at, hovered);
-        else if (wires > 1) {
-          solder(terminal.at, 0.25);
-        }
+        if (hovered || wires === 0) ring(drawn(terminal.at), hovered);
+        else solder(drawn(terminal.at), wires > 1 ? 0.52 : 0.38, terminal.at);
       }
       const handle = slideHandle(view.part, view.definition);
       if (handle) {
         shapes
-          .circle(handle, id === this.#hovered ? 0.4 : 0.32)
+          .circle(drawn(handle), id === this.#hovered ? 0.4 : 0.32)
           .fill(palette['panel-raised'])
           .stroke({ width: 0.09, color: palette['bench-ink'] });
       }
     }
     for (const junction of Object.values(document.junctions)) {
       const hovered = junction.id === this.#hoveredEnd;
-      if (hovered || joined.get(junction.id) === 1) ring(junction.at, hovered);
-      else solder(junction.at, 0.27);
+      const at = this.#drawnEnd(document, { junction: junction.id }) ?? junction.at;
+      if (hovered || joined.get(junction.id) === 1) ring(at, hovered);
+      else solder(at, 0.56, junction.at);
     }
   }
 
@@ -867,15 +1354,6 @@ export class BenchView {
     const palette = this.#palette;
     const { wire, landings, contact, box } = this.#overlay;
     const line = 1.5 / this.camera.scale;
-    if (wire && wire.points.length > 1) {
-      shapes.line(roundCorners(simplifyPath(wire.points), CORNER)).stroke({
-        width: Math.max(0.17, 2 / this.camera.scale),
-        color: palette['bench-ink'],
-        alpha: wire.joins ? 1 : 0.65,
-        cap: 'round',
-        join: 'round',
-      });
-    }
     const target = (at: Point) =>
       shapes
         .circle(at, 0.45)
@@ -883,6 +1361,9 @@ export class BenchView {
         .stroke({ width: Math.max(0.1, line), color: palette.good });
     const end = wire?.points.at(-1);
     if (wire?.joins && end) target(end);
+    // The bare end of the wire in the hand.
+    const tip = this.#pulled?.points.at(-1);
+    if (tip && !wire?.joins) shapes.circle(tip, 0.2).fill(0xd9a066);
     for (const landing of landings ?? []) target(landing.target.at);
     if (contact) target(contact);
     if (box) {
@@ -893,3 +1374,47 @@ export class BenchView {
     }
   }
 }
+
+/** Makes up for a change in the document, so that the part is drawn where and how it was. */
+function displace(pose: Pose, from: Part, to: Part): void {
+  pose.x += from.at.x - to.at.x;
+  pose.y += from.at.y - to.at.y;
+  if (from.mirrored === to.mirrored) {
+    pose.angle = shorterTurn(pose.angle + from.rotation - to.rotation);
+  } else {
+    pose.flip = -pose.flip;
+    pose.angle = shorterTurn(from.rotation + to.rotation - pose.angle);
+  }
+}
+
+const shorterTurn = (degrees: number): number => degrees - 360 * Math.round(degrees / 360);
+
+function clonePose(pose: Pose): Pose {
+  return Object.assign(new Pose(), {
+    x: pose.x,
+    y: pose.y,
+    angle: pose.angle,
+    flip: pose.flip,
+    lift: pose.lift,
+    shown: pose.shown,
+  });
+}
+
+/** Whether a part looks the same as before, only somewhere else. */
+const isOnlyMoved = (a: Part, b: Part): boolean =>
+  a.type === b.type &&
+  a.name === b.name &&
+  a.rotation === b.rotation &&
+  a.mirrored === b.mirrored &&
+  a.preset === b.preset &&
+  a.onBoard === b.onBoard &&
+  a.params === b.params;
+
+const connectionKey = ({ from, to }: { from: Endpoint; to: Endpoint }): string =>
+  [endpointId(from), endpointId(to)].sort().join(' ');
+
+const lengthOf = (points: readonly Point[]): number =>
+  points.reduce((sum, { x, y }, index) => {
+    const before = points[index - 1];
+    return before ? sum + Math.hypot(x - before.x, y - before.y) : 0;
+  }, 0);

@@ -61,7 +61,7 @@ packages/
   document/         circuit document, edits, undo, file format, netlist extraction.
   catalog/          part definitions: terminals, parameters, symbols, explanations.
   ui/               design tokens and controls.
-  looks/            drawings of the real parts and cables, for the bench, lists and the map.
+  looks/            models of real parts, cables and devices, lit by one lamp, for every screen.
   module/           the contribution API through which features join the shell.
   workspace/        bench surface: camera, placing, wiring, selection, animation.
   instruments/      fronts of the oscilloscope, power supply and meter.
@@ -74,7 +74,7 @@ Dependencies point one way only:
 
 ```
 apps/desktop ─► workspace, instruments, audio, campaign ─► module ─► ui, document ─► catalog ─► protocol
-workspace, campaign ─► looks ─► ui, catalog
+workspace, campaign, audio ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
 ```
@@ -294,12 +294,24 @@ campaign if its document has `campaign`. All others are free of rules.
 
 ## 9. Design language
 
-- **One family.** LiveBench looks like its sibling LivePatch: the same blue-grey
-  chrome, bench background, dotted grid, block bodies, corner radii and blue
-  accent. The dark tokens are LivePatch's own values. When in doubt about a
-  control, do what LivePatch does.
-- **Colour has a job.** Blue marks what is active, focused or set. Every other
-  saturated colour is a physical quantity, a signal or a warning. Voltage runs
+- **A workbench, not a form.** Everything is made of something: walnut around a
+  green cutting mat, felt trays with the parts, paper for all that is read, ivory
+  keys for time, lamps behind dark glass for readings. No plain gray boxes, and
+  no part shown as a box with an icon.
+- **Real things look real.** A part, cable or device is a model in
+  `packages/looks`: `build(model)` gives it heights and materials, and the
+  renderer lights it. Its shadow follows from its height. Print stays flat. Parts
+  are painted in workers, those on the bench before those in lists.
+- **One lamp, and restraint.** The light comes from the upper left everywhere.
+  Only what shines in reality glows. No gradients, glows, tints or vignettes as
+  decoration on surfaces.
+- **The circuit stays readable.** The case of a part under the pointer turns to
+  glass and shows its symbol and current, and a setting shows symbols always.
+  Joined wires have solder. Crossing wires arch over each other. Cables keep
+  clear of parts, labels and wires.
+- **Colour has a job.** Blue marks what is focused or set, and orange the one key
+  that matters most. In the circuit, saturated colour is a physical quantity, a
+  signal, a warning, or what the real thing looks like. Voltage runs
   from violet (negative) through grey (zero) to amber (positive). Current is
   shown by motion. Scope channels are yellow, cyan, pink, green.
 - **Colour is never the only cue.** Polarity also has a sign, and state a shape.

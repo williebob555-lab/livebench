@@ -104,6 +104,9 @@ importers:
       '@livebench/document':
         specifier: workspace:*
         version: link:../document
+      '@livebench/looks':
+        specifier: workspace:*
+        version: link:../looks
       '@livebench/module':
         specifier: workspace:*
         version: link:../module
@@ -203,6 +206,9 @@ importers:
 
   packages/looks:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@livebench/catalog':
         specifier: workspace:*
         version: link:../catalog
@@ -239,6 +245,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource/barlow-semi-condensed':
+        specifier: ^5.3.1
+        version: 5.3.1
       lucide-react:
         specifier: ^1.95.0
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -510,6 +519,9 @@ packages:
 
   '@fontsource-variable/inter@5.3.2':
     resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+
+  '@fontsource/barlow-semi-condensed@5.3.1':
+    resolution: {integrity: sha512-Yhp9eZeIW1jqcDDjxipJgK6PoVu0yk80TJbQQR45NEdJny9A9EanULALvAQoh3IKKk/67HTUDkFVl63QHZh89A==}
 
   '@isaacs/fs-minipass@4.0.1':
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
@@ -3359,6 +3371,8 @@ snapshots:
   '@floating-ui/utils@0.2.13': {}
 
   '@fontsource-variable/inter@5.3.2': {}
+
+  '@fontsource/barlow-semi-condensed@5.3.1': {}
 
   '@isaacs/fs-minipass@4.0.1':
     dependencies:

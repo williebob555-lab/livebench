@@ -11,7 +11,7 @@ import type { App } from '../app.ts';
 import { layoutSetting } from '../settings.ts';
 import { useApp } from './shell.tsx';
 
-const theme: DockviewTheme = { name: 'livebench', className: 'dockview-livebench', gap: 1 };
+const theme: DockviewTheme = { name: 'livebench', className: 'dockview-livebench', gap: 10 };
 
 const DEFAULT_SIDE_WIDTH = 280;
 const DEFAULT_BELOW_HEIGHT = 300;

@@ -15,14 +15,14 @@ import type {
  */
 const face = (height: number, signal: string): FaceDefinition => ({
   aspect: 320 / height,
-  width: { default: 16, min: 11, max: 32 },
+  width: { default: 14, min: 10, max: 32 },
   sockets: {
     [signal]: {
-      at: { x: 130 / 320, y: 1 - 20 / height },
+      at: { x: 130 / 320, y: 1 - 26 / height },
       lead: 'clip',
       color: '#2fae62',
     },
-    ref: { at: { x: 286 / 320, y: 1 - 20 / height }, lead: 'clip', color: '#1c1d1f' },
+    ref: { at: { x: 280 / 320, y: 1 - 26 / height }, lead: 'clip', color: '#1c1d1f' },
   },
 });
 
@@ -91,7 +91,7 @@ export const audioInput: PartDefinition = {
     'M-1.3 -.3A1.3 1.3 0 0 0 1.3 -.3',
     'M0 1V1.8M-.7 1.8H.7',
   ),
-  face: face(322, 'out'),
+  face: face(432, 'out'),
   explanation: {
     summary: 'Your real microphone or line input, as a small live voltage in the circuit.',
     howItWorks:
@@ -149,7 +149,7 @@ export const audioFile: PartDefinition = {
     sourceResistance(100),
   ],
   symbol: icon('M-2.2 -1.6H2.2V1.6H-2.2Z', 'M-.7 -.9L1 0L-.7 .9Z'),
-  face: face(224, 'out'),
+  face: face(352, 'out'),
   explanation: {
     summary: 'Plays a recording into the circuit, like a phone or CD player plugged into it.',
     howItWorks:
@@ -231,7 +231,7 @@ export const audioOutput: PartDefinition = {
     'M.9 -.7A1 1 0 0 1 .9 .7',
     'M1.5 -1.3A1.9 1.9 0 0 1 1.5 1.3',
   ),
-  face: face(338, 'in'),
+  face: face(478, 'in'),
   explanation: {
     summary: 'Lets you hear a voltage in the circuit through your own speakers or headphones.',
     howItWorks:

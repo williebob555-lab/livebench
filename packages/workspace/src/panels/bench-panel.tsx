@@ -149,6 +149,16 @@ function run(
     editor.cables.cameraChanged();
   };
 
+  // Instruments glide like the parts, in the layer above them.
+  view.onStir = (offsetOf) => {
+    for (const face of layer.querySelectorAll<HTMLElement>('.ws-face')) {
+      const { x, y } = offsetOf(face.dataset.part ?? '');
+      face.style.translate =
+        x === 0 && y === 0 ? '' : `calc(${x}px * var(--ws-scale)) calc(${y}px * var(--ws-scale))`;
+    }
+    editor.cables.follow(offsetOf);
+  };
+
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const applyOptions = () => {
     editor.cables.reducedMotion = motion.matches;

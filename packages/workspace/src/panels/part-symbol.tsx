@@ -1,6 +1,6 @@
 import { effectiveParams, type ParamValue, type PartDefinition } from '@livebench/catalog';
-import { drawPart, partLook } from '@livebench/looks';
-import { useLayoutEffect, useRef } from 'react';
+import { fit, paintLater, partLook, placePart } from '@livebench/looks';
+import { useEffect, useMemo, useRef } from 'react';
 
 const WEIGHTS = { fine: 0.07, normal: 0.12, heavy: 0.2 };
 
@@ -72,26 +72,35 @@ export function PartPicture({
   preset?: string | undefined;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const hasLook = partLook(definition, params, preset) !== undefined;
-  useLayoutEffect(() => {
+  const look = useMemo(() => partLook(definition, params, preset), [definition, params, preset]);
+  useEffect(() => {
     const element = canvas.current;
-    if (!element) return;
-    const draw = () => {
+    if (!element || !look) return;
+    let isCurrent = true;
+    const draw = async () => {
       const ratio = window.devicePixelRatio;
       const width = Math.round(element.clientWidth * ratio);
       const height = Math.round(element.clientHeight * ratio);
       const pen = element.getContext('2d');
       if (!pen || width === 0) return;
+      const size = { width, height };
+      const { unit } = fit(definition, look, size);
+      const { type } = definition;
+      const pictures = await paintLater({ type, params: params ?? {}, preset, turn: {}, unit });
+      if (!isCurrent || !pictures) return;
       element.width = width;
       element.height = height;
-      drawPart(pen, definition, { width, height }, params, preset);
+      placePart(pen, definition, look, size, pictures);
     };
-    draw();
-    const observer = new ResizeObserver(draw);
+    // Also reports the size at the start.
+    const observer = new ResizeObserver(() => void draw());
     observer.observe(element);
-    return () => observer.disconnect();
-  }, [definition, params, preset]);
-  if (!hasLook) return <PartSymbol definition={definition} {...(params && { params })} />;
+    return () => {
+      isCurrent = false;
+      observer.disconnect();
+    };
+  }, [definition, look, params, preset]);
+  if (!look) return <PartSymbol definition={definition} {...(params && { params })} />;
   return (
     <span className="ws-picture" aria-hidden="true">
       <canvas ref={canvas} />

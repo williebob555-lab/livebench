@@ -9,11 +9,14 @@ import {
   Shader,
   UniformGroup,
 } from 'pixi.js';
+import { type Arch, archesOf, liftAt } from './crossings.ts';
 
 /** A line that can carry current: a wire, or a conducting path inside a symbol. */
 export interface Ribbon {
   /** Bench coordinates in grid units. */
   points: Point[];
+  /** Rises over others that it crosses. Set for wires, which lie loose on the bench. */
+  isWire?: boolean;
 }
 
 export interface RibbonState {
@@ -33,6 +36,10 @@ export interface RibbonState {
   /** The stretch along it that lies inside a part, and how much of that shows, from 0 to 1. */
   covered?: [number, number] | undefined;
   inside: number;
+  /** Below 1 while it disappears. */
+  opacity: number;
+  /** Where a flash that runs along it is, in grid units from its start. Null without one. */
+  flash: number | null;
 }
 
 export interface RibbonColors {
@@ -51,7 +58,7 @@ const FLOATS = TEXELS * 4;
 /** The outline around a selected wire needs this much room, as a multiple of the half width. */
 const REACH = 2.6;
 /** Where the shadow of a wire falls, in grid units. The lamp stands at the upper left. */
-const SHADOW = { x: 0.11, y: 0.19 };
+const SHADOW = { x: 0.055, y: 0.08 };
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 aPosition;
@@ -59,27 +66,37 @@ in vec2 aNormal;
 in vec2 aAlong; // distance from the start, whole length
 in float aSide;
 in float aRow;
+in vec3 aLift; // height, slope, which layer: 0 all of it, 1 the shadow of an arch, 2 the arch
 
 uniform mat3 uProjectionMatrix;
 uniform mat3 uWorldTransformMatrix;
 uniform mat3 uTransformMatrix;
 uniform float uHalfWidth;
-uniform vec2 uShift;
+uniform float uShadow;
 
 out vec2 vAlong;
 out vec2 vNormal;
 out float vAcross;
+out vec2 vLift;
 flat out int vRow;
+flat out int vLayer;
 
 void main() {
   float reach = uHalfWidth * ${REACH.toFixed(1)};
-  vec2 position = aPosition + uShift + aNormal * aSide * reach;
+  vLayer = int(aLift.z + 0.5);
+  bool isShadow = uShadow > 0.5 || vLayer == 1;
+  // An arch is seen a little from the front, so that it can be told from a joint at a glance.
+  // The higher it is, the further away its shadow falls.
+  vec2 shift = isShadow ? vec2(${SHADOW.x}, ${SHADOW.y}) + aLift.x * vec2(0.48, 0.66) : aLift.x * vec2(0.0, -0.5);
+  float swell = isShadow ? 1.0 : 1.0 + 0.15 * aLift.x;
+  vec2 position = aPosition + shift + aNormal * aSide * reach * swell;
   mat3 matrix = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
   gl_Position = vec4((matrix * vec3(position, 1.0)).xy, 0.0, 1.0);
   vAlong = aAlong;
   vNormal = aNormal;
   vAcross = aSide * reach;
   vRow = int(aRow + 0.5);
+  vLift = aLift.xy;
 }`;
 
 const fragment = /* glsl */ `#version 300 es
@@ -89,7 +106,9 @@ precision highp int;
 in vec2 vAlong;
 in vec2 vNormal;
 in float vAcross;
+in vec2 vLift;
 flat in int vRow;
+flat in int vLayer;
 out vec4 finalColor;
 
 uniform sampler2D uState;
@@ -108,13 +127,19 @@ uniform vec3 uDanger;
 const float SPACING = 1.1;
 
 void main() {
+  if (vLayer == 1) {
+    // Falls on the wires below and on the bench.
+    float soft = 1.0 - smoothstep(uHalfWidth * 0.7, uHalfWidth * 1.9, abs(vAcross));
+    finalColor = vec4(0.0, 0.0, 0.0, 0.8 * soft * smoothstep(0.0, 0.1, vLift.x));
+    return;
+  }
   vec4 a = texelFetch(uState, ivec2(0, vRow), 0); // start, end, phase, flow
   vec4 b = texelFetch(uState, ivec2(1, vRow), 0); // swing, emphasis, faulty, live
   float across = abs(vAcross);
   float pixel = fwidth(vAcross);
   float body = 1.0 - smoothstep(uHalfWidth - pixel, uHalfWidth + pixel * 0.5, across);
 
-  vec4 c = texelFetch(uState, ivec2(2, vRow), 0); // startSwing, endSwing
+  vec4 c = texelFetch(uState, ivec2(2, vRow), 0); // startSwing, endSwing, flash, has flash
   float part = vAlong.x / max(vAlong.y, 1e-4);
   // A voltage that alternates faster than the display shows both of its colours as bands.
   float band = sin(vAlong.x * 6.2832 / 2.2) * 1.414;
@@ -140,13 +165,15 @@ void main() {
 
   // Round insulation, lit by the lamp at the upper left.
   float side = clamp(vAcross / uHalfWidth, -1.0, 1.0);
-  vec3 facing = vec3(normalize(vNormal) * side, sqrt(1.0 - min(0.98, side * side)));
-  float light = max(0.0, dot(facing, vec3(-0.42, -0.6, 0.68)));
-  float shine = pow(max(0.0, 2.0 * light * facing.z - 0.68), 14.0);
+  vec2 ahead = normalize(vec2(vNormal.y, -vNormal.x));
+  float up = sqrt(1.0 - min(0.98, side * side));
+  vec3 facing = normalize(vec3(normalize(vNormal) * side - ahead * vLift.y * 0.35 * up, up));
+  float light = max(0.0, dot(facing, vec3(-0.37, -0.51, 0.776)));
+  float shine = pow(max(0.0, 2.0 * light * facing.z - 0.776), 26.0);
 
   // Darkened a little while it is live, so that the bright marks stand out.
   vec3 wire = mix(lit, mix(uEdge, lit, mix(0.9, 0.78, uDark)), b.w);
-  wire = wire * (0.34 + 0.86 * light) + 0.55 * shine;
+  wire = wire * (0.2 + 0.95 * light * light) + 0.4 * shine;
   vec3 markColor = mix(uEdge, mix(lit, uCore, 0.8), uDark);
   vec3 color = mix(wire, markColor, mark);
 
@@ -155,11 +182,14 @@ void main() {
   color = mix(uEdge, color, body);
   body = edge;
 
-  float halo = b.y * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
-  vec4 d = texelFetch(uState, ivec2(3, vRow), 0); // covered from, to, how much shows
+  float flash = c.w * exp(-pow((vAlong.x - c.z) / 0.75, 2.0));
+  color = mix(color, uCore, 0.85 * flash);
+  // The arch lies on a line that has its outline already.
+  float halo = (vLayer == 2 ? 0.0 : max(b.y, 0.8 * flash)) * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
+  vec4 d = texelFetch(uState, ivec2(3, vRow), 0); // covered from, to, how much shows, opacity
   float inside = step(d.x, vAlong.x) * step(vAlong.x, d.y);
   float shown = mix(1.0, d.z, inside);
-  float alpha = max(body, halo) * shown;
+  float alpha = max(body, halo) * shown * d.w;
   vec3 outline = mix(uEmphasis, uDanger, b.z);
   finalColor = vec4(mix(outline, color, body) * alpha, alpha);
 }`;
@@ -170,17 +200,20 @@ precision highp int;
 
 in vec2 vAlong;
 in float vAcross;
+in vec2 vLift;
 flat in int vRow;
+flat in int vLayer;
 out vec4 finalColor;
 
 uniform sampler2D uState;
 uniform float uHalfWidth;
 
 void main() {
+  if (vLayer != 0) discard;
   vec4 d = texelFetch(uState, ivec2(3, vRow), 0);
   float inside = step(d.x, vAlong.x) * step(vAlong.x, d.y);
-  float soft = 1.0 - smoothstep(uHalfWidth * 0.4, uHalfWidth * 2.5, abs(vAcross));
-  finalColor = vec4(0.0, 0.0, 0.0, 0.5 * soft * (1.0 - inside));
+  float soft = 1.0 - smoothstep(uHalfWidth * 0.5, uHalfWidth * 2.1, abs(vAcross));
+  finalColor = vec4(0.0, 0.0, 0.0, 0.72 * soft * (1.0 - inside) * d.w * (1.0 - smoothstep(0.0, 0.1, vLift.x)));
 }`;
 
 /** Draws every wire and conducting path in a single draw call. State changes only touch a texture. */
@@ -191,7 +224,7 @@ export class RibbonLayer {
   readonly #uniforms: UniformGroup;
   readonly #shadowUniforms = new UniformGroup({
     uHalfWidth: { value: 0.1, type: 'f32' },
-    uShift: { value: new Float32Array([SHADOW.x, SHADOW.y]), type: 'vec2<f32>' },
+    uShadow: { value: 1, type: 'f32' },
   });
   #rows = 0;
   #data = new Float32Array(FLOATS);
@@ -201,7 +234,7 @@ export class RibbonLayer {
     this.#source = stateTexture(this.#data, 1);
     this.#uniforms = new UniformGroup({
       uHalfWidth: { value: 0.1, type: 'f32' },
-      uShift: { value: new Float32Array(2), type: 'vec2<f32>' },
+      uShadow: { value: 0, type: 'f32' },
       uDark: { value: 1, type: 'f32' },
       uShowVoltage: { value: 1, type: 'f32' },
       uNegative: { value: new Float32Array(3), type: 'vec3<f32>' },
@@ -261,9 +294,12 @@ export class RibbonLayer {
     data[at + 7] = state.start === null ? 0 : 1;
     data[at + 8] = state.startSwing;
     data[at + 9] = state.endSwing;
+    data[at + 10] = state.flash ?? 0;
+    data[at + 11] = state.flash === null ? 0 : 1;
     data[at + 12] = state.covered?.[0] ?? -2;
     data[at + 13] = state.covered?.[1] ?? -1;
     data[at + 14] = state.inside;
+    data[at + 15] = state.opacity;
   }
 
   /** Sends the states to the graphics card. */
@@ -307,41 +343,55 @@ const stateTexture = (resource: Float32Array, height: number) =>
     autoGarbageCollect: false,
   });
 
+/** The numbers that the shaders know. */
+const LAYER = { all: 0, shadow: 1, arch: 2 };
+
+/** Pieces of an arch, which make it look round. */
+const ARCH_STEP = 0.08;
+
 /** Two vertices per point, joined with mitres that are cut off at sharp corners. */
 function buildGeometry(ribbons: readonly Ribbon[]): Geometry {
   const vertices: number[] = [];
   const indices: number[] = [];
   let count = 0;
-  ribbons.forEach(({ points }, row) => {
-    const distances = [0];
-    for (let index = 1; index < points.length; index += 1) {
-      const a = points[index - 1] as Point;
-      const b = points[index] as Point;
-      distances.push((distances[index - 1] as number) + Math.hypot(b.x - a.x, b.y - a.y));
-    }
-    const length = distances.at(-1) ?? 0;
-    if (length === 0) return;
-    points.forEach((point, index) => {
-      const normal = mitre(points[index - 1], point, points[index + 1]);
+  const add = (line: Station[], length: number, row: number, layer: number) => {
+    line.forEach(({ at, normal, distance, lift, slope }, index) => {
       for (const side of [-1, 1]) {
-        vertices.push(point.x, point.y, normal.x, normal.y, distances[index] as number, length);
-        vertices.push(side, row);
+        vertices.push(at.x, at.y, normal.x, normal.y, distance, length);
+        vertices.push(side, row, lift, slope, layer);
       }
       if (index > 0) {
         indices.push(count - 2, count - 1, count, count - 1, count, count + 1);
       }
       count += 2;
     });
+  };
+
+  const wires = ribbons.flatMap((ribbon, row) => (ribbon.isWire ? [{ ...ribbon, row }] : []));
+  const arches = new Map(archesOf(wires).map((found, index) => [wires[index]?.row, found]));
+  const lines = ribbons.map(({ points }, row) => stations(points, arches.get(row) ?? []));
+  lines.forEach((line, row) => {
+    const length = line.at(-1)?.distance ?? 0;
+    if (length > 0) add(line, length, row, LAYER.all);
   });
+  // What rises over other wires is drawn once more on top of them all.
+  for (const layer of [LAYER.shadow, LAYER.arch]) {
+    lines.forEach((line, row) => {
+      for (const { from, to } of arches.get(row) ?? []) {
+        const part = line.filter(({ distance }) => distance >= from && distance <= to);
+        add(part, line.at(-1)?.distance ?? 0, row, layer);
+      }
+    });
+  }
   if (count === 0) {
-    vertices.push(...new Array(8 * 3).fill(0));
+    vertices.push(...new Array(VERTEX * 3).fill(0));
     indices.push(0, 1, 2);
   }
   const buffer = new Buffer({
     data: new Float32Array(vertices),
     usage: BufferUsage.VERTEX | BufferUsage.COPY_DST,
   });
-  const stride = 8 * 4;
+  const stride = VERTEX * 4;
   return new Geometry({
     attributes: {
       aPosition: { buffer, format: 'float32x2', stride, offset: 0 },
@@ -349,9 +399,55 @@ function buildGeometry(ribbons: readonly Ribbon[]): Geometry {
       aAlong: { buffer, format: 'float32x2', stride, offset: 16 },
       aSide: { buffer, format: 'float32', stride, offset: 24 },
       aRow: { buffer, format: 'float32', stride, offset: 28 },
+      aLift: { buffer, format: 'float32x3', stride, offset: 32 },
     },
     indexBuffer: new Uint32Array(indices),
   });
+}
+
+/** Numbers per vertex. */
+const VERTEX = 11;
+
+interface Station {
+  at: Point;
+  normal: Point;
+  distance: number;
+  lift: number;
+  slope: number;
+}
+
+/** The points of a line with their distance from its start, and more of them where it rises. */
+function stations(points: readonly Point[], arches: readonly Arch[]): Station[] {
+  const line: Station[] = [];
+  let distance = 0;
+  points.forEach((at, index) => {
+    const before = points[index - 1];
+    if (before) {
+      const length = Math.hypot(at.x - before.x, at.y - before.y);
+      const start = distance;
+      distance += length;
+      const normal = mitre(before, at, undefined);
+      const extra = arches.flatMap(({ from, to }) => {
+        const pieces = Math.ceil((to - from) / ARCH_STEP);
+        return Array.from(
+          { length: pieces + 1 },
+          (_, step) => from + ((to - from) * step) / pieces,
+        );
+      });
+      for (const place of extra) {
+        if (place <= start + 1e-4 || place >= distance - 1e-4) continue;
+        const share = (place - start) / length;
+        const point = {
+          x: before.x + (at.x - before.x) * share,
+          y: before.y + (at.y - before.y) * share,
+        };
+        line.push({ at: point, normal, distance: place, ...liftAt(arches, place) });
+      }
+    }
+    const normal = mitre(before, at, points[index + 1]);
+    line.push({ at, normal, distance, ...liftAt(arches, distance) });
+  });
+  return line;
 }
 
 function mitre(before: Point | undefined, at: Point, after: Point | undefined): Point {

@@ -30,6 +30,7 @@ export function addPart(
   definition: PartDefinition,
   at: Point,
   options: {
+    id?: PartId;
     rotation?: Rotation;
     mirrored?: boolean;
     params?: Part['params'];
@@ -39,7 +40,7 @@ export function addPart(
 ): Part {
   const preset = options.preset ?? definition.defaultPreset;
   const part: Part = {
-    id: newId(),
+    id: options.id ?? newId(),
     type: definition.type,
     name: nextName(draft, definition.prefix),
     at,
