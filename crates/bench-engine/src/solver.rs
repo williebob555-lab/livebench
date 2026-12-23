@@ -889,6 +889,7 @@ fn lag(dt: f64, tau: f64) -> f64 {
 fn warm(s: &mut State, c: &Circuit, dt: f64) {
     for (d, info) in c.devices.iter().enumerate() {
         let p = s.energy[d] / dt;
+        s.work[d] += s.energy[d];
         s.energy[d] = 0.0;
         s.heat[d] += (p - s.heat[d]) * lag(dt, 0.02);
         if !s.heating {

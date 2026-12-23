@@ -29,6 +29,19 @@ export const partDrawSetting: Setting<number> = {
   accepts: (value): value is number => Number.isSafeInteger(value) && Number(value) > 0,
 };
 
+/** Groups that were widened for a panel, by its id: their width before and since. */
+export const widenedSetting: Setting<Readonly<Record<string, { before: number; since: number }>>> =
+  {
+    key: 'layout.widened',
+    default: {},
+    accepts: (value): value is Record<string, { before: number; since: number }> =>
+      typeof value === 'object' &&
+      value !== null &&
+      Object.values(value).every(
+        (one) => typeof one?.before === 'number' && typeof one?.since === 'number',
+      ),
+  };
+
 /** Where floating panels stood last, so that they open there again. */
 export const floatingSetting: Setting<Readonly<Record<string, AnchoredBox>>> = {
   key: 'layout.floating',

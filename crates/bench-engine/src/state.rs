@@ -75,9 +75,11 @@ pub struct State {
     pub(crate) hiss_to: Vec<f64>,
     pub(crate) flicker: Vec<f64>,
 
-    /// Per device: heat gathered over the grid interval, its running average,
+    /// Per device: joules turned into heat so far, what the grid interval added,
+    /// the running average of the power,
     /// inner and body temperature in °C, temperature the equations were last
     /// derived for, stress and damage.
+    pub(crate) work: Vec<f64>,
     pub(crate) energy: Vec<f64>,
     pub(crate) heat: Vec<f64>,
     pub(crate) tj: Vec<f64>,
@@ -92,7 +94,7 @@ pub struct State {
 macro_rules! each_vector {
     ($do:ident) => {
         $do!(
-            x, slope, q, iq, lim, cur, src, g, ctl, target, aux, par, energy, heat, tj, tc,
+            x, slope, q, iq, lim, cur, src, g, ctl, target, aux, par, work, energy, heat, tj, tc,
             derived_at, stress, damage, hiss_level, hiss_from, hiss_to, flicker
         )
     };
@@ -202,6 +204,7 @@ impl State {
             hiss_from: vec![0.0; c.noise.len()],
             hiss_to: vec![0.0; c.noise.len()],
             flicker: vec![0.0; c.nflicker],
+            work: vec![0.0; devices],
             energy: vec![0.0; devices],
             heat: vec![0.0; devices],
             tj: vec![config.ambient; devices],
@@ -259,6 +262,7 @@ impl State {
             hiss_from: vec![0.0; new.noise.len()],
             hiss_to: vec![0.0; new.noise.len()],
             flicker: vec![0.0; new.nflicker],
+            work: vec![0.0; new.devices.len()],
             energy: vec![0.0; new.devices.len()],
             heat: vec![0.0; new.devices.len()],
             tj: vec![self.ambient; new.devices.len()],
@@ -293,6 +297,7 @@ impl State {
             if was.spec.name != info.spec.name {
                 continue;
             }
+            s.work[d] = self.work[o];
             // A part put in for a burnt one is cold and whole.
             if new.failed[d] || !old.failed[o] {
                 s.heat[d] = self.heat[o];

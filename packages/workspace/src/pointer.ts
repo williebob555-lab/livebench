@@ -3,7 +3,7 @@ import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/docume
 import { gestureOf } from '@livebench/module';
 import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
-import { type Hit, handleValue, hitTest, noteBox } from './hit.ts';
+import { type Hit, handleValue, hitTest } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
 import { Wheel } from './wheel.ts';
 import { isBoard } from './wiring/boards.ts';
@@ -20,8 +20,10 @@ import {
   type Box,
   boxesOverlap,
   nearestOnPath,
+  noteBox,
   partBox,
   samePoint,
+  simplifyPath,
   snap,
   wirePath,
 } from './wiring/geometry.ts';
@@ -71,6 +73,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   const reach = () => Math.min(0.8, Math.max(0.28, REACH / camera.scale));
   const hitAt = (at: Point): Hit | undefined => {
     const document = editor.document;
+    const broken = view.brokenAt(at);
+    if (broken !== undefined) return { kind: 'broken', id: broken };
     return document ? hitTest(document, editor.catalog, at, reach()) : undefined;
   };
 
@@ -116,7 +120,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   /** Whether a wire that is let go here would end under a part or an instrument. */
   const isCovered = (at: Point): boolean => {
     const hit = hitAt(at);
-    return (hit?.kind === 'part' || hit?.kind === 'control') && !onBoard(hit);
+    const isPart = hit?.kind === 'part' || hit?.kind === 'control' || hit?.kind === 'broken';
+    return isPart && !onBoard(hit);
   };
 
   const setHover = (hit: Hit | undefined, screen: Point) => {
@@ -133,7 +138,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     if (mode === 'wire' || mode === 'wire-start') return 'crosshair';
     if (mode === 'place') return 'grabbing';
     if (hit?.kind === 'terminal') return 'crosshair';
-    if (hit?.kind === 'control') return 'pointer';
+    if (hit?.kind === 'control' || hit?.kind === 'broken') return 'pointer';
     if (hit?.kind === 'wire' && !editor.selection.has(hit.id)) return 'crosshair';
     return hit ? 'move' : 'default';
   };
@@ -141,7 +146,11 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   const startWire = (from: WireTarget): Drag => {
     editor.beginWire(from);
     return {
-      move: (at) => editor.previewWire(wireTarget(at) ?? snap(at)),
+      move: (at) => {
+        // The ring around the terminal it began on has done its work.
+        view.setHover(null, null);
+        editor.previewWire(wireTarget(at) ?? snap(at));
+      },
       end: (at, event) => {
         const target = wireTarget(at);
         // Released where it began: the user clicks from point to point instead of dragging.
@@ -163,6 +172,32 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     };
   };
 
+  /** Lets things be put back into the parts list, which removes them from the bench. */
+  const returnable = (drag: Drag): Drag => ({
+    ...drag,
+    move: (at, event) => {
+      if (editor.isInBay(event)) {
+        editor.offerReturn();
+        return;
+      }
+      drag.move(at, event);
+      editor.returning.set(null);
+    },
+    end: (at, event) => {
+      editor.returning.set(null);
+      if (!editor.isInBay(event)) {
+        drag.end(at, event);
+        return;
+      }
+      editor.clearPreview();
+      editor.remove();
+    },
+    cancel: () => {
+      editor.returning.set(null);
+      drag.cancel();
+    },
+  });
+
   const moveSelection = (start: Point): Drag => {
     const document = editor.document;
     // Wires follow the parts and junctions they are attached to.
@@ -173,7 +208,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       move: (at, event) => {
         const next = offset(at);
         const joins = !does('workspace.moveFreely', event);
-        if (!samePoint(next, by) || !joins) {
+        // Coming back from the parts list, the picture has to be made anew.
+        if (!samePoint(next, by) || !joins || editor.returning.get()) {
           by = next;
           editor.previewMove(ids, by, joins);
         }
@@ -215,7 +251,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   const slideWire = (id: string, start: Point): Drag => {
     const document = editor.document;
     const wire = document?.wires[id];
-    const path = document && wire && wirePath(document, editor.catalog, wire);
+    const path = document && wire && simplifyPath(wirePath(document, editor.catalog, wire) ?? []);
     const segment = (path && nearestOnPath(path, start)?.segment) ?? 0;
     const recipe =
       (at: Point): Recipe =>
@@ -358,8 +394,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
     if (!editor.selection.has(hit.id)) editor.select([hit.id]);
     return hit.kind === 'wire' && editor.selection.size === 1
-      ? slideWire(hit.id, start)
-      : moveSelection(start);
+      ? returnable(slideWire(hit.id, start))
+      : returnable(moveSelection(start));
   };
 
   const click = (hit: Hit | undefined, at: Point, event: PointerEvent) => {
@@ -383,6 +419,10 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
     if (id === undefined) {
       if (!does('workspace.selectMore', event)) editor.select([]);
+      return;
+    }
+    if (hit?.kind === 'broken') {
+      editor.repair(id);
       return;
     }
     if (does('workspace.selectMore', event)) {
@@ -442,6 +482,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
 
   const move = (event: PointerEvent) => {
     latest = event;
+    // The button was let go where the app could not see it, such as in another window.
+    if ((drag || pressed) && event.buttons === 0) abandon();
     const screen = screenOf(event);
     const at = camera.toBench(screen);
     editor.pointer = at;
@@ -531,9 +573,11 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     view.stopFlight();
     const step = wheel.turn(event);
     if (step.kind === 'nothing') return;
-    if (step.kind === 'zoom') camera.zoomBy(step.factor, screenOf(event));
-    else camera.panBy(step.x, step.y);
-    view.cameraChanged();
+    if (step.kind === 'zoom') view.zoomTowards(step.factor, screenOf(event));
+    else {
+      camera.panBy(step.x, step.y);
+      view.cameraChanged();
+    }
     editor.hover.set(null);
   };
 
@@ -541,6 +585,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   surface.addEventListener('pointermove', move, { signal });
   surface.addEventListener('pointerup', up, { signal });
   surface.addEventListener('pointercancel', abandon, { signal });
+  // After a release there is nothing left to abandon.
+  surface.addEventListener('lostpointercapture', abandon, { signal });
   surface.addEventListener('dblclick', doubleClick, { signal });
   surface.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
   surface.addEventListener('wheel', turnWheel, { signal, passive: false });

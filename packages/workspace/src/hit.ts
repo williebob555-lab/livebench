@@ -4,6 +4,7 @@ import {
   boxContains,
   controlsOf,
   nearestOnPath,
+  noteBox,
   partBox,
   placedTerminals,
   simplifyPath,
@@ -20,6 +21,8 @@ export type Hit =
   | { kind: 'junction'; id: string; at: Point }
   | { kind: 'control'; id: string; control: PartControl }
   | { kind: 'part'; id: string }
+  /** The red mark of a part that has failed. Found by the view that draws it. */
+  | { kind: 'broken'; id: string }
   | { kind: 'wire'; id: string; at: Point }
   | { kind: 'note'; id: string }
   /** The tip of an instrument's cable. Found by the layer that draws it. */
@@ -182,12 +185,4 @@ export function handleValue(
   }
   const value = low + (high - low) * Math.min(1, Math.max(0, t));
   return Number(value.toPrecision(3));
-}
-
-const NOTE_LINE = 0.85;
-
-export function noteBox(note: CircuitDocument['notes'][string]) {
-  const lines = note.text.split('\n');
-  const longest = Math.max(4, ...lines.map((line) => line.length));
-  return { x: note.at.x, y: note.at.y, width: longest * 0.36, height: lines.length * NOTE_LINE };
 }

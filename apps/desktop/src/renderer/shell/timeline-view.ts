@@ -97,6 +97,12 @@ export class TimelineView {
     this.#measure();
   }
 
+  /** Ends every movement where it is, so that nothing slides away under a hand that takes hold. */
+  stop(): void {
+    this.#target = { ...this.#shown };
+    this.#measure();
+  }
+
   /** Moves the view by a share of its width. */
   pan(share: number): void {
     this.moveTo(this.#target.start + share * this.#target.span);
@@ -182,6 +188,7 @@ export class TimelineView {
   }
 
   #measure(): void {
+    if (this.instant) this.#shown = { ...this.#target };
     this.step.set(Math.min(LONGEST_STEP, rulerScale(this.#target.span, this.#width).minor));
   }
 }

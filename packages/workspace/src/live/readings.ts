@@ -43,11 +43,10 @@ export class LiveReadings {
   readonly circuit: LiveCircuit;
   /** Position in the frame of every device reading, by '<device>/<reading>'. */
   readonly #positions = new Map<string, number>();
+  readonly #count: number;
   readonly #terminals = new Map<string, CurrentTerm[]>();
   readonly #open = new Set<string>();
   readonly #wires = new Map<string, CurrentTerm[]>();
-  /** How many readings a frame of this circuit has. */
-  readonly #count: number;
 
   constructor(circuit: LiveCircuit, catalog: Catalog) {
     this.circuit = circuit;

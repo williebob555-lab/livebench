@@ -284,6 +284,8 @@ export interface PartDefinition {
   symbolFor?(params: Record<string, ParamValue>, preset?: string): SymbolDefinition;
   /** Parameters written next to the part on the bench. */
   label?: string[];
+  /** For parts whose settings decide which of them matter. */
+  labelFor?(params: Record<string, ParamValue>): string[];
   presets?: PartPreset[];
   /** The real part a new one starts as. */
   defaultPreset?: string;
@@ -295,6 +297,8 @@ export interface PartDefinition {
   models?: Record<string, FaceDefinition>;
   /** Groups of terminals that are one piece of metal inside the part. */
   joined?: string[][];
+  /** It is meant to be hot, like the filament of a lamp, so heat is not shown as a danger. */
+  isHeater?: boolean;
   /** For a breadboard or socket. Its holes are its terminals, and other parts are plugged into them. */
   board?: BoardDefinition;
   /** Where its screen is, in grid units. A module fills it, see `BenchModule.devices`. */

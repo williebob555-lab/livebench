@@ -1,0 +1,471 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-overdrive",
+  "title": "Overdrive pedal",
+  "parts": {
+    "bat": {
+      "id": "bat",
+      "type": "battery",
+      "name": "Battery",
+      "at": { "x": -6, "y": 8 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "9 V block",
+      "params": {}
+    },
+    "top": {
+      "id": "top",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 1, "y": 2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 10000, "power_rating": 0.25 }
+    },
+    "bot": {
+      "id": "bot",
+      "type": "resistor",
+      "name": "R2",
+      "at": { "x": 1, "y": 14 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 10000, "power_rating": 0.25 }
+    },
+    "half": {
+      "id": "half",
+      "type": "electrolytic-capacitor",
+      "name": "C1",
+      "at": { "x": 7, "y": 14 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 0.000047, "max_voltage": 25 }
+    },
+    "bias": {
+      "id": "bias",
+      "type": "resistor",
+      "name": "R3",
+      "at": { "x": 13, "y": 8 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "resistance": 1000000, "power_rating": 0.25 }
+    },
+    "src": {
+      "id": "src",
+      "type": "signal-source",
+      "name": "Guitar",
+      "at": { "x": 13, "y": 20 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "shape": 0,
+        "frequency": 220,
+        "amplitude": 0.1,
+        "offset": 0,
+        "output_resistance": 10000
+      }
+    },
+    "cin": {
+      "id": "cin",
+      "type": "capacitor",
+      "name": "C2",
+      "at": { "x": 17, "y": 14 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 1e-7, "max_voltage": 63 }
+    },
+    "u": {
+      "id": "u",
+      "type": "opamp",
+      "name": "U1",
+      "at": { "x": 27, "y": 7 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "JRC4558",
+      "params": {}
+    },
+    "r1": {
+      "id": "r1",
+      "type": "resistor",
+      "name": "R4",
+      "at": { "x": 22, "y": 15 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "resistance": 4700, "power_rating": 0.25 }
+    },
+    "c1": {
+      "id": "c1",
+      "type": "capacitor",
+      "name": "C3",
+      "at": { "x": 22, "y": 21 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 1e-7, "max_voltage": 63 }
+    },
+    "drive": {
+      "id": "drive",
+      "type": "potentiometer",
+      "name": "Drive",
+      "at": { "x": 27, "y": -2 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "resistance": 500000, "position": 0.6, "taper": 0 }
+    },
+    "d1": {
+      "id": "d1",
+      "type": "diode",
+      "name": "D1",
+      "at": { "x": 27, "y": -7 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "1N4148",
+      "params": {}
+    },
+    "d2": {
+      "id": "d2",
+      "type": "diode",
+      "name": "D2",
+      "at": { "x": 27, "y": -11 },
+      "rotation": 180,
+      "mirrored": false,
+      "preset": "1N4148",
+      "params": {}
+    },
+    "out": {
+      "id": "out",
+      "type": "capacitor",
+      "name": "C4",
+      "at": { "x": 35, "y": 7 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 0.000001, "max_voltage": 63 }
+    },
+    "vol": {
+      "id": "vol",
+      "type": "potentiometer",
+      "name": "Level",
+      "at": { "x": 41, "y": 13 },
+      "rotation": 90,
+      "mirrored": true,
+      "params": { "resistance": 100000, "position": 0.6, "taper": 0 }
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 6, "y": 27 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "spk": {
+      "id": "spk",
+      "type": "audio-output",
+      "name": "OUT1",
+      "at": { "x": 48, "y": -4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 1, "side": "both", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 43, "y": 13 }, "on": { "part": "vol", "terminal": "wiper" } },
+        "ref": { "at": { "x": 41, "y": 15 }, "on": { "part": "vol", "terminal": "a" } }
+      }
+    }
+  },
+  "junctions": {
+    "overdrive-j1": { "id": "overdrive-j1", "at": { "x": 1, "y": -1 } },
+    "overdrive-j2": { "id": "overdrive-j2", "at": { "x": 1, "y": 8 } },
+    "overdrive-j3": { "id": "overdrive-j3", "at": { "x": 7, "y": 8 } },
+    "overdrive-j4": { "id": "overdrive-j4", "at": { "x": 20, "y": 8 } },
+    "overdrive-j5": { "id": "overdrive-j5", "at": { "x": 22, "y": 6 } },
+    "overdrive-j6": { "id": "overdrive-j6", "at": { "x": 23, "y": -2 } },
+    "overdrive-j7": { "id": "overdrive-j7", "at": { "x": 23, "y": -7 } },
+    "overdrive-j8": { "id": "overdrive-j8", "at": { "x": 32, "y": 7 } },
+    "overdrive-j9": { "id": "overdrive-j9", "at": { "x": 31, "y": -2 } },
+    "overdrive-j10": { "id": "overdrive-j10", "at": { "x": 31, "y": -7 } },
+    "overdrive-j11": { "id": "overdrive-j11", "at": { "x": 31, "y": -5 } },
+    "overdrive-j12": { "id": "overdrive-j12", "at": { "x": 1, "y": 17 } },
+    "overdrive-j13": { "id": "overdrive-j13", "at": { "x": 6, "y": 17 } },
+    "overdrive-j14": { "id": "overdrive-j14", "at": { "x": 6, "y": 23 } },
+    "overdrive-j15": { "id": "overdrive-j15", "at": { "x": 13, "y": 23 } },
+    "overdrive-j16": { "id": "overdrive-j16", "at": { "x": 22, "y": 24 } },
+    "overdrive-j17": { "id": "overdrive-j17", "at": { "x": 27, "y": 16 } }
+  },
+  "wires": {
+    "overdrive-w1": {
+      "id": "overdrive-w1",
+      "from": { "part": "bat", "terminal": "plus" },
+      "to": { "junction": "overdrive-j1" },
+      "via": [{ "x": -6, "y": -1 }]
+    },
+    "overdrive-w2": {
+      "id": "overdrive-w2",
+      "from": { "junction": "overdrive-j1" },
+      "to": { "part": "top", "terminal": "a" },
+      "via": []
+    },
+    "overdrive-w3": {
+      "id": "overdrive-w3",
+      "from": { "junction": "overdrive-j1" },
+      "to": { "part": "u", "terminal": "v+" },
+      "via": [{ "x": 23, "y": -1 }, { "x": 23, "y": 2 }, { "x": 27, "y": 2 }]
+    },
+    "overdrive-w4": {
+      "id": "overdrive-w4",
+      "from": { "part": "top", "terminal": "b" },
+      "to": { "junction": "overdrive-j2" },
+      "via": []
+    },
+    "overdrive-w5": {
+      "id": "overdrive-w5",
+      "from": { "junction": "overdrive-j2" },
+      "to": { "part": "bot", "terminal": "a" },
+      "via": []
+    },
+    "overdrive-w6": {
+      "id": "overdrive-w6",
+      "from": { "junction": "overdrive-j2" },
+      "to": { "junction": "overdrive-j3" },
+      "via": []
+    },
+    "overdrive-w7": {
+      "id": "overdrive-w7",
+      "from": { "junction": "overdrive-j3" },
+      "to": { "part": "bias", "terminal": "a" },
+      "via": []
+    },
+    "overdrive-w8": {
+      "id": "overdrive-w8",
+      "from": { "junction": "overdrive-j3" },
+      "to": { "part": "half", "terminal": "plus" },
+      "via": []
+    },
+    "overdrive-w9": {
+      "id": "overdrive-w9",
+      "from": { "part": "src", "terminal": "out" },
+      "to": { "part": "cin", "terminal": "a" },
+      "via": [{ "x": 13, "y": 14 }]
+    },
+    "overdrive-w10": {
+      "id": "overdrive-w10",
+      "from": { "part": "bias", "terminal": "b" },
+      "to": { "junction": "overdrive-j4" },
+      "via": []
+    },
+    "overdrive-w11": {
+      "id": "overdrive-w11",
+      "from": { "junction": "overdrive-j4" },
+      "to": { "part": "u", "terminal": "in+" },
+      "via": []
+    },
+    "overdrive-w12": {
+      "id": "overdrive-w12",
+      "from": { "junction": "overdrive-j4" },
+      "to": { "part": "cin", "terminal": "b" },
+      "via": [{ "x": 20, "y": 14 }]
+    },
+    "overdrive-w13": {
+      "id": "overdrive-w13",
+      "from": { "part": "u", "terminal": "in-" },
+      "to": { "junction": "overdrive-j5" },
+      "via": []
+    },
+    "overdrive-w14": {
+      "id": "overdrive-w14",
+      "from": { "junction": "overdrive-j5" },
+      "to": { "part": "r1", "terminal": "a" },
+      "via": []
+    },
+    "overdrive-w15": {
+      "id": "overdrive-w15",
+      "from": { "junction": "overdrive-j5" },
+      "to": { "junction": "overdrive-j6" },
+      "via": [{ "x": 22, "y": -2 }]
+    },
+    "overdrive-w16": {
+      "id": "overdrive-w16",
+      "from": { "junction": "overdrive-j6" },
+      "to": { "part": "drive", "terminal": "a" },
+      "via": []
+    },
+    "overdrive-w17": {
+      "id": "overdrive-w17",
+      "from": { "junction": "overdrive-j6" },
+      "to": { "junction": "overdrive-j7" },
+      "via": []
+    },
+    "overdrive-w18": {
+      "id": "overdrive-w18",
+      "from": { "junction": "overdrive-j7" },
+      "to": { "part": "d1", "terminal": "anode" },
+      "via": []
+    },
+    "overdrive-w19": {
+      "id": "overdrive-w19",
+      "from": { "junction": "overdrive-j7" },
+      "to": { "part": "d2", "terminal": "cathode" },
+      "via": [{ "x": 23, "y": -11 }]
+    },
+    "overdrive-w20": {
+      "id": "overdrive-w20",
+      "from": { "part": "r1", "terminal": "b" },
+      "to": { "part": "c1", "terminal": "a" },
+      "via": []
+    },
+    "overdrive-w21": {
+      "id": "overdrive-w21",
+      "from": { "part": "u", "terminal": "out" },
+      "to": { "junction": "overdrive-j8" },
+      "via": []
+    },
+    "overdrive-w22": {
+      "id": "overdrive-w22",
+      "from": { "junction": "overdrive-j8" },
+      "to": { "part": "out", "terminal": "a" },
+      "via": []
+    },
+    "overdrive-w23": {
+      "id": "overdrive-w23",
+      "from": { "junction": "overdrive-j8" },
+      "to": { "junction": "overdrive-j9" },
+      "via": [{ "x": 32, "y": -2 }]
+    },
+    "overdrive-w24": {
+      "id": "overdrive-w24",
+      "from": { "junction": "overdrive-j9" },
+      "to": { "part": "drive", "terminal": "b" },
+      "via": []
+    },
+    "overdrive-w25": {
+      "id": "overdrive-w25",
+      "from": { "junction": "overdrive-j9" },
+      "to": { "junction": "overdrive-j11" },
+      "via": []
+    },
+    "overdrive-w26": {
+      "id": "overdrive-w26",
+      "from": { "junction": "overdrive-j11" },
+      "to": { "junction": "overdrive-j10" },
+      "via": []
+    },
+    "overdrive-w27": {
+      "id": "overdrive-w27",
+      "from": { "junction": "overdrive-j10" },
+      "to": { "part": "d1", "terminal": "cathode" },
+      "via": []
+    },
+    "overdrive-w28": {
+      "id": "overdrive-w28",
+      "from": { "junction": "overdrive-j10" },
+      "to": { "part": "d2", "terminal": "anode" },
+      "via": [{ "x": 31, "y": -11 }]
+    },
+    "overdrive-w29": {
+      "id": "overdrive-w29",
+      "from": { "junction": "overdrive-j11" },
+      "to": { "part": "drive", "terminal": "wiper" },
+      "via": [{ "x": 27, "y": -5 }]
+    },
+    "overdrive-w30": {
+      "id": "overdrive-w30",
+      "from": { "part": "out", "terminal": "b" },
+      "to": { "part": "vol", "terminal": "b" },
+      "via": [{ "x": 41, "y": 7 }]
+    },
+    "overdrive-w31": {
+      "id": "overdrive-w31",
+      "from": { "part": "bat", "terminal": "minus" },
+      "to": { "junction": "overdrive-j12" },
+      "via": [{ "x": -6, "y": 17 }]
+    },
+    "overdrive-w32": {
+      "id": "overdrive-w32",
+      "from": { "junction": "overdrive-j12" },
+      "to": { "part": "bot", "terminal": "b" },
+      "via": []
+    },
+    "overdrive-w33": {
+      "id": "overdrive-w33",
+      "from": { "junction": "overdrive-j12" },
+      "to": { "junction": "overdrive-j13" },
+      "via": []
+    },
+    "overdrive-w34": {
+      "id": "overdrive-w34",
+      "from": { "junction": "overdrive-j13" },
+      "to": { "part": "half", "terminal": "minus" },
+      "via": [{ "x": 7, "y": 17 }]
+    },
+    "overdrive-w35": {
+      "id": "overdrive-w35",
+      "from": { "junction": "overdrive-j13" },
+      "to": { "junction": "overdrive-j14" },
+      "via": []
+    },
+    "overdrive-w36": {
+      "id": "overdrive-w36",
+      "from": { "junction": "overdrive-j14" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "overdrive-w37": {
+      "id": "overdrive-w37",
+      "from": { "junction": "overdrive-j14" },
+      "to": { "junction": "overdrive-j15" },
+      "via": []
+    },
+    "overdrive-w38": {
+      "id": "overdrive-w38",
+      "from": { "junction": "overdrive-j15" },
+      "to": { "part": "src", "terminal": "ref" },
+      "via": []
+    },
+    "overdrive-w39": {
+      "id": "overdrive-w39",
+      "from": { "junction": "overdrive-j15" },
+      "to": { "junction": "overdrive-j16" },
+      "via": [{ "x": 13, "y": 24 }]
+    },
+    "overdrive-w40": {
+      "id": "overdrive-w40",
+      "from": { "junction": "overdrive-j16" },
+      "to": { "part": "c1", "terminal": "b" },
+      "via": []
+    },
+    "overdrive-w41": {
+      "id": "overdrive-w41",
+      "from": { "junction": "overdrive-j16" },
+      "to": { "junction": "overdrive-j17" },
+      "via": [{ "x": 27, "y": 24 }]
+    },
+    "overdrive-w42": {
+      "id": "overdrive-w42",
+      "from": { "junction": "overdrive-j17" },
+      "to": { "part": "u", "terminal": "v-" },
+      "via": []
+    },
+    "overdrive-w43": {
+      "id": "overdrive-w43",
+      "from": { "junction": "overdrive-j17" },
+      "to": { "part": "vol", "terminal": "a" },
+      "via": [{ "x": 41, "y": 16 }]
+    }
+  },
+  "notes": {
+    "overdrive-n1": {
+      "id": "overdrive-n1",
+      "at": { "x": 32, "y": -11 },
+      "text": "The two diodes round off\neverything above 0.6 V.\nTry LEDs here."
+    },
+    "overdrive-n2": {
+      "id": "overdrive-n2",
+      "at": { "x": -6, "y": 20 },
+      "text": "Half the battery voltage\nis the resting point"
+    },
+    "overdrive-n3": {
+      "id": "overdrive-n3",
+      "at": { "x": 28, "y": 20 },
+      "text": "Thins out the bass\nbefore it is distorted"
+    }
+  }
+}

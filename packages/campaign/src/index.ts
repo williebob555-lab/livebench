@@ -1,9 +1,10 @@
 import type { BenchModule } from '@livebench/module';
 import { GraduationCap, Store } from 'lucide-react';
-import { Campaign, CHALLENGE_PANEL, TREE_SCREEN } from './campaign.ts';
+import { Campaign, CHALLENGE_PANEL, GOALS_PIN, TREE_SCREEN } from './campaign.ts';
 import './ui/campaign.css';
 import { ChallengePanel } from './ui/challenge-panel.tsx';
 import { bindCampaign, campaignOf } from './ui/context.ts';
+import { PinnedGoals } from './ui/goals.tsx';
 import { HomeSection } from './ui/home-section.tsx';
 import { MoneyStatus } from './ui/money.tsx';
 import { CampaignScreen } from './ui/screen.tsx';
@@ -20,8 +21,10 @@ export const campaign: BenchModule = {
       placement: 'right',
       size: 340,
       minimumWidth: 300,
+      suits: (circuit) => circuit.campaign !== undefined,
     },
   ],
+  pins: [{ id: GOALS_PIN, title: 'Goals', component: PinnedGoals, corner: 'top-left' }],
   status: [{ id: 'campaign.money', side: 'right', component: MoneyStatus }],
   commands: [
     {

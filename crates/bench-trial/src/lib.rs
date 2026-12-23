@@ -6,7 +6,9 @@
 
 mod measure;
 
-use bench_engine::{Config, EngineError, Failure, Net, Netlist, Signal, Simulation, Start, Value};
+use bench_engine::{
+    Config, EngineError, Failure, Net, Netlist, Signal, Simulation, Start, Value, Wear,
+};
 use measure::Waveform;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -93,7 +95,7 @@ pub enum Quantity {
         output: Signal,
         frequency: f64,
     },
-    /// Harmonics 2 to 10 together, relative to the fundamental.
+    /// Harmonics 2 to 20 together, relative to the fundamental.
     Distortion {
         signal: Signal,
         frequency: f64,
@@ -129,6 +131,8 @@ pub struct RunReport {
     pub values: BTreeMap<String, Option<f64>>,
     /// Parts destroyed in this run, first one first.
     pub failures: Vec<Failure>,
+    /// Parts that lasted for the test, but would not if the circuit stayed on.
+    pub worn: Vec<Failure>,
     /// Why the run could not be finished.
     pub error: Option<RunError>,
 }
@@ -148,6 +152,8 @@ impl Trial {
 
 /// The most solver steps one run may take, so that no circuit can hang a check.
 const MAX_STEPS: u64 = 20_000_000;
+/// How long, in seconds, a circuit has to last after the test.
+const HORIZON: f64 = 60.0;
 /// Steps in one period of the highest measured frequency.
 const STEPS_PER_PERIOD: f64 = 200.0;
 
@@ -157,6 +163,7 @@ impl Run {
             id: self.id.clone(),
             values: BTreeMap::new(),
             failures: Vec::new(),
+            worn: Vec::new(),
             error: None,
         };
         if let Err(cause) = self.carry_out(netlist, &mut report) {
@@ -189,7 +196,12 @@ impl Run {
         )?;
         let outcome = self.measure(&mut sim, &mut report.values);
         report.failures = sim.failures().to_vec();
-        outcome
+        let since = outcome?;
+        if report.failures.is_empty() {
+            sim.endure(&since, HORIZON, MAX_STEPS)?;
+            report.worn = sim.failures().to_vec();
+        }
+        Ok(())
     }
 
     fn max_step(&self) -> f64 {
@@ -204,7 +216,7 @@ impl Run {
         &self,
         sim: &mut Simulation,
         values: &mut BTreeMap<String, Option<f64>>,
-    ) -> Result<(), EngineError> {
+    ) -> Result<Wear, EngineError> {
         let mut actions: Vec<&Action> = self.actions.iter().collect();
         actions.sort_by(|a, b| a.at.total_cmp(&b.at));
         let mut waiting = actions.into_iter().peekable();
@@ -217,6 +229,7 @@ impl Run {
         };
 
         go_to(sim, self.settle)?;
+        let since = sim.wear();
         let recorded = self
             .measures
             .iter()
@@ -251,7 +264,7 @@ impl Run {
             };
             values.insert(measure.id.clone(), value.is_finite().then_some(value));
         }
-        Ok(())
+        Ok(since)
     }
 }
 

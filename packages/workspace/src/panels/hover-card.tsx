@@ -99,7 +99,7 @@ function describe(
         : 'Drag it onto a wire or a terminal',
     };
   }
-  if (hit.kind === 'part' || hit.kind === 'control') {
+  if (hit.kind === 'part' || hit.kind === 'control' || hit.kind === 'broken') {
     const part = document.parts[hit.id];
     const definition = part && editor.catalog.get(part.type);
     if (!part || !definition || definition.face) return null;
@@ -114,6 +114,17 @@ function describe(
     const temperature = live?.readings.part(live.frame, part.id, 'temperature');
     if (temperature && temperature.now > 30) {
       rows.push(['Temperature', steady.number(`${id} °C`, temperature.now, '°C')]);
+    }
+    if (editor.failureOf(part.id)) {
+      return {
+        title: titleOf(name ?? part.name, inSentence(definition.name), value),
+        text: 'It is broken.',
+        rows,
+        hint:
+          hit.kind === 'broken'
+            ? 'Click to put in a fresh one'
+            : 'Click its red mark to put in a fresh one',
+      };
     }
     const hint = hit.kind === 'control' ? HINTS[hit.control.kind] : undefined;
     return {

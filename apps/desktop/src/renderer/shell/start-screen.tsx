@@ -12,6 +12,7 @@ export function StartScreen() {
   // Those in the LiveBench folder are listed there.
   const recent = useObservable(app.session.recent).filter(({ path }) => !listed.has(path));
   const recoverable = useObservable(app.session.recoverable);
+  const sections = app.modules.flatMap((module) => module.home ?? []);
   return (
     <main className="start">
       <div className="start-column">
@@ -29,8 +30,8 @@ export function StartScreen() {
           </Button>
         </div>
 
-        {app.modules
-          .flatMap((module) => module.home ?? [])
+        {sections
+          .filter(({ isBelowFiles }) => !isBelowFiles)
           .map(({ id, component: Section }) => (
             <Section key={id} />
           ))}
@@ -55,6 +56,11 @@ export function StartScreen() {
             </ul>
           </section>
         )}
+        {sections
+          .filter(({ isBelowFiles }) => isBelowFiles)
+          .map(({ id, component: Section }) => (
+            <Section key={id} />
+          ))}
       </div>
     </main>
   );

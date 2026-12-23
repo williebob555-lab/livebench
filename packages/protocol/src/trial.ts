@@ -38,7 +38,7 @@ export type SignalQuantity<Signal> =
   | { quantity: 'mean' | 'min' | 'max' | 'peak_to_peak' | 'ac_rms'; signal: Signal }
   /** Amplitude of `output` over amplitude of `input` at one frequency. */
   | { quantity: 'gain'; input: Signal; output: Signal; frequency: number }
-  /** Harmonics 2 to 10 together, relative to the fundamental. */
+  /** Harmonics 2 to 20 together, relative to the fundamental. */
   | { quantity: 'distortion'; signal: Signal; frequency: number }
   /** Seconds from the start of the window until the signal first reaches a level. */
   | { quantity: 'time_to_reach'; signal: Signal; level: number }
@@ -60,6 +60,8 @@ export interface TrialRunReport {
   values: Record<string, number | null>;
   /** Parts destroyed in this run, first one first. */
   failures: TrialFailure[];
+  /** Parts that lasted for the test, but would not if the circuit stayed on. */
+  worn: TrialFailure[];
   /** Why the run could not be finished. */
   error: { code: string; message: string; devices?: string[]; device?: string } | null;
 }
