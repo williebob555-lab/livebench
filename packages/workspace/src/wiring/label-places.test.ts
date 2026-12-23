@@ -1,0 +1,42 @@
+import { catalog } from '@livebench/catalog';
+import { addPart, createDocument, type Rotation } from '@livebench/document';
+import { expect, test } from 'vitest';
+import { boxesOverlap } from './geometry.ts';
+import { placeLabels, visibleBox } from './label-places.ts';
+
+function circuitWith(...parts: [type: string, x: number, y: number, rotation?: Rotation][]) {
+  const circuit = createDocument('Test');
+  const ids = parts.map(([type, x, y, rotation = 0]) => {
+    const definition = catalog.get(type);
+    if (!definition) throw new Error(`No part type ${type}`);
+    return addPart(circuit, definition, { x, y }, { rotation }).id;
+  });
+  return { circuit, ids };
+}
+
+test('text is above a lying part and to the right of an upright one', () => {
+  const { circuit, ids } = circuitWith(['resistor', 0, 0], ['resistor', 10, 0, 90]);
+  const places = placeLabels(circuit, catalog);
+  expect(ids.map((id) => places.get(id)?.side)).toEqual(['above', 'right']);
+});
+
+test('text moves to the other side of a part rather than over its neighbor', () => {
+  const { circuit, ids } = circuitWith(['resistor', 0, 0, 90], ['resistor', 2, 0, 90]);
+  const places = placeLabels(circuit, catalog);
+  expect(ids.map((id) => places.get(id)?.side)).toEqual(['left', 'right']);
+  for (const id of ids) {
+    for (const part of Object.values(circuit.parts)) {
+      const definition = catalog.get(part.type);
+      const label = places.get(id);
+      if (part.id === id || !definition || !label) continue;
+      const body = visibleBox(part, definition);
+      expect(label.boxes.some((box) => boxesOverlap(box, body))).toBe(false);
+    }
+  }
+});
+
+test('stacked parts keep their text apart', () => {
+  const { circuit, ids } = circuitWith(['resistor', 0, 0], ['resistor', 0, 2]);
+  const places = placeLabels(circuit, catalog);
+  expect(ids.map((id) => places.get(id)?.side)).toEqual(['above', 'below']);
+});

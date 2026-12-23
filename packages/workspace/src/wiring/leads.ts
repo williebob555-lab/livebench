@@ -19,12 +19,12 @@ import { claimTarget, targetOnWire } from './edits.ts';
 import {
   type Box,
   boxContains,
-  labelBox,
   nearestOnPath,
   partBox,
   placedTerminals,
   wirePath,
 } from './geometry.ts';
+import { placeLabels } from './label-places.ts';
 
 /** How far a tip hangs below its instrument while it is not in use, in grid units. */
 const HANG = 5;
@@ -131,12 +131,14 @@ interface Obstacle {
 /** Parts, the text beside them, and wires. */
 function roomFor(document: CircuitDocument, catalog: Catalog): Obstacle[] {
   const obstacles: Obstacle[] = [];
+  const labels = placeLabels(document, catalog);
   for (const part of Object.values(document.parts)) {
     const definition = catalog.get(part.type);
     if (!definition || definition.face) continue;
     obstacles.push({ box: partBox(part, definition), weight: 3 });
-    const label = labelBox(part, definition);
-    if (label) obstacles.push({ box: label, weight: 2 });
+    for (const label of labels.get(part.id)?.boxes ?? []) {
+      obstacles.push({ box: label, weight: 2 });
+    }
   }
   for (const wire of Object.values(document.wires)) {
     const path = wirePath(document, catalog, wire) ?? [];

@@ -1,6 +1,7 @@
 import type { Catalog, Point } from '@livebench/catalog';
 import type { CircuitDocument } from '@livebench/document';
-import { type Box, labelBox, partBox, wirePath } from './geometry.ts';
+import { type Box, partBox, wirePath } from './geometry.ts';
+import { placeLabels } from './label-places.ts';
 import { along, HANDLE, type PlacedLead } from './leads.ts';
 
 /** Every cable has this many points, so that one shape can move into another. */
@@ -198,6 +199,7 @@ export function layCables(
 function survey(document: CircuitDocument, catalog: Catalog, leads: PlacedLead[]): Ground {
   const points = leads.flatMap((lead) => [lead.from, cableEnd(lead)]);
   const boxes: { box: Box; cost: number; margin: number }[] = [];
+  const labels = placeLabels(document, catalog);
   for (const part of Object.values(document.parts)) {
     const definition = catalog.get(part.type);
     if (!definition) continue;
@@ -209,8 +211,9 @@ function survey(document: CircuitDocument, catalog: Catalog, leads: PlacedLead[]
       continue;
     }
     boxes.push({ box, cost: COST.part, margin: CLEARANCE });
-    const label = labelBox(part, definition);
-    if (label) boxes.push({ box: label, cost: COST.label, margin: 0.2 });
+    for (const label of labels.get(part.id)?.boxes ?? []) {
+      boxes.push({ box: label, cost: COST.label, margin: 0.2 });
+    }
   }
   const xs = points.map(({ x }) => x);
   const ys = points.map(({ y }) => y);

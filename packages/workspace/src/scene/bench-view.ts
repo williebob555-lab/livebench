@@ -25,6 +25,7 @@ import {
   symbolOf,
   wirePath,
 } from '../wiring/geometry.ts';
+import { placeLabels } from '../wiring/label-places.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
 import { FOLLOW, Pose, share, Trace, tieEnds, VANISH } from './motion.ts';
@@ -428,6 +429,7 @@ export class BenchView {
       }
       this.#addPart(new PartView(part, definition, this.#palette, this.#switchedOn.has(part.id)));
     }
+    this.#sideLabels(document);
     if (isAnimated) this.#moveJunctions(before, document);
     this.#traceWires(document, isAnimated);
     if (this.#hold === NOBODY) {
@@ -1114,7 +1116,16 @@ export class BenchView {
       else this.#switchedOn.add(part.id);
       this.#addPart(new PartView(part, definition, this.#palette, !isOn));
     }
+    this.#sideLabels(this.#document);
     this.#buildRows(this.#document);
+  }
+
+  #sideLabels(document: CircuitDocument): void {
+    const labels = placeLabels(document, this.#catalog);
+    for (const [id, view] of this.#parts) {
+      const place = labels.get(id);
+      if (place) view.setLabelSide(place.side);
+    }
   }
 
   // Voltage tags: one per net, on its longest piece of wire.
