@@ -1,5 +1,5 @@
 import type { PartDefinition } from '@livebench/catalog';
-import type { Part } from '@livebench/document';
+import { type Part, packageOf } from '@livebench/document';
 import {
   type Extent,
   type Look,
@@ -41,10 +41,12 @@ export class Appearance {
   users = 0;
   readonly #part: Part;
   readonly #listeners = new Set<() => void>();
+  readonly #isPackage: boolean;
   #wanted: number;
 
-  constructor(look: Look, part: Part) {
+  constructor(look: Look, part: Part, isPackage: boolean) {
     this.#part = part;
+    this.#isPackage = isPackage;
     this.unit = QUICK;
     this.#wanted = QUICK;
     this.textures = upload(paintPart(look, turnOf(part), QUICK));
@@ -56,7 +58,7 @@ export class Appearance {
     this.#wanted = unit;
     const { type, params, preset } = this.#part;
     paintLater(
-      { type, params, preset, turn: turnOf(this.#part), unit },
+      { type, params, preset, turn: turnOf(this.#part), unit, isPackage: this.#isPackage },
       { isUrgent: true, isWanted: () => this.#wanted === unit },
     ).then((pictures) => {
       if (!pictures || this.#wanted !== unit) return;
@@ -89,8 +91,9 @@ const appearances = new Map<string, Appearance>();
 
 export function appearanceOf(look: Look, definition: PartDefinition, part: Part): Appearance {
   const { params, preset, rotation, mirrored } = part;
-  const key = JSON.stringify([definition.type, preset, params, rotation, mirrored]);
-  const appearance = appearances.get(key) ?? new Appearance(look, part);
+  const isPackage = packageOf(part, definition) !== undefined;
+  const key = JSON.stringify([definition.type, preset, params, rotation, mirrored, isPackage]);
+  const appearance = appearances.get(key) ?? new Appearance(look, part, isPackage);
   // The most recently used ones are at the end.
   appearances.delete(key);
   appearances.set(key, appearance);

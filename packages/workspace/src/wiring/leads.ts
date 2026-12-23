@@ -49,6 +49,8 @@ export interface PlacedLead {
   touching: boolean;
   /** Leaves the handle of a probe instead of a socket. */
   onProbe: boolean;
+  /** The part that the tip touches. */
+  on?: PartId | undefined;
 }
 
 /** Length of the handle, from the tip to where the cable enters it. */
@@ -104,6 +106,7 @@ export function placedLeads(
       parked,
       touching: lead?.on !== undefined,
       onProbe: Boolean(probe),
+      on: lead?.on && 'part' in lead.on ? lead.on.part : undefined,
       socket,
     });
   }

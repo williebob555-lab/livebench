@@ -120,9 +120,11 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     return {
       move: (at, event) => {
         const next = offset(at);
-        if (samePoint(next, by) && !event.altKey) return;
-        by = next;
-        editor.previewMove(ids, by, !event.altKey);
+        if (!samePoint(next, by) || event.altKey) {
+          by = next;
+          editor.previewMove(ids, by, !event.altKey);
+        }
+        editor.hold(ids, { x: at.x - start.x - by.x, y: at.y - start.y - by.y });
       },
       end: (at, event) => editor.commitMove(ids, offset(at), !event.altKey),
       cancel: () => editor.clearPreview(),

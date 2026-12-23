@@ -20,6 +20,9 @@ const STILL = 0.02;
 const STEP = 1 / 120;
 
 interface Cable {
+  /** As it belongs. */
+  placed: PlacedLead;
+  /** As it is drawn, while its instrument or what it touches is on the move. */
   lead: PlacedLead;
   target: Point[];
   points: Point[];
@@ -40,6 +43,7 @@ export class CableLayer {
   #isDirty = true;
   #rest = 0;
   reducedMotion = false;
+  #offsetOf: (part: string) => Point = () => ({ x: 0, y: 0 });
 
   constructor() {
     const pen = this.canvas.getContext('2d');
@@ -58,6 +62,7 @@ export class CableLayer {
       const known = this.#cables.get(key);
       gone.delete(key);
       if (known && known.points.length === target.length && !this.reducedMotion) {
+        known.placed = lead;
         known.lead = lead;
         known.target = target;
         // The shorter way round.
@@ -65,12 +70,51 @@ export class CableLayer {
       } else {
         const speeds = target.map(() => ({ x: 0, y: 0 }));
         const points = target.map((point) => ({ ...point }));
-        this.#cables.set(key, { lead, target, points, speeds, angle, turning: 0 });
+        this.#cables.set(key, { placed: lead, lead, target, points, speeds, angle, turning: 0 });
       }
     });
     for (const key of gone) this.#cables.delete(key);
+    this.#shift();
     this.#isMoving = true;
     this.#isDirty = true;
+  }
+
+  /** Keeps the ends at parts and instruments that are drawn away from their place. */
+  follow(offsetOf: (part: string) => Point): void {
+    this.#offsetOf = offsetOf;
+    if (this.#cables.size === 0) return;
+    this.#shift();
+    this.#isMoving = true;
+    this.#isDirty = true;
+  }
+
+  #shift(): void {
+    const none = { x: 0, y: 0 };
+    for (const cable of this.#cables.values()) {
+      const { placed } = cable;
+      const own = this.#offsetOf(placed.part);
+      // A tip that hangs at its instrument goes with it, and one on a part goes with that.
+      const tip = placed.on ? this.#offsetOf(placed.on) : placed.parked ? own : none;
+      const probe = placed.onProbe ? this.#probeOf(cable) : undefined;
+      const from = probe ? minus(probe.lead.tip, probe.placed.tip) : own;
+      cable.lead =
+        isNone(from) && isNone(tip)
+          ? placed
+          : { ...placed, from: plus(placed.from, from), tip: plus(placed.tip, tip) };
+    }
+  }
+
+  /** The probe that a ground clip hangs from. Probes come before their clips. */
+  #probeOf({ placed }: Cable): Cable | undefined {
+    let nearest: Cable | undefined;
+    let least = Number.POSITIVE_INFINITY;
+    for (const cable of this.#cables.values()) {
+      if (cable.placed.kind !== 'probe' || cable.placed.part !== placed.part) continue;
+      const { tip } = cable.placed;
+      const distance = Math.hypot(tip.x - placed.from.x, tip.y - placed.from.y);
+      if (distance < least) [nearest, least] = [cable, distance];
+    }
+    return nearest;
   }
 
   cameraChanged(): void {
@@ -94,7 +138,8 @@ export class CableLayer {
   #swing(): number {
     let fastest = 0;
     for (const cable of this.#cables.values()) {
-      const { points, speeds, target, lead } = cable;
+      const { points, speeds, target, lead, placed } = cable;
+      const start = minus(lead.from, placed.from);
       const wanted = (Math.atan2(lead.tail.x, -lead.tail.y) * 180) / Math.PI;
       const turn = 360 * Math.round((wanted - cable.angle) / 360);
       const off = wanted - turn - cable.angle;
@@ -118,7 +163,11 @@ export class CableLayer {
         const goal = target[index] as Point;
         const t = index / count;
         const near = t ** 6;
-        const to = { x: goal.x + drift.x * near, y: goal.y + drift.y * near };
+        const far = (1 - t) ** 6;
+        const to = {
+          x: goal.x + drift.x * near + start.x * far,
+          y: goal.y + drift.y * near + start.y * far,
+        };
         if (index === 0 || index === count) {
           point.x = to.x;
           point.y = to.y;
@@ -182,3 +231,7 @@ export class CableLayer {
       if (lead.kind === 'probe') paintTip(pen, lead, angle, unit);
   }
 }
+
+const plus = (a: Point, b: Point): Point => ({ x: a.x + b.x, y: a.y + b.y });
+const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
+const isNone = ({ x, y }: Point): boolean => x === 0 && y === 0;

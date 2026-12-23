@@ -1,8 +1,9 @@
 /// <reference lib="webworker" />
 
 import interUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import { catalog } from '@livebench/catalog';
+import { catalog, effectiveParams } from '@livebench/catalog';
 import type { PaintJob, PaintResult } from './painter.ts';
+import { packageLook } from './parts.ts';
 import { type Picture, paintPart, partLook } from './picture.ts';
 
 const worker = self as unknown as DedicatedWorkerGlobalScope;
@@ -16,9 +17,13 @@ const ready = font
 
 worker.onmessage = async ({ data }: MessageEvent<PaintJob>) => {
   await ready;
-  const { id, type, params, preset, turn, unit } = data;
+  const { id, type, params, preset, turn, unit, isPackage } = data;
   const definition = catalog.get(type);
-  const look = definition && partLook(definition, params, preset);
+  const values = definition && effectiveParams(definition, { params, ...(preset && { preset }) });
+  const real = isPackage && values ? definition.packageFor?.(values, preset) : undefined;
+  const look = real
+    ? packageLook(real, values ?? params, preset)
+    : definition && partLook(definition, params, preset);
   if (!look) {
     worker.postMessage({ id } satisfies PaintResult);
     return;
