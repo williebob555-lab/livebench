@@ -218,6 +218,11 @@ export function placePart(
     pen.restore();
   }
   place(art);
-  if (moving) place(moving);
+  if (moving) {
+    for (const at of look.moving?.at ?? [{ x: 0, y: 0 }]) {
+      const { extent } = moving;
+      place({ ...moving, extent: { ...extent, x: extent.x + at.x, y: extent.y + at.y } });
+    }
+  }
   pen.restore();
 }

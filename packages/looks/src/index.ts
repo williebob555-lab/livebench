@@ -1,4 +1,5 @@
 export { bandsOf } from './bands.ts';
+export { CONE, type DeviceType, HOODS, REELS } from './devices.ts';
 export * from './leads.ts';
 export {
   around,

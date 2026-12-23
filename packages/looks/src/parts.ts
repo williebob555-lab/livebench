@@ -1,6 +1,7 @@
 import type { PackageDefinition, ParamValue, PartDefinition } from '@livebench/catalog';
 import { formatQuantity } from '@livebench/ui/quantity';
 import { bandsOf } from './bands.ts';
+import { deviceLook } from './devices.ts';
 import { around, type Brush, box, circle, type Extent, rounded } from './light.ts';
 import type { Bend, Model, Stuff } from './model.ts';
 
@@ -18,7 +19,13 @@ export interface Look {
   /** Its metal legs reach the terminals, so no conductor is drawn there. */
   hasLegs?: boolean;
   /** A piece that moves with a reading, painted around the origin and drawn on top. */
-  moving?: { reading: string; extent: Extent; build(model: Model): void };
+  moving?: {
+    reading: string;
+    extent: Extent;
+    /** Where its origin goes. In the middle of the part if this is left out. */
+    at?: { x: number; y: number }[];
+    build(model: Model): void;
+  };
   /** Where it glows on its own while it runs, such as a tube's heater. */
   glow?: { x: number; y: number; radius: number; color: string };
 }
@@ -724,9 +731,11 @@ function photoresistor(): Look {
 
 function diode(preset = ''): Look {
   const isGlass = /1N4148|1N34A|BAT85|BZX/.test(preset);
-  const isBig = preset === '1N5404';
-  const half = isGlass ? 0.85 : isBig ? 1.25 : 1;
-  const radius = isGlass ? 0.38 : isBig ? 0.64 : 0.48;
+  // DO-201, DO-15 and DO-41.
+  const isBig = /1N54|1N582[0-2]/.test(preset);
+  const isMiddle = /1N539|FR20/.test(preset);
+  const half = isGlass ? 0.85 : isBig ? 1.25 : isMiddle ? 1.1 : 1;
+  const radius = isGlass ? 0.38 : isBig ? 0.64 : isMiddle ? 0.55 : 0.48;
   return {
     extent: box(-2.1, -radius - 0.08, 4.2, 2 * radius + 0.16),
     height: 2 * radius,
@@ -756,7 +765,9 @@ function diode(preset = ''): Look {
   };
 }
 
-const POWER_CASE = /BD139|BD140|TIP|IRF|IRL/;
+const POWER_CASE = /BD139|BD140|D882|B772|TIP|IRF|IRL/;
+/** Plastic all over at the front, with a hole through the middle. */
+const SLIM_CASE = /BD139|BD140|D882|B772/;
 const METAL_CASE = /2N3055|MJ2955/;
 const CAN_CASE = /AC128|2N2222|2N2907/;
 
@@ -859,6 +870,15 @@ function powerTransistor(preset: string): Look {
           LEG,
           TINNED,
         );
+      }
+      if (SLIM_CASE.test(preset)) {
+        const body = box(-0.95, -0.9, 2.3, 1.8);
+        model.slab(rounded(body, 0.06), body, MOULDED, { top: 0.7, edge: 0.08 });
+        const hole = { x: 0.85, y: 0 };
+        model.disc(hole, 0.32, { color: '#1a1b1e', rough: 0.7 }, { top: 0.6, edge: 0.03 });
+        model.disc(hole, 0.22, { color: '#08090a', rough: 1 }, { top: 0.05, edge: 0.02 });
+        model.print(preset, { x: -0.2, y: 0 }, 0.38, '#c9ccd0', 1.2);
+        return;
       }
       tabbed(model, box(-0.95, -1.05, 1.9, 2.1), box(0.6, -1.05, 1.35, 2.1), { x: 1.5, y: 0 });
       model.print(preset, { x: 0, y: 0 }, 0.44, '#c9ccd0', 1.6);
@@ -1654,6 +1674,10 @@ export function lookOf(
       return dynamicMicrophone();
     case 'guitar-pickup':
       return guitarPickup(preset);
+    case 'audio-input':
+    case 'audio-file':
+    case 'audio-output':
+      return deviceLook(definition.type, definition.face?.aspect ?? 1);
     case 'triode':
       return tube(definition, preset ?? '12AX7', false);
     case 'pentode':
