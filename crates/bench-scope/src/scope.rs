@@ -48,6 +48,10 @@ pub struct ScopeSettings {
     /// Least time between triggers, in seconds.
     pub holdoff: f64,
     pub mode: Mode,
+    /// Simulated time at which the user pressed Force Trig, which counts as a trigger if the scope
+    /// was waiting for one.
+    #[serde(default)]
+    pub forced_at: Option<f64>,
     /// Simulated time at which the user pressed Stop, if stopped.
     pub stopped_at: Option<f64>,
     /// Finished sweeps to return, for persistence.
@@ -84,6 +88,11 @@ impl ScopeSettings {
         self.width() - self.before()
     }
 
+    /// Least time from one trigger to the next.
+    fn spacing(&self) -> f64 {
+        self.width().max(self.holdoff)
+    }
+
     fn is_valid(&self) -> bool {
         self.width().is_finite()
             && self.width() > 0.0
@@ -94,7 +103,7 @@ impl ScopeSettings {
 
     /// The settings that decide which triggers are accepted.
     fn trigger_key(&self) -> (usize, TriggerKind, f64, f64) {
-        (self.trigger_channel, self.trigger, self.hysteresis, self.width().max(self.holdoff))
+        (self.trigger_channel, self.trigger, self.hysteresis, self.spacing())
     }
 }
 
@@ -356,7 +365,7 @@ impl Scope {
             return;
         };
         let from = self.scanned_to.unwrap_or(start).max(start);
-        let spacing = self.settings.width().max(self.settings.holdoff);
+        let spacing = self.settings.spacing();
         if end > from || self.scanned_to.is_none() {
             let Self { detector, events, accepted, .. } = self;
             segments(source, from, end, |s| {
@@ -405,13 +414,15 @@ impl Scope {
         if let Mode::Single { armed_at } = s.mode {
             // The part of the screen before the trigger is recorded after arming.
             let ready = armed_at + s.before().max(0.0);
+            let forced = s.forced_at.filter(|&t| t >= armed_at).map(|t| t.max(ready));
             let first = self.events.partition_point(|&t| t < ready);
             let mut caught: Vec<Acquisition> = Vec::new();
-            for &t in self.events.range(first..).take_while(|&&t| t <= now) {
+            let events = with(self.events.range(first..).copied(), forced);
+            for t in events.take_while(|&t| t <= now) {
                 let spaced = caught
                     .last()
                     .and_then(|a| a.trigger)
-                    .is_none_or(|last| t >= last + s.width().max(s.holdoff));
+                    .is_none_or(|last| t >= last + s.spacing());
                 if spaced {
                     caught.push(at(t));
                 }
@@ -436,7 +447,16 @@ impl Scope {
 
         let seen = self.accepted.partition_point(|&t| t <= now);
         let mut triggered = Vec::new();
-        for &t in self.accepted.range(..seen).rev() {
+        // Pressing Force Trig does nothing while a sweep is being recorded, and a sweep that it
+        // started is not interrupted either.
+        let forced = s.forced_at.filter(|&f| {
+            let before = self.accepted.partition_point(|&t| t <= f);
+            f <= now && before.checked_sub(1).is_none_or(|i| f >= self.accepted[i] + s.spacing())
+        });
+        let free = |t: &f64| forced.is_none_or(|f| *t <= f || *t >= f + s.spacing());
+        let newest_first = self.accepted.range(..seen).rev().copied().filter(free);
+        // Negated, the times increase.
+        for t in with(newest_first.map(|t| -t), forced.map(|t| -t)).map(|t| -t) {
             let sweep = at(t);
             let finished = triggered.iter().filter(|a: &&Acquisition| a.complete).count();
             if finished >= s.finished() {
@@ -450,7 +470,7 @@ impl Scope {
         }
         // How long the trigger may be late before it counts as missing. Triggers
         // can be a full spacing plus one signal period apart.
-        let patience = 2.0 * s.width().max(s.holdoff) + s.after().max(0.0);
+        let patience = 2.0 * s.spacing() + s.after().max(0.0);
         let recent = triggered.first().and_then(|a| a.trigger).is_some_and(|t| now - t <= patience);
         if s.mode == Mode::Normal || recent {
             let running = if recent { Status::Triggered } else { Status::Armed };
@@ -475,6 +495,15 @@ impl Scope {
         }
         (status(Status::Free), free)
     }
+}
+
+/// Increasing times with one more put in its place.
+fn with(times: impl Iterator<Item = f64>, extra: Option<f64>) -> impl Iterator<Item = f64> {
+    let (mut times, mut extra) = (times.peekable(), extra);
+    std::iter::from_fn(move || match extra {
+        Some(t) if times.peek().is_none_or(|&next| t <= next) => extra.take(),
+        _ => times.next(),
+    })
 }
 
 /// Whether nothing about a sweep can change any more. History can still be filled in for a signal

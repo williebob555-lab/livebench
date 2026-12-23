@@ -11,8 +11,9 @@ import {
   ROWS,
   type ScopeParams,
   screenWidth,
-  usesTwoLevels,
+  triggerLevels,
 } from './params.ts';
+import { fitTrace, type KeptTrace } from './storage.ts';
 import { type Trace, TraceRenderer } from './trace-renderer.ts';
 
 interface ScopeScreenProps {
@@ -20,6 +21,8 @@ interface ScopeScreenProps {
   readScreen(frame: Frame | null): Screen | null;
   /** Pixels across, for a display so coarse that they show. */
   pixels?: number | undefined;
+  /** An earlier trace to compare with. */
+  kept?: KeptTrace | null;
   /** The measurement to point out on the trace. */
   highlight: ScopeParams['measurements'][number] | null;
   /** Reports how many columns of pixels there are to fill. */
@@ -30,7 +33,16 @@ interface ScopeScreenProps {
 
 /** The plot area: graticule, traces, and markers that can be dragged. */
 export function ScopeScreen(props: ScopeScreenProps) {
-  const { params, readScreen, pixels, highlight, onColumns, onTurn, onZoomTime } = props;
+  const {
+    params,
+    readScreen,
+    pixels,
+    kept = null,
+    highlight,
+    onColumns,
+    onTurn,
+    onZoomTime,
+  } = props;
   const plot = useRef<HTMLDivElement>(null);
   const graticule = useRef<HTMLCanvasElement>(null);
   const traces = useRef<HTMLCanvasElement>(null);
@@ -75,7 +87,11 @@ export function ScopeScreen(props: ScopeScreenProps) {
     if (!drawing.current || !canvas || !context || width === 0) return;
     const { renderer, palette } = drawing.current;
     const screen = readScreen(frame);
-    renderer.draw(toTraces(params, screen, palette, height * ratio), columns / 770);
+    const shown = [
+      ...keptTraces(params, kept, palette, height * ratio, columns),
+      ...toTraces(params, screen, palette, height * ratio),
+    ];
+    renderer.draw(shown, columns / 770);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     drawAnnotations({ context, width, height, palette }, params, screen, highlight);
   };
@@ -120,7 +136,6 @@ export function ScopeScreen(props: ScopeScreenProps) {
     const { voltsPerDiv, position } = params.channels[key];
     return Number((((height / 2 - y) / row - position) * voltsPerDiv).toPrecision(3));
   };
-  const source = params.triggerSource;
   const triggerX = width / 2 - (params.timeOffset / params.secondsPerDiv) * column;
 
   return (
@@ -148,30 +163,19 @@ export function ScopeScreen(props: ScopeScreenProps) {
               {key.slice(2)}
             </Marker>
           ))}
-          <Marker
-            kind="level"
-            tint={source === 'ch1' ? 'channel-1' : 'channel-2'}
-            label={`Trigger level: ${formatQuantity(params.triggerLevel, 'V')}`}
-            x={0}
-            y={place(source, params.triggerLevel)}
-            onMove={(_, y) => onTurn('Set trigger level', { triggerLevel: volts(source, y) })}
-          >
-            T
-          </Marker>
-          {usesTwoLevels(params.triggerType) && (
+          {triggerLevels(params).map(({ id, name, channel, volts: level }) => (
             <Marker
+              key={id}
               kind="level"
-              tint={source === 'ch1' ? 'channel-1' : 'channel-2'}
-              label={`Trigger lower level: ${formatQuantity(params.triggerLowerLevel, 'V')}`}
+              tint={channel === 'ch1' ? 'channel-1' : 'channel-2'}
+              label={`${name}: ${formatQuantity(level, 'V')}`}
               x={0}
-              y={place(source, params.triggerLowerLevel)}
-              onMove={(_, y) =>
-                onTurn('Set trigger lower level', { triggerLowerLevel: volts(source, y) })
-              }
+              y={place(channel, level)}
+              onMove={(_, y) => onTurn(`Set ${name}`, { [id]: volts(channel, y) })}
             >
-              t
+              {id === 'triggerLowerLevel' ? 't' : 'T'}
             </Marker>
-          )}
+          ))}
           <Marker
             kind="time"
             label="Trigger point. Drag it to see more before or after."
@@ -292,6 +296,36 @@ function toTraces(
       ];
     }),
   );
+}
+
+/** Paler than the live traces, so that the two cannot be confused. */
+function keptTraces(
+  params: ScopeParams,
+  kept: KeptTrace | null,
+  palette: CanvasPalette,
+  height: number,
+  columns: number,
+): Trace[] {
+  if (!kept) return [];
+  const row = height / ROWS;
+  const middle = params.timeOffset;
+  const reach = screenWidth(params) / 2;
+  return CHANNELS.flatMap((key, index): Trace[] => {
+    const { on, voltsPerDiv, position } = params.channels[key];
+    const fitted = on ? fitTrace(kept, index, middle - reach, middle + reach, columns) : null;
+    if (!fitted) return [];
+    const color = palette[TRACE_TOKENS[index === 0 ? 0 : 1]];
+    const pale = (shift: number) => 0.45 * (((color >> shift) & 255) / 255) + 0.55;
+    return [
+      {
+        columns: fitted,
+        scale: row / voltsPerDiv,
+        zero: height / 2 - position * row,
+        color: [pale(16), pale(8), pale(0)],
+        brightness: 0.5,
+      },
+    ];
+  });
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
