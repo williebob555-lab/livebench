@@ -6,7 +6,7 @@ import {
   tidyJunctions,
   type Wire,
 } from '@livebench/document';
-import type { WireTarget } from './edits.ts';
+import { connect, type WireTarget } from './edits.ts';
 import {
   endpointId,
   nearestOnPath,
@@ -151,6 +151,22 @@ function isGoingBack(path: readonly Point[], { distance, segment, at }: PathHit)
 function cutAt(path: readonly Point[], { segment, at }: PathHit): Point[] {
   const kept = path.slice(0, segment + 1);
   return samePoint(kept.at(-1) as Point, at) ? kept : [...kept, at];
+}
+
+/**
+ * Puts the drawn wire into the circuit. The one that it was drawn on from goes, but joints are only
+ * tidied at the end, because the new wire may begin at a joint that nothing else branches from.
+ */
+export function finishDrawing(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  { from, replaces }: Pick<WireInHand, 'from' | 'replaces'>,
+  to: WireTarget,
+  corners: readonly Point[],
+  style: { shaped?: boolean; direct?: boolean } = {},
+): void {
+  if (replaces !== undefined) delete draft.wires[replaces];
+  connect(draft, catalog, from, to, corners, style);
 }
 
 /** Removes a wire together with its loose end. */
