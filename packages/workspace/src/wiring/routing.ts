@@ -14,6 +14,7 @@ import {
   stepsOf,
   wirePath,
 } from './geometry.ts';
+import { labelBoxes } from './label-places.ts';
 import { type Way, wayOf } from './sharing.ts';
 
 const BEND = 3;
@@ -30,6 +31,11 @@ const TOUCH = 6;
 const CELL = [0, 0.4, 100, 1000, 300];
 /** The kind of a cell on the path that the same wire already has. */
 const OWN = 4;
+/**
+ * Running through the text beside a part makes both hard to read, but is no reason for more corners.
+ * If the text has another free side, it makes room by itself.
+ */
+const TEXT = 4;
 /** Just enough to decide between two equally good ways. */
 const PREFER = 0.5;
 const MARGIN = 8;
@@ -74,6 +80,8 @@ export class Router {
   readonly #steps = new Set<string>();
   readonly #passed = new Set<string>();
   readonly #corners = new Set<string>();
+  /** Points under the text beside parts. Only known once a path is looked for. */
+  #texts: ReadonlySet<string> | null = null;
   readonly #ends = new Map<string, RouteEnd>();
   readonly #document: CircuitDocument;
   readonly #catalog: Catalog;
@@ -197,6 +205,8 @@ export class Router {
     const area = boxAround([start, ...ends.map(({ at }) => at), ...mates.places]);
     if (!target || !area) return undefined;
 
+    this.#texts ??= pointsIn(labelBoxes(this.#document, this.#catalog));
+    const texts = this.#texts;
     const left = area.x - MARGIN;
     const top = area.y - MARGIN;
     const width = area.width + 2 * MARGIN + 1;
@@ -270,6 +280,7 @@ export class Router {
         const isMate = mates.points.has(there);
         if (!arrives && !isMate && this.#corners.has(there)) price += TOUCH;
         else if (!arrives && !isShared && this.#passed.has(there)) price += CROSSING;
+        if (!isShared && texts.has(there)) price += TEXT;
         if (arrives) {
           price += turnCost(arrives.leaves, { x: -step.x, y: -step.y }) + (arrives.extra ?? 0);
         }
@@ -316,6 +327,18 @@ export class Router {
     }
     return simplifyPath(points.reverse());
   }
+}
+
+function pointsIn(boxes: readonly Box[]): Set<string> {
+  const points = new Set<string>();
+  for (const { x, y, width, height } of boxes) {
+    for (let row = Math.ceil(y); row <= y + height; row += 1) {
+      for (let column = Math.ceil(x); column <= x + width; column += 1) {
+        points.add(pointKey({ x: column, y: row }));
+      }
+    }
+  }
+  return points;
 }
 
 /** Leaving a terminal sideways is a detour in looks, and leaving it backwards runs into the part. */

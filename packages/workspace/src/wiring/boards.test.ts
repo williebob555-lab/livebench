@@ -13,7 +13,16 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { hitTest } from '../hit.ts';
 import { bridgedParts, plugIn, riders, towardsGroove } from './boards.ts';
 import { wireShares } from './currents.ts';
-import { copyItems, mirrorItems, moveItems, pasteFragment, rotateItems } from './edits.ts';
+import {
+  connect,
+  copyItems,
+  mirrorItems,
+  moveItems,
+  pasteFragment,
+  rotateItems,
+  targetAt,
+  type WireTarget,
+} from './edits.ts';
 import { placedTerminals, wirePath } from './geometry.ts';
 import { Router } from './routing.ts';
 
@@ -33,6 +42,13 @@ const put = (
 };
 const net = (part: Part, terminal: string) =>
   compileNetlist(circuit, catalog).terminalNets.get(`${part.id}/${terminal}`);
+const terminal = (part: Part, id: string): Point => {
+  const definition = catalog.get(part.type);
+  const found =
+    definition && placedTerminals(part, definition).find(({ end }) => end.terminal === id);
+  if (!found) throw new Error(`No terminal ${id}`);
+  return found.at;
+};
 const holesOf = (part: Part): Record<string, string> =>
   Object.fromEntries(
     Object.values(circuit.wires).flatMap(({ plugged, from, to }) =>
@@ -119,6 +135,41 @@ describe('plugged-in parts', () => {
     put('resistor', { x: 0, y: 3 });
     const upright = put('resistor', { x: 3, y: 4 }, { rotation: 90 });
     expect(bridgedParts(circuit, catalog)).toEqual([upright]);
+  });
+});
+
+describe('drawn wires on a board', () => {
+  test('outlive a pin that was put into the hole they go to', () => {
+    const part = put('resistor', { x: 0, y: 3 });
+    addWire(circuit, { part: part.id, terminal: 'b' }, { part: board.id, terminal: 'd20' });
+    const ids = new Set([part.id]);
+    moveItems(circuit, catalog, ids, { x: 3, y: 0 });
+    expect(holesOf(part).b).toBe('d20');
+    moveItems(circuit, catalog, ids, { x: 0, y: 1 });
+    const drawn = Object.values(circuit.wires).filter(({ plugged }) => !plugged);
+    expect(drawn).toHaveLength(1);
+    expect(net(part, 'b')).toBe(net(board, 'd20'));
+  });
+
+  test('stay square when a part becomes its real package', () => {
+    const led = put('npn', { x: 30, y: 3 });
+    const other = put('resistor', { x: 30, y: -20 });
+    connect(
+      circuit,
+      catalog,
+      targetAt(circuit, catalog, terminal(led, 'emitter')) as WireTarget,
+      targetAt(circuit, catalog, terminal(other, 'a')) as WireTarget,
+      [{ x: terminal(led, 'emitter').x, y: terminal(other, 'a').y }],
+      { shaped: true },
+    );
+    moveItems(circuit, catalog, new Set([led.id, other.id]), { x: -30, y: 0 });
+    expect(circuit.parts[led.id]?.onBoard).toBe(true);
+    const [wire] = Object.values(circuit.wires).filter(({ plugged }) => !plugged);
+    const path = (wire && wirePath(circuit, catalog, wire)) ?? [];
+    expect(path.length).toBeGreaterThan(1);
+    for (const [index, { x, y }] of path.slice(1).entries()) {
+      expect(path[index]?.x === x || path[index]?.y === y).toBe(true);
+    }
   });
 });
 

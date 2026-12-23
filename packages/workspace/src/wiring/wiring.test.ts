@@ -31,7 +31,8 @@ import {
   targetOnWire,
   type WireTarget,
 } from './edits.ts';
-import { partBox, placedTerminals, wirePath } from './geometry.ts';
+import { partBox, placedTerminals, stepsOf, wirePath } from './geometry.ts';
+import { labelBoxes } from './label-places.ts';
 import { Router } from './routing.ts';
 import { shareWays } from './sharing.ts';
 
@@ -571,6 +572,27 @@ describe('a branch', () => {
       }
     }
   });
+});
+
+test('of two equal ways a wire takes the one that is clear of a name', () => {
+  const left = place('resistor', -8, -6);
+  const right = place('resistor', 8, 2);
+  const isThroughName = (path: readonly Point[]) => {
+    const names = labelBoxes(circuit, catalog);
+    return stepsOf(path).some(([{ x, y }]) =>
+      names.some(
+        (box) => x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height,
+      ),
+    );
+  };
+  const free = route(at(left, 'b'), at(right, 'a'));
+  const corner = free[1] as Point;
+  // Its name lies right on the way that the wire would take otherwise.
+  place('resistor', corner.x - 3, corner.y + 2);
+  const path = route(at(left, 'b'), at(right, 'a'));
+  expect(path).toHaveLength(free.length);
+  expect(isThroughName(free)).toBe(true);
+  expect(isThroughName(path)).toBe(false);
 });
 
 describe('wires of one connection', () => {

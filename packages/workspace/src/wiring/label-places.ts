@@ -7,7 +7,8 @@ import { type Box, boxesOverlap, noteBox, partBox, placedTerminals, wirePath } f
 /**
  * Where a part's text is. 'around' is for large parts: the name above and the value below, on the
  * left or right of the terminals in the middle. 'line' is for stacks of parts with little room in
- * between: everything in one line, close to the part.
+ * between: everything in one line, close to the part. 'left-high' and the like leave the middle of a
+ * side free, where a wire arrives at the slider of a potentiometer.
  */
 export type LabelSide =
   | 'above'
@@ -16,8 +17,11 @@ export type LabelSide =
   | 'line-below'
   | 'left'
   | 'right'
+  | BesideMiddle
   | 'around-left'
   | 'around-right';
+
+type BesideMiddle = 'right-high' | 'right-low' | 'left-high' | 'left-low';
 
 export interface LabelPlace {
   side: LabelSide;
@@ -56,7 +60,15 @@ export function labelSides(part: Part, definition: PartDefinition): readonly Lab
     if (!used.some((x) => x < 0)) free.push('left');
     return [...free, 'around-left', 'around-right'];
   }
-  return height > width ? ['right', 'left'] : ['above', 'below', 'line-above', 'line-below'];
+  return height > width
+    ? ['right', 'left', 'right-high', 'right-low', 'left-high', 'left-low']
+    : ['above', 'below', 'line-above', 'line-below'];
+}
+
+/** How far the text beside a part is from being level with its middle. */
+export function besideMiddle(side: LabelSide, lines: number): number {
+  const away = (lines * LINE) / 2 + GAP;
+  return side.endsWith('-high') ? -away : side.endsWith('-low') ? away : 0;
 }
 
 /** The gap between a part and the text on its right, which stays out of the part's shadow. */
@@ -73,7 +85,7 @@ function boxesAt(side: LabelSide, part: Box, lines: readonly string[], onRight: 
   const width = Math.max(...widths);
   const height = lines.length * LINE;
   const x = part.x + (part.width - width) / 2;
-  const y = part.y + (part.height - height) / 2;
+  const y = part.y + (part.height - height) / 2 + besideMiddle(side, lines.length);
   switch (side) {
     case 'above':
       return [{ x, y: part.y - GAP - height, width, height }];
@@ -86,8 +98,12 @@ function boxesAt(side: LabelSide, part: Box, lines: readonly string[], onRight: 
       return [{ x: part.x + (part.width - all) / 2, y: top, width: all, height: TIGHT_LINE }];
     }
     case 'left':
+    case 'left-high':
+    case 'left-low':
       return [{ x: part.x - GAP - width, y, width, height }];
     case 'right':
+    case 'right-high':
+    case 'right-low':
       return [{ x: part.x + part.width + onRight, y, width, height }];
     default:
       return widths.map((its, index) => ({
@@ -114,6 +130,12 @@ export function placeLabels(
 ): ReadonlyMap<string, LabelPlace> {
   const before = known.get(document);
   if (before) return before;
+  const places = findPlaces(document, catalog);
+  known.set(document, places);
+  return places;
+}
+
+function findPlaces(document: CircuitDocument, catalog: Catalog): Map<string, LabelPlace> {
   const places = new Map<string, LabelPlace>();
   const labelled: Labelled[] = [];
   const taken: { box: Box; cost: number; of?: string }[] = [];
@@ -174,13 +196,12 @@ export function placeLabels(
       if (place) places.set(its.part.id, place);
     }
   }
-  known.set(document, places);
   return places;
 }
 
-/** Where all texts beside parts are. */
+/** Where all texts beside parts are, also in a circuit that is just being changed. */
 export const labelBoxes = (document: CircuitDocument, catalog: Catalog): Box[] =>
-  [...placeLabels(document, catalog).values()].flatMap(({ boxes }) => boxes);
+  [...findPlaces(document, catalog).values()].flatMap(({ boxes }) => boxes);
 
 /** Text comes at most this much closer to a slim part than its box allows. */
 const SLIM = 0.4;

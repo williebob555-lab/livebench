@@ -1,8 +1,8 @@
 import type { Catalog, Point } from '@livebench/catalog';
 import {
-  addWire,
   type CircuitDocument,
   type Endpoint,
+  newId,
   type Part,
   packageOf,
   partToBench,
@@ -88,8 +88,11 @@ export function plugIn(draft: CircuitDocument, catalog: Catalog, ids: ReadonlySe
     if (holes.size === 0) continue;
     for (const { at, end } of placedTerminals(part, definition)) {
       const hole = holes.get(pointKey(at));
-      const wire = hole && addWire(draft, end, { ...hole });
-      if (wire) wire.plugged = true;
+      if (!hole) continue;
+      // Not with addWire: a wire that was drawn between the two stays what it is, or it would be
+      // gone when the part is pulled out.
+      const wire = { id: newId(), from: end, to: { ...hole }, via: [], plugged: true as const };
+      draft.wires[wire.id] = wire;
     }
   }
 }

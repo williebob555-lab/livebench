@@ -21,7 +21,6 @@ import {
   previewEdit,
   type Recipe,
   type Rotation,
-  removeItems,
   rotatePoint,
   tidyJunctions,
 } from '@livebench/document';
@@ -57,8 +56,10 @@ import {
   mirrorItems,
   moveItems,
   pasteFragment,
+  removeAndSettle,
   rotateItems,
   setDirect,
+  settleWires,
   type WireTarget,
 } from './wiring/edits.ts';
 import { type Box, documentBox, LEAVES, partBox, samePoint, snap } from './wiring/geometry.ts';
@@ -609,6 +610,7 @@ export class Editor {
       id = addPart(draft, definition, at, options).id;
       addWire(draft, { part: id, terminal: terminal.id }, { junction: loose.junction });
       tidyJunctions(draft);
+      settleWires(draft, this.catalog);
     });
     this.select([id]);
   }
@@ -685,15 +687,10 @@ export class Editor {
   remove(): void {
     const ids = this.selection;
     if (ids.size === 0) return;
-    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => this.#takeOut(draft, ids));
+    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) =>
+      removeAndSettle(draft, this.catalog, ids),
+    );
     this.select([]);
-  }
-
-  #takeOut(draft: CircuitDocument, ids: ReadonlySet<string>): void {
-    removeItems(draft, ids);
-    // Parts whose board is gone turn back into symbols.
-    const stranded = Object.values(draft.parts).filter((part) => part.onBoard);
-    plugIn(draft, this.catalog, new Set(stranded.map((part) => part.id)));
   }
 
   /** Whether this place on screen is in the parts list, where things can be put back. */
@@ -714,7 +711,7 @@ export class Editor {
     const ids = this.selection;
     this.returning.set(ids);
     this.view?.hold(null);
-    this.preview((draft) => this.#takeOut(draft, ids));
+    this.preview((draft) => removeAndSettle(draft, this.catalog, ids));
   }
 
   /** Lets the selected wires, or all wires of the selected parts, find a new path. */
@@ -879,6 +876,7 @@ export class Editor {
       else target.preset = preset;
       // Its pins may be in another order.
       if (target.onBoard) plugIn(draft, this.catalog, new Set([id]));
+      settleWires(draft, this.catalog);
     });
   }
 

@@ -137,6 +137,21 @@ test('drawing on from a loose branch keeps the joint where it began', () => {
   expect(parseDocument(serializeDocument(circuit))).toEqual(circuit);
 });
 
+test('a probe on a loose end goes on touching the wire that is drawn on from there', () => {
+  const part = place('resistor', 0, 0);
+  const next = place('resistor', 20, 8);
+  const meter = place('multimeter', 60, 0);
+  const loose = addJunction(circuit, p(10, 0));
+  addWire(circuit, end(part, 'b'), loose);
+  const lead = { at: p(10, 0), on: { ...loose } };
+  (circuit.parts[meter] as { leads?: object }).leads = { volts: lead };
+  const hand = takeWire(circuit, catalog, { kind: 'end', end: loose, at: p(10, 0) });
+  const to = target(next, 'a');
+  finishDrawing(circuit, catalog, hand, to, draw(hand, to).slice(1, -1));
+  const [wire] = Object.values(circuit.wires);
+  expect(circuit.parts[meter]?.leads?.volts?.on).toEqual({ wire: wire?.id });
+});
+
 test('a wire does not join the wire it comes from', () => {
   const a = place('resistor', 0, 0);
   const b = place('resistor', 10, 0);
