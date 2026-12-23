@@ -77,4 +77,6 @@ export interface TrialFailure {
   /** The measured quantity and its limit, in the unit of the rating. */
   value: number;
   limit: number;
+  /** What the part is rated for in lasting use. Short surges may go beyond it, up to `limit`. */
+  rated: number;
 }

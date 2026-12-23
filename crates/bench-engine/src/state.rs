@@ -20,6 +20,8 @@ pub struct Failure {
     /// The measured quantity and its limit, in the unit of the rating.
     pub value: f64,
     pub limit: f64,
+    /// What the part is rated for in lasting use. Short surges may go beyond it, up to `limit`.
+    pub rated: f64,
     /// Heat it was producing, in watts.
     pub power: f64,
 }
@@ -291,12 +293,15 @@ impl State {
             if was.spec.name != info.spec.name {
                 continue;
             }
-            s.heat[d] = self.heat[o];
-            s.tj[d] = self.tj[o];
-            s.tc[d] = self.tc[o];
-            s.energy[d] = self.energy[o];
-            s.damage[d] = self.damage[o];
-            s.stress[d] = self.stress[o];
+            // A part put in for a burnt one is cold and whole.
+            if new.failed[d] || !old.failed[o] {
+                s.heat[d] = self.heat[o];
+                s.tj[d] = self.tj[o];
+                s.tc[d] = self.tc[o];
+                s.energy[d] = self.energy[o];
+                s.damage[d] = self.damage[o];
+                s.stress[d] = self.stress[o];
+            }
             for (i, p) in info.spec.params.iter().enumerate() {
                 // Knobs go on gliding, unless this is another part altogether.
                 if p.change == crate::spec::Change::Smooth && old.spread == new.spread {

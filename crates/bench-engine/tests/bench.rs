@@ -322,7 +322,7 @@ fn abuse_is_blamed_on_the_right_cause() {
 
 #[test]
 fn parts_within_their_ratings_survive_and_warm_up_plausibly() {
-    // A quarter-watt resistor at its rating ends up hot but whole.
+    // A quarter-watt resistor may be at 155 °C at its rating in surroundings of 70 °C.
     let n = Netlist::new().with("V", "voltage_source", &[1, 0], &[("voltage", 5.0)]).with(
         "R",
         "resistor",
@@ -330,7 +330,7 @@ fn parts_within_their_ratings_survive_and_warm_up_plausibly() {
         &[("resistance", 100.0)],
     );
     let sim = run(&n, Config { max_step: 1e-3, ..Config::default() }, 60.0);
-    assert!((sim.state("R", "temperature").unwrap() - 155.0).abs() < 1.0);
+    assert!((sim.state("R", "temperature").unwrap() - 110.0).abs() < 1.0);
     assert!(sim.failures().is_empty());
 }
 

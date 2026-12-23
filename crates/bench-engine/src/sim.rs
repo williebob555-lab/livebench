@@ -193,15 +193,6 @@ fn apply(s: &mut State, change: &Edit) -> Result<(), EngineError> {
                     .cloned()
                     .collect(),
             );
-            for (d, info) in c.devices.iter().enumerate() {
-                let was_failed =
-                    s.circuit.index.get(&info.id).is_some_and(|&o| s.circuit.failed[o]);
-                if was_failed && !c.failed[d] {
-                    next.damage[d] = 0.0;
-                    next.tj[d] = s.ambient;
-                    next.tc[d] = s.ambient;
-                }
-            }
             *s = next;
         }
         Edit::MaxStep(dt) => {
@@ -249,16 +240,17 @@ fn break_parts(
             let rate = r.law.rate(value / r.limit, r.limit);
             if rate > worst_rate {
                 worst_rate = rate;
-                worst = Some((r.cause, value, r.limit));
+                worst = Some((r.cause, value, r));
             }
         }
-        if let Some((cause, value, limit)) = worst {
+        if let Some((cause, value, rating)) = worst {
             failures.push(Failure {
                 device: info.id.clone(),
                 cause,
                 time: s.time(),
                 value,
-                limit,
+                limit: rating.limit,
+                rated: rating.rated,
                 power: s.heat[d],
             });
         }
@@ -676,6 +668,12 @@ impl Simulation {
                     .is_some_and(|d| d.model == old.devices[old.index[id]].spec.name)
         });
         self.replace(netlist, still_broken_shorts(&self.now, still_broken), old.spread)
+    }
+
+    /// Whether the circuit at the moment shown is this one, with every parameter where the
+    /// netlist has it.
+    pub fn has_circuit(&self, netlist: &Netlist) -> bool {
+        self.now.circuit.is(netlist, &self.now.target)
     }
 
     /// Puts in a fresh part for a broken one.

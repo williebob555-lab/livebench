@@ -103,3 +103,36 @@ fn the_catalog_has_the_present_models() {
     let present: serde_json::Value = serde_json::from_str(&present.to_string()).unwrap();
     assert!(printed == present, "packages/catalog/src/models.json is out of date");
 }
+
+#[test]
+fn a_part_without_a_supply_makes_no_voltage() {
+    // These are sources, or have one inside. In a tube, the hot cathode is one.
+    const SOURCES: [&str; 7] = [
+        "battery",
+        "voltage_source",
+        "current_source",
+        "bench_supply",
+        "logic_clock",
+        "triode",
+        "pentode",
+    ];
+    for spec in models().filter(|s| !SOURCES.contains(&s.name)) {
+        for preset in std::iter::once(None).chain(spec.presets.iter().map(|p| Some(p.name))) {
+            let nets: Vec<u32> = (1..=spec.terminals.len() as u32).collect();
+            let n = match preset {
+                None => Netlist::new().with("X", spec.name, &nets, &[]),
+                Some(p) => Netlist::new().with_part("X", spec.name, p, &nets, &[]),
+            };
+            let config = Config { noise: false, ..Config::live(48_000.0, 4) };
+            let mut sim = Simulation::new(&n, config).unwrap();
+            sim.advance(0.01).unwrap_or_else(|e| panic!("{} {preset:?}: {e}", spec.name));
+            for &net in &nets {
+                let v = sim.voltage(net).unwrap();
+                // The law of a regulator still lets a few microamperes back through it.
+                let allowed = if spec.name.starts_with("regulator") { 0.8 } else { 0.2 };
+                assert!(v.abs() < allowed, "{} {preset:?}: {v} V at {net}", spec.name);
+            }
+            assert!(sim.failures().is_empty());
+        }
+    }
+}

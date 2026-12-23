@@ -427,9 +427,9 @@ const TRANSFORMER_PRESETS: &[Preset] = &[
     ),
 ];
 
-/// Heat path of a part whose body reaches `t_max` at `watts` in a 25 °C room.
-fn body(b: &mut Builder, watts: f64, t_max: f64) {
-    let r = (t_max - 25.0).max(1.0) / watts;
+/// Heat path of a part whose body reaches `t_max` at `watts` in surroundings of `rated_at` °C.
+fn body(b: &mut Builder, watts: f64, rated_at: f64, t_max: f64) {
+    let r = (t_max - rated_at).max(1.0) / watts;
     // Bigger parts take longer to warm up.
     let tau = 4.0 * (watts / 0.25).powf(0.4);
     b.heat_path(0.15 * r, 0.1 * tau, 0.85 * r, tau, t_max);
@@ -440,7 +440,9 @@ fn resistor(b: &mut Builder) {
     let r = b.live("resistance");
     b.g_var(p, q, move |v| 1.0 / v.s.ctl[r]);
     let (w, t) = (b.p("power_rating"), b.p("max_temperature"));
-    body(b, w, t);
+    // Data sheets give the power at 70 °C. For the Vishay SFR25, 0.4 W up to 155 °C makes 210 K/W,
+    // and it states 200.
+    body(b, w, 70.0, t);
 }
 
 /// Fraction of the track below the wiper.
@@ -463,7 +465,7 @@ fn potentiometer(b: &mut Builder) {
     b.g_var(lo, w, move |v| 1.0 / (end + r * taper(v.s.ctl[kind], v.s.ctl[pos])));
     b.g_var(w, hi, move |v| 1.0 / (end + r * (1.0 - taper(v.s.ctl[kind], v.s.ctl[pos]))));
     let watts = b.p("power_rating");
-    body(b, watts, 105.0);
+    body(b, watts, 25.0, 105.0);
 }
 
 fn photoresistor(b: &mut Builder) {
@@ -477,7 +479,7 @@ fn photoresistor(b: &mut Builder) {
     let max = b.p("max_voltage");
     b.rating(Cause::OverVoltage, max, move |v| v.v(p, q).abs());
     let watts = b.p("power_rating");
-    body(b, watts, 75.0);
+    body(b, watts, 25.0, 75.0);
 }
 
 fn plates(b: &mut Builder) -> (Nd, Nd) {
