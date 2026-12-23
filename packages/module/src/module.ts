@@ -34,10 +34,16 @@ export interface PanelContribution {
   id: string;
   title: string;
   component: FunctionComponent;
-  /** Where it appears in the default layout. The user can move it anywhere afterwards. */
-  placement: 'centre' | 'left' | 'right' | 'below' | 'closed';
-  /** Preferred width at the sides, or height below, in pixels. */
+  /**
+   * Where it appears in the default layout. The user can move it anywhere afterwards. A floating
+   * one is closed at first, and its command also closes it again. When it opens, the text cursor
+   * goes to its element with `data-first-focus`.
+   */
+  placement: 'centre' | 'left' | 'right' | 'below' | 'closed' | 'floating';
+  /** Preferred width at the sides and floating, or height below, in pixels. */
   size?: number;
+  /** For the command that shows the panel, where 'Show' and its title do not say enough. */
+  command?: Partial<Pick<CommandContribution, 'title' | 'description' | 'keywords' | 'shortcut'>>;
 }
 
 /** A page that fills the window below the title bar, in place of the bench or start screen. */

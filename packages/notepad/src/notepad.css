@@ -1,0 +1,113 @@
+.notepad {
+  --line-height: 1.75rem;
+  --results: 7.5rem;
+
+  height: 100%;
+  padding-top: var(--space-1);
+  overflow-y: auto;
+}
+.notepad-lines {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--results);
+  align-content: start;
+  min-height: 100%;
+
+  /* Room to click and write below the last line. */
+  padding-bottom: var(--line-height);
+}
+
+/* The text field lies exactly over these, so both need the same type, width and wrapping. */
+.notepad-line,
+.notepad textarea {
+  margin: 0;
+  padding: 0 var(--space-2) 0 var(--space-4);
+  font: 400 var(--text-lg) / var(--line-height) var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+.notepad-line {
+  color: transparent;
+  user-select: none;
+}
+
+/* The ruled lines of the page. */
+.notepad-line,
+.notepad-result {
+  box-shadow: inset 0 -1px var(--line);
+}
+.notepad textarea {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% - var(--results));
+  height: 100%;
+  overflow: hidden;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  resize: none;
+}
+
+.notepad-result {
+  display: flex;
+  align-items: end;
+  justify-content: end;
+  min-width: 0;
+  padding-right: var(--space-2);
+}
+.notepad-result button,
+.notepad-problem {
+  max-width: 100%;
+  height: calc(var(--line-height) - 5px);
+  padding: 0 var(--space-2);
+  margin-bottom: 3px;
+  overflow: hidden;
+  line-height: calc(var(--line-height) - 5px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notepad-result button {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+.notepad-result button:hover {
+  background: var(--control-hover);
+}
+.notepad-result button[data-copied] {
+  color: var(--good);
+}
+.notepad-result svg {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.notepad-problem {
+  color: var(--ink-3);
+}
+
+.notepad-open {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+.notepad-open:hover {
+  background: var(--control);
+  color: var(--ink);
+}
+.notepad-open svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}

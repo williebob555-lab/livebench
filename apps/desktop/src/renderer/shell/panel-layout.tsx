@@ -8,13 +8,14 @@ import {
 } from 'dockview-react';
 import { useEffect, useMemo, useRef } from 'react';
 import type { App } from '../app.ts';
-import { layoutSetting } from '../settings.ts';
+import { floatingSetting, layoutSetting } from '../settings.ts';
 import { useApp } from './shell.tsx';
 
 const theme: DockviewTheme = { name: 'livebench', className: 'dockview-livebench', gap: 10 };
 
 const DEFAULT_SIDE_WIDTH = 280;
 const DEFAULT_BELOW_HEIGHT = 300;
+const DEFAULT_FLOATING_HEIGHT = 310;
 
 /** The dockable panels of all modules. The user's arrangement is kept across restarts. */
 export function PanelLayout() {
@@ -28,9 +29,14 @@ export function PanelLayout() {
 
   const onReady = ({ api }: DockviewReadyEvent) => {
     if (!restore(app, api)) arrange(app, api);
-    const saving = api.onDidLayoutChange(() => app.settings.set(layoutSetting, api.toJSON()));
+    const saving = api.onDidLayoutChange(() => {
+      const layout = api.toJSON();
+      app.settings.set(layoutSetting, layout);
+      rememberFloating(app, layout);
+    });
     app.panelHost = {
       show: (id) => showPanel(app, api, id),
+      toggle: (id) => togglePanel(app, api, id),
       reset: () => {
         api.clear();
         arrange(app, api);
@@ -44,7 +50,12 @@ export function PanelLayout() {
 
   return (
     <main className="panels">
-      <DockviewReact theme={theme} components={components} onReady={onReady} />
+      <DockviewReact
+        theme={theme}
+        components={components}
+        onReady={onReady}
+        floatingGroupDragHandle="tabbar"
+      />
     </main>
   );
 }
@@ -85,6 +96,31 @@ function showPanel(app: App, api: DockviewApi, id: string): void {
   if (panel) addPanel(app, api, panel);
 }
 
+/** Closes a panel that is in view, or opens it to write in it at once. */
+function togglePanel(app: App, api: DockviewApi, id: string): void {
+  const panel = api.getPanel(id);
+  if (panel?.api.isVisible) {
+    api.removePanel(panel);
+    return;
+  }
+  showPanel(app, api, id);
+  // Its content is drawn by the next frame.
+  requestAnimationFrame(() =>
+    api
+      .getPanel(id)
+      ?.view.content.element.querySelector<HTMLElement>('[data-first-focus]')
+      ?.focus(),
+  );
+}
+
+function rememberFloating(app: App, layout: SerializedDockview): void {
+  const boxes = { ...app.settings.get(floatingSetting) };
+  for (const { data, position } of layout.floatingGroups ?? []) {
+    for (const id of data?.views ?? []) boxes[id] = position;
+  }
+  app.settings.set(floatingSetting, boxes);
+}
+
 function addPanel(
   app: App,
   api: DockviewApi,
@@ -92,6 +128,15 @@ function addPanel(
   options: { inactive?: boolean } = {},
 ): void {
   const base = { id: panel.id, component: panel.id, title: panel.title };
+  if (panel.placement === 'floating') {
+    const { width, height, ...position } = app.settings.get(floatingSetting)[panel.id] ?? {
+      width: panel.size ?? DEFAULT_SIDE_WIDTH,
+      height: DEFAULT_FLOATING_HEIGHT,
+      ...besideCentre(app, api),
+    };
+    api.addPanel({ ...base, floating: { width, height, position } });
+    return;
+  }
   const placement = panel.placement === 'closed' ? 'below' : panel.placement;
 
   // Panels with the same place share a group as tabs.
@@ -119,4 +164,13 @@ function addPanel(
       : { initialWidth: panel.size ?? DEFAULT_SIDE_WIDTH }),
     position: centre ? { referencePanel: centre.id, direction } : { direction },
   });
+}
+
+/** At the right of the centre, below what lies in its corner. */
+function besideCentre(app: App, api: DockviewApi): { top: number; right: number } {
+  const centre = app.panels.find((panel) => panel.placement === 'centre');
+  const box = centre && api.getPanel(centre.id)?.view.content.element.getBoundingClientRect();
+  const all = document.querySelector('.panels')?.getBoundingClientRect();
+  if (!box || !all) return { top: 48, right: 24 };
+  return { top: box.top - all.top + 72, right: all.right - box.right + 16 };
 }

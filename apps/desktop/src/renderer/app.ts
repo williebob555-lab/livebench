@@ -37,6 +37,8 @@ export interface PostedNotice extends Notice {
 /** Shows and arranges panels. Provided by the layout while a circuit is open. */
 export interface PanelHost {
   show(id: string): void;
+  /** Opens a panel, or closes it if it is in view. */
+  toggle(id: string): void;
   reset(): void;
 }
 
@@ -270,8 +272,12 @@ export class App implements BenchContext {
       title: `Show ${panel.title}`,
       description: `Opens the ${panel.title} panel, or brings it to the front.`,
       menu: { name: 'View', group: 1 },
-      enabled: () => this.circuit.get() !== null,
-      run: () => this.showPanel(panel.id),
+      ...panel.command,
+      enabled: () => this.circuit.get() !== null && this.screen.get() === null,
+      run: () => {
+        if (panel.placement === 'floating') this.panelHost?.toggle(panel.id);
+        else this.showPanel(panel.id);
+      },
     };
   }
 }
