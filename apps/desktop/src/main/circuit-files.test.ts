@@ -8,7 +8,12 @@ import { Settings } from './settings.ts';
 let folder: string;
 let files: CircuitFiles;
 const replaced = vi.fn();
-const events = { used: () => {}, replaced, sharedFolder: () => null };
+const events = {
+  used: () => {},
+  replaced,
+  sharedFolder: () => null,
+  isChallenge: (path: string) => path.includes('Campaign'),
+};
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'livebench-'));
   files = new CircuitFiles(folder, events);
@@ -17,6 +22,12 @@ afterEach(async () => {
   files.close();
   replaced.mockClear();
   await rm(folder, { recursive: true });
+});
+
+test('challenges stay out of the recent files', async () => {
+  await files.save(join(folder, 'Campaign', 'Close the loop.livebench'), 'one');
+  await files.save(join(folder, 'Amp.livebench'), 'two');
+  expect((await files.recent()).map((file) => file.name)).toEqual(['Amp']);
 });
 
 test('saves, reopens and lists recent files without duplicates', async () => {

@@ -36,6 +36,8 @@ export class TimelineView {
   readonly step = new Observable(0.2);
   /** Jumps instead of gliding. */
   instant = false;
+  /** Called when the view has somewhere to go. Then `advance` has to be called until it `rests`. */
+  onMove: () => void = () => {};
 
   #shown: Range = { start: -MARGIN * CROSSING, span: CROSSING };
   #target: Range = { ...this.#shown };
@@ -52,6 +54,11 @@ export class TimelineView {
   }
   get end(): number {
     return this.#shown.start + this.#shown.span;
+  }
+
+  get rests(): boolean {
+    const away = Math.abs(this.#target.start - this.#shown.start) / this.#target.span;
+    return away < 1e-4 && this.#target.span === this.#shown.span;
   }
 
   /** Where a moment is, from 0 at the left to 1 at the right. */
@@ -113,6 +120,7 @@ export class TimelineView {
     const next = this.#clamp({ start, span: this.#target.span });
     this.#target.start = next;
     this.#shown.start = next;
+    this.onMove();
     const now = this.#state && (this.#state.time - next) / this.#target.span;
     if (now !== null) this.#following = now >= 0 && now <= LEAD;
   }
@@ -130,6 +138,7 @@ export class TimelineView {
   /** Brings the present moment back into view. */
   showNow(): void {
     this.#following = true;
+    this.onMove();
   }
 
   /** In slow time less happens, so the view shows as much less. */
@@ -189,6 +198,7 @@ export class TimelineView {
 
   #measure(): void {
     if (this.instant) this.#shown = { ...this.#target };
+    this.onMove();
     this.step.set(Math.min(LONGEST_STEP, rulerScale(this.#target.span, this.#width).minor));
   }
 }

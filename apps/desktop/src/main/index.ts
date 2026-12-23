@@ -50,6 +50,7 @@ async function start(): Promise<void> {
     used: (path) => app.addRecentDocument(path),
     replaced: (path) => send('files:replaced', path),
     sharedFolder: () => folder.root,
+    isChallenge: (path) => folder.isChallenge(path),
   });
   const updates = new Updates(settings);
   const core = new CoreHost();

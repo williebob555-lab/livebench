@@ -85,13 +85,19 @@ function RecentRow({ file }: { file: RecentFile }) {
   );
 }
 
+/** The name of the folder is enough to tell files apart. */
+function describePlace({ path }: RecoverableWork): string {
+  if (!path) return 'Never saved to a file';
+  return `In ${path.split(/[\\/]/).at(-2) || path}`;
+}
+
 function RecoveryRow({ copy }: { copy: RecoverableWork }) {
   const { session } = useApp();
   return (
     <li className="recovery-row">
       <button type="button" className="file-row" onClick={() => session.recover(copy)}>
         <span className="file-name">{copy.title}</span>
-        <span className="file-folder">{copy.path ?? 'Never saved to a file'}</span>
+        <span className="file-folder">{describePlace(copy)}</span>
         <span className="file-time">{timeAgo(copy.savedAt)}</span>
       </button>
       <IconButton

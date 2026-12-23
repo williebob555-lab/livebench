@@ -54,7 +54,25 @@ body {
   font: 700 1.1875rem / 1 var(--font-label);
   letter-spacing: 0.4px;
 }
-.app-name::after {
+button.app-name {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 1.75rem;
+  margin-left: -6px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-md);
+}
+button.app-name:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+button.app-name svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+span.app-name::after {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -723,16 +741,16 @@ body {
 
 /* Notices */
 /* Over the top of the bench, where no panel has its buttons. */
+/* In the corner over the parts list, so that they leave the circuit in view that they are about. */
 .notices {
   position: fixed;
-  top: 84px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 118px;
+  left: 14px;
   /* Below dialogs, whose question comes first. */
   z-index: 39;
   display: grid;
   gap: var(--space-2);
-  width: 22rem;
+  width: 17.5rem;
 }
 .notice {
   display: flex;

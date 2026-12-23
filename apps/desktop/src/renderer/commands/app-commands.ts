@@ -2,6 +2,7 @@ import type { CommandContribution } from '@livebench/module';
 import {
   FilePlus2,
   FolderOpen,
+  House,
   Keyboard,
   Maximize,
   Redo2,
@@ -63,12 +64,14 @@ export function appCommands(app: App): CommandContribution[] {
     },
     {
       id: 'file.close',
-      title: 'Close circuit',
-      description: 'Returns to the start screen.',
+      title: 'Main menu',
+      description: 'Closes the circuit and returns to the start screen.',
+      icon: House,
+      keywords: ['close', 'home', 'start', 'exit', 'leave'],
       shortcut: 'Mod+W',
       menu: { name: 'File', group: 3 },
       enabled: hasCircuit,
-      run: () => app.session.close(),
+      run: () => app.goHome(),
     },
     {
       id: 'app.settings',
