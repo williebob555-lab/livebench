@@ -150,7 +150,7 @@ function Outcome({ check }: { check: CheckState }) {
     );
   }
   if (check.kind !== 'done') return null;
-  const { result, outdated, cost } = check;
+  const { result, outdated, cost, broken } = check;
   if (outdated) {
     return <p className="outcome">You have changed the circuit since this test.</p>;
   }
@@ -176,6 +176,11 @@ function Outcome({ check }: { check: CheckState }) {
   return result.passed ? (
     <p className="outcome" data-tone="good">
       It works. Every goal is met.
+      {broken > 0 && ' The broken parts on your bench have been replaced.'}
+    </p>
+  ) : broken > 0 ? (
+    <p className="outcome">
+      The test used fresh parts. The bench still has broken ones, so it can show something else.
     </p>
   ) : null;
 }

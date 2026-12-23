@@ -1,6 +1,7 @@
 import type { InstrumentLimits } from '@livebench/catalog';
 import type { CircuitDocument } from '@livebench/document';
 import type { BenchAccess } from '@livebench/module';
+import { alwaysThere, relatives } from '../content/relatives.ts';
 import { ownedEquipment, type Progress } from './progress.ts';
 import type { Equipment, Path, Skill } from './types.ts';
 
@@ -51,6 +52,10 @@ export function campaignAccess(
     if (progress.passed.has(skill.id)) for (const part of skill.parts) parts.add(part);
   }
   const owned = ownedEquipment(progress, skills, equipment);
+  const lastOfIntroduction = skills.findLast((skill) => skill.path === null);
+  /** The skill that gives a part which no challenge is about. */
+  const relativeOf = (type: string) =>
+    skills.find((skill) => skill.id === relatives[type]) ?? lastOfIntroduction;
   const isInstrument = (type: string) => equipment.some((item) => item.instrument === type);
 
   return {
@@ -68,11 +73,11 @@ export function campaignAccess(
           show: () => show('shop'),
         };
       }
-      if (parts.has(type)) return { available: true };
-      const givers = skills.filter((skill) => skill.parts.includes(type));
+      if (parts.has(type) || alwaysThere.has(type)) return { available: true };
+      const teachers = skills.filter((skill) => skill.parts.includes(type));
+      const givers = teachers.length > 0 ? teachers : [relativeOf(type)];
       const [giver] = givers;
-      // A part that no skill teaches must not be out of reach forever.
-      if (!giver) return { available: true };
+      if (!giver || progress.passed.has(giver.id)) return { available: true };
       const path = paths.find(({ id }) => id === giver.path);
       const where = path ? ` on the path "${path.title}"` : '';
       // Everyone comes through the introduction, so its parts need no second way.

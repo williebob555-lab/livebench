@@ -2,6 +2,7 @@ import { catalog } from '@livebench/catalog';
 import { addPart, createDocument } from '@livebench/document';
 import { describe, expect, test, vi } from 'vitest';
 import { equipment, paths, skillById, skills } from './content/index.ts';
+import { relatives } from './content/relatives.ts';
 import { campaignAccess, upgradeInstruments } from './model/access.ts';
 import {
   type CampaignEvent,
@@ -236,6 +237,29 @@ describe('access', () => {
     expect(show).toHaveBeenCalledWith({ skill: 'set-the-current' });
     const passed = having({ passed: new Set(['set-the-current']) });
     expect(campaignAccess(passed, undefined, world).part('led').available).toBe(true);
+  });
+
+  test('explains when a part unlocks that no challenge is about', () => {
+    const { part } = campaignAccess(nothing, undefined, world);
+    expect(part('photoresistor')).toMatchObject({
+      available: false,
+      reason: 'Unlocks with "Split the voltage".',
+    });
+    expect(part('electret-microphone')).toMatchObject({
+      available: false,
+      reason: 'Unlocks with "Let the music through".',
+    });
+    expect(part('audio-output').available).toBe(true);
+    const passed = having({ passed: new Set(['split-the-voltage']) });
+    expect(campaignAccess(passed, undefined, world).part('photoresistor').available).toBe(true);
+    for (const [type, skill] of Object.entries(relatives)) {
+      expect(catalog.get(type), type).toBeDefined();
+      expect(skillById.has(skill), skill).toBe(true);
+      expect(
+        skills.some(({ parts }) => parts.includes(type)),
+        type,
+      ).toBe(false);
+    }
   });
 
   test('uses the best instrument that is owned', () => {
