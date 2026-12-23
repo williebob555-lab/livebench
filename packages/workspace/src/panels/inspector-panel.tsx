@@ -140,10 +140,10 @@ function PartFailure({ part }: { part: Part }) {
     <section className="ws-failure" role="alert">
       <h3>
         <TriangleAlert aria-hidden="true" />
-        {what}
+        {what.replaceAll(failure.device, part.name)}
       </h3>
-      <p>{why}</p>
-      <p>{remedy}</p>
+      <p>{why.replaceAll(failure.device, part.name)}</p>
+      <p>{remedy.replaceAll(failure.device, part.name)}</p>
       <Button onClick={() => editor.repair(part.id)}>Put in a fresh one</Button>
       <small>Or run time backwards to the moment before it failed.</small>
     </section>

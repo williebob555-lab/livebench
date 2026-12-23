@@ -425,3 +425,33 @@ fn the_speaker_sets_the_pace_and_plays_the_circuit() {
     assert!(peak(60..70, 0) > 1e-3, "nothing was heard going backward");
     assert_eq!(peak(30..70, 1), 0.0);
 }
+
+#[test]
+fn a_recording_begins_when_it_is_chosen() {
+    let circuit = |path: &str, resistance: f64| {
+        let mut player = device("FILE", "audio_input", &[1, 0], json!({}));
+        player["sound"] = json!({ "kind": "file", "path": path, "side": "both", "repeat": true });
+        let load = device("R1", "resistor", &[1, 0], json!({ "resistance": resistance }));
+        json!([player, load])
+    };
+    let mut rig = Rig::new(None);
+    let began = |rig: &Rig| rig.bench.status().recordings[0].began;
+    rig.load(circuit("a.wav", 1e3), false);
+    close(began(&rig), 0.0, 1e-9);
+    rig.pass(0.02);
+    rig.load(circuit("b.wav", 1e3), true);
+    close(began(&rig), 0.02, 1e-3);
+
+    // Changing something else leaves the recording alone.
+    rig.pass(0.01);
+    rig.load(circuit("b.wav", 2e3), true);
+    close(began(&rig), 0.02, 1e-3);
+
+    // A change before its beginning makes a new present, in which it begins at once.
+    rig.bench.seek(0.01).unwrap();
+    rig.load(circuit("b.wav", 3e3), true);
+    let revision = rig.frame().status_revision();
+    rig.pass(0.01);
+    close(began(&rig), 0.01, 1e-3);
+    assert_ne!(rig.frame().status_revision(), revision);
+}

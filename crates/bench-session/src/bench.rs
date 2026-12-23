@@ -56,6 +56,15 @@ pub struct Status {
     pub warnings: Vec<Warning>,
     /// Sound outputs beyond the number that can play at once.
     pub silent_outputs: Vec<String>,
+    pub recordings: Vec<Recording>,
+}
+
+/// A recording that plays into the circuit.
+#[derive(Clone, Debug, Serialize)]
+pub struct Recording {
+    pub device: String,
+    /// Simulated time at which it begins.
+    pub began: f64,
 }
 
 /// The circuit being simulated and everything that watches it.
@@ -80,8 +89,8 @@ pub struct Bench {
     pub(crate) problem: Option<Problem>,
     /// Counts changes of [`Status`].
     pub(crate) status_revision: u16,
-    /// Number of failures and engine generation when the status was last compared.
-    seen: (usize, u64),
+    /// Number of failures, engine generation and restarted recordings when the status was last compared.
+    seen: (usize, u64, u32),
     pub(crate) sequence: u32,
 }
 
@@ -94,7 +103,7 @@ impl Bench {
             sound: SoundLink::new(audio),
             problem: None,
             status_revision: 0,
-            seen: (0, 0),
+            seen: (0, 0, 0),
             sequence: 0,
         }
     }
@@ -200,6 +209,7 @@ impl Bench {
             failures: sim.map_or(&[][..], |s| s.failures()).iter().map(Broken::new).collect(),
             warnings: sim.map_or(vec![], |s| s.warnings().to_vec()),
             silent_outputs: self.sound.silent_outputs().to_vec(),
+            recordings: self.sound.recordings().collect(),
         }
     }
 
@@ -247,7 +257,8 @@ impl Bench {
     /// Notices failures and rewinding past them.
     pub(crate) fn watch_status(&mut self) {
         let Some(running) = &self.running else { return };
-        let seen = (running.sim.failures().len(), running.sim.generation());
+        let sim = &running.sim;
+        let seen = (sim.failures().len(), sim.generation(), self.sound.restarts());
         if seen != self.seen {
             self.seen = seen;
             self.status_revision = self.status_revision.wrapping_add(1);
