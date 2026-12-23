@@ -99,18 +99,26 @@ export function plugIn(draft: CircuitDocument, catalog: Catalog, ids: ReadonlySe
 
 /** Rows of holes from the middle of a board to the edge of its halves. */
 const HALF = 6;
+/** Steps that a part goes to the side so that all of its legs are in holes. */
+const NUDGES = [-2, -1, 0, 1, 2]
+  .flatMap((x) => [-2, -1, 0, 1, 2].map((y) => ({ x, y })))
+  .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
 
 /**
- * How far a chip on a breadboard has to move so that it stands across the groove. Anywhere else its
- * legs would hang over the groove or be joined with each other. No way at all is no movement.
+ * How far a part on a board has to move to fit into its holes. A chip goes across the groove,
+ * because anywhere else its legs would hang over the groove or be joined with each other. Other
+ * parts that have only some of their legs in holes go to where all of them are. No way at all is no
+ * movement.
  */
-export function towardsGroove(draft: CircuitDocument, catalog: Catalog, id: string): Point {
+export function towardsHoles(draft: CircuitDocument, catalog: Catalog, id: string): Point {
   const stay = { x: 0, y: 0 };
   const part = draft.parts[id];
   const definition = part && catalog.get(part.type);
-  if (!part || !definition || definition.board) return stay;
+  if (!part || !definition || definition.board || definition.face) return stay;
   fitToBoard(draft, catalog, part);
-  const legs = packageOf(part, definition)?.legs?.map((leg) => partToBench(part, leg)) ?? [];
+  const chipLegs = packageOf(part, definition)?.legs?.map((leg) => partToBench(part, leg)) ?? [];
+  const isChip = chipLegs.length > 0;
+  const legs = isChip ? chipLegs : placedTerminals(part, definition).map(({ at }) => at);
   const board = boardsOf(draft, catalog).find((other) => {
     const its = catalog.get(other.type);
     return its !== undefined && boxContains(partBox(other, its), part.at);
@@ -120,15 +128,20 @@ export function towardsGroove(draft: CircuitDocument, catalog: Catalog, id: stri
   const strips = new Map(
     its.board.holes.map(({ at, strip }) => [pointKey(partToBench(board, at)), strip]),
   );
-  const stands = ({ x, y }: Point) => {
-    const under = legs.map((leg) => strips.get(pointKey({ x: leg.x + x, y: leg.y + y })));
-    return !under.includes(undefined) && new Set(under).size === legs.length;
-  };
+  const under = ({ x, y }: Point) =>
+    legs.map((leg) => strips.get(pointKey({ x: leg.x + x, y: leg.y + y })));
+  const fits = (by: Point) => !under(by).includes(undefined);
+  const isApart = (by: Point) => new Set(under(by)).size === legs.length;
+  if (!isChip) {
+    const isBeside = under(stay).every((strip) => strip === undefined);
+    if (isBeside || fits(stay)) return stay;
+    return NUDGES.find((by) => fits(by) && isApart(by)) ?? NUDGES.find(fits) ?? stay;
+  }
   const isUpright = board.rotation % 180 === 0;
   for (let distance = 0; distance <= HALF; distance += 1) {
     for (const step of distance === 0 ? [0] : [-distance, distance]) {
       const by = isUpright ? { x: 0, y: step } : { x: step, y: 0 };
-      if (stands(by)) return by;
+      if (fits(by) && isApart(by)) return by;
     }
   }
   return stay;

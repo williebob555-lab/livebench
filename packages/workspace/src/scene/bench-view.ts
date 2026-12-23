@@ -14,7 +14,7 @@ import type { LiveCircuit, LivePicture } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
 import { Application, Container, Sprite, Text } from 'pixi.js';
-import { handlePosition } from '../hit.ts';
+import { gripOf, handlePosition } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { type Level, levelsOf } from '../live/logic.ts';
 import { LiveReadings, type Reading, swingOf } from '../live/readings.ts';
@@ -52,6 +52,8 @@ const REST = 0.18;
 const FADE = 0.16;
 /** Seconds without zooming until parts are painted for the new size. */
 const SETTLED = 0.2;
+/** Pixels for a grid unit below which the names of parts would only be specks. */
+const SMALLEST_NAMES = 8.5;
 /** Parts whose names are made sharp in one picture, so that none of them takes long. */
 const AT_ONCE = 6;
 const READOUT_INTERVAL = 0.12;
@@ -320,6 +322,10 @@ export class BenchView {
   }
 
   destroy(): void {
+    // Their pictures are shared with other views and may still be repainted.
+    this.#clearLeaving();
+    for (const view of this.#parts.values()) view.destroy();
+    this.#parts.clear();
     this.#app.destroy({ removeView: true }, { children: true });
   }
 
@@ -997,7 +1003,7 @@ export class BenchView {
       // Pictures and texts are only scaled for now. Making them again would hold up the zoom.
       this.#sinceZoom = 0;
       this.#shownRatio = window.devicePixelRatio;
-      const labels = scale >= 11;
+      const labels = scale >= SMALLEST_NAMES;
       for (const view of this.#parts.values()) view.setLabelsVisible(labels);
     }
     shown.resize(camera.width, camera.height);
@@ -1398,6 +1404,22 @@ export class BenchView {
   }
 
   /** Terminals, junctions and control handles. */
+  /** Shows where a board can be taken to move it, because its holes are for wires. */
+  #drawGrip(shapes: Shapes, { part, box }: PartView): void {
+    const pose = this.#poses.get(part.id);
+    const { x, y, width, height } = gripOf(box);
+    const middle = { x: x + width / 2, y: y + height / 2 };
+    const { x: cx, y: cy } = pose ? pose.apply(middle, part.at) : middle;
+    shapes
+      .box({ x: cx - 0.42, y: cy - height / 2, width: 0.84, height }, 0.25)
+      .fill(this.#palette['panel-raised'])
+      .stroke({ width: 0.06, color: this.#palette['bench-ink'], alpha: 0.5 });
+    for (const row of [-0.8, 0, 0.8]) {
+      for (const side of [-0.16, 0.16]) shapes.circle({ x: cx + side, y: cy + row }, 0.09);
+    }
+    shapes.fill(this.#palette['bench-ink']);
+  }
+
   #drawMarks(): void {
     this.#dirty = true;
     const shapes = this.#marks.clear();
@@ -1429,6 +1451,8 @@ export class BenchView {
       joint.position.set(at.x, at.y);
       this.#joints.addChild(joint);
     };
+    const pointedAt = this.#hovered === null ? undefined : this.#parts.get(this.#hovered);
+    if (pointedAt?.definition.board) this.#drawGrip(shapes, pointedAt);
     for (const [id, view] of this.#parts) {
       const { board } = view.definition;
       if (board && !board.isSoldered) continue;

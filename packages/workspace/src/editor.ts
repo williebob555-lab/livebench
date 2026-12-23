@@ -33,7 +33,7 @@ import type { BenchView, Overlay } from './scene/bench-view.ts';
 import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
-import { plugIn, riders, stripsOf, towardsGroove } from './wiring/boards.ts';
+import { plugIn, riders, stripsOf, towardsHoles } from './wiring/boards.ts';
 import {
   areOnOneWire,
   drawWire,
@@ -269,16 +269,16 @@ export class Editor {
     for (const turn of turns) this.#turn(draft, ids, turn);
     const [id] = ids;
     if (id !== undefined && ids.size === 1) {
-      const { x, y } = towardsGroove(draft, this.catalog, id);
+      const { x, y } = towardsHoles(draft, this.catalog, id);
       if (x !== 0 || y !== 0) moveItems(draft, this.catalog, ids, { x, y });
     }
   }
 
-  /** Plugs a new part in, across the groove if it is a chip. */
+  /** Plugs a new part in, moved a little if it only fits there. */
   #plugInNew(draft: CircuitDocument, id: string): void {
     const part = draft.parts[id];
     if (!part) return;
-    const { x, y } = towardsGroove(draft, this.catalog, id);
+    const { x, y } = towardsHoles(draft, this.catalog, id);
     part.at = { x: part.at.x + x, y: part.at.y + y };
     plugIn(draft, this.catalog, new Set([id]));
   }
@@ -449,9 +449,25 @@ export class Editor {
     if (!document) return;
     // Next to the wished place if another part is in the way there.
     const { model } = this.#kind(definition);
-    const wished = originFor(definition, at, model);
+    const wished = this.#inSight(definition, originFor(definition, at, model), model);
     const place = freeSpot(document, this.catalog, definition, wished, -0.5, model);
     this.#addAt(definition, place, preset);
+  }
+
+  /** Moves the place of a new instrument so that all of it can be seen, if the view has the room. */
+  #inSight(definition: PartDefinition, at: Point, model?: string): Point {
+    const face = faceOf(definition, model);
+    const camera = this.view?.camera;
+    if (!face || !camera) return at;
+    const size = faceSize({}, face);
+    const first = camera.toBench({ x: 0, y: 0 });
+    const last = camera.toBench({ x: camera.width, y: camera.height });
+    const within = (value: number, low: number, high: number) =>
+      low > high ? value : Math.min(high, Math.max(low, value));
+    return {
+      x: within(at.x, Math.ceil(first.x) + 1, Math.floor(last.x - size.width) - 1),
+      y: within(at.y, Math.ceil(first.y) + 1, Math.floor(last.y - size.height) - 1),
+    };
   }
 
   #addAt(definition: PartDefinition, at: Point, preset?: string): void {

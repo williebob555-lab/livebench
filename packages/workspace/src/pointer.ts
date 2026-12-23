@@ -3,7 +3,7 @@ import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/docume
 import { gestureOf, Wheel } from '@livebench/module';
 import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
-import { type Hit, handleValue, hitTest } from './hit.ts';
+import { type Hit, handleValue, hitTest, turnedFrom } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
 import { isBoard } from './wiring/boards.ts';
 import { isOwnWire } from './wiring/drawing.ts';
@@ -268,7 +268,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     };
   };
 
-  const slideControl = (id: string, control: PartControl): Drag | null => {
+  const slideControl = (id: string, control: PartControl, start: Point): Drag | null => {
     const part = editor.document?.parts[id];
     const definition = part && editor.catalog.get(part.type);
     if (!part || !definition || (control.kind !== 'slide' && control.kind !== 'turn')) {
@@ -277,8 +277,9 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     // The simulation follows while the handle moves, and undo takes it back in one step.
     const gesture = editor.store?.gesture(`Turn ${part.name}`);
     let params = part.params;
+    const handleAt = turnedFrom(part, definition, start);
     const turn = (at: Point) => {
-      const value = handleValue({ ...part, params }, definition, at);
+      const value = handleValue({ ...part, params }, definition, handleAt(at));
       if (value !== undefined) {
         params = { ...params, [control.param]: value };
         gesture?.update((draft) => setParam(draft, id, control.param, value));
@@ -382,7 +383,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       return moveLead(hit.id, hit.terminal);
     }
     if (hit.kind === 'control') {
-      const sliding = slideControl(hit.id, hit.control);
+      const sliding = slideControl(hit.id, hit.control, start);
       if (sliding) return sliding;
     }
     if (hit.kind === 'wire' && !editor.selection.has(hit.id)) {

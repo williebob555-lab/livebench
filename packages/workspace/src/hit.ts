@@ -1,6 +1,7 @@
 import { type Catalog, KNOB, type PartControl, type Point } from '@livebench/catalog';
 import { type CircuitDocument, type Endpoint, partToBench } from '@livebench/document';
 import {
+  type Box,
   boxContains,
   controlsOf,
   nearestOnPath,
@@ -11,6 +12,14 @@ import {
   symbolOf,
   wirePath,
 } from './wiring/geometry.ts';
+
+/** Beside a board, to move it by. Dragging from any of its holes draws a wire. */
+export const gripOf = (board: Box): Box => ({
+  x: board.x - 1.1,
+  y: board.y + board.height / 2 - 1.5,
+  width: 1.1,
+  height: 3,
+});
 
 /** Holes are one step apart, so that leaves a little of the board to take hold of. */
 const HOLE_REACH = 0.46;
@@ -76,7 +85,10 @@ export function hitTest(
   const wire = nearest.distance;
   for (const board of boards) {
     const definition = catalog.get(board.type);
-    if (!definition || !boxContains(partBox(board, definition), at)) continue;
+    if (!definition) continue;
+    const box = partBox(board, definition);
+    if (!nearest.hit && boxContains(gripOf(box), at)) return { kind: 'part', id: board.id };
+    if (!boxContains(box, at)) continue;
     const control = controlsOf(board, definition).find((candidate) =>
       isOnControl(candidate, board, definition, at, reach),
     );
@@ -106,6 +118,10 @@ function isOnControl(
   at: Point,
   reach: number,
 ): boolean {
+  if (control.kind === 'turn') {
+    const middle = partToBench(part, control.at);
+    if (Math.hypot(middle.x - at.x, middle.y - at.y) <= control.radius + 0.1) return true;
+  }
   if (control.kind === 'slide' || control.kind === 'turn') {
     const handle = handlePosition(part, definition);
     return (
@@ -152,6 +168,31 @@ export function handlePosition(part: PlacedPart, definition: Definition): Point 
     x: control.from.x + (control.to.x - control.from.x) * t,
     y: control.from.y + (control.to.y - control.from.y) * t,
   });
+}
+
+/**
+ * For a knob that is taken at `start`: where the end of its pointer would be with the mouse at `to`.
+ * So it turns from where it is, wherever it was taken.
+ */
+export function turnedFrom(
+  part: PlacedPart,
+  definition: Definition,
+  start: Point,
+): (to: Point) => Point {
+  const control = handleOf(part, definition)?.control;
+  const tip = handlePosition(part, definition);
+  if (control?.kind !== 'turn' || !tip) return (to) => to;
+  const middle = partToBench(part, control.at);
+  const angleOf = ({ x, y }: Point) => Math.atan2(y - middle.y, x - middle.x);
+  const by = angleOf(tip) - angleOf(start);
+  return (to) => {
+    const x = to.x - middle.x;
+    const y = to.y - middle.y;
+    return {
+      x: middle.x + x * Math.cos(by) - y * Math.sin(by),
+      y: middle.y + x * Math.sin(by) + y * Math.cos(by),
+    };
+  };
 }
 
 /** How far along the line from a to b a point is, from 0 to 1 between them. */
