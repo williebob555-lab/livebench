@@ -126,6 +126,16 @@ export const distortion: Skill[] = [
         'One diode only cuts one side. The other has to face the opposite way.',
         'For the bonus, two diodes in a row cut at twice the voltage.',
       ],
+      debrief: {
+        shown:
+          'You bent a pure wave into one full of harmonics. That is all distortion is, and whole styles of music depend on it.',
+        tries: [
+          'Connect your speakers and swap the diodes for Schottky types, then for LEDs. Each has its own voice.',
+          'Turn the guitar down from 3 V to 0.3 V. The buzz disappears, as it does when you turn down the volume on a real guitar.',
+        ],
+        real: 'A guitar alone gives 0.1 to 1 V, which hardly reaches the diodes. That is why pedals boost first and clip afterwards.',
+      },
+      listen: [{ signal: 'input.a', loudest: 0.8 }],
       given: [
         {
           id: 'guitar',
@@ -246,6 +256,15 @@ export const distortion: Skill[] = [
         'Put a second diode in a row with the one that limits the lower side.',
         'For the bonus, replace that pair with something that lights up.',
       ],
+      debrief: {
+        shown:
+          'Uneven clipping brought in the octave. That is the difference people mean when they call one distortion warm and another harsh.',
+        tries: [
+          'Compare it by ear with equal diodes on both sides.',
+          'Look at the spectrum on the scope: 880 Hz is there now, and it was missing before.',
+        ],
+      },
+      listen: [{ signal: 'input.a', loudest: 2 }],
       given: [
         signalSource(
           'guitar',
@@ -374,11 +393,21 @@ export const distortion: Skill[] = [
       lesson:
         "Put the diodes into the **feedback** of an op-amp, across the resistor that sets the gain. While a note is quiet they do nothing, and the gain is 1 + R2 ÷ R1. As it gets louder the diodes slowly start to conduct, bypass R2, and the gain falls towards one. The wave is squeezed at the top and not chopped off. This is **soft clipping**, the heart of the green overdrive pedals.\n\nThe original wave always gets through on top of the limited part, so you still hear how hard the string was hit.\n\nThese pedals have one more trick: a small capacitor in line with R1. Low notes meet a larger resistance there and get less gain, so chords stay clear and don't turn to mud.",
       hints: [
-        'Build the amplifier from "Gain you can trust": guitar to the + input, two resistors for the gain.',
+        'An op-amp amplifies by 1 + R2 ÷ R1: guitar to the + input, R2 from the output to the − input, and R1 from there to ground. It also needs both supplies.',
         '47 kΩ and 2.2 kΩ give a gain of 22.',
         'Two diodes, one each way round, straight across the 47 kΩ.',
         'For the bonus, put about 100 nF between the 2.2 kΩ and ground, and raise the other resistor a little.',
       ],
+      debrief: {
+        shown:
+          'The op-amp gave the boost, and the diodes in its feedback took it back as the note got louder. The green pedals have done it like this since the late 1970s.',
+        tries: [
+          'Turn the guitar from 10 mV up to 1 V and watch the shape change.',
+          'Move the diodes from the feedback to the output, behind a resistor. The edges turn hard.',
+        ],
+        real: 'With a single battery, let the signal ride on half the voltage. The overdrive pedal at the end of this path is exactly that.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1.5 }],
       given: [
         signalSource(
           'guitar',
@@ -494,13 +523,23 @@ export const distortion: Skill[] = [
       brief:
         'Guitar amplifiers still use tubes, a hundred years after their invention. This one is a 12AX7, the most common of all. **Build a stage that makes quiet notes 25 times bigger and bends loud ones.** On the real bench 250 V can kill. Here you can touch everything.',
       lesson:
-        'In a **triode**, a glowing cathode gives off electrons and a plate at high voltage pulls them in. The **grid** between them holds them back when it is negative. It takes no current, so it hardly loads the guitar.\n\nThe grid has to sit about a volt below the cathode. Rather than make a negative voltage, lift the cathode with a resistor, and tie the grid to ground through a large one. The plate resistor turns the changing current into a changing voltage, just like the collector resistor of a transistor.\n\nPush it hard and the two sides differ. One ends where the grid turns positive and draws current. The other fades out slowly as the tube shuts off. That uneven, gradual bend is the sound that pedals try to copy.',
+        'In a **triode**, a glowing cathode gives off electrons and a plate at high voltage pulls them in. The **grid** between them holds them back when it is negative. It takes no current, so it hardly loads the guitar.\n\nThe grid has to sit about a volt below the cathode. Rather than make a negative voltage, lift the cathode with a resistor, and tie the grid to ground through a large one. The plate resistor turns the changing current into a changing voltage, so a small wave at the grid comes out large at the plate.\n\nPush it hard and the two sides differ. One ends where the grid turns positive and draws current. The other fades out slowly as the tube shuts off. That uneven, gradual bend is the sound that pedals try to copy.',
       hints: [
         'Plate resistor of 100 kΩ to the 250 V, cathode resistor of 1.5 kΩ to ground, 1 MΩ from the grid to ground.',
         'The plate rests at well over 100 V. Only a capacitor may connect it to the next stage.',
         'A capacitor has a voltage rating, 63 V unless you change it. Choose one for 400 V.',
         'For the bonus, put a large capacitor across the cathode resistor.',
       ],
+      debrief: {
+        shown:
+          'You ran a tube stage at 250 V without risking anything. One half of a 12AX7 like this is the first thing the signal meets in most guitar amplifiers.',
+        tries: [
+          'Raise the guitar to 2 V and compare the upper and the lower half of the wave.',
+          'Change the cathode resistor to 820 Ω, then to 10 kΩ. The resting point moves, and the wave bends on a different side first.',
+        ],
+        real: 'Keep this one on the virtual bench. Tube amplifiers hold a deadly charge in their capacitors even when they are unplugged.',
+      },
+      listen: [{ signal: 'input.a', loudest: 60 }],
       given: [
         signalSource(
           'guitar',
@@ -613,6 +652,17 @@ export const distortion: Skill[] = [
         'From the − input, 4.7 kΩ and then a capacitor to ground. With Drive at zero, the gain is one.',
         'Diodes across Drive, both ways round. Then a capacitor, then Level with end A at ground and the wiper to the amplifier.',
       ],
+      debrief: {
+        shown:
+          'A pedal from input to output, on one battery: boost, clip, level. You can now read the diagram of almost any overdrive ever sold.',
+        tries: [
+          'Swap the diodes for LEDs. It gets louder, with more edge.',
+          'Change the capacitor below the 4.7 kΩ to 47 nF. The bass is boosted less, and chords stay clear.',
+          'Put the microphone input or a recording from the parts list in place of the guitar and play.',
+        ],
+        real: 'Everything fits on one breadboard, with an LM358 or JRC4558. On the breadboard it will hum a little. In a metal case that is connected to ground, it goes quiet. Turn Level down before you connect an amplifier.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         signalSource(
           'guitar',

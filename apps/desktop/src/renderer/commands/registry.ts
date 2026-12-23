@@ -85,7 +85,9 @@ export class CommandRegistry {
       },
       { capture: true },
     );
-    target.addEventListener('keydown', () => (pointing = false), { capture: true });
+    for (const type of ['pointerup', 'pointercancel']) {
+      target.addEventListener(type, () => (pointing = false), { capture: true });
+    }
     target.addEventListener('focusin', () => (focusedByPointer = pointing));
     target.addEventListener('blur', release);
     target.addEventListener('keyup', (event) => {

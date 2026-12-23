@@ -51,7 +51,15 @@ import {
   setDirect,
   type WireTarget,
 } from './wiring/edits.ts';
-import { documentBox, LEAVES, partBox, samePoint, simplifyPath, snap } from './wiring/geometry.ts';
+import {
+  type Box,
+  documentBox,
+  LEAVES,
+  partBox,
+  samePoint,
+  simplifyPath,
+  snap,
+} from './wiring/geometry.ts';
 import { contactAt, parkLead, placedLeads, putLead } from './wiring/leads.ts';
 import { Router } from './wiring/routing.ts';
 
@@ -845,6 +853,9 @@ export class Editor {
     view.flyTo({ centre: view.camera.centre, scale: view.camera.scale * factor });
   }
 
+  /** Where cards and tools lie over the bench, in pixels of the view. Set by the bench panel. */
+  covers: () => Box[] = () => [];
+
   /** Shows the selection, or the whole circuit if nothing is selected. */
   fit(selectionOnly = false): void {
     const { view, document } = this;
@@ -861,12 +872,19 @@ export class Editor {
       const right = Math.max(...boxes.map((box) => box.x + box.width));
       const bottom = Math.max(...boxes.map((box) => box.y + box.height));
       view.flyTo(
-        view.camera.fitting({ x: left, y: top, width: right - left, height: bottom - top }),
+        view.camera.fitting(
+          { x: left, y: top, width: right - left, height: bottom - top },
+          this.covers(),
+        ),
       );
       return;
     }
     const box = documentBox(document, this.catalog);
-    view.flyTo(box ? view.camera.fitting(box) : { centre: { x: 0, y: 0 }, scale: DEFAULT_SCALE });
+    view.flyTo(
+      box
+        ? view.camera.fitting(box, this.covers())
+        : { centre: { x: 0, y: 0 }, scale: DEFAULT_SCALE },
+    );
   }
 
   /** 'R1', '3 items' and so on, for the undo menu. */
