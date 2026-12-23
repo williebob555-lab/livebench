@@ -110,6 +110,11 @@ fn a_crystal_without_a_supply_shows_nothing() {
     assert!(sim.voltage(1).unwrap().abs() < 1e-9);
 }
 
+/// What the app uses while time runs.
+fn live() -> Config {
+    Config::live(48_000.0, 4)
+}
+
 /// The clock circuit with a gate, as it is built with a logic chip.
 fn gate_oscillator(preset: &str, series: f64, feedback: f64, c: f64) -> Netlist {
     let mut nets: Vec<Net> = (50..64).collect();
@@ -121,7 +126,7 @@ fn gate_oscillator(preset: &str, series: f64, feedback: f64, c: f64) -> Netlist 
         .with("V", "battery", &[1, 0], &[("voltage", 5.0)])
         .with("U", "74HC04", &nets, &[])
         .with("RF", "resistor", &[3, 2], &[("resistance", feedback)])
-        .with("RS", "resistor", &[3, 4], &[("resistance", series)])
+        .with("RS", "resistor", &[3, 4], &[("resistance", series.max(1e-3))])
         .with_part("X", "crystal", preset, &[4, 2], &[])
         .with("C1", "capacitor", &[4, 0], &[("capacitance", c)])
         .with("C2", "capacitor", &[2, 0], &[("capacitance", c)])
@@ -131,10 +136,11 @@ fn gate_oscillator(preset: &str, series: f64, feedback: f64, c: f64) -> Netlist 
 fn a_gate_keeps_it_swinging() {
     for (preset, f, series, feedback, c, wait) in [
         ("32.768 kHz", 32768.0, 330e3, 10e6, 22e-12, 1.0),
+        ("8 MHz", 8e6, 0.0, 1e6, 22e-12, 5e-3),
         ("16 MHz", 16e6, 470.0, 1e6, 22e-12, 2e-3),
     ] {
         let net = gate_oscillator(preset, series, feedback, c);
-        let mut sim = Simulation::new(&net, Config::default()).unwrap();
+        let mut sim = Simulation::new(&net, live()).unwrap();
         sim.advance(wait).unwrap();
         let measured = frequency(&mut sim, 3, 2.5, 200.0 / f);
         assert!((measured / f - 1.0).abs() < 300e-6, "{preset}: {measured}");
@@ -151,4 +157,16 @@ fn middle(sim: &mut Simulation, net: Net, time: f64) -> f64 {
         (low, high) = (low.min(v), high.max(v));
     }
     0.5 * (low + high)
+}
+
+#[test]
+fn a_gate_starts_a_slow_one_without_a_resistor() {
+    // It takes some 15 ms to reach its full swing, so this only watches it grow.
+    let net = gate_oscillator("4 MHz", 0.0, 1e6, 22e-12);
+    let mut sim = Simulation::new(&net, live()).unwrap();
+    sim.advance(1e-3).unwrap();
+    let early = sim.state("X", "swing").unwrap();
+    sim.advance(3e-3).unwrap();
+    let late = sim.state("X", "swing").unwrap();
+    assert!(late > 5.0 * early, "{early} A, then {late} A");
 }
