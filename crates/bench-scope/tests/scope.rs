@@ -1,4 +1,4 @@
-use bench_scope::source::Segment;
+use bench_scope::source::{Segment, segments};
 use bench_scope::sweep::columns;
 use bench_scope::*;
 use std::f64::consts::{PI, SQRT_2, TAU};
@@ -42,6 +42,7 @@ fn settings() -> ScopeSettings {
         trigger_position: 0.5,
         trigger_channel: 0,
         trigger: TriggerKind::Edge { slope: Slope::Rising, level: 0.0 },
+        bus: None,
         hysteresis: 0.05,
         holdoff: 0.0,
         mode: Mode::Auto,
@@ -156,7 +157,7 @@ fn columns_leave_no_gaps_and_mark_missing_data() {
 #[test]
 fn sweep_is_centred_on_the_trigger() {
     let r = sine(1000.0, 1.0, 20.2e-3);
-    let frame = Scope::new(settings()).frame(&[Some(&r)], Some(&r), 20.2e-3);
+    let frame = Scope::new(settings()).frame(&[Some(&r)], Some(&r), [None; 2], 20.2e-3);
     assert_eq!(frame.status, Status::Triggered);
     let s = frame.sweeps.iter().find(|s| s.acquisition.complete).unwrap();
     let middle = f64::from(s.channels[0].min[250] + s.channels[0].max[249]) / 2.0;
@@ -174,7 +175,7 @@ fn rewinding_shows_the_same_screen_and_never_the_future() {
         for (i, (&t, &v)) in t.iter().zip(v).enumerate() {
             played.push(t, f64::from(v));
             if i % 97 == 96 {
-                screens.push((t, live.frame(&[Some(&played)], Some(&played), t)));
+                screens.push((t, live.frame(&[Some(&played)], Some(&played), [None; 2], t)));
             }
         }
     });
@@ -183,7 +184,7 @@ fn rewinding_shows_the_same_screen_and_never_the_future() {
         // `Debug` is compared because NaN columns are never equal.
         assert_eq!(
             format!("{before:?}"),
-            format!("{:?}", live.frame(&[Some(&played)], Some(&played), *t))
+            format!("{:?}", live.frame(&[Some(&played)], Some(&played), [None; 2], *t))
         );
     }
 }
@@ -195,7 +196,7 @@ fn changing_the_past_replaces_later_triggers() {
     for i in 1..=20 {
         let mut part = r.clone();
         part.truncate(i as f64 * 1e-3);
-        scope.frame(&[Some(&part)], Some(&part), i as f64 * 1e-3);
+        scope.frame(&[Some(&part)], Some(&part), [None; 2], i as f64 * 1e-3);
     }
     r.truncate(10e-3);
     scope.discard_after(10e-3);
@@ -203,8 +204,8 @@ fn changing_the_past_replaces_later_triggers() {
         let t = 10e-3 + i as f64 * 5e-6;
         r.push(t, (TAU * 500.0 * (t - 10e-3)).sin());
     }
-    let edited = scope.frame(&[Some(&r)], Some(&r), 30e-3);
-    let fresh = Scope::new(settings()).frame(&[Some(&r)], Some(&r), 30e-3);
+    let edited = scope.frame(&[Some(&r)], Some(&r), [None; 2], 30e-3);
+    let fresh = Scope::new(settings()).frame(&[Some(&r)], Some(&r), [None; 2], 30e-3);
     assert_eq!(format!("{edited:?}"), format!("{fresh:?}"));
 }
 
@@ -213,8 +214,8 @@ fn single_keeps_the_first_trigger_after_arming() {
     let r = sine(1000.0, 1.0, 30e-3);
     let mut scope =
         Scope::new(ScopeSettings { mode: Mode::Single { armed_at: 5.2e-3 }, ..settings() });
-    assert_eq!(scope.frame(&[Some(&r)], Some(&r), 5.5e-3).status, Status::Armed);
-    let frame = scope.frame(&[Some(&r)], Some(&r), 29e-3);
+    assert_eq!(scope.frame(&[Some(&r)], Some(&r), [None; 2], 5.5e-3).status, Status::Armed);
+    let frame = scope.frame(&[Some(&r)], Some(&r), [None; 2], 29e-3);
     assert_eq!(frame.status, Status::Stopped);
     close(frame.sweeps[0].acquisition.trigger.unwrap(), 7e-3, 1e-6);
 }
@@ -223,21 +224,21 @@ fn single_keeps_the_first_trigger_after_arming() {
 fn auto_draws_without_a_trigger_and_normal_waits() {
     let r = Record::sampled(0.0, 50e-3, 1e-5, |_| 3.0);
     let mut scope = Scope::new(settings());
-    let frame = scope.frame(&[Some(&r)], Some(&r), 50.5e-3 - 1e-3);
+    let frame = scope.frame(&[Some(&r)], Some(&r), [None; 2], 50.5e-3 - 1e-3);
     assert_eq!(frame.status, Status::Free);
     assert!(!frame.sweeps.is_empty());
     scope.set_settings(ScopeSettings { mode: Mode::Normal, ..settings() });
-    let frame = scope.frame(&[Some(&r)], Some(&r), 50e-3);
+    let frame = scope.frame(&[Some(&r)], Some(&r), [None; 2], 50e-3);
     assert_eq!((frame.status, frame.sweeps.len()), (Status::Armed, 0));
     scope.set_settings(ScopeSettings { time_per_div: 0.1, ..settings() });
-    assert_eq!(scope.frame(&[Some(&r)], Some(&r), 50e-3).status, Status::Roll);
+    assert_eq!(scope.frame(&[Some(&r)], Some(&r), [None; 2], 50e-3).status, Status::Roll);
 }
 
 #[test]
 fn roll_mode_always_shows_the_latest_stretch() {
     let r = sine(1000.0, 1.0, 50e-3);
     let mut scope = Scope::new(ScopeSettings { mode: Mode::Roll, ..settings() });
-    let frame = scope.frame(&[Some(&r)], Some(&r), 31.3e-3);
+    let frame = scope.frame(&[Some(&r)], Some(&r), [None; 2], 31.3e-3);
     assert_eq!((frame.status, frame.sweeps.len()), (Status::Roll, 1));
     close(frame.sweeps[0].acquisition.to, 31.3e-3, 1e-12);
 }
@@ -246,7 +247,7 @@ fn roll_mode_always_shows_the_latest_stretch() {
 fn holdoff_spaces_triggers() {
     let r = sine(1000.0, 1.0, 50e-3);
     let s = ScopeSettings { holdoff: 7.5e-3, time_per_div: 0.05e-3, ..settings() };
-    let frame = Scope::new(s).frame(&[Some(&r)], Some(&r), 50e-3);
+    let frame = Scope::new(s).frame(&[Some(&r)], Some(&r), [None; 2], 50e-3);
     let times: Vec<f64> = frame.sweeps.iter().filter_map(|s| s.acquisition.trigger).collect();
     assert!(times.len() > 1);
     for pair in times.windows(2) {
@@ -413,12 +414,12 @@ fn view_scales_inputs_and_has_the_documented_layout() {
     let double = |at: usize| f64::from_le_bytes(section[at..at + 8].try_into().unwrap());
     let (channels, columns, sweeps, fields) = (int(8), int(12), int(16), int(28));
     assert_eq!((int(0), channels, columns), (section.len(), 3, 500));
-    let body = 96 + channels * fields * 8 + sweeps * 32;
+    let body = 104 + channels * fields * 8 + sweeps * 32;
     assert_eq!(section.len(), body + sweeps * channels * columns * 8);
     // Channel 1 reads 1 V through its x10 factor; channel 2 is off; maths is 1 - 0.5.
-    close(double(96 + 8), 1.0, 1e-3);
-    assert!(double(96 + fields * 8).is_nan());
-    close(double(96 + 2 * fields * 8 + 8), 0.5, 1e-3);
+    close(double(104 + 8), 1.0, 1e-3);
+    assert!(double(104 + fields * 8).is_nan());
+    close(double(104 + 2 * fields * 8 + 8), 0.5, 1e-3);
 }
 
 #[test]
@@ -508,6 +509,8 @@ fn layout_matches_the_file_the_user_interface_is_tested_with() {
     r.settings.sweeps = 2;
     r.channels[0].gain = 4.0;
     r.math = None;
+    // One bit up, one bit down: the letter U, over and over.
+    r.settings.bus = Some(uart(2000.0));
     let mut bytes = Vec::new();
     ScopeView::new(r).render(&[Some(&triangle), None], 19.5e-3, &mut bytes);
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/protocol/src/scope.golden.bin");
@@ -594,7 +597,7 @@ fn too_few_samples_show_a_false_slow_wave() {
         sampling: Some(Sampling { interval: 100e-6, oversampling: 1.0 }),
         ..settings()
     });
-    scope.frame(&[Some(&fast)], Some(&fast), 50e-3);
+    scope.frame(&[Some(&fast)], Some(&fast), [None; 2], 50e-3);
     close(scope.trigger_rate(50e-3).unwrap(), 10_100.0, 1.0);
 }
 
@@ -624,7 +627,7 @@ fn averaging_keeps_what_repeats_and_shrinks_noise() {
     let mut scope = Scope::new(r.settings);
     let input =
         Limited { source: a.clone(), front_end: noisy, sampling: r.settings.sampling, channel: 0 };
-    let frame = scope.frame(&[Some(&input)], Some(&a), 60e-3);
+    let frame = scope.frame(&[Some(&input)], Some(&a), [None; 2], 60e-3);
     let averaged = frame.averaged.unwrap();
     assert_eq!((frame.sweeps.len(), averaged.count), (1, 16));
     let trigger = frame.sweeps[0].acquisition.trigger.unwrap();
@@ -645,7 +648,7 @@ fn single_waits_for_every_sweep_of_an_average() {
     let mode = Mode::Single { armed_at: 5e-3 };
     let mut scope = Scope::new(ScopeSettings { mode, averages: 4, ..settings() });
     let mut at = |now: f64| {
-        let frame = scope.frame(&[Some(&a)], Some(&a), now);
+        let frame = scope.frame(&[Some(&a)], Some(&a), [None; 2], now);
         (frame.status, frame.averaged.map_or(0, |a| a.count))
     };
     assert_eq!(at(9.5e-3), (Status::Triggered, 2));
@@ -659,7 +662,7 @@ fn steady() -> Record {
 }
 
 fn triggers(s: ScopeSettings, record: &Record, now: f64) -> (Status, Vec<Option<f64>>) {
-    let frame = Scope::new(s).frame(&[Some(record)], Some(record), now);
+    let frame = Scope::new(s).frame(&[Some(record)], Some(record), [None; 2], now);
     (frame.status, frame.sweeps.iter().map(|s| s.acquisition.trigger).collect())
 }
 
@@ -705,7 +708,7 @@ fn pattern(pattern: [Option<PatternInput>; 2], a: &Record, b: &Record, now: f64)
     let mut bytes = Vec::new();
     ScopeView::new(r).render(&[Some(a), Some(b)], now, &mut bytes);
     let int = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
-    let ranges = 96 + int(8) * int(28) * 8;
+    let ranges = 104 + int(8) * int(28) * 8;
     let trigger = |i: usize| ranges + i * 32 + 16;
     (0..int(16))
         .map(|i| f64::from_le_bytes(bytes[trigger(i)..trigger(i) + 8].try_into().unwrap()))
@@ -767,4 +770,105 @@ fn a_new_pattern_searches_history_again() {
     let found = render(&mut view);
     assert!(found != nothing);
     assert!(found == render(&mut ScopeView::new(r)));
+}
+
+fn uart(baud: f64) -> BusSettings {
+    BusSettings {
+        protocol: Protocol::Uart { baud, bits: 8, parity: Parity::None },
+        lines: [Some(BusLine { channel: 0, level: 0.0, hysteresis: 0.1 }), None],
+    }
+}
+
+/// `text` over and over, as a UART sends it at 10 kbaud, with a pause after every byte.
+fn chatter(text: &[u8], until: f64) -> Record {
+    let mut r = Record::new();
+    let (bit, mut t) = (1e-4, 0.0);
+    r.push(0.0, 1.0);
+    for &byte in text.iter().cycle() {
+        if t > until {
+            return r;
+        }
+        let bits = (0..8).map(|i| byte >> i & 1 == 1);
+        for one in std::iter::repeat_n(true, 5).chain([false]).chain(bits).chain([true]) {
+            let v = if one { 1.0 } else { -1.0 };
+            r.push(t + 1e-7, v);
+            t += bit;
+            r.push(t, v);
+        }
+    }
+    r
+}
+
+fn bus_request(wanted: Wanted) -> ScopeRequest {
+    let mut r = request();
+    r.math = None;
+    r.channels[0].gain = 1.0;
+    r.settings.bus = Some(uart(10e3));
+    r.settings.trigger = TriggerKind::Bus { wanted };
+    r.settings.mode = Mode::Normal;
+    r
+}
+
+#[test]
+fn bus_trigger_waits_for_one_byte() {
+    let value = Some(Masked { value: 0x62, mask: 0xFF });
+    let r = bus_request(Wanted { kind: Some(SymbolKind::Data), value, ..Wanted::default() });
+    let input = chatter(b"abc", 60e-3);
+    let mut scope = Scope::new(r.settings);
+    let bus = [Some(&input as &dyn Source), None];
+    let frame = scope.frame(&[Some(&input)], None, bus, 50e-3);
+    // The three bytes take 1.5 ms each.
+    let newest: Vec<f64> = frame.sweeps.iter().filter_map(|s| s.acquisition.trigger).collect();
+    assert!(newest.len() > 2);
+    for pair in newest.windows(2) {
+        close(pair[0] - pair[1], 4.5e-3, 1e-6);
+    }
+    let seen: Vec<u32> = scope
+        .symbols(0.0, 50e-3, 50e-3)
+        .filter(|s| s.kind == SymbolKind::Data)
+        .map(|s| s.value)
+        .collect();
+    assert_eq!(seen[..4], b"abca".map(u32::from));
+    // Nothing is known before it has happened.
+    assert!(scope.symbols(0.0, 50e-3, 0.54e-3).next().is_none());
+}
+
+#[test]
+fn a_bus_shows_the_same_when_rewound_and_after_the_past_changes() {
+    let render = |view: &mut ScopeView, a: &Record, now: f64| {
+        let mut out = Vec::new();
+        view.render(&[Some(a), None], now, &mut out);
+        out
+    };
+    let r = bus_request(Wanted { kind: Some(SymbolKind::Data), ..Wanted::default() });
+    let a = chatter(b"livebench", 30e-3);
+    let mut view = ScopeView::new(r.clone());
+    // The simulation makes the waveform while it is watched.
+    let upto = |record: &Record, t: f64| {
+        let mut part = Record::new();
+        segments(record, 0.0, t, |s| {
+            part.push(s.t0, s.v0);
+            part.push(s.t1, s.v1);
+        });
+        part
+    };
+    let forward: Vec<_> = (1..29)
+        .map(|i| f64::from(i) * 1.01e-3)
+        .map(|t| render(&mut view, &upto(&a, t), t))
+        .collect();
+    for i in (1..29).rev() {
+        assert!(render(&mut view, &a, f64::from(i) * 1.01e-3) == forward[i as usize - 1]);
+    }
+    let mut changed = upto(&a, 12e-3);
+    view.discard_after(12e-3);
+    let other = chatter(b"UUU", 30e-3);
+    segments(&other, 12.001e-3, 30e-3, |s| {
+        changed.push(s.t0, s.v0);
+        changed.push(s.t1, s.v1);
+    });
+    for i in 13..30 {
+        let now = f64::from(i) * 1e-3;
+        let fresh = render(&mut ScopeView::new(r.clone()), &changed, now);
+        assert!(render(&mut view, &changed, now) == fresh, "differs at {now}");
+    }
 }
