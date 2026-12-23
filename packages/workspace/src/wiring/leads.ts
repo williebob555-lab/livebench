@@ -49,7 +49,7 @@ export interface PlacedLead {
   touching: boolean;
   /** Leaves the handle of a probe instead of a socket. */
   onProbe: boolean;
-  /** The part that the tip touches. */
+  /** The part that the tip rests on. A held tip stays with the pointer instead. */
   on?: PartId | undefined;
 }
 
@@ -61,7 +61,7 @@ export function placedLeads(
   catalog: Catalog,
   part: Part,
   /** A tip that is being moved right now. */
-  held?: { terminal: string; at: Point } | null,
+  held?: { terminal: string; at: Point; tail?: Point | undefined } | null,
 ): PlacedLead[] {
   const definition = catalog.get(part.type);
   const face = definition && faceOf(definition, part.model);
@@ -101,12 +101,18 @@ export function placedLeads(
       from,
       tail: parked
         ? { x: 0, y: -1 }
-        : freeDirection(tip, from, HANDLE[kind], [...obstacles, ...placed.map(handleOf)]),
+        : freeDirection(
+            tip,
+            from,
+            HANDLE[kind],
+            [...obstacles, ...placed.map(handleOf)],
+            isHeld ? held.tail : undefined,
+          ),
       tip,
       parked,
       touching: lead?.on !== undefined,
       onProbe: Boolean(probe),
-      on: lead?.on && 'part' in lead.on ? lead.on.part : undefined,
+      on: !isHeld && lead?.on && 'part' in lead.on ? lead.on.part : undefined,
       socket,
     });
   }
@@ -128,8 +134,13 @@ interface Obstacle {
   weight: number;
 }
 
+/** Documents never change, they are replaced. */
+const rooms = new WeakMap<CircuitDocument, Obstacle[]>();
+
 /** Parts, the text beside them, and wires. */
 function roomFor(document: CircuitDocument, catalog: Catalog): Obstacle[] {
+  const known = rooms.get(document);
+  if (known) return known;
   const obstacles: Obstacle[] = [];
   const labels = placeLabels(document, catalog);
   for (const part of Object.values(document.parts)) {
@@ -148,6 +159,7 @@ function roomFor(document: CircuitDocument, catalog: Catalog): Obstacle[] {
       obstacles.push({ box: grown(boxOf(a, b), 0.15), weight: 1 });
     }
   }
+  rooms.set(document, obstacles);
   return obstacles;
 }
 
@@ -170,8 +182,17 @@ const grown = (box: Box, by: number): Box => ({
   height: box.height + 2 * by,
 });
 
-/** The direction in which a handle covers least of the circuit, preferably towards its cable. */
-function freeDirection(tip: Point, from: Point, length: number, obstacles: Obstacle[]): Point {
+/**
+ * The direction in which a handle covers least of the circuit, preferably towards its cable. In the
+ * hand it is turned only for a good reason, or it would twitch with every part that it passes.
+ */
+function freeDirection(
+  tip: Point,
+  from: Point,
+  length: number,
+  obstacles: Obstacle[],
+  before?: Point,
+): Point {
   const near = obstacles.filter(({ box }) => boxContains(box, tip, length + 1));
   const source = Math.atan2(from.y - tip.y, from.x - tip.x);
   let best = { x: 0, y: -1 };
@@ -180,6 +201,7 @@ function freeDirection(tip: Point, from: Point, length: number, obstacles: Obsta
     const angle = (step * Math.PI) / 8;
     const direction = { x: Math.cos(angle), y: Math.sin(angle) };
     let cost = 0.9 * (1 - Math.cos(angle - source));
+    if (before) cost += 5 * (1 - (direction.x * before.x + direction.y * before.y));
     // The tip itself has to touch, so only the rest counts.
     for (let reach = 0.8; reach <= length + 0.8; reach += 0.4) {
       const at = along(tip, direction, reach);
