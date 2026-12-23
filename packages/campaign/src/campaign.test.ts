@@ -1,6 +1,8 @@
+import { catalog } from '@livebench/catalog';
+import { addPart, createDocument } from '@livebench/document';
 import { describe, expect, test, vi } from 'vitest';
 import { equipment, paths, skillById, skills } from './content/index.ts';
-import { campaignAccess } from './model/access.ts';
+import { campaignAccess, upgradeInstruments } from './model/access.ts';
 import {
   type CampaignEvent,
   type Progress,
@@ -243,5 +245,22 @@ describe('the shop', () => {
     for (const { gift } of skills) {
       if (gift) expect(equipment.some(({ id }) => id === gift)).toBe(true);
     }
+  });
+
+  test('puts a better instrument in the place of a simpler one, and only then', () => {
+    const meters = equipment.filter(({ instrument }) => instrument === 'multimeter');
+    const definition = catalog.get('multimeter');
+    if (!definition) throw new Error('No multimeter');
+    const document = createDocument('Test');
+    const part = addPart(document, definition, { x: 0, y: 0 });
+    part.model = 'bargain';
+    part.width = 9;
+    upgradeInstruments(document, meters.slice(0, 1));
+    expect(part).toMatchObject({ model: 'bargain', width: 9 });
+    upgradeInstruments(document, meters.slice(0, 2));
+    expect(part.model).toBe('handheld');
+    expect(part.width).toBeUndefined();
+    upgradeInstruments(document, meters);
+    expect(part.model).toBeUndefined();
   });
 });

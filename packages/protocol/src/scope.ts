@@ -32,6 +32,8 @@ export interface ScopeSettings {
   holdoff: number;
   /** 'roll' always shows the most recent stretch, without triggering. */
   mode: { mode: 'auto' | 'normal' | 'roll' } | { mode: 'single'; armedAt: number };
+  /** Simulated time of a forced trigger. It counts if the scope was waiting for a trigger. */
+  forcedAt?: number | null;
   /** Simulated time at which the scope was stopped. */
   stoppedAt: number | null;
   /** Finished sweeps to return, for persistence. */
@@ -65,10 +67,23 @@ export interface ScopeChannel {
   };
 }
 
+/** The input has to be above or below the level, in volts after `gain`. */
+export interface ScopePatternInput {
+  high: boolean;
+  level: number;
+  voltsPerDiv: number;
+}
+
 export interface ScopeRequest {
   /** One per channel, or null if there is nothing to read. */
   inputs: (TapSource | null)[];
   channels: ScopeChannel[];
+  /**
+   * Trigger on several inputs at once instead of on `settings.triggerChannel`, with null for one
+   * that does not matter. The trigger then sees by how many divisions the input that is furthest
+   * off meets its condition, so the pattern begins where that rises through 0.
+   */
+  pattern?: (ScopePatternInput | null)[];
   /** Adds one channel after the inputs. */
   math: { op: 'add' | 'subtract' | 'multiply'; a: number; b: number } | null;
   spectrum: {

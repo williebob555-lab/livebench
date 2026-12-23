@@ -37,3 +37,27 @@ test('time runs, stops, steps and runs backwards', async ({ launch }) => {
   await expect.poll(() => time(page)).toBe(0);
   await expect(button('Run')).toBeVisible();
 });
+
+test('takes parts with real tolerances from the drawer', async ({ launch }) => {
+  const { electron, page, command } = await launch([lowPass]);
+  const problems: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()));
+  await command('tolerance');
+  await expect(page.getByText('Parts now stray from their printed values')).toBeVisible();
+  await page.keyboard.press('Control+,');
+  await page.getByRole('button', { name: 'Take others' }).click();
+  await expect(page.getByText('These are other parts now')).toBeVisible();
+  await page.getByRole('switch', { name: 'Parts as they come from the drawer' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(0.1);
+  expect(problems).toEqual([]);
+  await electron.close();
+});
+
+test('time controls keep their names in a narrow window', async ({ launch }) => {
+  const { page } = await launch([lowPass]);
+  await page.setViewportSize({ width: 1024, height: 740 });
+  await expect(page.getByRole('combobox', { name: 'Step' })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Speed' })).toBeVisible();
+});

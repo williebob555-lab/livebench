@@ -455,3 +455,37 @@ fn a_recording_begins_when_it_is_chosen() {
     close(began(&rig), 0.01, 1e-3);
     assert_ne!(rig.frame().status_revision(), revision);
 }
+
+#[test]
+fn real_parts_stray_and_stay_through_edits_and_rewinding() {
+    let divider = |upper: f64| {
+        json!([
+            device("V1", "voltage_source", &[1, 0], json!({ "voltage": 10 })),
+            device("R1", "resistor", &[1, 2], json!({ "resistance": upper })),
+            device("R2", "resistor", &[2, 0], json!({ "resistance": 1e3 })),
+        ])
+    };
+    let mut rig = Rig::new(None);
+    rig.load(divider(1e3), false);
+    let short = StepUnit::Duration { seconds: 1e-3 };
+    let middle = |rig: &mut Rig| {
+        rig.step(Direction::Forward, short);
+        rig.frame().voltage(2)
+    };
+    close(middle(&mut rig), 5.0, 1e-3);
+    rig.bench.set_spread(Some(1)).unwrap();
+    let first = middle(&mut rig);
+    assert!((first - 5.0).abs() > 1e-3 && (first - 5.0).abs() < 0.5, "{first}");
+    rig.bench.set_spread(Some(2)).unwrap();
+    assert!((middle(&mut rig) - first).abs() > 1e-3);
+
+    // An edit in the past, where the parts were exact, still uses the parts chosen last.
+    rig.bench.set_spread(Some(1)).unwrap();
+    rig.bench.seek(0.5e-3).unwrap();
+    rig.load(divider(1.001e3), true);
+    close(middle(&mut rig), first, 0.01);
+
+    // So does a new circuit.
+    rig.load(divider(1e3), false);
+    close(middle(&mut rig), first, 1e-3);
+}

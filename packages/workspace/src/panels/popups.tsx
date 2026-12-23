@@ -1,4 +1,4 @@
-import { type CommandContribution, useBench } from '@livebench/module';
+import { type CommandContribution, useBench, useShortcut } from '@livebench/module';
 import { Kbd, useObservable } from '@livebench/ui';
 import { Lock } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -245,6 +245,6 @@ function CommandIcon({ command }: { command: CommandContribution }) {
 }
 
 function Shortcut({ command }: { command: CommandContribution }) {
-  const first = Array.isArray(command.shortcut) ? command.shortcut[0] : command.shortcut;
-  return first ? <Kbd>{first.replace('Mod', 'Ctrl').replaceAll('+', ' ')}</Kbd> : null;
+  const shortcut = useShortcut(command.id);
+  return shortcut ? <Kbd>{shortcut}</Kbd> : null;
 }

@@ -86,6 +86,8 @@ pub struct Bench {
     pub(crate) transport: Transport,
     pub(crate) probes: Probes,
     pub(crate) sound: SoundLink,
+    /// Which draw of parts with real tolerances the circuit is built from, or none for exact parts.
+    spread: Option<u64>,
     pub(crate) problem: Option<Problem>,
     /// Counts changes of [`Status`].
     pub(crate) status_revision: u16,
@@ -101,6 +103,7 @@ impl Bench {
             transport: Transport::default(),
             probes: Probes::default(),
             sound: SoundLink::new(audio),
+            spread: None,
             problem: None,
             status_revision: 0,
             seen: (0, 0, 0),
@@ -126,7 +129,10 @@ impl Bench {
         if self.running.is_some() && keep_state {
             self.replace(netlist)?;
         } else {
-            let sim = Simulation::new(&netlist, Config::live(SAMPLE_RATE, OVERSAMPLING))?;
+            let mut sim = Simulation::new(&netlist, Config::live(SAMPLE_RATE, OVERSAMPLING))?;
+            if self.spread.is_some() {
+                sim.set_spread(self.spread)?;
+            }
             self.halt();
             self.sound.disconnect();
             self.probes.forget_signals();
@@ -202,6 +208,27 @@ impl Bench {
         Ok(())
     }
 
+    /// Builds this and every later circuit from parts that stray from their printed values, as real
+    /// ones do, or from exact ones. Every number is another draw from the drawer.
+    pub fn set_spread(&mut self, spread: Option<u64>) -> Result<(), EngineError> {
+        let before = std::mem::replace(&mut self.spread, spread);
+        let Some(running) = &mut self.running else { return Ok(()) };
+        if before == spread {
+            return Ok(());
+        }
+        if running.shows_newest() {
+            let head = running.sim.history().1;
+            running.sim.set_spread(spread)?;
+            self.changed(head);
+        } else {
+            let netlist = running.netlist.clone();
+            self.replace(netlist)?;
+            self.probes.connect(self.running.as_mut().expect("it was running"));
+        }
+        self.clear_problem();
+        Ok(())
+    }
+
     pub fn status(&self) -> Status {
         let sim = self.running.as_ref().map(|r| &r.sim);
         Status {
@@ -220,6 +247,10 @@ impl Bench {
         }
         let head = running.sim.history().1;
         running.sim.set_netlist(&netlist)?;
+        // The moment shown can be from before the parts were last exchanged.
+        if running.sim.spread() != self.spread {
+            running.sim.set_spread(self.spread)?;
+        }
         self.probes.nets_changed(&running.netlist, &netlist, running.sim.time());
         running.netlist = netlist;
         running.view = View::new(&running.netlist, &running.sim);

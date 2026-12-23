@@ -1,6 +1,6 @@
 import type { ChoiceParam, NumberParam, ScopeLimits, SwitchParam } from '@livebench/catalog';
 import { oscilloscope } from '@livebench/catalog';
-import { type ScopeParams, usesTwoLevels } from './params.ts';
+import { CHANNELS, type ScopeParams, usesTwoLevels } from './params.ts';
 
 export type MenuId =
   | 'ch1'
@@ -12,7 +12,18 @@ export type MenuId =
   | 'cursor'
   | 'display'
   | 'acquire'
-  | 'generator';
+  | 'generator'
+  | 'storage';
+
+/** An entry that does something at once, instead of holding a value. */
+export interface ActionItem {
+  id: string;
+  label: string;
+  help: string;
+  /** What the button says, or null while there is nothing to do. */
+  text: string | null;
+  run(): void;
+}
 
 const definitions = new Map(oscilloscope.params.map((param) => [param.id, param]));
 
@@ -34,13 +45,16 @@ export const MENU_TITLES: Record<MenuId, string> = {
   display: 'Display',
   acquire: 'Acquire',
   generator: 'Wave Gen',
+  storage: 'Save/Recall',
 };
 
 /** Softkeys on one page, as on the real scope. Longer menus continue on the next page. */
 export const SOFTKEYS = 5;
 
+type ParamMenu = Exclude<MenuId, 'storage'>;
+
 /** The parameters in a menu, leaving out what has no effect or what this scope cannot do. */
-export function menuItems(menu: MenuId, p: ScopeParams, limits: ScopeLimits) {
+export function menuItems(menu: ParamMenu, p: ScopeParams, limits: ScopeLimits) {
   return menuParams(menu, p)
     .filter((id) => offered(id, limits))
     .map((id) => within(find(id), limits));
@@ -69,7 +83,7 @@ const MODE_ITEMS: Record<ScopeParams['generatorMode'], string[]> = {
   burst: ['burstCycles', 'burstSource', 'burstPeriod'],
 };
 
-function menuParams(menu: MenuId, p: ScopeParams): string[] {
+function menuParams(menu: ParamMenu, p: ScopeParams): string[] {
   switch (menu) {
     case 'ch1':
     case 'ch2':
@@ -84,6 +98,13 @@ function menuParams(menu: MenuId, p: ScopeParams): string[] {
       return ['secondsPerDiv', 'timeOffset'];
     case 'trigger': {
       const type = p.triggerType;
+      if (type === 'pattern') {
+        const inputs = CHANNELS.flatMap((key) => [
+          `${key}Pattern`,
+          ...(p.channels[key].pattern === 'x' ? [] : [`${key}PatternLevel`]),
+        ]);
+        return ['triggerType', ...inputs, 'triggerMode', 'holdoff'];
+      }
       const timed = !['edge', 'window', 'timeout'].includes(type);
       return [
         'triggerType',
