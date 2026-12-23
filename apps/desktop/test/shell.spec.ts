@@ -160,3 +160,39 @@ test('panels keep their size from one circuit to the next', async ({ launch }) =
   expect(Math.abs((await width('Parts')) - parts)).toBeLessThan(1);
   expect(Math.abs((await width('Inspector')) - inspector)).toBeLessThan(1);
 });
+
+test('side panels that were saved too narrow are widened', async ({ launch, folder }) => {
+  const path = join(folder, 'data', 'settings.json');
+  const layout = async () => JSON.parse(await readFile(path, 'utf8'))['layout.panels'];
+  const first = await launch();
+  await first.page.getByRole('button', { name: 'New circuit' }).click();
+  await first.page.getByRole('tab', { name: 'Challenge' }).click();
+  await expect.poll(() => layout().catch(() => null)).toBeTruthy();
+  await first.crash();
+
+  const settings = JSON.parse(await readFile(path, 'utf8'));
+  const columns = settings['layout.panels'].grid.root.data;
+  columns.at(0).size = 190;
+  columns.at(-1).size = 255;
+  await writeFile(path, JSON.stringify(settings));
+
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  const width = async (tab: string) => {
+    const group = page.locator('.dv-groupview', { has: page.getByRole('tab', { name: tab }) });
+    return Math.round((await group.boundingBox())?.width ?? 0);
+  };
+  await expect.poll(() => width('Parts')).toBeGreaterThanOrEqual(240);
+  await expect.poll(() => width('Inspector')).toBeGreaterThanOrEqual(300);
+});
+
+test('one press of Escape closes the settings', async ({ launch }) => {
+  const { page } = await launch();
+  await page.keyboard.press('Control+,');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+  // Long enough for a tooltip.
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+});

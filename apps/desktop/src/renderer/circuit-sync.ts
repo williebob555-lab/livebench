@@ -3,6 +3,7 @@ import { type CircuitDocument, compileNetlist, type DocumentStore } from '@liveb
 import { type CoreClient, CoreCommandError, type LiveCircuit } from '@livebench/module';
 import type { CoreError, Netlist, NetlistDevice } from '@livebench/protocol';
 import { Observable, type Readable } from '@livebench/ui';
+import { replaceName } from './circuit-status.ts';
 
 /** Keeps the core simulating the newest version of the open circuit that can be simulated. */
 export class CircuitSync {
@@ -120,7 +121,7 @@ export function withNames(error: CoreError, document: CircuitDocument | undefine
   let { message } = error;
   for (const device of error.devices) {
     const name = document?.parts[device.split(':')[0] ?? device]?.name;
-    if (name) message = message.replaceAll(device, name);
+    if (name) message = replaceName(message, device, name);
   }
   return { ...error, message };
 }

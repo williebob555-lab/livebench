@@ -76,7 +76,9 @@ export class App implements BenchContext {
   readonly faces: BenchContext['faces'];
   readonly insights: BenchContext['insights'];
   readonly pictures: BenchContext['pictures'];
+  readonly dataSheets: BenchContext['dataSheets'];
   readonly displays: BenchContext['displays'];
+  readonly devices: BenchContext['devices'];
   readonly pinnable: BenchContext['pinnable'];
   readonly pins: Pins;
   readonly desktop: DesktopApi;
@@ -95,8 +97,14 @@ export class App implements BenchContext {
     this.faces = Object.assign({}, ...modules.map((module) => module.faces));
     this.insights = Object.assign({}, ...modules.map((module) => module.insights));
     this.pictures = Object.assign({}, ...modules.map((module) => module.pictures));
+    const sheets = modules.find((module) => module.dataSheets)?.dataSheets;
+    this.dataSheets = {
+      has: (type, preset) => sheets?.has(type, preset) ?? false,
+      open: (type, preset) => sheets?.open(this, type, preset),
+    };
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
     this.displays = Object.assign({}, ...modules.map((module) => module.displays));
+    this.devices = Object.assign({}, ...modules.map((module) => module.devices));
     const pinnable = modules.flatMap((module) => module.pins ?? []);
     this.pinnable = Object.fromEntries(pinnable.map((pin) => [pin.id, pin]));
     this.pins = new Pins(this.settings, new Map(pinnable.map(({ id, corner }) => [id, corner])));

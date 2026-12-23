@@ -21,6 +21,7 @@ export const workspaceModule: BenchModule = {
       component: PartsPanel,
       placement: 'left',
       size: 250,
+      minimumWidth: 240,
     },
     {
       id: 'workspace.inspector',
@@ -28,6 +29,7 @@ export const workspaceModule: BenchModule = {
       component: InspectorPanel,
       placement: 'right',
       size: 310,
+      minimumWidth: 300,
     },
   ],
   commands,

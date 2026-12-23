@@ -149,7 +149,16 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     }
   }
 
-  if (devices.length > 0 && !grounded) {
+  const measured = new Set(
+    boards.flatMap((board) => {
+      const definition = catalog.get(board.type);
+      if (!definition?.board?.needsNoGround) return [];
+      return definition.terminals.flatMap(
+        ({ id }) => terminalNets.get(terminalKey(board.id, id)) ?? [],
+      );
+    }),
+  );
+  if (!grounded && devices.some((device) => !device.nets.some((net) => measured.has(net)))) {
     problems.unshift({
       kind: 'no-ground',
       message: 'Add a ground. Every voltage is measured from it.',

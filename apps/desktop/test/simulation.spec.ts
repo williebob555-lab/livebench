@@ -41,6 +41,13 @@ test('time runs, stops, steps and runs backwards', async ({ launch }) => {
   await expect(button('Run')).toBeVisible();
 });
 
+test('Space runs the circuit after a click on a tab', async ({ launch }) => {
+  const { page } = await launch([lowPass]);
+  await page.getByRole('tab', { name: 'Challenge' }).click();
+  await page.keyboard.press('Space');
+  await expect.poll(() => time(page)).toBeGreaterThan(0);
+});
+
 test('starts over at zero, running or not', async ({ launch }) => {
   const { page } = await launch([lowPass]);
   await page.getByRole('button', { name: 'Run', exact: true }).click();

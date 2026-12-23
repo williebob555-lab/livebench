@@ -23,11 +23,15 @@ export interface BenchModule {
   insights?: Record<string, FaceComponent>;
   /** Still pictures of the models of a part, by part type. They fill the width they are given. */
   pictures?: Record<string, PictureComponent>;
+  /** Shows what is known about real parts. At most one module has it. */
+  dataSheets?: DataSheetsContribution;
   /**
    * Where the display of an instrument is on its front panel, by part type, so that the user can pin
    * it to the screen. Undefined for a model without one.
    */
   displays?: Record<string, (model: string | undefined) => ToolDisplay | undefined>;
+  /** Parts that the bench draws itself, but a module brings to life. By part type. */
+  devices?: Record<string, DeviceContribution>;
   /** Cards that the user can pin over the bench. Put them up with `BenchContext.pins.toggle`. */
   pins?: PinContribution[];
   /** Runs once after the window has opened. The returned function runs before it closes. */
@@ -37,6 +41,23 @@ export interface BenchModule {
 export type FaceComponent = ComponentType<{ partId: string }>;
 /** `model` is one of the part's `models` in the catalog, or anything else for its best one. */
 export type PictureComponent = ComponentType<{ model: string }>;
+
+export interface DeviceContribution {
+  /**
+   * What the part's `screen` in the catalog shows. Gives the same picture for the same part of the
+   * open circuit every time.
+   */
+  picture?(context: BenchContext, partId: string): LivePicture;
+  /** Its control of the kind 'press' was clicked. */
+  press?(context: BenchContext, partId: string): void;
+}
+
+export interface LivePicture {
+  /** With the aspect ratio of the screen. Its size never changes. */
+  canvas: HTMLCanvasElement;
+  /** Calls back whenever something else is on the canvas. Returns how to stop. */
+  subscribe(listener: () => void): () => void;
+}
 
 /** A part of a front panel, in fractions of its width and height. */
 export interface ToolDisplay {
@@ -65,10 +86,19 @@ export interface PanelContribution {
    * goes to its element with `data-first-focus`.
    */
   placement: 'centre' | 'left' | 'right' | 'below' | 'closed' | 'floating';
+  /** Where a closed panel opens, next to the centre. Below it if this is left out. */
+  opens?: 'left' | 'right' | 'below';
   /** Preferred width at the sides and floating, or height below, in pixels. */
   size?: number;
+  /** The narrowest that it can be used, in pixels. */
+  minimumWidth?: number;
   /** For the command that shows the panel, where 'Show' and its title do not say enough. */
   command?: Partial<Pick<CommandContribution, 'title' | 'description' | 'keywords' | 'shortcut'>>;
+}
+
+export interface DataSheetsContribution {
+  has(type: string, preset?: string): boolean;
+  open(context: BenchContext, type: string, preset?: string): void;
 }
 
 /** A page that fills the window below the title bar, in place of the bench or start screen. */

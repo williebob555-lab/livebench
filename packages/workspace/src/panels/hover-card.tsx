@@ -1,10 +1,11 @@
 import type { PartControl } from '@livebench/catalog';
 import type { Endpoint } from '@livebench/document';
-import { formatQuantity, useObservable } from '@livebench/ui';
+import { useObservable } from '@livebench/ui';
 import type { Editor } from '../editor.ts';
 import { inSentence, labelLines } from '../labels.ts';
-import { describeReading } from '../live/readings.ts';
-import { useEditor, useLive } from './hooks.ts';
+import type { Reading } from '../live/readings.ts';
+import type { SteadyReadings } from '../live/steady.ts';
+import { useEditor, useLive, useSteady } from './hooks.ts';
 
 /** Reads out whatever is under the pointer, like a probe that is always in the hand. */
 export function HoverCard() {
@@ -12,8 +13,9 @@ export function HoverCard() {
   const hover = useObservable(editor.hover);
   const popup = useObservable(editor.popup);
   const live = useLive();
+  const steady = useSteady();
   if (!hover || popup) return null;
-  const content = describe(editor, hover.hit, live);
+  const content = describe(editor, hover.hit, live, steady);
   if (!content) return null;
   return (
     <div className="ws-hover" style={{ left: hover.screen.x + 16, top: hover.screen.y + 18 }}>
@@ -36,9 +38,14 @@ function describe(
   editor: Editor,
   hit: HitOf,
   live: ReturnType<typeof useLive>,
+  steady: SteadyReadings,
 ): { title: string; text?: string; rows: [string, string][]; hint?: string } | null {
   const document = editor.document;
   if (!document) return null;
+  // Every thing under the pointer has displays of its own.
+  const id = 'id' in hit ? hit.id : `${hit.end.part}/${hit.end.terminal}`;
+  const volts = (reading: Reading) => steady.line(`${id} V`, reading, 'V');
+  const amperes = (reading: Reading) => steady.line(`${id} A`, reading, 'A');
   if (hit.kind === 'terminal') {
     const part = document.parts[hit.end.part];
     const terminal = part && editor.catalog.terminal(part.type, hit.end.terminal);
@@ -49,8 +56,8 @@ function describe(
       live.readings.terminalNet(part.id, terminal.id),
     );
     const current = live?.readings.terminalCurrent(live.frame, part.id, terminal.id);
-    if (voltage) rows.push(['Voltage', describeReading(voltage, 'V')]);
-    if (current) rows.push(['Current into part', describeReading(current, 'A')]);
+    if (voltage) rows.push(['Voltage', volts(voltage)]);
+    if (current) rows.push(['Current into part', amperes(current)]);
     const isHole = editor.catalog.get(part.type)?.board !== undefined;
     return {
       title: isHole ? terminal.label : `${part.name}: ${terminal.label}`,
@@ -63,9 +70,9 @@ function describe(
     const rows: [string, string][] = [];
     const voltage = live?.readings.voltage(live.frame, live.readings.wireNet(hit.id));
     const current = live?.readings.wireCurrent(live.frame, hit.id);
-    if (voltage) rows.push(['Voltage', describeReading(voltage, 'V')]);
+    if (voltage) rows.push(['Voltage', volts(voltage)]);
     if (current) {
-      rows.push(['Current', describeReading({ ...current, mean: Math.abs(current.mean) }, 'A')]);
+      rows.push(['Current', amperes({ ...current, mean: Math.abs(current.mean) })]);
     }
     const selected = editor.selection.has(hit.id);
     return {
@@ -86,7 +93,7 @@ function describe(
     const touches = part.leads?.[hit.terminal]?.on !== undefined;
     return {
       title: `${part.name}: ${terminal.label}`,
-      rows: voltage && touches ? [['Voltage', describeReading(voltage, 'V')]] : [],
+      rows: voltage && touches ? [['Voltage', volts(voltage)]] : [],
       hint: isPlaced
         ? 'Drag it from point to point. Double-click takes it back'
         : 'Drag it onto a wire or a terminal',
@@ -99,16 +106,18 @@ function describe(
     const [name, value] = labelLines(part, definition);
     const rows: [string, string][] = [];
     const drop = voltageAcross(editor, hit.id, live);
-    if (drop) rows.push(['Voltage across', drop]);
+    if (drop !== null) {
+      rows.push(['Voltage across', steady.number(`${id} across`, drop, 'V')]);
+    }
     const power = live?.readings.part(live.frame, part.id, 'power');
-    if (power) rows.push(['Power', formatQuantity(power.mean, 'W')]);
+    if (power) rows.push(['Power', steady.number(`${id} W`, power.mean, 'W')]);
     const temperature = live?.readings.part(live.frame, part.id, 'temperature');
     if (temperature && temperature.now > 30) {
-      rows.push(['Temperature', `${Math.round(temperature.now)}\u202f°C`]);
+      rows.push(['Temperature', steady.number(`${id} °C`, temperature.now, '°C')]);
     }
     const hint = hit.kind === 'control' ? HINTS[hit.control.kind] : undefined;
     return {
-      title: `${name} ${inSentence(definition.name)}${value ? `, ${value}` : ''}`,
+      title: titleOf(name ?? part.name, inSentence(definition.name), value),
       rows,
       ...(hint ? { hint } : {}),
     };
@@ -117,9 +126,11 @@ function describe(
 }
 
 const HINTS: Record<PartControl['kind'], string> = {
-  slide: 'Drag the handle to turn it',
+  slide: 'Drag the handle to change it',
+  turn: 'Drag the pointer around to turn the knob',
   push: 'Hold to press',
   pulse: 'Click for one pulse',
+  press: 'Click to press it',
   toggle: 'Click to switch',
 };
 
@@ -128,7 +139,7 @@ function voltageAcross(
   editor: Editor,
   id: string,
   live: ReturnType<typeof useLive>,
-): string | null {
+): number | null {
   const part = editor.document?.parts[id];
   const terminals = part && editor.catalog.get(part.type)?.terminals;
   if (!live || terminals?.length !== 2) return null;
@@ -136,5 +147,11 @@ function voltageAcross(
     const end: Endpoint = { part: id, terminal: terminal.id };
     return live.readings.voltage(live.frame, live.readings.terminalNet(end.part, end.terminal));
   });
-  return a && b ? formatQuantity(Math.abs(a.mean - b.mean), 'V') : null;
+  return a && b ? Math.abs(a.mean - b.mean) : null;
+}
+
+/** The name, what it is and its value, without saying anything twice: not "LED LED, red". */
+export function titleOf(name: string, kind: string, value: string | undefined): string {
+  const isSame = name.toLowerCase() === kind.toLowerCase();
+  return `${isSame ? name : `${name} ${kind}`}${value ? `, ${value}` : ''}`;
 }

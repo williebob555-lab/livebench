@@ -104,6 +104,19 @@ test('parts plugged into one column of a breadboard are connected', async ({ lau
   await expect(inspector).toContainText('R1 has two pins in one strip');
 });
 
+test('the component tester names the pins of what is plugged into it', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  await bench.add('LCR-T4', 0, 0);
+  await bench.add('2N3904', -9, 7);
+  await page.keyboard.press('Escape');
+  // Its button.
+  await bench.click(11, 8);
+  await expect(inspector).toContainText('NPN transistor');
+  await expect(inspector).toContainText('Emitter at contact 1, base at 2, collector at 3');
+});
+
 test('tabs along the parts list lead to each kind of part', async ({ launch }) => {
   const { page } = await launch();
   await openBench(page);
@@ -253,6 +266,66 @@ test('switches on the bench drive a gate, whose truth table follows', async ({ l
   await bench.click(-6, 2);
   await bench.click(4.3, 0);
   await expect(now).toHaveText('HHH');
+});
+
+test('the inspector holds still while a slider moves', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  await bench.add('battery', 2, 2);
+  await bench.add('ground', 4, 5);
+  await bench.add('resistor', 2, -4);
+  await page.keyboard.press('Escape');
+  await bench.drag([0, 2], [0, -4]);
+  await bench.drag([4, 2], [4, 5]);
+  await bench.drag([4, -4], [4, 2]);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await bench.click(2, -4);
+
+  const inspector = page.locator('.ws-inspector');
+  const slider = inspector.getByRole('slider', { name: 'Resistance slider' });
+  const box = await slider.boundingBox();
+  if (!box) throw new Error('No slider');
+  await expect(inspector.locator('.ws-readings')).toContainText('mA');
+  // Looks at every frame: where the sections are, and whether a reading is missing.
+  await page.evaluate(() => {
+    const panel = document.querySelector('.ws-inspector');
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const look = () => {
+      const sections = [...(panel?.querySelectorAll('section') ?? [])];
+      const cells = [...(panel?.querySelectorAll('.ws-readings td') ?? [])];
+      const places = sections.map((section) => Math.round(section.getBoundingClientRect().top));
+      const isMissing = cells.length === 0 || cells.some((cell) => cell.textContent === '–');
+      seen.add(`${places.join(' ')} ${isMissing ? 'missing' : 'there'}`);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.5, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.7, y, { steps: 15 });
+  await page.mouse.move(box.x + box.width * 0.45, y, { steps: 15 });
+  await page.mouse.up();
+  const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
+  expect(seen).toEqual([expect.stringMatching(/there$/)]);
+});
+
+test('a wire is taken back by going back along it', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  await bench.add('resistor', -4, -3);
+  await page.keyboard.press('Escape');
+  await bench.click(-2, -3);
+  await bench.move(6, -3);
+  await bench.click(6, -3);
+  await bench.move(-2, -3);
+  await bench.click(-2, -3);
+  // Back where it began, so there is no wire.
+  await bench.click(2, -3);
+  await expect(inspector).toContainText('1 part on the bench');
+  await expect(inspector).toContainText('R1: B is not connected');
 });
 
 for (const scale of [1, 1.25, 1.5]) {

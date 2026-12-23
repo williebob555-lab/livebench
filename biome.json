@@ -1,6 +1,12 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
-  "files": { "includes": ["**", "!packages/catalog/src/models.json"] },
+  "files": {
+    "includes": [
+      "**",
+      "!packages/catalog/src/models.json",
+      "!packages/datasheets/src/measured.json"
+    ]
+  },
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "css": { "formatter": { "quoteStyle": "single" } },

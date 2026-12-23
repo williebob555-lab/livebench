@@ -1,0 +1,536 @@
+.ds-panel {
+  height: 100%;
+  padding: var(--space-4) var(--space-6) var(--space-12);
+  overflow-y: auto;
+  container-type: inline-size;
+}
+.ds-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+}
+.ds-back:hover {
+  color: var(--ink);
+}
+.ds-back svg {
+  width: 0.875rem;
+}
+
+/* The list of all sheets. */
+.ds-library {
+  display: grid;
+  gap: var(--space-4);
+}
+.ds-library h2,
+.ds-sheet h2 {
+  font: 700 var(--text-2xl) / 1.05 var(--font-label);
+}
+.ds-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--panel-sunken);
+}
+.ds-search:focus-within {
+  border-color: var(--accent);
+}
+.ds-search svg {
+  width: 1rem;
+  color: var(--ink-3);
+}
+.ds-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+.ds-library ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ds-library li button {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  align-items: center;
+  gap: 0 var(--space-3);
+  width: 100%;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  text-align: left;
+}
+.ds-library li button:hover {
+  background: var(--control-hover);
+}
+.ds-library li strong,
+.ds-library li small {
+  display: block;
+}
+.ds-library small {
+  color: var(--ink-2);
+}
+.ds-library .ds-paper-only {
+  grid-column: 2;
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.ds-picture canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ds-library .ds-picture {
+  height: 2.5rem;
+}
+
+.ds-sheet {
+  display: grid;
+  gap: var(--space-6);
+  margin-top: var(--space-3);
+}
+.ds-sheet {
+  counter-reset: section;
+}
+.ds-sheet section > h3::before {
+  content: counter(section) '  ';
+  counter-increment: section;
+  white-space: pre;
+}
+.ds-sheet header {
+  padding-bottom: var(--space-3);
+  border-bottom: 3px solid var(--ink);
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ds-sheet header .ds-picture {
+  height: 7rem;
+}
+.ds-sheet header strong {
+  color: var(--ink-2);
+}
+.ds-sheet header p {
+  margin-top: var(--space-1);
+}
+.ds-sheet p {
+  max-width: 62ch;
+}
+.ds-status {
+  color: var(--ink-2);
+}
+.ds-symbol {
+  white-space: nowrap;
+}
+.ds-symbol sub {
+  font-size: 0.78em;
+  line-height: 0;
+}
+
+.ds-explain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+}
+
+/* The package, as a technical drawing. */
+.ds-drawing {
+  margin: 0 0 var(--space-3);
+}
+.ds-drawing svg {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  max-height: 20rem;
+  margin: 0 auto;
+}
+.ds-metal {
+  fill: #c9c6bc;
+  stroke: #57503f;
+  stroke-width: 0.12;
+}
+.ds-plastic {
+  fill: #2b2a29;
+  stroke: #14110d;
+  stroke-width: 0.12;
+}
+.ds-glass {
+  fill: #d98a4a;
+  stroke: #6b3a16;
+  stroke-width: 0.12;
+}
+.ds-coated {
+  fill: #cdb48a;
+  stroke: #6d5631;
+  stroke-width: 0.12;
+}
+.ds-sleeve {
+  fill: #23334a;
+  stroke: #0f1722;
+  stroke-width: 0.12;
+}
+.ds-stripe {
+  fill: #c7ccd2;
+}
+.ds-minus {
+  stroke: #23334a;
+  stroke-width: 0.35;
+}
+.ds-lens {
+  fill: rgb(200 205 210 / 55%);
+  stroke: #6b7076;
+  stroke-width: 0.12;
+}
+.ds-ceramic {
+  fill: #e9e3d3;
+  stroke: #7a6f55;
+  stroke-width: 0.12;
+}
+.ds-track {
+  fill: none;
+  stroke: #b4552d;
+  stroke-width: 0.45;
+}
+.ds-blue {
+  fill: #1f5aa0;
+  stroke: #0f2d52;
+  stroke-width: 0.12;
+}
+.ds-board {
+  fill: #6d4a2b;
+  stroke: #3a2614;
+  stroke-width: 0.12;
+}
+.ds-slot {
+  stroke: #57503f;
+  stroke-width: 0.5;
+}
+.ds-band-dark {
+  fill: #1d1a17;
+}
+.ds-band-light {
+  fill: #dcd9d0;
+}
+.ds-through {
+  fill: var(--panel);
+  stroke: #14110d;
+  stroke-width: 0.12;
+}
+.ds-dimple {
+  fill: #131211;
+}
+.ds-drawing text {
+  dominant-baseline: central;
+  text-anchor: middle;
+}
+.ds-marking {
+  fill: #dcd9d0;
+  font-family: var(--font-label);
+  font-weight: 500;
+}
+.ds-marking-dark {
+  fill: #1d1a17;
+  font-family: var(--font-label);
+  font-weight: 500;
+}
+.ds-name {
+  fill: var(--ink);
+  font-size: 1.45px;
+  font-weight: 600;
+}
+.ds-number {
+  fill: var(--panel-sunken);
+  font-size: 1.35px;
+  font-weight: 700;
+}
+.ds-dot {
+  fill: var(--ink-2);
+}
+.ds-leader {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 0.12;
+}
+.ds-hit {
+  fill: transparent;
+}
+.ds-pin[data-active] .ds-dot {
+  fill: var(--accent);
+}
+.ds-pin[data-active] .ds-metal {
+  fill: #e9e6dc;
+  stroke: var(--accent);
+  stroke-width: 0.25;
+}
+
+/* Tables. */
+.ds-sheet table {
+  width: 100%;
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+}
+.ds-sheet tr {
+  border-top: 1px solid var(--line);
+}
+.ds-sheet td,
+.ds-sheet th {
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  text-align: left;
+  vertical-align: top;
+}
+.ds-sheet td small {
+  display: block;
+  color: var(--ink-2);
+}
+.ds-pins th {
+  width: 1.75rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.ds-pins tr[data-active] {
+  background: var(--control-hover);
+}
+.ds-live {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right !important;
+  white-space: nowrap;
+}
+.ds-variant {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.ds-variant svg {
+  flex: none;
+  width: 1rem;
+  color: var(--caution);
+}
+.ds-cite {
+  color: var(--ink-3);
+  font-size: 0.7em;
+  line-height: 0;
+}
+.ds-row-name {
+  font-weight: 600;
+}
+.ds-row-name .ds-symbol {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.ds-sheet .ds-meaning {
+  border: 0;
+}
+.ds-sheet .ds-meaning td {
+  width: auto;
+  padding-top: 0;
+  color: var(--ink-2);
+  text-align: left;
+  white-space: normal;
+}
+.ds-limit {
+  width: 9.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.ds-meter {
+  position: relative;
+  display: block;
+  height: 5px;
+  margin: var(--space-1) 0 1.1rem;
+  border-radius: 3px;
+  background: var(--line);
+}
+.ds-meter > span {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.ds-meter[data-state='near'] > span {
+  background: var(--caution);
+}
+.ds-meter[data-state='over'] > span {
+  background: var(--danger);
+}
+.ds-meter small {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  white-space: nowrap;
+}
+.ds-meter[data-state='over'] small {
+  color: var(--danger);
+  font-weight: 600;
+}
+.ds-values thead th {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.ds-values td + td,
+.ds-values th + th {
+  width: 4.25rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.ds-simulated {
+  color: var(--accent);
+}
+.ds-simulated[data-outside] {
+  color: var(--danger);
+  font-weight: 600;
+}
+.ds-truth th,
+.ds-truth td {
+  text-align: center !important;
+}
+.ds-truth [data-output] {
+  background: var(--panel-raised);
+  font-weight: 600;
+}
+.ds-truth [data-level='H'] {
+  color: var(--voltage-positive);
+}
+.ds-truth .ds-truth-meaning {
+  text-align: left !important;
+}
+
+/* Curves. */
+.ds-chart {
+  position: relative;
+  margin: var(--space-4) 0 0;
+}
+.ds-chart figcaption p {
+  color: var(--ink-2);
+}
+.ds-plot {
+  position: relative;
+  max-width: 40rem;
+  margin-top: var(--space-2);
+}
+.ds-plot svg {
+  display: block;
+  width: 100%;
+}
+.ds-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.ds-grid-fine {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 0.5;
+  opacity: 0.55;
+}
+.ds-frame {
+  fill: none;
+  stroke: var(--line-strong);
+}
+.ds-axis,
+.ds-crosshair {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.ds-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ds-plot text {
+  fill: var(--ink-2);
+  font-size: 11px;
+}
+.ds-tick {
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+.ds-tick[data-axis='x'],
+.ds-axis-name {
+  text-anchor: middle;
+}
+.ds-tick[data-axis='y'] {
+  text-anchor: end;
+}
+.ds-held {
+  dominant-baseline: central;
+}
+.ds-now circle {
+  fill: var(--action);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.ds-plot .ds-now text {
+  fill: var(--ink);
+  font-weight: 700;
+}
+.ds-readout {
+  position: absolute;
+  top: 0;
+  display: grid;
+  margin-left: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--panel-sunken);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ds-readout[data-side='left'] {
+  margin-left: calc(-1 * var(--space-2));
+  translate: -100%;
+}
+.ds-readout span {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.ds-readout small {
+  color: var(--ink-2);
+}
+
+.ds-lesson {
+  margin-top: var(--space-3);
+}
+.ds-lesson h4 {
+  margin: 0 0 2px;
+  font-size: var(--text-md);
+}
+.ds-lesson p + p {
+  margin-top: var(--space-2);
+}
+.ds-sources {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.ds-sources a {
+  color: var(--accent);
+}
+.ds-sources svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.ds-sources small {
+  display: block;
+  color: var(--ink-2);
+}

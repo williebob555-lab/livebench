@@ -11,6 +11,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 bench-audio = { path = "../bench-audio" }
+bench-tester = { path = "../bench-tester" }
 bench-trial = { path = "../bench-trial" }
 bench-engine = { path = "../bench-engine" }
 bench-session = { path = "../bench-session" }
