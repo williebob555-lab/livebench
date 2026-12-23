@@ -161,7 +161,6 @@
   row-gap: var(--space-1);
 }
 .audio-tracks dt {
-  grid-row: 1 / span 99;
   color: var(--ink-2);
 }
 .audio-tracks dd {

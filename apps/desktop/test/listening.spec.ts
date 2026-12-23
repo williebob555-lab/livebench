@@ -157,10 +157,6 @@ test('music follows the user, and makes room for a circuit', async ({ launch, fo
   await page.keyboard.press('Control+,');
   await expect(page.getByText(`Playing Workspace ${first === 500 ? 2 : 1}`)).toBeVisible();
   await expect(page.getByText(/does not say where: Demo.wav/)).toBeVisible();
-  if (process.env.MUSIC_SHOT) {
-    await page.getByRole('switch', { name: 'Music' }).scrollIntoViewIfNeeded();
-    await page.screenshot({ path: process.env.MUSIC_SHOT });
-  }
   await page.getByRole('switch', { name: 'Music' }).click();
   await expect.poll(() => heard(), { timeout: 15_000 }).toBe(0);
 });
