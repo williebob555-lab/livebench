@@ -36,6 +36,8 @@ export function SkillTree() {
   const view = useRef<View>({ width: 1, height: 1, inset: SHEET });
   const camera = useRef<Camera>({ ...CENTRE, scale: UNIT });
   const target = useRef<Camera | null>(null);
+  /** Where a zoom is heading, and the pixel that stays in place meanwhile. */
+  const zooming = useRef<{ scale: number; around: Point } | null>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const arrival = useRef<{ show: Arrival; since: number } | null>(null);
   const latest = useRef({ progress, selected, hovered, focused });
@@ -53,7 +55,19 @@ export function SkillTree() {
 
   /** Glides there. */
   const go = useCallback((next: Camera) => {
+    zooming.current = null;
     target.current = limited(next, view.current);
+  }, []);
+
+  /** Glides closer or further away. Turning the wheel on before it has arrived adds to it. */
+  const zoom = useCallback((factor: number, around?: Point) => {
+    const { width, height, inset } = view.current;
+    const from = zooming.current?.scale ?? target.current?.scale ?? camera.current.scale;
+    target.current = null;
+    zooming.current = {
+      scale: limited({ ...camera.current, scale: from * factor }, view.current).scale,
+      around: around ?? { x: (width - inset) / 2, y: height / 2 },
+    };
   }, []);
 
   useLayoutEffect(() => {
@@ -118,6 +132,14 @@ export function SkillTree() {
         );
         if (near) target.current = null;
       }
+      const zoomTo = zooming.current;
+      if (zoomTo) {
+        const share = calm.matches ? 1 : 1 - Math.exp((before - now) / 70);
+        const left = zoomTo.scale / camera.current.scale;
+        const isNear = Math.abs(Math.log(left)) < 0.002;
+        place(zoomedAt(camera.current, view.current, zoomTo.around, isNear ? left : left ** share));
+        if (isNear) zooming.current = null;
+      }
       before = now;
 
       const news = arrival.current;
@@ -153,15 +175,21 @@ export function SkillTree() {
       event.preventDefault();
       const bounds = element.getBoundingClientRect();
       const pointer = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-      target.current = null;
-      place(zoomedAt(camera.current, view.current, pointer, Math.exp(-pixels(event) * 0.0016)));
+      const { deltaX, deltaY, deltaMode, ctrlKey } = event;
+      // As on the bench: two fingers move the map, and pinching, which arrives with Ctrl, zooms.
+      const isTouchpad = deltaMode === 0 && (deltaX !== 0 || Math.abs(deltaY) < 40);
+      if (isTouchpad && !ctrlKey) {
+        target.current = null;
+        zooming.current = null;
+        const { x, y, scale } = camera.current;
+        place({ x: x + deltaX / scale, y: y + deltaY / scale, scale });
+        return;
+      }
+      zoom(Math.exp(-pixels(event) * (isTouchpad ? 0.012 : 0.0013)), pointer);
     };
     element.addEventListener('wheel', wheel, { passive: false });
     return () => element.removeEventListener('wheel', wheel);
-  }, [place]);
-
-  const zoom = (factor: number) =>
-    go({ ...(target.current ?? camera.current), scale: camera.current.scale * factor });
+  }, [place, zoom]);
 
   /** Moves the map only if a place is hidden or close to the edge. */
   const reveal = ({ x, y }: Point) => {
@@ -196,6 +224,7 @@ export function SkillTree() {
         if (!start.moved) event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { x: event.clientX, y: event.clientY, moved: true };
         target.current = null;
+        zooming.current = null;
         const { x, y, scale } = camera.current;
         place({ x: x - dx / scale, y: y - dy / scale, scale });
       }}
