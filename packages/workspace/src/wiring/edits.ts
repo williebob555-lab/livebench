@@ -1,4 +1,4 @@
-import type { Catalog, PartDefinition, Point } from '@livebench/catalog';
+import { type Catalog, faceOf, type PartDefinition, type Point } from '@livebench/catalog';
 import {
   addWire,
   type CircuitDocument,
@@ -15,6 +15,7 @@ import {
   tidyJunctions,
   type Wire,
 } from '@livebench/document';
+import { fitToBoard, isBoard, plugIn, riders, unplug } from './boards.ts';
 import {
   type Box,
   boxAround,
@@ -46,7 +47,10 @@ export function targetAt(
   at: Point,
   ignore: ReadonlySet<string> = new Set(),
 ): WireTarget | undefined {
-  for (const part of Object.values(document.parts)) {
+  // On a breadboard it is the hole that counts, not the pin that may already be in it.
+  const parts = Object.values(document.parts);
+  const boards = parts.filter((part) => isBoard(catalog, part));
+  for (const part of [...boards, ...parts]) {
     const definition = catalog.get(part.type);
     if (!definition || ignore.has(part.id)) continue;
     const found = placedTerminals(part, definition).find((terminal) => samePoint(terminal.at, at));
@@ -112,7 +116,7 @@ export function findLandings(
     if (under) landings.push({ terminal: { junction: id }, target: under });
     const part = document.parts[id];
     const definition = part && catalog.get(part.type);
-    if (!part || !definition) continue;
+    if (!part || !definition || definition.board) continue;
     for (const terminal of placedTerminals(part, definition)) {
       const target = targetAt(document, catalog, terminal.at, ignore);
       if (!target) continue;
@@ -236,9 +240,14 @@ export function mirrorItems(
   catalog: Catalog,
   ids: ReadonlySet<string>,
 ): void {
-  const pivot = pivotOf(draft, ids);
+  // A breadboard and what is plugged into it are real things without a mirror image.
+  const fixed = riders(draft, catalog, ids);
+  const free = new Set(
+    [...ids].filter((id) => !fixed.has(id) && !isBoard(catalog, draft.parts[id])),
+  );
+  const pivot = pivotOf(draft, free);
   if (!pivot) return;
-  changeKeepingWires(draft, catalog, ids, (item, part) => {
+  changeKeepingWires(draft, catalog, free, (item, part) => {
     if (part && catalog.get(part.type)?.face) return;
     item.at = around(item.at, pivot, ({ x, y }) => ({ x: -x || 0, y }));
     if (!part) return;
@@ -270,9 +279,13 @@ function pivotOf(document: CircuitDocument, ids: ReadonlySet<string>): Point | u
 function changeKeepingWires(
   draft: CircuitDocument,
   catalog: Catalog,
-  ids: ReadonlySet<string>,
+  chosen: ReadonlySet<string>,
   change: (item: { at: Point }, part?: Part) => void,
 ): void {
+  const carried = riders(draft, catalog, chosen);
+  const ids = new Set([...chosen, ...carried]);
+  const loose = new Set([...chosen].filter((id) => !carried.has(id)));
+  unplug(draft, loose);
   const inside = (end: Endpoint) => ids.has('junction' in end ? end.junction : end.part);
   const reroute = new Set<string>();
   for (const wire of Object.values(draft.wires)) {
@@ -292,7 +305,9 @@ function changeKeepingWires(
     const part = draft.parts[id];
     const item = part ?? draft.junctions[id] ?? draft.notes[id];
     if (item) change(item, part);
+    if (part && loose.has(id)) fitToBoard(draft, catalog, part);
   }
+  plugIn(draft, catalog, ids);
   rerouteWires(draft, catalog, reroute);
 }
 
@@ -506,6 +521,7 @@ export function pasteFragment(
       }),
     );
   }
+  plugIn(draft, catalog, new Set(ids.values()));
   return new Set(ids.values());
 }
 
@@ -524,14 +540,16 @@ export function freeSpot(
   near: Point,
   /** Room to keep around it. Touching at the edge is always fine. */
   margin = 1,
+  model?: string,
 ): Point {
   const boxes = Object.values(document.parts).flatMap((part) => {
     const known = catalog.get(part.type);
-    return known ? [partBox(part, known)] : [];
+    // Parts go on top of a breadboard, but a new board goes next to everything.
+    if (!known || (known.board && !definition.board)) return [];
+    return [partBox(part, known)];
   });
-  const bounds = definition.face
-    ? { x: 0, y: 0, ...faceSize({}, definition.face) }
-    : definition.symbol.bounds;
+  const face = faceOf(definition, model);
+  const bounds = face ? { x: 0, y: 0, ...faceSize({}, face) } : definition.symbol.bounds;
   const isFree = (at: Point) => {
     const box = {
       x: at.x + bounds.x - margin,

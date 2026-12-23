@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.97"
 publish = false
 
 [workspace.dependencies]
@@ -28,4 +28,7 @@ codegen-units = 1
 opt-level = 2
 
 [profile.dev.package.bench-audio]
+opt-level = 2
+
+[profile.dev.package.bench-engine]
 opt-level = 2

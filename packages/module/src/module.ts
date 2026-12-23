@@ -19,11 +19,15 @@ export interface BenchModule {
   faces?: Record<string, FaceComponent>;
   /** Shown in the inspector under the readings of a selected part, by part type. */
   insights?: Record<string, FaceComponent>;
+  /** Still pictures of the models of a part, by part type. They fill the width they are given. */
+  pictures?: Record<string, PictureComponent>;
   /** Runs once after the window has opened. The returned function runs before it closes. */
   start?(context: BenchContext): (() => void) | undefined;
 }
 
 export type FaceComponent = ComponentType<{ partId: string }>;
+/** `model` is one of the part's `models` in the catalog, or anything else for its best one. */
+export type PictureComponent = ComponentType<{ model: string }>;
 
 export interface PanelContribution {
   id: string;

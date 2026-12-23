@@ -9,6 +9,8 @@ interface KnobProps {
   description: string;
   /** The present value in words, for the tooltip and screen readers. */
   value: string;
+  /** For a knob with a scale printed around it: where it points, in degrees from the top. */
+  pointsTo?: number;
   /** Clockwise is positive. `fine` is set while Shift is held. */
   onTurn(steps: number, fine: boolean): void;
   /** What pressing the knob does, as on the real one. */
@@ -32,14 +34,17 @@ const CAP = Array.from({ length: FLUTES * 4 }, (_, i) => {
  * A knob with detents. Drag up or right to turn it clockwise, or use the mouse wheel or
  * the arrow keys.
  */
-export function Knob({ at: [x, y, diameter], label, description, value, onTurn, push }: KnobProps) {
-  const [angle, setAngle] = useState(0);
+export function Knob(props: KnobProps) {
+  const { label, description, value, pointsTo, onTurn, push } = props;
+  const [x, y, diameter] = props.at;
+  const [turned, setTurned] = useState(0);
+  const angle = pointsTo ?? turned;
   const element = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; travelled: number; rest: number } | null>(null);
 
   const turn = (steps: number, fine: boolean) => {
     if (steps === 0) return;
-    setAngle((previous) => previous + steps * DEGREES_PER_STEP);
+    setTurned((previous) => previous + steps * DEGREES_PER_STEP);
     onTurn(steps, fine);
   };
   const latestTurn = useRef(turn);
@@ -131,9 +136,10 @@ export function Knob({ at: [x, y, diameter], label, description, value, onTurn, 
           <g transform={`rotate(${angle})`}>
             <path className="skirt" d={`M${CAP}Z`} />
           </g>
-          {/* Light falls from above, however the cap is turned. */}
+          {/* Light falls from the upper left, however the cap is turned. */}
           <circle className="rim" r="36" />
           <circle className="top" r="33" />
+          <path className="shine" d="M-33 -12A35 35 0 0 1 8 -34" />
           <path className="notch" d="M0 -31V-19" transform={`rotate(${angle})`} />
         </svg>
       </div>

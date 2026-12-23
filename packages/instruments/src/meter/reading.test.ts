@@ -1,7 +1,8 @@
+import type { MeterLimits } from '@livebench/catalog';
 import { expect, test } from 'vitest';
 import { meterReading } from './reading.ts';
 
-const limits = { digits: 4, accuracy: 0, modes: [] };
+const limits: MeterLimits = { model: 'bench', digits: 4, accuracy: 0, modes: [] };
 const show = (value: number, l = limits) => {
   const { digits, prefix } = meterReading(value, l, 'part');
   return digits + prefix;
@@ -23,7 +24,7 @@ test('does not show rounding of the simulation, or a negative zero', () => {
 });
 
 test('a less accurate meter is off by a fixed amount within its limit', () => {
-  const poor = { digits: 6, accuracy: 0.01, modes: [] };
+  const poor = { ...limits, digits: 6, accuracy: 0.01 };
   const value = Number(show(10, poor));
   expect(Math.abs(value - 10)).toBeLessThanOrEqual(0.1);
   expect(value).not.toBe(10);

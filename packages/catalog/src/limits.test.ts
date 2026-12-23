@@ -1,5 +1,14 @@
 import { expect, test } from 'vitest';
-import { catalog, defaultParams, enforceLimits, fullLimits, type LimitedPart } from './index.ts';
+import {
+  catalog,
+  defaultParams,
+  effectiveParams,
+  enforceLimits,
+  faceOf,
+  fullLimits,
+  type LimitedPart,
+  limitsOf,
+} from './index.ts';
 
 const defaults = (type: LimitedPart) => {
   const definition = catalog.get(type);
@@ -50,4 +59,33 @@ test('a fixed supply holds its one voltage', () => {
     voltage: 9,
     currentLimit: 0.5,
   });
+});
+
+const models: [LimitedPart, string][] = [
+  ['hantek-dso2d15', 'pocket'],
+  ['hantek-dso2d15', 'twoChannel'],
+  ['korad-u202', 'adapter'],
+  ['korad-u202', 'adjustable'],
+  ['multimeter', 'bargain'],
+  ['multimeter', 'handheld'],
+];
+
+test.each(models)('%s as %s has its own limits and front panel', (type, model) => {
+  const definition = catalog.get(type);
+  if (!definition) throw new Error(`No part type ${type}`);
+  const limits = limitsOf(type, model);
+  expect(limits.model).toBe(model);
+  expect(faceOf(definition, model)).not.toBe(definition.face);
+
+  const sockets = Object.keys(faceOf(definition, model)?.sockets ?? {});
+  const terminals = definition.terminals.map((terminal) => terminal.id);
+  expect(sockets.length).toBeGreaterThan(0);
+  expect(terminals).toEqual(expect.arrayContaining(sockets));
+
+  const params = effectiveParams(definition, { params: {}, model });
+  expect(enforceLimits(type, params, limits)).toEqual({});
+});
+
+test('an unknown model is the best one', () => {
+  expect(limitsOf('multimeter', 'gone')).toBe(fullLimits.multimeter);
 });

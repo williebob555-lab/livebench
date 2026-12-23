@@ -1,4 +1,10 @@
-import { type Catalog, defaultParams, type PartDefinition } from '@livebench/catalog';
+import {
+  type Catalog,
+  defaultParams,
+  effectiveParams,
+  faceOf,
+  type PartDefinition,
+} from '@livebench/catalog';
 import type { Netlist, NetlistDevice } from '@livebench/protocol';
 import type { CircuitDocument, Endpoint, Part, PartId, WireId } from './types.ts';
 
@@ -38,12 +44,22 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     wired.add(from).add(to);
   }
 
+  for (const part of Object.values(document.parts)) {
+    for (const [first, ...rest] of catalog.get(part.type)?.joined ?? []) {
+      if (first === undefined) continue;
+      for (const id of rest) nets.join(terminalKey(part.id, first), terminalKey(part.id, id));
+    }
+  }
+
   const GROUND = 'ground';
   const parts = Object.values(document.parts);
   for (const part of parts) {
+    const definition = catalog.get(part.type);
+    const face = definition && faceOf(definition, part.model);
     for (const [terminal, { on }] of Object.entries(part.leads ?? {})) {
       const target = on && ('wire' in on ? document.wires[on.wire]?.from : on);
-      if (!target) continue;
+      // A simpler model lacks some sockets. Their cables come back with a better one.
+      if (!target || !face?.sockets[terminal]) continue;
       const key = terminalKey(part.id, terminal);
       const touched = endpointKey(target);
       nets.join(key, touched);
@@ -70,6 +86,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
 
   const terminalNets = new Map<string, number>();
   const devices: NetlistDevice[] = [];
+  const boards: Part[] = [];
   for (const part of parts) {
     const definition = catalog.get(part.type);
     if (!definition) {
@@ -78,6 +95,10 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
         part: part.id,
         message: `${part.name} is a part this version does not know, so it is left out.`,
       });
+      continue;
+    }
+    if (definition.board) {
+      boards.push(part);
       continue;
     }
     const partNets = definition.terminals.map((terminal) => {
@@ -97,7 +118,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     const { simulation } = definition;
     if (simulation.kind === 'devices') {
       // Parts from older files may lack parameters that were added since.
-      for (const device of simulation.devices({ ...defaultParams(definition), ...part.params })) {
+      for (const device of simulation.devices(effectiveParams(definition, part))) {
         devices.push({
           id: deviceId(part.id, device.id),
           model: device.model,
@@ -116,6 +137,15 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
         params: engineParams(part, definition),
         sound: simulation.sound?.({ ...defaultParams(definition), ...part.params }),
       });
+    }
+  }
+
+  // Most holes are empty. Only those that lead somewhere have a voltage.
+  for (const board of boards) {
+    for (const { id } of catalog.get(board.type)?.terminals ?? []) {
+      const key = terminalKey(board.id, id);
+      const net = numbers.get(nets.find(key));
+      if (net !== undefined) terminalNets.set(key, net);
     }
   }
 

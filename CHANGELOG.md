@@ -8,4 +8,6 @@ The first version to try.
 - Watch voltage and current move through the wires.
 - Run time forwards, backwards, step by step, or up to a billion times slower.
 - Send your microphone or a recording through a circuit and listen to the result.
+- Learn in the campaign: solve challenges to unlock parts and better equipment, along the paths that you choose.
+- Keep everything in one folder that you can sync between devices. If two devices change a circuit, both versions are kept.
 - See why a part failed, and what to do about it.

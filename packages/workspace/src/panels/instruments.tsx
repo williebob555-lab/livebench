@@ -1,3 +1,4 @@
+import { faceOf } from '@livebench/catalog';
 import type { Part } from '@livebench/document';
 import { faceSize } from '@livebench/document';
 import { type FaceComponent, useBench } from '@livebench/module';
@@ -67,8 +68,9 @@ function Instrument({
   selected: boolean;
 }) {
   const definition = editor.catalog.get(part.type);
-  if (!definition?.face) return null;
-  const { width, height } = faceSize(part, definition.face);
+  const face = definition && faceOf(definition, part.model);
+  if (!face) return null;
+  const { width, height } = faceSize(part, face);
   const place = {
     '--x': part.at.x,
     '--y': part.at.y,

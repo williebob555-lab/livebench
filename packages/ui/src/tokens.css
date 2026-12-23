@@ -75,6 +75,12 @@
   --wire-edge: #061312;
   --wire-core: #fbfff8;
 
+  /* A breadboard. Black ones exist, and light text and wires stay readable on them. */
+  --board: #2d3037;
+  --board-edge: #41464f;
+  --board-hole: #0c0d0f;
+  --board-ink: #8d949f;
+
   /* Electricity. Blue is the accent, so negative voltage is violet. */
   --voltage-negative: #cfa8ff;
   --voltage-zero: #8fa3a5;
@@ -133,6 +139,10 @@
   --block-line: #7d9c8f;
   --wire-edge: #f6fbf7;
   --wire-core: #14161a;
+  --board: #ffffff;
+  --board-edge: #c3c8d0;
+  --board-hole: #3a3f47;
+  --board-ink: #6a717c;
 
   --voltage-negative: #7a45c8;
   --voltage-zero: #7d8696;

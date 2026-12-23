@@ -1,6 +1,8 @@
 import {
   effectiveParams,
   type FileParam,
+  isLimited,
+  limitsOf,
   type NumberParam,
   type ParamDefinition,
   type PartDefinition,
@@ -23,8 +25,32 @@ export function ParamForm({
   params: ParamDefinition[];
 }) {
   const editor = useEditor();
+  const models = editor.modelsFor(part.type);
+  const model = isLimited(part.type) ? limitsOf(part.type, part.model).model : undefined;
   return (
     <div className="ws-params">
+      {model !== undefined && models.length > 1 && (
+        <div className="ws-param">
+          <Tooltip
+            title="Model"
+            description="Simpler models have fewer controls and measure less precisely."
+            side="left"
+          >
+            <span>Model</span>
+          </Tooltip>
+          <select
+            aria-label="Model"
+            value={model}
+            onChange={(event) => editor.setModel(part.id, event.target.value)}
+          >
+            {models.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {definition.presets && (
         <div className="ws-param">
           <Tooltip
@@ -37,17 +63,7 @@ export function ParamForm({
           <select
             aria-label="Type"
             value={part.preset ?? ''}
-            onChange={(event) => {
-              const preset = event.target.value;
-              editor.store?.edit(`Change ${part.name} type`, (draft) => {
-                const target = draft.parts[part.id];
-                if (!target) return;
-                // A real part brings its own values, so the old ones must not stay on top.
-                target.params = {};
-                if (preset) target.preset = preset;
-                else delete target.preset;
-              });
-            }}
+            onChange={(event) => editor.setPreset(part.id, event.target.value || undefined)}
           >
             <option value="">Generic</option>
             {definition.presets.map(({ id, description }) => (

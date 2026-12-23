@@ -32,6 +32,26 @@ fn limit_plate(new: f64, old: f64) -> f64 {
     limit_change(new, old, 20.0 + 2.0 * old.abs())
 }
 
+impl Triode {
+    /// Change of plate current per volt on the grid.
+    pub fn transconductance(&self, vgk: f64, vpk: f64) -> f64 {
+        let mut out = [Branch::default(); 2];
+        let env = Env { par: &[], ctl: &[], aux: &[] };
+        self.eval([Dual::var(vgk, 0), Dual::var(vpk, 1)], env, &mut out);
+        out[0].i.d[0]
+    }
+}
+
+impl Pentode {
+    /// Change of plate current per volt on the grid.
+    pub fn transconductance(&self, vgk: f64, vsk: f64, vpk: f64) -> f64 {
+        let mut out = [Branch::default(); 3];
+        let env = Env { par: &[], ctl: &[], aux: &[] };
+        self.eval([Dual::var(vgk, 0), Dual::var(vsk, 1), Dual::var(vpk, 2)], env, &mut out);
+        out[0].i.d[0]
+    }
+}
+
 /// Controls: vgk, vpk. Branches: plate-cathode, grid-cathode.
 #[derive(Clone, Debug)]
 pub struct Triode(pub Koren);

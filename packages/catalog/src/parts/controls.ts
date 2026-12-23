@@ -1,4 +1,5 @@
 import { fromModel } from '../models.ts';
+import { slideSwitch } from '../packages.ts';
 import type { PartDefinition, SymbolDefinition } from '../types.ts';
 import { acrossBounds, circle, plainEnds } from './shared.ts';
 
@@ -120,6 +121,7 @@ export const changeoverSwitch: PartDefinition = {
   symbol: changeoverSymbol(false),
   symbolFor: ({ position }) => changeoverSymbol(position === true),
   control: { kind: 'toggle', param: 'position' },
+  packageFor: ({ position }) => slideSwitch(position === true),
   explanation: {
     summary: 'Connects one side to either of two others.',
     howItWorks:
@@ -238,8 +240,8 @@ export const relay: PartDefinition = {
     { id: 'coil1', label: 'Coil +', at: { x: -3, y: -2 }, leaves: 'left' },
     { id: 'coil2', label: 'Coil −', at: { x: -3, y: 2 }, leaves: 'left' },
     { id: 'common', label: 'Common', at: { x: 3, y: 0 }, leaves: 'right' },
-    { id: 'nc', label: 'Normally closed', at: { x: 3, y: -2 }, leaves: 'right' },
-    { id: 'no', label: 'Normally open', at: { x: 3, y: 2 }, leaves: 'right' },
+    { id: 'nc', label: 'Normally closed', at: { x: 3, y: -2 }, leaves: 'right', optional: true },
+    { id: 'no', label: 'Normally open', at: { x: 3, y: 2 }, leaves: 'right', optional: true },
   ],
   ...fromModel('relay', {
     coil_voltage: { label: 'Coil voltage', range: [3, 48] },

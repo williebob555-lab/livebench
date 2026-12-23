@@ -1,7 +1,8 @@
 //! Diodes of all kinds.
 
 use crate::circuit::{Builder, Cause, Nd, Unit};
-use crate::devices::semiconductors::Diode;
+use crate::devices::semiconductors::{Diode, Graded};
+use crate::noise::shot;
 use crate::spec::*;
 
 const POS: (f64, f64) = (0.0, 1e12);
@@ -11,7 +12,8 @@ const ENDS: &[Terminal] =
     &[t("anode", "Current enters here."), t("cathode", "Current leaves here, marked with a band.")];
 
 const P_IS: Param =
-    fixed("is", "A", 2.5e-9, CURRENT, "Saturation current. Sets the forward voltage.");
+    fixed("is", "A", 2.5e-9, CURRENT, "Saturation current. Sets the forward voltage.")
+        .varies(Spread::Relative(0.5));
 const P_N: Param = fixed("n", "", 1.75, (0.5, 10.0), "Emission coefficient. Sets the steepness.");
 const P_RS: Param = fixed("rs", "Ω", 0.57, POS, "Series resistance.");
 const P_CJ: Param = fixed("cj", "F", 4e-12, (0.0, 1e-3), "Junction capacitance at 0 V.");
@@ -177,7 +179,9 @@ pub const MODELS: &[ModelSpec] = &[
         about: "A diode that conducts backwards at a precise voltage. A simple voltage reference.",
         terminals: ENDS,
         params: &[
-            fixed("voltage", "V", 5.1, (1.0, 1e3), "Zener voltage at the test current."),
+            fixed("voltage", "V", 5.1, (1.0, 1e3), "Zener voltage at the test current.")
+                .varies(Spread::Percent("tolerance")),
+            tolerance(5.0),
             fixed(
                 "test_current",
                 "A",
@@ -239,7 +243,8 @@ pub const MODELS: &[ModelSpec] = &[
         about: "A diode that shines. Needs something to limit its current.",
         terminals: ENDS,
         params: &[
-            fixed("forward_voltage", "V", 2.0, (0.5, 10.0), "Voltage at the rated current."),
+            fixed("forward_voltage", "V", 2.0, (0.5, 10.0), "Voltage at the rated current.")
+                .varies(Spread::Relative(0.06)),
             fixed("rated_current", "A", 20e-3, (1e-4, 10.0), "Current for full brightness."),
             fixed("n", "", 2.0, (1.0, 10.0), "Emission coefficient. Sets the steepness."),
             fixed("rs", "Ω", 5.0, POS, "Series resistance."),
@@ -269,7 +274,9 @@ pub const MODELS: &[ModelSpec] = &[
 ];
 
 fn junction(b: &mut Builder, d: Diode, a: Nd, k: Nd) -> Unit {
-    b.nonlinear(d, 1.0, [(a, k)], [(a, k)], [true])
+    let u = b.nonlinear(d, 1.0, [(a, k)], [(a, k)], [true]);
+    b.noise(a, k, 0.0, move |v| shot(v.s.cur[u.cur]));
+    u
 }
 
 fn diode(b: &mut Builder) {
@@ -283,9 +290,7 @@ fn diode(b: &mut Builder) {
         bv: if bv > 0.0 { bv } else { f64::INFINITY },
         ibv: 1e-6,
         nbv: 1.0,
-        cj: b.p("cj"),
-        vj: b.p("vj"),
-        m: b.p("m"),
+        junction: Graded::new(b.p("cj"), b.p("vj"), b.p("m")),
         tt: b.p("tt"),
         eg: b.p("eg"),
         xti: b.p("xti"),
@@ -314,9 +319,7 @@ fn zener(b: &mut Builder) {
         bv: v - rs * i,
         ibv: i,
         nbv,
-        cj: b.p("cj"),
-        vj: b.p("vj"),
-        m: b.p("m"),
+        junction: Graded::new(b.p("cj"), b.p("vj"), b.p("m")),
         tt: 0.0,
         eg: 1.11,
         xti: 3.0,
@@ -338,9 +341,7 @@ fn led(b: &mut Builder) {
         bv: f64::INFINITY,
         ibv: 1e-6,
         nbv: 1.0,
-        cj: 30e-12,
-        vj: 0.8 * vf,
-        m: 0.4,
+        junction: Graded::new(30e-12, 0.8 * vf, 0.4),
         tt: 50e-9,
         eg: 1.0 + 0.5 * vf,
         xti: 3.0,

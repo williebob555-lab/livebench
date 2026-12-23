@@ -19,8 +19,12 @@ export interface Part {
   mirrored: boolean;
   /** A real part such as '2N3904'. Its values apply where `params` has none. */
   preset?: string;
+  /** Which model of an instrument it is. Missing means the best one. */
+  model?: string;
   /** Values the user set, in SI base units. */
   params: Record<string, ParamValue>;
+  /** On a breadboard, where it is its real package with real pins and not a symbol. */
+  onBoard?: boolean;
   /** Width on the bench in grid units, for parts with a front panel. Their `at` is the top left. */
   width?: number;
   /** Where the ends of an instrument's cables are, by terminal. Missing ones hang at the socket. */
@@ -56,6 +60,8 @@ export interface Wire {
   shaped?: boolean;
   /** Set if its pieces may be slanted. Other wires only turn in right angles. */
   direct?: boolean;
+  /** A pin in a hole of a breadboard. It has no length and goes when the part is pulled out. */
+  plugged?: boolean;
   /** Insulation colour token chosen by the user. */
   color?: string;
 }

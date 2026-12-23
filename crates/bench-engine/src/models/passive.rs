@@ -15,7 +15,8 @@ pub const MODELS: &[ModelSpec] = &[
         about: "Turns voltage into a proportional current, and the rest into heat.",
         terminals: PASSIVE_AB,
         params: &[
-            knob("resistance", "Ω", 1e3, ANY_R, "Resistance."),
+            knob("resistance", "Ω", 1e3, ANY_R, "Resistance.").varies(Spread::Percent("tolerance")),
+            tolerance(5.0),
             fixed("power_rating", "W", 0.25, (1e-3, 1e5), "Heat it can shed continuously."),
             fixed("max_temperature", "°C", 155.0, (0.0, 3000.0), "Body temperature it survives."),
         ],
@@ -32,7 +33,9 @@ pub const MODELS: &[ModelSpec] = &[
             t("b", "End of the track (fully clockwise)."),
         ],
         params: &[
-            fixed("resistance", "Ω", 10e3, ANY_R, "End-to-end resistance."),
+            fixed("resistance", "Ω", 10e3, ANY_R, "End-to-end resistance.")
+                .varies(Spread::Percent("tolerance")),
+            tolerance(20.0),
             knob("position", "", 0.5, (0.0, 1.0), "Shaft position, 0 to 1."),
             switch(
                 "taper",
@@ -53,8 +56,10 @@ pub const MODELS: &[ModelSpec] = &[
         terminals: PASSIVE_AB,
         params: &[
             knob("light", "", 0.5, (0.0, 1.0), "Light level, 0 dark to 1 bright."),
-            fixed("dark_resistance", "Ω", 1e6, ANY_R, "Resistance in the dark."),
-            fixed("bright_resistance", "Ω", 500.0, ANY_R, "Resistance in bright light."),
+            fixed("dark_resistance", "Ω", 1e6, ANY_R, "Resistance in the dark.")
+                .varies(Spread::Relative(0.5)),
+            fixed("bright_resistance", "Ω", 500.0, ANY_R, "Resistance in bright light.")
+                .varies(Spread::Relative(0.3)),
             fixed("power_rating", "W", 0.1, (1e-3, 1e4), "Heat it can shed continuously."),
         ],
         states: &[],
@@ -66,7 +71,9 @@ pub const MODELS: &[ModelSpec] = &[
         about: "Stores charge. Blocks steady voltage and passes changes.",
         terminals: PASSIVE_AB,
         params: &[
-            fixed("capacitance", "F", 100e-9, (0.0, 1e3), "Capacitance."),
+            fixed("capacitance", "F", 100e-9, (0.0, 1e3), "Capacitance.")
+                .varies(Spread::Percent("tolerance")),
+            tolerance(10.0),
             fixed("esr", "Ω", 0.02, POS, "Series resistance of leads and foils."),
             fixed("leakage", "Ω", 1e10, (1.0, 1e15), "Resistance of the insulation."),
             fixed("max_voltage", "V", 63.0, POS, "Rated voltage. 0 for unlimited."),
@@ -83,7 +90,9 @@ pub const MODELS: &[ModelSpec] = &[
             t("minus", "Negative lead, marked with a stripe."),
         ],
         params: &[
-            fixed("capacitance", "F", 100e-6, (0.0, 1e3), "Capacitance."),
+            fixed("capacitance", "F", 100e-6, (0.0, 1e3), "Capacitance.")
+                .varies(Spread::Percent("tolerance")),
+            tolerance(20.0),
             fixed("esr", "Ω", 0.2, POS, "Series resistance of the electrolyte."),
             fixed("leakage", "Ω", 5e6, (1.0, 1e15), "Resistance of the oxide layer."),
             fixed("max_voltage", "V", 25.0, POS, "Rated voltage. 0 for unlimited."),
@@ -98,7 +107,9 @@ pub const MODELS: &[ModelSpec] = &[
         about: "Stores energy in a magnetic field. Resists changes in current.",
         terminals: PASSIVE_AB,
         params: &[
-            fixed("inductance", "H", 10e-3, (0.0, 1e4), "Inductance at small currents."),
+            fixed("inductance", "H", 10e-3, (0.0, 1e4), "Inductance at small currents.")
+                .varies(Spread::Percent("tolerance")),
+            tolerance(10.0),
             fixed("resistance", "Ω", 1.0, POS, "Resistance of the wire."),
             fixed(
                 "saturation_current",

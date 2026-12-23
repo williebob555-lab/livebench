@@ -2,7 +2,7 @@
 
 use crate::circuit::{Builder, Cause, Nd};
 use crate::devices::blocks::{OpAmp, Regulator};
-use crate::devices::semiconductors::Bjt;
+use crate::devices::semiconductors::{Bjt, Graded};
 use crate::spec::*;
 use crate::wave::Wave;
 use std::f64::consts::TAU;
@@ -10,7 +10,8 @@ use std::f64::consts::TAU;
 const POS: (f64, f64) = (0.0, 1e12);
 
 const REG_PARAMS: &[Param] = &[
-    fixed("voltage", "V", 5.0, (0.5, 1e3), "Voltage it holds between output and common terminal."),
+    fixed("voltage", "V", 5.0, (0.5, 1e3), "Voltage it holds between output and common terminal.")
+        .varies(Spread::Relative(0.04)),
     fixed("dropout", "V", 2.0, (0.01, 10.0), "Input must exceed the output by this much."),
     fixed("current_limit", "A", 1.5, (1e-3, 1e3), "Current at which it protects itself."),
     fixed("output_resistance", "Ω", 0.015, (1e-6, 10.0), "Residual output resistance."),
@@ -52,7 +53,15 @@ pub const MODELS: &[ModelSpec] = &[
                 "Frequency at which the gain has fallen to 1.",
             ),
             fixed("slew_rate", "V/s", 13e6, (1.0, 1e12), "Fastest change of the output."),
-            fixed("offset", "V", 0.0, (-0.1, 0.1), "Input offset voltage."),
+            fixed("offset", "V", 0.0, (-0.1, 0.1), "Input offset voltage.")
+                .varies(Spread::Within("max_offset")),
+            fixed(
+                "max_offset",
+                "V",
+                5e-3,
+                (0.0, 0.1),
+                "Largest offset it leaves the factory with. Counts when tolerances are on.",
+            ),
             fixed("input_resistance", "Ω", 1e12, (1.0, 1e15), "Resistance between the inputs."),
             fixed("input_capacitance", "F", 3e-12, (0.0, 1e-9), "Capacitance between the inputs."),
             fixed("bias_current", "A", 30e-12, (-1e-3, 1e-3), "Current into each input."),
@@ -85,6 +94,27 @@ pub const MODELS: &[ModelSpec] = &[
                 "Current at which the output protects itself.",
             ),
             fixed("supply_current", "A", 1.4e-3, (1e-9, 1.0), "Current it takes for itself."),
+            fixed(
+                "noise_voltage",
+                "V/√Hz",
+                18e-9,
+                (0.0, 1e-3),
+                "Noise at its input, as a voltage. Sets the hiss with low source resistances.",
+            ),
+            fixed(
+                "noise_current",
+                "A/√Hz",
+                0.01e-12,
+                (0.0, 1e-6),
+                "Noise current of each input. Sets the hiss with high source resistances.",
+            ),
+            fixed(
+                "noise_corner",
+                "Hz",
+                100.0,
+                (0.0, 1e7),
+                "Below this frequency its noise rises as 1/f.",
+            ),
             fixed("min_supply", "V", 5.0, (0.5, 100.0), "Total supply voltage it needs."),
             fixed(
                 "max_supply",
@@ -111,6 +141,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("input_resistance", 1e12),
                     ("max_output_current", 0.03),
                     ("supply_current", 1.4e-3),
+                    ("noise_voltage", 1.8e-8),
+                    ("noise_current", 1e-14),
+                    ("noise_corner", 200.0),
+                    ("max_offset", 10e-3),
                 ],
             ),
             preset(
@@ -126,6 +160,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("max_output_current", 0.038),
                     ("supply_current", 4e-3),
                     ("max_supply", 44.0),
+                    ("noise_voltage", 5e-9),
+                    ("noise_current", 7e-13),
+                    ("noise_corner", 50.0),
+                    ("max_offset", 4e-3),
                 ],
             ),
             preset(
@@ -141,6 +179,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("max_output_current", 0.025),
                     ("supply_current", 1.7e-3),
                     ("min_supply", 10.0),
+                    ("noise_voltage", 2.2e-8),
+                    ("noise_current", 5e-13),
+                    ("noise_corner", 200.0),
+                    ("max_offset", 6e-3),
                 ],
             ),
             preset(
@@ -158,6 +200,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("supply_current", 0.35e-3),
                     ("min_supply", 3.0),
                     ("max_supply", 32.0),
+                    ("noise_voltage", 4e-8),
+                    ("noise_current", 2e-13),
+                    ("noise_corner", 20.0),
+                    ("max_offset", 7e-3),
                 ],
             ),
             preset(
@@ -172,6 +218,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("output_resistance", 75.0),
                     ("max_output_current", 0.03),
                     ("supply_current", 1.8e-3),
+                    ("noise_voltage", 7e-9),
+                    ("noise_current", 1.5e-13),
+                    ("noise_corner", 30.0),
+                    ("max_offset", 6e-3),
                 ],
             ),
             preset(
@@ -188,6 +238,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("output_resistance", 10.0),
                     ("max_output_current", 0.04),
                     ("supply_current", 4e-3),
+                    ("noise_voltage", 8e-9),
+                    ("noise_current", 3e-15),
+                    ("noise_corner", 50.0),
+                    ("max_offset", 2e-3),
                 ],
             ),
             preset(
@@ -205,6 +259,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("supply_current", 0.1e-3),
                     ("min_supply", 1.8),
                     ("max_supply", 7.0),
+                    ("noise_voltage", 2.8e-8),
+                    ("noise_current", 6e-16),
+                    ("noise_corner", 500.0),
+                    ("max_offset", 4.5e-3),
                 ],
             ),
             preset(
@@ -224,6 +282,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("min_supply", 20.0),
                     ("max_supply", 94.0),
                     ("thermal_resistance", 4.0),
+                    ("noise_voltage", 1.7e-8),
+                    ("noise_current", 5e-13),
+                    ("noise_corner", 50.0),
+                    ("max_offset", 10e-3),
                 ],
             ),
             preset(
@@ -243,6 +305,10 @@ pub const MODELS: &[ModelSpec] = &[
                     ("min_supply", 12.0),
                     ("max_supply", 36.0),
                     ("thermal_resistance", 8.0),
+                    ("noise_voltage", 2e-8),
+                    ("noise_current", 5.4e-13),
+                    ("noise_corner", 50.0),
+                    ("max_offset", 20e-3),
                 ],
             ),
         ],
@@ -359,6 +425,14 @@ fn opamp(b: &mut Builder) {
         [(vn, g), (g, vn), (vp, out), (out, vn), (vp, vn)],
         [false, false, true, true, true],
     );
+    let (en, i_n, corner) = (b.p("noise_voltage"), b.p("noise_current"), b.p("noise_corner"));
+    // Noise voltage at the input is a noise current after the input stage.
+    b.noise(vn, g, corner, move |_| (gm * en).powi(2));
+    for input in [inp, inn] {
+        if i_n > 0.0 {
+            b.noise(input, vn, corner, move |_| i_n * i_n);
+        }
+    }
     let (ri, ci, ib) = (b.p("input_resistance"), b.p("input_capacitance"), b.p("bias_current"));
     b.r(inp, inn, ri);
     b.c(inp, inn, ci);
@@ -465,66 +539,67 @@ fn timer_555(b: &mut Builder) {
 fn lm386(b: &mut Builder) {
     let (g1, inn, inp, gnd) = (b.pin(0), b.pin(1), b.pin(2), b.pin(3));
     let (out, vs, byp, g8) = (b.pin(4), b.pin(5), b.pin(6), b.pin(7));
-    let transistor = |b: &mut Builder, sign: f64, area: f64, bf: f64, c: Nd, base: Nd, e: Nd| {
-        let q = Bjt {
-            is: 1e-14 * area,
-            bf,
-            nf: 1.0,
-            vaf: 100.0,
-            ikf: 0.05 * area,
-            ise: 0.0,
-            ne: 1.5,
-            br: 4.0,
-            nr: 1.0,
-            var: 1e9,
-            ikr: 1e9,
-            isc: 0.0,
-            nc: 2.0,
-            cje: 1e-12 * area.sqrt(),
-            vje: 0.75,
-            mje: 0.33,
-            cjc: 1e-12 * area.sqrt(),
-            vjc: 0.75,
-            mjc: 0.33,
-            tf: if sign > 0.0 { 0.4e-9 } else { 20e-9 },
-            tr: 10e-9,
-            eg: 1.11,
-            xti: 3.0,
-            xtb: 1.5,
+    let transistor =
+        |b: &mut Builder, sign: f64, area: f64, bf: f64, c: Nd, base: Nd, e: Nd, noisy: bool| {
+            let q = Bjt {
+                is: 1e-14 * area,
+                bf,
+                nf: 1.0,
+                per_vaf: 1.0 / 100.0,
+                per_ikf: 1.0 / (0.05 * area),
+                ise: 0.0,
+                ne: 1.5,
+                br: 4.0,
+                nr: 1.0,
+                per_var: 1.0 / 1e9,
+                per_ikr: 1.0 / 1e9,
+                isc: 0.0,
+                nc: 2.0,
+                be: Graded::new(1e-12 * area.sqrt(), 0.75, 0.33),
+                bc: Graded::new(1e-12 * area.sqrt(), 0.75, 0.33),
+                tf: if sign > 0.0 { 0.4e-9 } else { 20e-9 },
+                tr: 10e-9,
+                eg: 1.11,
+                xti: 3.0,
+                xtb: 1.5,
+            };
+            let u = b.transistor(q, sign, c, base, e);
+            // What comes after the input stage adds nothing one could hear.
+            if noisy {
+                b.transistor_noise(u, c, base, e, 1e3);
+            }
         };
-        b.nonlinear(q, sign, [(base, e), (base, c)], [(c, e), (base, e), (base, c)], [true; 3]);
-    };
     let (npn, pnp) = (400.0, 200.0);
     let (n1, n2, n3, n4, n5) = (b.node(), b.node(), b.node(), b.node(), b.node());
-    transistor(b, -1.0, 1.0, pnp, gnd, inn, n1);
+    transistor(b, -1.0, 1.0, pnp, gnd, inn, n1, true);
     b.r(inn, gnd, 50e3);
-    transistor(b, -1.0, 1.0, pnp, gnd, inp, n2);
+    transistor(b, -1.0, 1.0, pnp, gnd, inp, n2, true);
     b.r(inp, gnd, 50e3);
     // Differential pair with its gain-setting and feedback resistors.
-    transistor(b, -1.0, 1.0, pnp, n3, n1, n5);
-    transistor(b, -1.0, 1.0, pnp, n4, n2, g1);
+    transistor(b, -1.0, 1.0, pnp, n3, n1, n5, true);
+    transistor(b, -1.0, 1.0, pnp, n4, n2, g1, true);
     b.r(vs, byp, 15e3);
     b.r(byp, n5, 15e3);
     b.r(n5, g8, 150.0);
     b.r(g8, g1, 1.35e3);
     b.r(g1, out, 15e3);
-    transistor(b, 1.0, 1.0, npn, n3, n3, gnd);
-    transistor(b, 1.0, 1.0, npn, n4, n3, gnd);
+    transistor(b, 1.0, 1.0, npn, n3, n3, gnd, true);
+    transistor(b, 1.0, 1.0, npn, n4, n3, gnd, true);
     // Voltage gain stage with its compensation, and current source load.
     let (n17, n2b, n10, n9, n18) = (b.node(), b.node(), b.node(), b.node(), b.node());
-    transistor(b, 1.0, 1.0, npn, n17, n4, gnd);
+    transistor(b, 1.0, 1.0, npn, n17, n4, gnd, false);
     b.c(n4, n17, 15e-12);
     // The bias current of about 1.5 mA is set by a resistor, so it
     // fades with the supply voltage.
     b.r(n2b, gnd, 5.6e3);
-    transistor(b, -1.0, 1.0, pnp, n10, n2b, vs);
-    transistor(b, -1.0, 1.0, pnp, n2b, n2b, vs);
+    transistor(b, -1.0, 1.0, pnp, n10, n2b, vs, false);
+    transistor(b, -1.0, 1.0, pnp, n2b, n2b, vs, false);
     // Quasi-complementary output stage.
-    transistor(b, -1.0, 1.0, pnp, n18, n17, out);
-    transistor(b, 1.0, 100.0, npn, n10, n10, n9);
-    transistor(b, 1.0, 100.0, npn, n9, n9, n17);
-    transistor(b, 1.0, 100.0, npn, vs, n10, out);
-    transistor(b, 1.0, 100.0, npn, out, n18, gnd);
+    transistor(b, -1.0, 1.0, pnp, n18, n17, out, false);
+    transistor(b, 1.0, 100.0, npn, n10, n10, n9, false);
+    transistor(b, 1.0, 100.0, npn, n9, n9, n17, false);
+    transistor(b, 1.0, 100.0, npn, vs, n10, out, false);
+    transistor(b, 1.0, 100.0, npn, out, n18, gnd, false);
     let max = b.p("max_supply");
     b.rating(Cause::OverVoltage, max, move |v| v.v(vs, gnd));
     b.rating(Cause::ReverseVoltage, 0.7, move |v| v.v(gnd, vs));

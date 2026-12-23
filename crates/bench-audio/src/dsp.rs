@@ -31,7 +31,7 @@ impl AtomicF32 {
     }
     /// Raises the value to at least `value`.
     pub fn raise(&self, value: f32) {
-        let _ = self.0.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |bits| {
+        let _ = self.0.try_update(Ordering::Relaxed, Ordering::Relaxed, |bits| {
             (value > f32::from_bits(bits)).then(|| value.to_bits())
         });
     }

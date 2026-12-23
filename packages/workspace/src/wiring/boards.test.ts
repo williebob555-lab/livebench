@@ -1,0 +1,217 @@
+import { catalog, type Point } from '@livebench/catalog';
+import {
+  addPart,
+  addWire,
+  type CircuitDocument,
+  compileNetlist,
+  createDocument,
+  type Endpoint,
+  type Part,
+  removeItems,
+} from '@livebench/document';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { hitTest } from '../hit.ts';
+import { bridgedParts, plugIn, riders } from './boards.ts';
+import { wireShares } from './currents.ts';
+import { copyItems, mirrorItems, moveItems, pasteFragment, rotateItems } from './edits.ts';
+import { placedTerminals, wirePath } from './geometry.ts';
+import { Router } from './routing.ts';
+
+let circuit: CircuitDocument;
+let board: Part;
+
+const put = (
+  type: string,
+  at: Point,
+  options: { preset?: string; rotation?: 0 | 90 } = {},
+): Part => {
+  const definition = catalog.get(type);
+  if (!definition) throw new Error(`No ${type}`);
+  const part = addPart(circuit, definition, at, options);
+  plugIn(circuit, catalog, new Set([part.id]));
+  return part;
+};
+const net = (part: Part, terminal: string) =>
+  compileNetlist(circuit, catalog).terminalNets.get(`${part.id}/${terminal}`);
+const holesOf = (part: Part): Record<string, string> =>
+  Object.fromEntries(
+    Object.values(circuit.wires).flatMap(({ plugged, from, to }) =>
+      plugged && 'part' in from && 'part' in to && from.part === part.id
+        ? [[from.terminal, to.terminal]]
+        : [],
+    ),
+  );
+
+beforeEach(() => {
+  circuit = createDocument('Test');
+  board = put('breadboard', { x: 0, y: 0 });
+});
+
+describe('the board', () => {
+  test('has 300 holes in 60 strips and four rails', () => {
+    const { joined = [], terminals } = catalog.get('breadboard') ?? {};
+    expect(terminals).toHaveLength(400);
+    expect(joined.filter((strip) => strip.length === 5)).toHaveLength(60);
+    expect(joined.filter((strip) => strip.length === 25)).toHaveLength(4);
+  });
+
+  test('adds no nets and no complaints by itself', () => {
+    const { netCount, netlist, problems } = compileNetlist(circuit, catalog);
+    expect(netCount).toBe(1);
+    expect(netlist.devices).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+});
+
+describe('plugged-in parts', () => {
+  test('share a net when their pins are in one column, but not across the channel', () => {
+    const a = put('resistor', { x: 0, y: 3 });
+    const b = put('resistor', { x: 4, y: 5 });
+    const c = put('resistor', { x: 4, y: -2 });
+    expect(holesOf(a)).toEqual({ a: 'd13', b: 'd17' });
+    expect(net(a, 'b')).toBe(net(b, 'a'));
+    expect(net(a, 'b')).not.toBe(net(c, 'a'));
+    expect(net(board, 'a17')).toBe(net(a, 'b'));
+    expect(net(board, 'a30')).toBeUndefined();
+  });
+
+  test('come out when they are moved, and go into the new holes', () => {
+    const a = put('resistor', { x: 0, y: 3 });
+    moveItems(circuit, catalog, new Set([a.id]), { x: 1, y: 1 });
+    expect(holesOf(a)).toEqual({ a: 'c14', b: 'c18' });
+    moveItems(circuit, catalog, new Set([a.id]), { x: 0, y: 40 });
+    expect(circuit.wires).toEqual({});
+    expect(a.onBoard).toBeUndefined();
+  });
+
+  test('stay in their holes when the board is moved or turned', () => {
+    const a = put('resistor', { x: 0, y: 3 });
+    const before = holesOf(a);
+    expect([...riders(circuit, catalog, new Set([board.id]))]).toEqual([a.id]);
+    moveItems(circuit, catalog, new Set([board.id]), { x: 5, y: -7 });
+    expect(a.at).toEqual({ x: 5, y: -4 });
+    expect(holesOf(a)).toEqual(before);
+    rotateItems(circuit, catalog, new Set([board.id]), 1);
+    expect(holesOf(a)).toEqual(before);
+    mirrorItems(circuit, catalog, new Set([board.id, a.id]));
+    expect(holesOf(a)).toEqual(before);
+  });
+
+  test('keep the wires that were drawn to them', () => {
+    const a = put('resistor', { x: 0, y: 3 });
+    const ground = put('ground', { x: 0, y: 30 });
+    addWire(circuit, { part: a.id, terminal: 'a' }, { part: ground.id, terminal: 'gnd' });
+    moveItems(circuit, catalog, new Set([a.id]), { x: 1, y: 0 });
+    expect(net(a, 'a')).toBe(0);
+  });
+
+  test('are copied together with their board', () => {
+    const a = put('resistor', { x: 0, y: 3 });
+    const fragment = copyItems(circuit, new Set([board.id, a.id]));
+    const ids = pasteFragment(circuit, catalog, fragment, { x: 0, y: 40 });
+    const copy = Object.values(circuit.parts).find(
+      (part) => ids.has(part.id) && part.name === 'R2',
+    );
+    expect(copy && holesOf(copy)).toEqual(holesOf(a));
+  });
+
+  test('that bridge a strip are pointed out', () => {
+    put('resistor', { x: 0, y: 3 });
+    const upright = put('resistor', { x: 3, y: 4 }, { rotation: 90 });
+    expect(bridgedParts(circuit, catalog)).toEqual([upright]);
+  });
+});
+
+describe('real packages', () => {
+  test('a chip straddles the channel with pin 1 at the lower left', () => {
+    const chip = put('timer-555', { x: 0, y: 0 });
+    expect(holesOf(chip)).toEqual({
+      gnd: 'e14',
+      trigger: 'e15',
+      out: 'e16',
+      reset: 'e17',
+      control: 'f17',
+      threshold: 'f16',
+      discharge: 'f15',
+      vcc: 'f14',
+    });
+    const nets = placedTerminals(chip, catalog.get('timer-555') as never).map(({ end }) =>
+      net(chip, end.terminal),
+    );
+    expect(new Set(nets).size).toBe(8);
+  });
+
+  test('a transistor shows the pin order of its type, and is a symbol elsewhere', () => {
+    const q = put('npn', { x: 0, y: 3 }, { preset: '2N3904' });
+    expect(holesOf(q)).toEqual({ emitter: 'd14', base: 'd15', collector: 'd16' });
+    q.preset = 'BC547B';
+    plugIn(circuit, catalog, new Set([q.id]));
+    expect(holesOf(q)).toEqual({ collector: 'd14', base: 'd15', emitter: 'd16' });
+    removeItems(circuit, [board.id]);
+    plugIn(circuit, catalog, new Set([q.id]));
+    expect(q.onBoard).toBeUndefined();
+    expect(circuit.wires).toEqual({});
+  });
+
+  test.each(catalog.all().filter((definition) => definition.packageFor))(
+    'every pin of $type is placed once, on the grid',
+    (definition) => {
+      const presets = [undefined, ...(definition.presets ?? []).map(({ id }) => id)];
+      for (const preset of presets) {
+        const real = definition.packageFor?.({}, preset);
+        if (!real) continue;
+        const ids = definition.terminals.map(({ id }) => id).sort();
+        expect(Object.keys(real.terminals).sort()).toEqual(ids);
+        const places = Object.values(real.terminals).map(({ x, y }) => `${x},${y}`);
+        expect(new Set(places).size).toBe(ids.length);
+        expect(
+          Object.values(real.terminals)
+            .flatMap(({ x, y }) => [x, y])
+            .every(Number.isInteger),
+        ).toBe(true);
+      }
+    },
+  );
+});
+
+describe('jumper wires', () => {
+  const hole = (terminal: string): Endpoint => ({ part: board.id, terminal });
+
+  test('run over the board', () => {
+    const router = new Router(circuit, catalog);
+    const from = router.end(hole('a5'));
+    const to = router.end(hole('a20'));
+    expect(from && to && router.route(from, to)).toEqual([]);
+  });
+
+  test('go around holes that are in use', () => {
+    put('resistor', { x: 0, y: 3 });
+    const router = new Router(circuit, catalog);
+    const from = router.end(hole('d5'));
+    const to = router.end(hole('d20'));
+    const path = from && to ? [from.at, ...router.route(from, to), to.at] : [];
+    expect(path.length).toBeGreaterThan(2);
+  });
+
+  test('carry the current that passes from strip to strip', () => {
+    const a = put('resistor', { x: 0, y: 3 });
+    const b = put('resistor', { x: 8, y: 3 });
+    const jumper = addWire(circuit, hole('a17'), hole('a21'));
+    const share = wireShares(circuit, catalog).find(({ wire }) => wire === jumper?.id);
+    expect(share?.terminals).toHaveLength(1);
+    expect(Math.abs(share?.terminals[0]?.share ?? 0)).toBe(1);
+    expect(net(a, 'b')).toBe(net(b, 'a'));
+  });
+});
+
+test('the pointer finds pins before holes, and the board between them', () => {
+  const a = put('resistor', { x: 0, y: 3 });
+  const at = (x: number, y: number) => hitTest(circuit, catalog, { x, y }, 0.8);
+  expect(at(-2, 3)).toMatchObject({ kind: 'terminal', end: { part: a.id, terminal: 'a' } });
+  expect(at(5.1, 5.1)).toMatchObject({
+    kind: 'terminal',
+    end: { part: board.id, terminal: 'b20' },
+  });
+  expect(at(5, 0.5)).toEqual({ kind: 'part', id: board.id });
+  expect(wirePath(circuit, catalog, Object.values(circuit.wires)[0] as never)).toHaveLength(2);
+});

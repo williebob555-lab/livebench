@@ -178,6 +178,7 @@ export function layCables(
   catalog: Catalog,
   leads: readonly PlacedLead[],
 ): Point[][] {
+  if (leads.length === 0) return [];
   const isLoose = (lead: PlacedLead) => lead.onProbe && distance(lead.from, lead.tip) < LOOSE;
   const routed = leads.filter((lead) => !lead.parked && !isLoose(lead));
   const ground = survey(document, catalog, routed);
@@ -202,7 +203,8 @@ function survey(document: CircuitDocument, catalog: Catalog, leads: PlacedLead[]
     if (!definition) continue;
     const box = partBox(part, definition);
     points.push(box, { x: box.x + box.width, y: box.y + box.height });
-    if (definition.face) {
+    // A cable may lie on a breadboard, or it could not reach what is plugged in there.
+    if (definition.face || definition.board) {
       boxes.push({ box, cost: COST.face, margin: 0 });
       continue;
     }

@@ -1,7 +1,8 @@
 //! The oscilloscope: decides which stretches of the waveform are on the screen.
 
-use crate::source::{Source, segments};
-use crate::sweep::{Columns, columns};
+use crate::front_end::Sampling;
+use crate::source::{Record, Source, segments};
+use crate::sweep::{Columns, columns, points};
 use crate::trigger::{Detector, TriggerKind};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -12,6 +13,10 @@ const MAX_EVENTS: usize = 1 << 20;
 const MAX_CHECKPOINTS: usize = 4096;
 /// From this width on, an untriggered screen scrolls instead of redrawing.
 const ROLL_FROM: f64 = 0.5;
+/// Points across the screen of an averaged trace.
+const AVERAGED_POINTS: usize = 4000;
+/// Triggers that the trigger rate is taken from.
+const RATE_EVENTS: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "mode", rename_all = "camelCase")]
@@ -48,9 +53,25 @@ pub struct ScopeSettings {
     /// Finished sweeps to return, for persistence.
     pub sweeps: usize,
     pub columns: usize,
+    /// How the inputs are sampled. Absent to draw every bend of the waveform.
+    #[serde(default)]
+    pub sampling: Option<Sampling>,
+    /// Sweeps that are averaged into the one shown. 0 and 1 show each sweep as it is.
+    #[serde(default)]
+    pub averages: usize,
 }
 
 impl ScopeSettings {
+    /// How long after its end a sweep is finished.
+    fn delay(&self) -> f64 {
+        self.sampling.map_or(0.0, Sampling::delay)
+    }
+
+    /// Finished sweeps needed for one screen.
+    fn finished(&self) -> usize {
+        self.sweeps.max(self.averages).max(1)
+    }
+
     fn width(&self) -> f64 {
         self.time_per_div * self.divisions
     }
@@ -68,6 +89,7 @@ impl ScopeSettings {
             && self.width() > 0.0
             && self.trigger_position.is_finite()
             && self.holdoff.is_finite()
+            && self.delay().is_finite()
     }
 
     /// The settings that decide which triggers are accepted.
@@ -113,6 +135,17 @@ pub struct ScopeFrame {
     pub status: Status,
     /// Newest first. At most one, the first, is incomplete.
     pub sweeps: Vec<Sweep>,
+    pub averaged: Option<Averaged>,
+}
+
+/// The mean of several sweeps, lined up at their triggers. What repeats stays, and what does not,
+/// such as noise, gets smaller.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Averaged {
+    /// Sweeps in the average.
+    pub count: usize,
+    /// One per channel, at the time of the newest sweep.
+    pub traces: Vec<Option<Record>>,
 }
 
 pub struct Scope {
@@ -125,6 +158,8 @@ pub struct Scope {
     scanned_to: Option<f64>,
     /// The last screen. A finished sweep never changes, so it is not redrawn.
     drawn: Vec<Sweep>,
+    /// Finished sweeps at evenly spaced points, for averaging.
+    resampled: Vec<(Acquisition, Vec<Vec<f32>>)>,
 }
 
 impl Scope {
@@ -137,6 +172,7 @@ impl Scope {
             checkpoints: VecDeque::new(),
             scanned_to: None,
             drawn: Vec::new(),
+            resampled: Vec::new(),
         }
     }
 
@@ -147,7 +183,11 @@ impl Scope {
     /// Applies new settings. History is searched again if the trigger changed.
     pub fn set_settings(&mut self, settings: ScopeSettings) {
         if settings.trigger_key() == self.settings.trigger_key() {
-            if settings.columns != self.settings.columns {
+            if settings.sampling != self.settings.sampling {
+                self.redraw();
+            } else if (settings.columns, settings.averages)
+                != (self.settings.columns, self.settings.averages)
+            {
                 self.drawn.clear();
             }
             self.settings = settings;
@@ -159,12 +199,15 @@ impl Scope {
     /// Draws every sweep again. Call this when the channels themselves changed.
     pub fn redraw(&mut self) {
         self.drawn.clear();
+        self.resampled.clear();
     }
 
     /// Forgets everything after `t`. Call this when the past was changed and the
     /// simulation will produce a different future.
     pub fn discard_after(&mut self, t: f64) {
-        self.drawn.retain(|s| s.acquisition.to <= t);
+        let kept = t - self.settings.delay();
+        self.drawn.retain(|s| s.acquisition.to <= kept);
+        self.resampled.retain(|(a, _)| a.to <= kept);
         if self.scanned_to.is_none_or(|scanned| scanned <= t) {
             return;
         }
@@ -191,7 +234,7 @@ impl Scope {
         trigger: Option<&dyn Source>,
         now: f64,
     ) -> ScopeFrame {
-        let nothing = ScopeFrame { status: Status::Armed, sweeps: Vec::new() };
+        let nothing = ScopeFrame { status: Status::Armed, sweeps: Vec::new(), averaged: None };
         if !self.settings.is_valid() || now.is_nan() {
             return nothing;
         }
@@ -203,6 +246,12 @@ impl Scope {
             return nothing;
         };
         let (status, acquisitions) = self.acquisitions(start, now);
+        if self.settings.averages > 1
+            && status != Status::Roll
+            && acquisitions.iter().any(|a| a.complete)
+        {
+            return self.average(status, &acquisitions, channels);
+        }
         let sweeps: Vec<Sweep> = acquisitions
             .into_iter()
             .map(|acquisition| {
@@ -217,18 +266,78 @@ impl Scope {
                 Sweep { acquisition, channels: channels.iter().map(reduce).collect() }
             })
             .collect();
-        // History can still be filled in for a signal that was only just
-        // connected, so a sweep that starts before its data does is not final.
-        let covered = |s: &&Sweep| {
-            s.acquisition.complete
-                && channels.iter().flatten().all(|c| {
-                    c.range().is_some_and(|(from, to)| {
-                        from <= s.acquisition.from && to >= s.acquisition.to
-                    })
-                })
+        self.drawn = sweeps.iter().filter(|s| is_final(channels, s.acquisition)).cloned().collect();
+        ScopeFrame { status, sweeps, averaged: None }
+    }
+
+    /// One sweep with the mean of all finished ones. It changes when another one finishes.
+    fn average(
+        &mut self,
+        status: Status,
+        acquisitions: &[Acquisition],
+        channels: &[Option<&dyn Source>],
+    ) -> ScopeFrame {
+        let finished = acquisitions.iter().filter(|a| a.complete).take(self.settings.averages);
+        let mut kept = Vec::new();
+        let mut sums = vec![vec![(0.0, 0u32); AVERAGED_POINTS]; channels.len()];
+        let mut newest = None;
+        let mut count = 0;
+        for &a in finished {
+            newest.get_or_insert(a);
+            count += 1;
+            let known = self
+                .resampled
+                .iter()
+                .position(|(known, traces)| *known == a && traces.len() == channels.len());
+            let traces = match known {
+                Some(at) => self.resampled.swap_remove(at).1,
+                None => channels
+                    .iter()
+                    .map(|c| c.map_or(Vec::new(), |c| points(c, a.from, a.to, AVERAGED_POINTS)))
+                    .collect(),
+            };
+            for (sums, trace) in sums.iter_mut().zip(&traces) {
+                for ((sum, count), v) in sums.iter_mut().zip(trace).filter(|(_, v)| !v.is_nan()) {
+                    *sum += f64::from(*v);
+                    *count += 1;
+                }
+            }
+            if is_final(channels, a) {
+                kept.push((a, traces));
+            }
+        }
+        self.resampled = kept;
+        let Some(acquisition) = newest else {
+            return ScopeFrame { status, sweeps: Vec::new(), averaged: None };
         };
-        self.drawn = sweeps.iter().filter(covered).cloned().collect();
-        ScopeFrame { status, sweeps }
+        let step = (acquisition.to - acquisition.from) / (AVERAGED_POINTS - 1) as f64;
+        let traces: Vec<Option<Record>> = sums
+            .iter()
+            .map(|sums| {
+                let mut record = Record::new();
+                for (i, (sum, count)) in sums.iter().enumerate().filter(|(_, s)| s.1 > 0) {
+                    record.push(acquisition.from + i as f64 * step, sum / f64::from(*count));
+                }
+                (!record.is_empty()).then_some(record)
+            })
+            .collect();
+        let reduce = |t: &Option<Record>| {
+            t.as_ref().map_or_else(Columns::default, |t| {
+                columns(t, acquisition.from, acquisition.to, self.settings.columns)
+            })
+        };
+        let sweep = Sweep { acquisition, channels: traces.iter().map(reduce).collect() };
+        ScopeFrame { status, sweeps: vec![sweep], averaged: Some(Averaged { count, traces }) }
+    }
+
+    /// Triggers per second just before `now`, as the counter of a real scope shows. It counts at
+    /// the input, so it is right even when the samples are too far apart to tell.
+    pub fn trigger_rate(&self, now: f64) -> Option<f64> {
+        let seen = self.events.partition_point(|&t| t <= now);
+        let recent = self.events.range(seen.saturating_sub(RATE_EVENTS)..seen);
+        let (first, last) = (*recent.clone().next()?, *recent.clone().next_back()?);
+        let period = (last - first) / (recent.len().checked_sub(1).filter(|&n| n > 0)? as f64);
+        (period > 0.0 && now - last < 3.0 * period).then_some(1.0 / period)
     }
 
     fn reduce(&self, source: &dyn Source, a: Acquisition, now: f64) -> Columns {
@@ -237,7 +346,7 @@ impl Scope {
             return columns(source, a.from, a.to, count);
         }
         // Only what has happened by `now`, even if retained history goes further.
-        let until = Until { source, end: now };
+        let until = Until { source, end: source.known_until(now) };
         columns(&until, a.from, a.to, count)
     }
 
@@ -290,21 +399,37 @@ impl Scope {
             from: t - s.before(),
             to: t + s.after(),
             trigger: Some(t),
-            complete: t + s.after() <= now,
+            complete: t + s.after() + s.delay() <= now,
         };
 
         if let Mode::Single { armed_at } = s.mode {
             // The part of the screen before the trigger is recorded after arming.
             let ready = armed_at + s.before().max(0.0);
             let first = self.events.partition_point(|&t| t < ready);
-            return match self.events.get(first).filter(|&&t| t <= now) {
-                Some(&t) if at(t).complete => (Status::Stopped, vec![at(t)]),
-                Some(&t) => (status(Status::Triggered), vec![at(t)]),
-                None => (status(Status::Armed), Vec::new()),
+            let mut caught: Vec<Acquisition> = Vec::new();
+            for &t in self.events.range(first..).take_while(|&&t| t <= now) {
+                let spaced = caught
+                    .last()
+                    .and_then(|a| a.trigger)
+                    .is_none_or(|last| t >= last + s.width().max(s.holdoff));
+                if spaced {
+                    caught.push(at(t));
+                }
+                if caught.len() == s.averages.max(1) {
+                    break;
+                }
+            }
+            caught.reverse();
+            let done = caught.len() == s.averages.max(1) && caught.iter().all(|a| a.complete);
+            return match (caught.is_empty(), done) {
+                (true, _) => (status(Status::Armed), caught),
+                (_, true) => (Status::Stopped, caught),
+                _ => (status(Status::Triggered), caught),
             };
         }
 
-        let newest = Acquisition { from: now - s.width(), to: now, trigger: None, complete: true };
+        let end = now - s.delay();
+        let newest = Acquisition { from: end - s.width(), to: end, trigger: None, complete: true };
         if s.mode == Mode::Roll {
             return (status(Status::Roll), vec![newest]);
         }
@@ -314,7 +439,7 @@ impl Scope {
         for &t in self.accepted.range(..seen).rev() {
             let sweep = at(t);
             let finished = triggered.iter().filter(|a: &&Acquisition| a.complete).count();
-            if finished >= s.sweeps.max(1) {
+            if finished >= s.finished() {
                 break;
             }
             // Only the newest can still be in progress; a trigger position left
@@ -340,9 +465,9 @@ impl Scope {
         // the same moment always shows the same screen.
         let current = (now / width).floor();
         let mut free = Vec::new();
-        for back in 0..=s.sweeps.max(1) {
+        for back in 0..=s.finished() {
             let from = (current - back as f64) * width;
-            let complete = from + width <= now;
+            let complete = from + width + s.delay() <= now;
             if from + width <= start || (!complete && from >= now) {
                 continue;
             }
@@ -350,6 +475,13 @@ impl Scope {
         }
         (status(Status::Free), free)
     }
+}
+
+/// Whether nothing about a sweep can change any more. History can still be filled in for a signal
+/// that was only just connected, so a sweep that starts before its data does is not final.
+fn is_final(channels: &[Option<&dyn Source>], a: Acquisition) -> bool {
+    let covers = |c: &&dyn Source| c.range().is_some_and(|r| r.0 <= a.from && r.1 >= a.to);
+    a.complete && channels.iter().flatten().all(covers)
 }
 
 /// A waveform that ends at `end`, however much more is retained.

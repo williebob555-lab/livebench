@@ -1,4 +1,13 @@
-import { type Catalog, catalog, type PartDefinition, type Point } from '@livebench/catalog';
+import {
+  type Catalog,
+  catalog,
+  faceOf,
+  type InstrumentModel,
+  isLimited,
+  modelsOf,
+  type PartDefinition,
+  type Point,
+} from '@livebench/catalog';
 import {
   addPart,
   addWire,
@@ -23,6 +32,7 @@ import type { BenchView, Overlay } from './scene/bench-view.ts';
 import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
+import { plugIn, stripsOf } from './wiring/boards.ts';
 import {
   addJunction,
   boxCentre,
@@ -182,8 +192,7 @@ export class Editor {
   previewMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
     const moved = this.preview((draft) => moveItems(draft, this.catalog, ids, by));
     if (!moved) return;
-    const landings = joins && (by.x !== 0 || by.y !== 0) ? this.#landings(moved, ids) : [];
-    this.view?.setOverlay({ landings });
+    this.#showLandings(moved, ids, joins && (by.x !== 0 || by.y !== 0));
   }
 
   commitMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
@@ -192,6 +201,14 @@ export class Editor {
     this.store?.edit(`Move ${this.describe(ids)}`, (draft) => {
       moveItems(draft, this.catalog, ids, by);
       if (joins) connectLandings(draft, this.catalog, this.#landings(draft, ids));
+    });
+  }
+
+  /** Shows what would be connected here, on the circuit and on breadboards. */
+  #showLandings(document: CircuitDocument, ids: ReadonlySet<string>, joins: boolean): void {
+    this.view?.setOverlay({
+      landings: joins ? this.#landings(document, ids) : [],
+      strips: stripsOf(document, this.catalog, ids),
     });
   }
 
@@ -235,7 +252,7 @@ export class Editor {
     const placed = this.preview((draft) => {
       ids = this.#put(draft, mode.cargo, pointer);
     });
-    if (placed) this.view?.setOverlay({ landings: this.#landings(placed, ids) });
+    if (placed) this.#showLandings(placed, ids, true);
   }
 
   /** Puts the cargo down. With `again`, another one follows. */
@@ -258,9 +275,12 @@ export class Editor {
   #put(draft: CircuitDocument, cargo: Cargo, pointer: Point): Set<string> {
     if (cargo.kind === 'part') {
       const { definition, rotation, mirrored, preset } = cargo;
-      const at = originFor(definition, pointer);
-      const options = { rotation, mirrored, ...(preset === undefined ? {} : { preset }) };
-      return new Set([addPart(draft, definition, at, options).id]);
+      const kind = this.#kind(definition, preset);
+      const at = originFor(definition, pointer, kind.model);
+      const options = { rotation, mirrored, ...kind };
+      const ids = new Set([addPart(draft, definition, at, options).id]);
+      plugIn(draft, this.catalog, ids);
+      return ids;
     }
     const box = fragmentBox(cargo.fragment, this.catalog);
     const middle = box ? boxCentre(box) : { x: 0, y: 0 };
@@ -268,19 +288,45 @@ export class Editor {
     return pasteFragment(draft, this.catalog, cargo.fragment, by);
   }
 
+  /** Which real part, or which model of an instrument, a new part is. */
+  #kind({ type }: PartDefinition, preset?: string): { preset?: string; model?: string } {
+    const model = this.#ownModel(type);
+    return {
+      ...(preset === undefined ? {} : { preset }),
+      ...(model === undefined ? {} : { model }),
+    };
+  }
+
+  /** The best model that the open circuit may use, or undefined for the real one. */
+  #ownModel(type: string): string | undefined {
+    return isLimited(type) ? this.context.access.get().limits(type)?.model : undefined;
+  }
+
+  /** The models of an instrument to choose from, simplest first. Empty if there is no choice. */
+  modelsFor(type: string): InstrumentModel[] {
+    if (!isLimited(type)) return [];
+    const models = modelsOf(type);
+    const best = models.findIndex(({ id }) => id === this.#ownModel(type));
+    return best < 0 ? models : models.slice(0, best + 1);
+  }
+
   /** Adds a part without the pointer: in the middle of the view, next to what is there. */
   addAtFreeSpot(definition: PartDefinition, preset?: string): void {
     const document = this.document;
     if (!document) return;
     const near = snap(this.view?.camera.centre ?? { x: 0, y: 0 });
-    this.#addAt(definition, freeSpot(document, this.catalog, definition, near), preset);
+    const { model } = this.#kind(definition);
+    const place = freeSpot(document, this.catalog, definition, near, 1, model);
+    this.#addAt(definition, place, preset);
   }
 
   addAt(definition: PartDefinition, at: Point, preset?: string): void {
     const document = this.document;
     if (!document) return;
     // Next to the wished place if another part is in the way there.
-    const place = freeSpot(document, this.catalog, definition, originFor(definition, at), -0.5);
+    const { model } = this.#kind(definition);
+    const wished = originFor(definition, at, model);
+    const place = freeSpot(document, this.catalog, definition, wished, -0.5, model);
     this.#addAt(definition, place, preset);
   }
 
@@ -288,7 +334,8 @@ export class Editor {
     if (!this.#mayAdd([definition.type])) return;
     let id = '';
     this.store?.edit(`Add ${inSentence(definition.name)}`, (draft) => {
-      id = addPart(draft, definition, at, preset === undefined ? {} : { preset }).id;
+      id = addPart(draft, definition, at, this.#kind(definition, preset)).id;
+      plugIn(draft, this.catalog, new Set([id]));
       connectLandings(draft, this.catalog, this.#landings(draft, new Set([id])));
     });
     this.select([id]);
@@ -407,7 +454,7 @@ export class Editor {
     const at = { x: end.at.x - offset.x, y: end.at.y - offset.y };
     let id = '';
     this.store?.edit(`Add ${inSentence(definition.name)}`, (draft) => {
-      const options = { rotation: rotation ?? 0, ...(preset === undefined ? {} : { preset }) };
+      const options = { rotation: rotation ?? 0, ...this.#kind(definition, preset) };
       id = addPart(draft, definition, at, options).id;
       addWire(draft, { part: id, terminal: terminal.id }, { junction: loose.junction });
       tidyJunctions(draft);
@@ -473,7 +520,12 @@ export class Editor {
   remove(): void {
     const ids = this.selection;
     if (ids.size === 0) return;
-    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => removeItems(draft, ids));
+    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => {
+      removeItems(draft, ids);
+      // Parts whose board is gone turn back into symbols.
+      const stranded = Object.values(draft.parts).filter((part) => part.onBoard);
+      plugIn(draft, this.catalog, new Set(stranded.map((part) => part.id)));
+    });
     this.select([]);
   }
 
@@ -578,7 +630,8 @@ export class Editor {
 
   #resize(draft: CircuitDocument, id: string, width: number): void {
     const part = draft.parts[id];
-    const face = part && this.catalog.get(part.type)?.face;
+    const definition = part && this.catalog.get(part.type);
+    const face = definition && faceOf(definition, part.model);
     if (!part || !face) return;
     const { min, max } = face.width;
     part.width = Math.min(max, Math.max(min, Math.round(width * 2) / 2));
@@ -595,6 +648,33 @@ export class Editor {
   }
 
   // Parts
+
+  /** Makes it a certain real part, or a generic one. */
+  setPreset(id: string, preset: string | undefined): void {
+    const name = this.document?.parts[id]?.name ?? '';
+    this.store?.edit(`Change ${name} type`, (draft) => {
+      const target = draft.parts[id];
+      if (!target) return;
+      // A real part brings its own values, so the old ones must not stay on top.
+      target.params = {};
+      if (preset === undefined) delete target.preset;
+      else target.preset = preset;
+      // Its pins may be in another order.
+      if (target.onBoard) plugIn(draft, this.catalog, new Set([id]));
+    });
+  }
+
+  /** Swaps an instrument for another model. Cables that fit both stay where they are. */
+  setModel(id: string, model: string): void {
+    const name = this.document?.parts[id]?.name ?? '';
+    this.store?.edit(`Change ${name} model`, (draft) => {
+      const target = draft.parts[id];
+      if (!target) return;
+      target.model = model;
+      // Every model has its own size.
+      delete target.width;
+    });
+  }
 
   /** Puts a fresh part in the place of a broken one. */
   repair(part: string): void {
@@ -706,7 +786,8 @@ export class Editor {
 export const partOfDevice = (device: string): string => device.split(':')[0] ?? device;
 
 /** Where a part is put so that it comes out in the middle of a position. */
-function originFor({ face }: PartDefinition, centre: Point): Point {
+function originFor(definition: PartDefinition, centre: Point, model?: string): Point {
+  const face = faceOf(definition, model);
   if (!face) return snap(centre);
   const { width, height } = faceSize({}, face);
   return snap({ x: centre.x - width / 2, y: centre.y - height / 2 });

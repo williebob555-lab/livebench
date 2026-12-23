@@ -198,3 +198,84 @@ fn moving_a_probe_leaves_the_rest_of_the_circuit_alone() {
     assert!(worst < 2e-3, "{worst}");
     assert_eq!(moved.history().0, 0.0);
 }
+
+#[test]
+fn tolerances_give_every_part_its_own_value_and_replay() {
+    let mut n = Netlist::new().with("V", "voltage_source", &[1, 0], &[("voltage", 10.0)]);
+    for i in 0..200 {
+        let nets = if i % 2 == 0 { [1, 2] } else { [2, 0] };
+        n = n.with(&format!("R{i}"), "resistor", &nets, &[("resistance", 1e6)]);
+    }
+    n = n.with("C", "capacitor", &[2, 0], &[("capacitance", 1e-8)]);
+    let mut sim = Simulation::new(&n, Config::default()).unwrap();
+    assert_eq!(sim.actual("R7", "resistance").unwrap(), 1e6);
+    sim.advance(1e-3).unwrap();
+    sim.set_spread(Some(1)).unwrap();
+    let of = |sim: &Simulation| -> Vec<f64> {
+        (0..200).map(|i| sim.actual(&format!("R{i}"), "resistance").unwrap() / 1e6 - 1.0).collect()
+    };
+    let first = of(&sim);
+    assert!(first.iter().all(|x| x.abs() < 0.050_001));
+    let mean = first.iter().sum::<f64>() / 200.0;
+    let sigma = (first.iter().map(|x| x * x).sum::<f64>() / 200.0).sqrt();
+    assert!(mean.abs() < 0.006 && (0.02..0.03).contains(&sigma), "{mean} {sigma}");
+
+    // Turning a knob keeps the part's error and shows the value one asked for.
+    sim.set_param("R3", "resistance", 2e6).unwrap();
+    sim.advance(0.05).unwrap();
+    let r3 = sim.actual("R3", "resistance").unwrap();
+    assert!((r3 / (2e6 * (1.0 + first[3])) - 1.0).abs() < 1e-3);
+    assert_eq!(sim.param("R3", "resistance").unwrap(), 2e6);
+    assert_eq!(sim.netlist().device("R3").unwrap().params["resistance"], Value::Number(2e6));
+
+    // Other parts do not change when the circuit does; another draw changes all.
+    sim.set_netlist(&n.clone().with("RX", "resistor", &[2, 0], &[])).unwrap();
+    assert_eq!(of(&sim)[4], first[4]);
+    sim.set_spread(Some(2)).unwrap();
+    assert!(of(&sim).iter().zip(&first).all(|(a, b)| a != b));
+    sim.advance(1e-3).unwrap();
+    sim.step_forward().unwrap();
+    let (end, last) = (sim.time(), sim.raw_state().clone());
+    sim.seek(0.0).unwrap();
+    assert_eq!(sim.spread(), None);
+    sim.advance_until(end, u64::MAX).unwrap();
+    assert!(sim.raw_state().identical(&last));
+}
+
+#[test]
+fn a_probe_on_a_terminal_keeps_its_past_through_edits() {
+    let pin = |device: &str, terminal| Pin { device: device.into(), terminal };
+    let n = Netlist::new()
+        .with("G", "function_generator", &[5, 0], &[("frequency", 1e3)])
+        .with("R", "resistor", &[5, 7], &[])
+        .with("C", "capacitor", &[7, 0], &[]);
+    let mut sim = Simulation::new(&n, Config { noise: false, ..Config::default() }).unwrap();
+    let direct = sim.record_signal(Signal::Between { plus: pin("C", 0), minus: None }).unwrap();
+    sim.advance(2e-3).unwrap();
+    // The same circuit with its nets numbered anew.
+    let renumbered = Netlist::new()
+        .with("G", "function_generator", &[1, 0], &[("frequency", 1e3)])
+        .with("R", "resistor", &[1, 2], &[])
+        .with("C", "capacitor", &[2, 0], &[]);
+    sim.set_netlist(&renumbered).unwrap();
+    sim.advance(2e-3).unwrap();
+    let whole = |sim: &Simulation, id| {
+        let mut all = vec![];
+        sim.visit(id, 0.0, 4e-3, |_, v| all.extend(v.iter().map(|v| v.to_bits()))).unwrap();
+        all
+    };
+
+    // One filled in afterwards, and one that catches up while time passes again.
+    let across = Signal::Between { plus: pin("R", 1), minus: Some(pin("C", 1)) };
+    let late = sim.record_signal(across).unwrap();
+    sim.backfill(late, 0.0, 4e-3).unwrap();
+    assert_eq!(whole(&sim, late), whole(&sim, direct));
+    sim.seek(0.0).unwrap();
+    let voltage = sim.record_signal(Signal::State { device: "C".into(), state: "voltage".into() });
+    let voltage = voltage.unwrap();
+    sim.advance(4e-3).unwrap();
+    let mut out = [(0.0, 0.0); 40];
+    sim.envelope(voltage, 1e-5, 3.9e-3, &mut out).unwrap();
+    assert!(out.iter().all(|(low, high)| low.is_finite() && high.is_finite()));
+    assert!(sim.record_signal(Signal::Between { plus: pin("C", 2), minus: None }).is_err());
+}

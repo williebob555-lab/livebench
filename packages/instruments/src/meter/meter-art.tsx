@@ -6,7 +6,8 @@ export const METER_SIZE = { width: 760, height: 1500 };
 
 const at = (terminal: string) => socketOn(multimeter, METER_SIZE, terminal);
 
-function Jack({ x, y, color, label }: { x: number; y: number; color: string; label: string }) {
+/** A socket for a shrouded plug, with its name above. */
+export function Jack({ x, y, color, label }: JackProps) {
   return (
     <g transform={`translate(${x} ${y})`}>
       <text y="-82" fontSize="38">
@@ -28,7 +29,14 @@ function Jack({ x, y, color, label }: { x: number; y: number; color: string; lab
   );
 }
 
-export const meterArt = (
+interface JackProps {
+  x: number;
+  y: number;
+  color: string;
+  label: string;
+}
+
+export const benchMeterArt = (
   <>
     <defs>
       <linearGradient id="meter-holster" x2="1">

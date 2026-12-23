@@ -1,8 +1,9 @@
-import type { Point } from '@livebench/catalog';
+import { faceOf, type Point } from '@livebench/catalog';
 import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
 import type { Editor } from './editor.ts';
 import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
+import { isBoard } from './wiring/boards.ts';
 import { bendWire, moveSegment, targetAt, targetOnWire, type WireTarget } from './wiring/edits.ts';
 import {
   type Box,
@@ -145,7 +146,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
 
   const resizeFace = (id: string, start: Point): Drag | null => {
     const part = editor.document?.parts[id];
-    const face = part && editor.catalog.get(part.type)?.face;
+    const definition = part && editor.catalog.get(part.type);
+    const face = definition && faceOf(definition, part.model);
     if (!part || !face) return null;
     const { width } = faceSize(part, face);
     const widthAt = (at: Point) => width + Math.max(at.x - start.x, (at.y - start.y) * face.aspect);
@@ -232,10 +234,16 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     return [
       ...Object.values(document.parts).flatMap((part) => {
         const definition = editor.catalog.get(part.type);
-        return definition && boxesOverlap(partBox(part, definition), box) ? [part.id] : [];
+        if (!definition) return [];
+        const its = partBox(part, definition);
+        // A breadboard fills much of the bench, so it is only chosen as a whole.
+        const caught = definition.board
+          ? inside(its) && inside({ x: its.x + its.width, y: its.y + its.height })
+          : boxesOverlap(its, box);
+        return caught ? [part.id] : [];
       }),
       ...Object.values(document.wires).flatMap((wire) =>
-        wirePath(document, editor.catalog, wire)?.every(inside) ? [wire.id] : [],
+        !wire.plugged && wirePath(document, editor.catalog, wire)?.every(inside) ? [wire.id] : [],
       ),
       ...Object.values(document.junctions).flatMap(({ id, at }) => (inside(at) ? [id] : [])),
       ...Object.values(document.notes).flatMap((note) =>
@@ -411,6 +419,12 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     pressed = null;
   };
 
+  /** On a hole of a breadboard, as opposed to a pin or its case. */
+  const onBoard = (hit: Hit) => {
+    const id = hit.kind === 'terminal' ? hit.end.part : hit.kind === 'part' ? hit.id : '';
+    return isBoard(editor.catalog, editor.document?.parts[id]);
+  };
+
   const doubleClick = (event: MouseEvent) => {
     const screen = screenOf(event);
     const at = camera.toBench(screen);
@@ -424,7 +438,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const hit = hitOf(event, at);
     if (hit?.kind === 'lead') {
       editor.parkLead(hit.id, hit.terminal);
-    } else if (!hit) {
+    } else if (!hit || onBoard(hit)) {
       editor.popup.set({ kind: 'add', screen, at });
     } else if (hit.kind === 'note') {
       const note = editor.document?.notes[hit.id];

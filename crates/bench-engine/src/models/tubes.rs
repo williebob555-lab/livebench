@@ -2,14 +2,19 @@
 
 use crate::circuit::{Builder, Cause};
 use crate::devices::tubes::{Koren, Pentode, Triode};
+use crate::noise::{shot, thermal};
 use crate::spec::*;
 
+/// Temperature, in °C, for which the noise formulas of tubes are given.
+const ROOM: f64 = 27.0;
 const POS: (f64, f64) = (0.0, 1e12);
 const CAP: (f64, f64) = (0.0, 1e-9);
 
-const P_MU: Param = fixed("mu", "", 100.0, (1.0, 1e3), "Amplification factor.");
+const P_MU: Param =
+    fixed("mu", "", 100.0, (1.0, 1e3), "Amplification factor.").varies(Spread::Relative(0.1));
 const P_EX: Param = fixed("ex", "", 1.4, (0.5, 3.0), "Exponent of the current law.");
-const P_KG1: Param = fixed("kg1", "", 1060.0, (1.0, 1e6), "Inverse of the plate current scale.");
+const P_KG1: Param = fixed("kg1", "", 1060.0, (1.0, 1e6), "Inverse of the plate current scale.")
+    .varies(Spread::Relative(0.2));
 const P_KP: Param = fixed("kp", "", 600.0, (1.0, 1e5), "Behaviour near cutoff.");
 const P_KVB: Param = fixed("kvb", "V", 300.0, (0.1, 1e5), "Behaviour at low plate voltage.");
 const P_CGK: Param = fixed("cgk", "F", 2.3e-12, CAP, "Grid-cathode capacitance.");
@@ -20,6 +25,9 @@ const P_PMAX: Param = fixed("max_plate_power", "W", 1.2, POS, "Plate dissipation
 const P_VMAX: Param =
     fixed("max_plate_voltage", "V", 330.0, POS, "Rated plate voltage. 0 for unlimited.");
 
+const P_CORNER: Param =
+    fixed("noise_corner", "Hz", 3e3, (0.0, 1e7), "Below this frequency its noise rises as 1/f.");
+
 pub const MODELS: &[ModelSpec] = &[
     ModelSpec {
         name: "triode",
@@ -29,7 +37,7 @@ pub const MODELS: &[ModelSpec] = &[
             t("grid", "Controls the current. Normally negative to the cathode."),
             t("cathode", "Emits the electrons."),
         ],
-        params: &[P_MU, P_EX, P_KG1, P_KP, P_KVB, P_CGK, P_CGP, P_CPK, P_PMAX, P_VMAX],
+        params: &[P_MU, P_EX, P_KG1, P_KP, P_KVB, P_CGK, P_CGP, P_CPK, P_PMAX, P_VMAX, P_CORNER],
         states: &[st("grid_current", "A", "Current drawn by the grid once it turns positive.")],
         presets: &[
             preset(
@@ -120,6 +128,7 @@ pub const MODELS: &[ModelSpec] = &[
             P_CPK,
             P_PMAX,
             P_VMAX,
+            P_CORNER,
         ],
         states: &[
             st("grid_current", "A", "Current drawn by the grid once it turns positive."),
@@ -224,6 +233,13 @@ fn envelope(b: &mut Builder) {
 fn triode(b: &mut Builder) {
     let (p, g, k) = (b.pin(0), b.pin(1), b.pin(2));
     let eq = Triode(koren(b));
+    let corner = b.p("noise_corner");
+    let noisy = eq.clone();
+    // Shot noise, tamed by the cloud of electrons around the cathode. Seen from
+    // the grid it equals a resistor of 2.5 / gm.
+    b.noise(p, k, corner, move |v| {
+        thermal(2.5 * noisy.transconductance(v.v(g, k), v.v(p, k)), ROOM)
+    });
     let u = b.nonlinear(eq, 1.0, [(g, k), (p, k)], [(p, k), (g, k)], [true, true]);
     let (gk, gp, pk) = (b.p("cgk"), b.p("cgp"), b.p("cpk"));
     b.c(g, k, gk);
@@ -238,6 +254,8 @@ fn triode(b: &mut Builder) {
 fn pentode(b: &mut Builder) {
     let (p, s, g, k) = (b.pin(0), b.pin(1), b.pin(2), b.pin(3));
     let eq = Pentode { koren: koren(b), kg2: b.p("kg2") };
+    let corner = b.p("noise_corner");
+    let noisy = eq.clone();
     let u = b.nonlinear(
         eq,
         1.0,
@@ -245,6 +263,13 @@ fn pentode(b: &mut Builder) {
         [(p, k), (s, k), (g, k)],
         [true, true, true],
     );
+    // As in a triode, plus partition noise: chance decides whether an electron
+    // ends up on the plate or on the screen.
+    b.noise(p, k, corner, move |v| {
+        let gm = noisy.transconductance(v.v(g, k), v.v(s, k), v.v(p, k));
+        let (plate, screen) = (v.s.cur[u.cur].max(0.0), v.s.cur[u.cur + 1].max(0.0));
+        thermal(2.5 * gm, ROOM) + shot(plate * screen / (plate + screen).max(1e-12))
+    });
     let (gk, gp, pk) = (b.p("cgk"), b.p("cgp"), b.p("cpk"));
     b.c(g, k, gk);
     b.c(g, p, gp);

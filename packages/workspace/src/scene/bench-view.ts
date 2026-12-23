@@ -1,6 +1,6 @@
 import 'pixi.js/unsafe-eval';
 import type { Catalog, Point } from '@livebench/catalog';
-import type { CircuitDocument, Endpoint } from '@livebench/document';
+import { type CircuitDocument, type Endpoint, type Part, partToBench } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
@@ -8,6 +8,7 @@ import { Application, Container, Sprite, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
+import { stripAt } from '../wiring/boards.ts';
 import type { Landing } from '../wiring/edits.ts';
 import {
   type Box,
@@ -58,6 +59,8 @@ export interface Overlay {
   wire?: { points: Point[]; joins: boolean } | undefined;
   /** Terminals that will connect if the parts are dropped here. */
   landings?: readonly Landing[] | undefined;
+  /** Strips of breadboards that what is being moved would be plugged into. */
+  strips?: { board: Part; strip: number }[] | undefined;
   /** Where a held probe makes contact. */
   contact?: Point | undefined;
   /** Selection rectangle. */
@@ -87,6 +90,9 @@ export class BenchView {
   readonly #world = new Container();
   readonly #grid = new GridLayer();
   readonly #ribbons = new RibbonLayer();
+  readonly #boards = new Container();
+  /** Drawn on the boards, under the parts. */
+  readonly #strips = new Shapes();
   readonly #heat = new Container();
   readonly #bodies = new Container();
   readonly #shadows = new Container();
@@ -180,6 +186,8 @@ export class BenchView {
     this.#catalog = catalog;
     this.#palette = readCanvasPalette();
     this.#world.addChild(
+      this.#boards,
+      this.#strips.graphics,
       this.#shadows,
       this.#ribbons.shadow,
       this.#heat,
@@ -291,6 +299,7 @@ export class BenchView {
 
   setOverlay(overlay: Overlay): void {
     this.#overlay = overlay;
+    this.#drawStrips();
     this.#drawOverlay();
   }
 
@@ -326,7 +335,7 @@ export class BenchView {
     view.setInside(this.#insides.get(id) ?? (this.#options.symbols ? 1 : 0));
     this.#parts.set(view.part.id, view);
     this.#shadows.addChild(view.shadow);
-    this.#bodies.addChild(view.body);
+    (view.definition.board ? this.#boards : this.#bodies).addChild(view.body);
     this.#covers.addChild(view.cover);
     this.#heat.addChild(view.heat);
     this.#lights.addChild(view.light);
@@ -784,6 +793,7 @@ export class BenchView {
         .fill(palette.bench)
         .stroke({ width: hovered ? 0.12 : 0.08, color: palette['bench-ink'] });
     };
+    this.#drawStrips();
     for (const joint of this.#joints.removeChildren()) joint.destroy();
     const solder = (at: Point, width: number) => {
       const { texture, extent } = solderJoint(Math.round(at.x * 7 + at.y * 13));
@@ -793,6 +803,7 @@ export class BenchView {
       this.#joints.addChild(joint);
     };
     for (const [id, view] of this.#parts) {
+      if (view.definition.board) continue;
       for (const terminal of placedTerminals(view.part, view.definition)) {
         const key = `${id}/${terminal.end.terminal}`;
         const wires = joined.get(key) ?? 0;
@@ -812,6 +823,36 @@ export class BenchView {
       const hovered = junction.id === this.#hoveredEnd;
       if (hovered || joined.get(junction.id) === 1) ring(junction.at, hovered);
       else solder(junction.at, 0.56);
+    }
+  }
+
+  /** Lights up the holes that are connected with the one under the pointer, or with a held part. */
+  #drawStrips(): void {
+    this.#dirty = true;
+    const shapes = this.#strips.clear();
+    const document = this.#document;
+    if (!document) return;
+    const strips = [...(this.#overlay.strips ?? [])];
+    const [part, terminal] = this.#hoveredEnd?.split('/') ?? [];
+    if (part && terminal) {
+      const own = Object.values(document.wires).find(
+        (wire) =>
+          wire.plugged &&
+          'part' in wire.from &&
+          wire.from.part === part &&
+          wire.from.terminal === terminal,
+      );
+      const found = stripAt(document, this.#catalog, own?.to ?? { part, terminal });
+      if (found) strips.push(found);
+    }
+    const color = this.#palette.accent;
+    for (const { board, strip } of strips) {
+      for (const hole of this.#catalog.get(board.type)?.board?.holes ?? []) {
+        if (hole.strip !== strip) continue;
+        const at = partToBench(board, hole.at);
+        shapes.box({ x: at.x - 0.42, y: at.y - 0.42, width: 0.84, height: 0.84 }, 0.16);
+        shapes.fill({ color, alpha: 0.3 }).stroke({ width: 0.07, color, alpha: 0.9 });
+      }
     }
   }
 

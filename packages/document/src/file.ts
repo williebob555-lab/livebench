@@ -85,6 +85,8 @@ function validate(file: Record<string, unknown>): void {
       [0, 90, 180, 270].includes(part.rotation as number) &&
       typeof part.mirrored === 'boolean' &&
       (part.preset === undefined || typeof part.preset === 'string') &&
+      (part.model === undefined || typeof part.model === 'string') &&
+      (part.onBoard === undefined || typeof part.onBoard === 'boolean') &&
       (part.width === undefined || Number.isFinite(part.width)) &&
       isRecord(part.params) &&
       Object.values(part.params).every(isParam);
@@ -109,7 +111,8 @@ function validate(file: Record<string, unknown>): void {
     if (
       (wire.color !== undefined && typeof wire.color !== 'string') ||
       (wire.shaped !== undefined && typeof wire.shaped !== 'boolean') ||
-      (wire.direct !== undefined && typeof wire.direct !== 'boolean')
+      (wire.direct !== undefined && typeof wire.direct !== 'boolean') ||
+      (wire.plugged !== undefined && typeof wire.plugged !== 'boolean')
     ) {
       damaged('a wire is unreadable');
     }
