@@ -85,6 +85,22 @@ test('restarts the core when it stops', async ({ launch }) => {
   await expect(page.getByText(/running \(/)).toBeVisible();
 });
 
+test('leaves nothing running after it is closed', async ({ launch }) => {
+  const { electron } = await launch();
+  const ids = await electron.evaluate(({ app }) => app.getAppMetrics().map(({ pid }) => pid));
+  expect(ids.length).toBeGreaterThan(2);
+  await electron.close();
+  const isRunning = (pid: number) => {
+    try {
+      return process.kill(pid, 0);
+    } catch {
+      return false;
+    }
+  };
+  // An update cannot replace files that are still in use.
+  await expect.poll(() => ids.filter(isRunning)).toEqual([]);
+});
+
 test('gives the page no access to Node', async ({ launch }) => {
   const { page } = await launch();
   expect(await page.evaluate(() => [typeof globalThis.process, typeof globalThis.require])).toEqual(
