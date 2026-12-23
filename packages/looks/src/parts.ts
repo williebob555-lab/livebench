@@ -227,15 +227,15 @@ function electrolytic(params: Params): Look {
 
 function led(color: string): Look {
   const middle = { x: 0, y: 0 };
-  // The flat side is the cathode.
-  const flange = new Path2D();
-  flange.arc(0, 0, 0.98, 0.5, 2 * Math.PI - 0.5);
-  flange.closePath();
   return {
     extent: box(-2.1, -1, 4.2, 2),
     height: 1.5,
     hasLegs: true,
     build(model) {
+      // The flat side is the cathode.
+      const flange = new Path2D();
+      flange.arc(0, 0, 0.98, 0.5, 2 * Math.PI - 0.5);
+      flange.closePath();
       for (const side of [-1, 1]) leg(model, [side * 0.6, 0, 0.2], { x: side * 2, y: 0 });
       model.slab(
         flange,
