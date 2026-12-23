@@ -21,9 +21,10 @@ worker.onmessage = async ({ data }: MessageEvent<PaintJob>) => {
   const definition = catalog.get(type);
   const values = definition && effectiveParams(definition, { params, ...(preset && { preset }) });
   const real = isPackage && values ? definition.packageFor?.(values, preset) : undefined;
-  const look = real
-    ? packageLook(real, values ?? params, preset)
-    : definition && partLook(definition, params, preset);
+  const look =
+    definition && real
+      ? packageLook(definition, real, values ?? params, preset)
+      : definition && partLook(definition, params, preset);
   if (!look) {
     worker.postMessage({ id } satisfies PaintResult);
     return;

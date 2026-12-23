@@ -128,7 +128,15 @@ export interface Light {
 
 /** The real part seen from above, for use on a breadboard. */
 export interface PackageDefinition {
-  outline: 'TO-92' | 'TO-220' | 'DIP' | 'slide-switch' | 'DIP-switch' | 'LED-bar' | 'digit';
+  outline:
+    | 'TO-92'
+    | 'TO-220'
+    | 'DIP'
+    | 'slide-switch'
+    | 'DIP-switch'
+    | 'LED-bar'
+    | 'digit'
+    | 'tactile';
   /** Pin positions, relative to the part's origin, by terminal. Every terminal has one. */
   terminals: Record<string, Point>;
   /** All legs of a chip in pin order, those the model does not use included. */
