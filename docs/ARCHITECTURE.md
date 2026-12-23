@@ -245,6 +245,10 @@ file is the only place that knows all of them. Every action is a command with a
 title and a plain-language description, so menus, shortcuts and search always
 agree and everything can be found by name.
 
+**Controls can be changed by the user**, so no key is ever written into a component. `shortcut` of a
+command and `defaults` of a module's `gestures` are only where they start. Show a key with
+`useShortcut(commandId)`, and ask `BenchContext.controls.isGesture(id, event)` for the mouse.
+
 ### The LiveBench folder
 
 The user can choose a folder that a sync service shares between devices (`main/bench-folder.ts`).
