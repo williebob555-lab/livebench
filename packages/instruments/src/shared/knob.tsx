@@ -1,5 +1,6 @@
 import { Tooltip } from '@livebench/ui';
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { useClicks } from './clicks.ts';
 import { centredAt } from './face.tsx';
 
 interface KnobProps {
@@ -38,40 +39,26 @@ export function Knob(props: KnobProps) {
   const { label, description, value, pointsTo, onTurn, push } = props;
   const [x, y, diameter] = props.at;
   const [turned, setTurned] = useState(0);
+  const [isExplained, setExplained] = useState(false);
   const angle = pointsTo ?? turned;
   const element = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; travelled: number; rest: number } | null>(null);
 
   const turn = (steps: number, fine: boolean) => {
     if (steps === 0) return;
+    // The explanation would cover the controls around it, and the screen has the new value.
+    setExplained(false);
     setTurned((previous) => previous + steps * DEGREES_PER_STEP);
     onTurn(steps, fine);
   };
-  const latestTurn = useRef(turn);
-  latestTurn.current = turn;
+  useClicks(element, (clicks, event) => turn(-clicks, event.shiftKey));
 
-  // React attaches wheel listeners as passive, which would let the panel scroll as well.
   useEffect(() => {
-    let rest = 0;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      // Shift turns a vertical wheel into a horizontal one on some systems.
-      const delta = event.deltaY || event.deltaX;
-      rest += event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? delta / 60 : delta / 2;
-      const steps = Math.trunc(rest);
-      rest -= steps;
-      latestTurn.current(-steps, event.shiftKey);
-    };
     const target = element.current;
     // The bench listens closer to the knob than React does, and would drag the instrument along.
     const claim = (event: Event) => event.preventDefault();
-    target?.addEventListener('wheel', onWheel, { passive: false });
     target?.addEventListener('pointerdown', claim);
-    return () => {
-      target?.removeEventListener('wheel', onWheel);
-      target?.removeEventListener('pointerdown', claim);
-    };
+    return () => target?.removeEventListener('pointerdown', claim);
   }, []);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -115,6 +102,8 @@ export function Knob(props: KnobProps) {
       title={`${label}: ${value}`}
       description={push ? `${description} Click: ${push.label}.` : description}
       side="top"
+      open={isExplained}
+      onOpenChange={setExplained}
     >
       <div
         ref={element}

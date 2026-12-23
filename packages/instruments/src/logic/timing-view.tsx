@@ -3,6 +3,7 @@ import type { Frame, ScopeScreen } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity, readCanvasPalette } from '@livebench/ui';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { usesBus } from '../scope/bus.ts';
+import { useClicks } from '../shared/clicks.ts';
 import { css, drawLane, LANE, symbolBoxes } from '../shared/lane.ts';
 import { Marker } from '../shared/marker.tsx';
 import { useFrames } from '../shared/use-instrument.ts';
@@ -101,23 +102,7 @@ export function TimingView(props: TimingViewProps) {
   // A knob must move the picture while the simulation is paused, too.
   useEffect(() => redraw.current(lastFrame.current));
 
-  const zoom = useRef(onZoomTime);
-  zoom.current = onZoomTime;
-  useEffect(() => {
-    const element = plot.current;
-    let rest = 0;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const pixels = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL;
-      rest += pixels ? event.deltaY / 100 : event.deltaY / 3;
-      const steps = Math.trunc(rest);
-      rest -= steps;
-      if (steps !== 0) zoom.current(steps);
-    };
-    element?.addEventListener('wheel', onWheel, { passive: false });
-    return () => element?.removeEventListener('wheel', onWheel);
-  }, []);
+  useClicks(plot, onZoomTime);
 
   const point = (at: { x: number; y: number } | null) => {
     pointer.current = at;
