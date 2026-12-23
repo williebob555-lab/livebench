@@ -6,7 +6,7 @@ import { inSentence } from './labels.ts';
 const QUICK_PARTS: [type: string, name: string, shortcut: string][] = [
   ['resistor', 'Resistor', 'O'],
   ['capacitor', 'Capacitor', 'C'],
-  ['electrolytic_capacitor', 'Electrolytic capacitor', 'Shift+C'],
+  ['electrolytic-capacitor', 'Electrolytic capacitor', 'Shift+C'],
   ['inductor', 'Inductor', 'L'],
   ['potentiometer', 'Potentiometer', 'P'],
   ['diode', 'Diode', 'D'],
@@ -15,7 +15,7 @@ const QUICK_PARTS: [type: string, name: string, shortcut: string][] = [
   ['pnp', 'PNP transistor', 'Shift+Q'],
   ['opamp', 'Op-amp', 'U'],
   ['battery', 'Battery', 'B'],
-  ['voltage_source', 'Voltage source', 'V'],
+  ['voltage-source', 'Voltage source', 'V'],
   ['ground', 'Ground', 'G'],
   ['switch', 'Switch', 'S'],
   ['loudspeaker', 'Loudspeaker', 'K'],
