@@ -1,4 +1,5 @@
 import type { InstrumentLimits } from '@livebench/catalog';
+import type { CircuitDocument } from '@livebench/document';
 import type { BenchAccess } from '@livebench/module';
 import { ownedEquipment, type Progress } from './progress.ts';
 import type { Equipment, Path, Skill } from './types.ts';
@@ -17,6 +18,24 @@ export function bestGrade(owned: readonly Equipment[], instrument: string): Equi
     .filter((item) => item.instrument === instrument)
     .toSorted((a, b) => b.grade - a.grade)[0];
 }
+
+/** Swaps the instruments of a circuit for better ones that have been bought since. */
+export function upgradeInstruments(document: CircuitDocument, owned: readonly Equipment[]): void {
+  for (const part of Object.values(document.parts)) {
+    const best = bestGrade(owned, part.type);
+    if (!best) continue;
+    const present = equipmentOf(owned, part.type, part.model);
+    // A grade that is not owned, or the full instrument, was not chosen here. Leave it alone.
+    if (!present || present.grade >= best.grade) continue;
+    if (best.limits) part.model = best.limits.model;
+    else delete part.model;
+    // Every model has its own size.
+    delete part.width;
+  }
+}
+
+const equipmentOf = (owned: readonly Equipment[], type: string, model: string | undefined) =>
+  owned.find((item) => item.instrument === type && item.limits?.model === model);
 
 /**
  * What a campaign circuit may use: parts of passed skills, parts on loan for the skill being
