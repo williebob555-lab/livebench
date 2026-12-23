@@ -11,7 +11,7 @@ test.skip(!target, 'needs an installed copy that is older than the newest releas
 const windows = process.platform === 'win32';
 
 test('an installed copy updates itself', async ({ launch }) => {
-  test.setTimeout(6 * 60_000);
+  test.setTimeout(12 * 60_000);
   const { electron, page } = await launch();
   const version = () => electron.evaluate(({ app }) => app.getVersion());
   expect(await version()).not.toBe(target);
@@ -19,7 +19,13 @@ test('an installed copy updates itself', async ({ launch }) => {
 
   // It looks for a new version and downloads it without being asked.
   const restart = page.getByRole('button', { name: 'Restart to update' });
-  await expect(restart).toBeVisible({ timeout: 3 * 60_000 });
+  // GitHub can take minutes to list a new release, and the app itself looks again after hours.
+  await expect(async () => {
+    if (!(await restart.first().isVisible())) {
+      await page.evaluate(() => window.desktop.updates.check());
+    }
+    await expect(restart.first()).toBeVisible({ timeout: 45_000 });
+  }).toPass({ timeout: 8 * 60_000 });
   await page.screenshot({ path: 'test-results/update-ready.png' });
 
   const closed = electron.waitForEvent('close', { timeout: 2 * 60_000 });
@@ -48,8 +54,10 @@ async function installedVersionIs(version: string): Promise<boolean> {
 
 function isRunning(): boolean {
   if (windows) {
-    const filter = `IMAGENAME eq ${basename(executable)}`;
-    return execFileSync('tasklist', ['/FI', filter]).toString().includes(basename(executable));
+    // The capitals of the name can differ from those in the path.
+    const name = basename(executable).toLowerCase();
+    const list = execFileSync('tasklist', ['/FI', `IMAGENAME eq ${name}`]).toString();
+    return list.toLowerCase().includes(name);
   }
   try {
     execFileSync('pgrep', ['-f', `^${executable}`]);
