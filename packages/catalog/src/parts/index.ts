@@ -5,6 +5,7 @@ import { audioFile, audioInput, audioOutput } from './audio-io.ts';
 import { breadboard } from './breadboard.ts';
 import { comparator, dualComparator } from './comparators.ts';
 import { componentTester } from './component-tester.ts';
+import { pinHeader, screwTerminal2, screwTerminal3 } from './connectors.ts';
 import {
   changeoverSwitch,
   potentiometer,
@@ -110,6 +111,9 @@ export const catalog = new Catalog([
   changeoverSwitch,
   pushButton,
   relay,
+  screwTerminal2,
+  screwTerminal3,
+  pinHeader,
   fuse,
   lamp,
   signalSource,
