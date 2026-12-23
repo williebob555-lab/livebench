@@ -37,7 +37,7 @@ const crossover = (from: `${string}.${string}`, steep: boolean): Solution => ({
   parts: {
     c: { type: 'capacitor', params: { capacitance: 1e-5 } },
     lt: { type: 'inductor', params: { inductance: 0.0005, resistance: 0.2 } },
-    lw: { type: 'inductor', params: { inductance: 0.0015, resistance: 0.3 } },
+    lw: { type: 'inductor', params: { inductance: 0.001, resistance: 0.3 } },
     ...(steep && { cw: { type: 'capacitor', params: { capacitance: 1.5e-5 } } }),
   },
   wires: [
@@ -697,7 +697,7 @@ export const speakers: Skill[] = [
           parts: {
             ...pushPull,
             ...crossover('q1.emitter', false).parts,
-            u: { type: 'opamp', preset: 'TL072' },
+            u: { type: 'opamp', preset: 'RC4558' },
             r1: { type: 'resistor', params: { resistance: 1000 } },
             r2: { type: 'resistor', params: { resistance: 13_000 } },
           },

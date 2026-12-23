@@ -11,7 +11,7 @@ export const power: Skill[] = [
     summary: 'A diode lets current through in one direction.',
     after: ['let-the-music-through'],
     at: { x: -7, y: 2.6 },
-    picture: [{ type: 'diode', preset: '1N4001' }],
+    picture: [{ type: 'diode', preset: '1N4007' }],
     parts: ['diode'],
     challenge: {
       brief:
@@ -93,7 +93,7 @@ export const power: Skill[] = [
       reward: 25,
       solutions: {
         goals: {
-          parts: { d: { type: 'diode', preset: '1N4001' } },
+          parts: { d: { type: 'diode', preset: '1N4007' } },
           wires: [
             ['mains.out', 'd.anode'],
             ['d.cathode', 'load.a'],
@@ -101,10 +101,10 @@ export const power: Skill[] = [
         },
         bonuses: {
           parts: {
-            d1: { type: 'diode', preset: '1N4001' },
-            d2: { type: 'diode', preset: '1N4001' },
-            d3: { type: 'diode', preset: '1N4001' },
-            d4: { type: 'diode', preset: '1N4001' },
+            d1: { type: 'diode', preset: '1N4007' },
+            d2: { type: 'diode', preset: '1N4007' },
+            d3: { type: 'diode', preset: '1N4007' },
+            d4: { type: 'diode', preset: '1N4007' },
           },
           removes: [['mains.ref', 'load.b']],
           wires: [
@@ -128,17 +128,17 @@ export const power: Skill[] = [
     summary: 'A large capacitor carries the load between the peaks.',
     after: ['one-way-only'],
     at: { x: -13, y: 1.2 },
-    picture: [{ type: 'electrolytic-capacitor', params: { capacitance: 0.0047 } }],
+    picture: [{ type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4 } }],
     parts: ['electrolytic-capacitor', 'transformer'],
     challenge: {
       brief:
         'After the diode, the voltage still falls to zero between the waves, and an amplifier would hum loudly. **Keep the load above 12 V all the time.**',
       lesson:
-        'A large capacitor after the diodes works like a water tank. Each peak fills it, and between the peaks it carries the load on its own. What remains is a small sawtooth called **ripple**.\n\nHow much it falls depends on the load, the time and the size: ΔV = I × t ÷ C. With 0.15 A, 20 ms and 4700 µF that is 0.6 V. With a bridge there are twice as many peaks, so the time halves, and the ripple with it.\n\nThe price is paid by the diodes. They now conduct only for a moment at each peak, and the whole charge has to pass in that moment. These short, high currents are normal, and rectifier diodes are made for them.\n\n**Electrolytic capacitors** have a plus and a minus. Connected the wrong way, they fail, sometimes with a bang.',
+        'A large capacitor after the diodes works like a water tank. Each peak fills it, and between the peaks it carries the load on its own. What remains is a small sawtooth called **ripple**.\n\nHow much it falls depends on the load, the time and the size: ΔV = I × t ÷ C. With 15 mA, 20 ms and 470 µF that is 0.6 V. With a bridge there are twice as many peaks, so the time halves, and the ripple with it.\n\nThe price is paid by the diodes. They now conduct only for a moment at each peak, and the whole charge has to pass in that moment. These short, high currents are normal, and rectifier diodes are made for them.\n\n**Electrolytic capacitors** have a plus and a minus. Connected the wrong way, they fail, sometimes with a bang.',
       hints: [
         'Start with one diode, as in "One way only".',
         'Then an electrolytic capacitor across the load, plus on top.',
-        'It takes thousands of microfarads: 4700 µF does it.',
+        'It takes hundreds of microfarads: 470 µF does it.',
         'For the bonus, use a bridge of four diodes. Remove the wire that joins the transformer to the load.',
       ],
       given: [
@@ -148,7 +148,7 @@ export const power: Skill[] = [
           { x: 0, y: 0 },
           { frequency: 50, amplitude: 17, output_resistance: 1 },
         ),
-        resistor('load', 'Load', { x: 26, y: 0 }, { resistance: 100, power_rating: 5 }),
+        resistor('load', 'Load', { x: 26, y: 0 }, { resistance: 1000, power_rating: 1 }),
         ground({ x: 26, y: 4 }),
       ],
       wired: [
@@ -194,8 +194,8 @@ export const power: Skill[] = [
       solutions: {
         goals: {
           parts: {
-            d: { type: 'diode', preset: '1N4001' },
-            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.0047 } },
+            d: { type: 'diode', preset: '1N4007' },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4 } },
           },
           wires: [
             ['mains.out', 'd.anode'],
@@ -206,11 +206,11 @@ export const power: Skill[] = [
         },
         bonuses: {
           parts: {
-            d1: { type: 'diode', preset: '1N4001' },
-            d2: { type: 'diode', preset: '1N4001' },
-            d3: { type: 'diode', preset: '1N4001' },
-            d4: { type: 'diode', preset: '1N4001' },
-            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.0047 } },
+            d1: { type: 'diode', preset: '1N4007' },
+            d2: { type: 'diode', preset: '1N4007' },
+            d3: { type: 'diode', preset: '1N4007' },
+            d4: { type: 'diode', preset: '1N4007' },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4 } },
           },
           removes: [['mains.ref', 'load.b']],
           wires: [
@@ -377,7 +377,7 @@ export const power: Skill[] = [
           'raw',
           'Rectified supply',
           { x: 0, y: 0 },
-          { frequency: 100, amplitude: 1.5, offset: 11, output_resistance: 2 },
+          { frequency: 100, amplitude: 1.5, offset: 11, output_resistance: 20 },
         ),
         resistor('load', 'Computer', { x: 26, y: 0 }, { resistance: 50, power_rating: 2 }),
         ground({ x: 0, y: 4 }),
@@ -457,7 +457,7 @@ export const power: Skill[] = [
         bonuses: {
           parts: {
             u: { type: 'regulator', preset: '7805' },
-            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.0047 } },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4 } },
           },
           wires: [
             ['raw.out', 'u.in'],
@@ -485,7 +485,7 @@ export const power: Skill[] = [
       lesson:
         'The first half is familiar: transformer, bridge, large capacitor. New is the **LM317**, a regulator that you can adjust. It keeps exactly 1.25 V between its output and its adjust pin, and nothing more.\n\nPut 240 Ω between those two pins, and 1.25 V ÷ 240 Ω = 5 mA flow through it, always. The same 5 mA flow on through the knob to ground. So the voltage across the knob rises evenly as you turn it, and the output sits 1.25 V above: Vout = 1.25 V × (1 + R2 ÷ R1).\n\nIn a short circuit, the regulator limits the current, heats up and switches itself back. Real supplies like your Korad let you choose that limit.',
       hints: [
-        'Bridge and a capacitor of several thousand microfarads first. Remove nothing: nothing is connected yet but the ground.',
+        'Bridge and a capacitor of 470 µF first. Remove nothing: nothing is connected yet but the ground.',
         'LM317: in to the capacitor, out to the load.',
         '240 Ω from out to the adjust pin, and the knob from there to ground, with its wiper.',
         'With 5 mA through it, a knob of 2.5 kΩ gives up to 13 V. Turning up has to add resistance.',
@@ -504,7 +504,7 @@ export const power: Skill[] = [
           at: { x: 22, y: -10 },
           params: { resistance: 2500, position: 0.5, power_rating: 0.5 },
         },
-        resistor('load', 'Load', { x: 34, y: 0 }, { resistance: 120, power_rating: 10 }),
+        resistor('load', 'Load', { x: 34, y: 0 }, { resistance: 270, power_rating: 10 }),
         ground({ x: 34, y: 4 }),
       ],
       wired: [['load.b', 'ground.gnd']],
@@ -513,7 +513,7 @@ export const power: Skill[] = [
           id: 'up',
           set: [
             { part: 'knob', param: 'position', value: 1 },
-            { part: 'load', param: 'resistance', value: 120 },
+            { part: 'load', param: 'resistance', value: 270 },
           ],
           settle: 0.5,
           window: 0.1,
@@ -522,7 +522,7 @@ export const power: Skill[] = [
           id: 'down',
           set: [
             { part: 'knob', param: 'position', value: 0 },
-            { part: 'load', param: 'resistance', value: 120 },
+            { part: 'load', param: 'resistance', value: 270 },
           ],
           settle: 0.5,
           window: 0.1,
@@ -597,7 +597,7 @@ export const power: Skill[] = [
             d2: { type: 'diode', preset: '1N5404' },
             d3: { type: 'diode', preset: '1N5404' },
             d4: { type: 'diode', preset: '1N5404' },
-            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.0047, max_voltage: 35 } },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4, max_voltage: 35 } },
             u: { type: 'regulator', preset: 'LM317' },
             r: { type: 'resistor', params: { resistance: 240 } },
           },
