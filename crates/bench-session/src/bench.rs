@@ -260,6 +260,19 @@ impl Bench {
         }
     }
 
+    /// Before time runs on from the past: if the circuit there is another than the one on the
+    /// bench, the one on the bench takes over and what came later is discarded.
+    pub(crate) fn take_over(&mut self) -> Result<(), EngineError> {
+        let Some(running) = &self.running else { return Ok(()) };
+        if running.shows_newest() || running.sim.has_circuit(&running.netlist) {
+            return Ok(());
+        }
+        let netlist = running.netlist.clone();
+        self.replace(netlist)?;
+        self.probes.connect(self.running.as_mut().expect("it was running"));
+        Ok(())
+    }
+
     fn replace(&mut self, netlist: Netlist) -> Result<(), EngineError> {
         let running = self.running.as_mut().expect("callers check that a circuit is running");
         if running.netlist == netlist && running.shows_newest() {

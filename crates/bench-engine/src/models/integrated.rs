@@ -1,7 +1,7 @@
 //! Integrated circuits: op-amps, regulators, the 555 and the LM386.
 
 use crate::circuit::{Builder, Cause, Nd};
-use crate::devices::blocks::{OpAmp, Regulator};
+use crate::devices::blocks::{InputBias, OpAmp, Regulator};
 use crate::devices::semiconductors::{Bjt, Graded};
 use crate::spec::*;
 use crate::wave::Wave;
@@ -569,6 +569,20 @@ fn opamp_quad(b: &mut Builder) {
     amplifier_package(b, vp, vn);
 }
 
+/// Lets a steady current flow into two inputs of a chip while it has a supply.
+pub(super) fn input_bias(b: &mut Builder, inputs: [(Nd, f64); 2], vp: Nd, vn: Nd) {
+    if inputs.iter().any(|(_, amps)| *amps != 0.0) {
+        let [(p, _), (q, _)] = inputs;
+        b.nonlinear(
+            InputBias(inputs.map(|(_, amps)| amps)),
+            1.0,
+            [(p, vn), (q, vn), (vp, vn)],
+            inputs.map(|(pin, amps)| if amps > 0.0 { (pin, vn) } else { (vp, pin) }),
+            [true; 2],
+        );
+    }
+}
+
 /// One amplifier between its supplies. `names` are those of its states.
 fn amplifier(b: &mut Builder, [inp, inn, out, vp, vn]: [Nd; 5], names: [&str; 2]) {
     let (gain, gbw, slew) = (b.p("gain"), b.p("gain_bandwidth"), b.p("slew_rate"));
@@ -609,8 +623,7 @@ fn amplifier(b: &mut Builder, [inp, inn, out, vp, vn]: [Nd; 5], names: [&str; 2]
     let (ri, ci, ib) = (b.p("input_resistance"), b.p("input_capacitance"), b.p("bias_current"));
     b.r(inp, inn, ri);
     b.c(inp, inn, ci);
-    b.i(inp, vn, Wave::Const(ib));
-    b.i(inn, vn, Wave::Const(ib));
+    input_bias(b, [(inp, ib), (inn, ib)], vp, vn);
     // The gain node settles just short of its limits, by up to 50 mV.
     b.state(names[0], move |v| {
         let (x, span) = (v.v(g, vn), v.v(vp, vn));
@@ -657,6 +670,8 @@ fn regulator(b: &mut Builder, sign: f64) {
     );
     // Gives the output a defined, stable high-frequency behaviour.
     b.c(out, com, 10e-9);
+    // Holds the output while nothing else does.
+    b.r(out, com, 100e3);
     b.state("dropout", move |v| {
         f64::from(u8::from(sign * v.v(vin, com) > 1.0 && sign * v.v(vin, out) < dropout + 0.02))
     });

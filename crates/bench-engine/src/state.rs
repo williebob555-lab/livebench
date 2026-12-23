@@ -20,6 +20,8 @@ pub struct Failure {
     /// The measured quantity and its limit, in the unit of the rating.
     pub value: f64,
     pub limit: f64,
+    /// What the part is rated for in lasting use. Short surges may go beyond it, up to `limit`.
+    pub rated: f64,
     /// Heat it was producing, in watts.
     pub power: f64,
 }
@@ -282,7 +284,11 @@ impl State {
         for device in &new.netlist.devices {
             let Some(before) = old.netlist.device(&device.id) else { continue };
             for (net, old_net) in device.nets.iter().zip(&before.nets) {
-                s.x[new.net_unknown[net] as usize] = self.x[old.net_unknown[old_net] as usize];
+                // Ground stays at 0 V, whatever is connected to it.
+                let u = new.net_unknown[net] as usize;
+                if u > 0 {
+                    s.x[u] = self.x[old.net_unknown[old_net] as usize];
+                }
             }
         }
         for (d, info) in new.devices.iter().enumerate() {
@@ -291,13 +297,16 @@ impl State {
             if was.spec.name != info.spec.name {
                 continue;
             }
-            s.work[d] = self.work[o];
-            s.heat[d] = self.heat[o];
-            s.tj[d] = self.tj[o];
-            s.tc[d] = self.tc[o];
-            s.energy[d] = self.energy[o];
-            s.damage[d] = self.damage[o];
-            s.stress[d] = self.stress[o];
+            // A part put in for a burnt one is cold and whole.
+            if new.failed[d] || !old.failed[o] {
+                s.work[d] = self.work[o];
+                s.heat[d] = self.heat[o];
+                s.tj[d] = self.tj[o];
+                s.tc[d] = self.tc[o];
+                s.energy[d] = self.energy[o];
+                s.damage[d] = self.damage[o];
+                s.stress[d] = self.stress[o];
+            }
             for (i, p) in info.spec.params.iter().enumerate() {
                 // Knobs go on gliding, unless this is another part altogether.
                 if p.change == crate::spec::Change::Smooth && old.spread == new.spread {

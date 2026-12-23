@@ -564,3 +564,77 @@ fn steady_signals_read_steadily_while_other_parts_change() {
         }
     }
 }
+
+/// An LED at 12 V, with too little or enough in front of it.
+fn lamp(ohms: f64) -> Json {
+    json!([
+        device("V1", "voltage_source", &[1, 0], json!({ "voltage": 12 })),
+        device("R1", "resistor", &[1, 2], json!({ "resistance": ohms, "power_rating": 50 })),
+        device("D1", "led", &[2, 0], json!({})),
+    ])
+}
+
+fn burn(rig: &mut Rig) {
+    for _ in 0..400 {
+        rig.pass(5e-3);
+        if !rig.bench.status().failures.is_empty() {
+            return;
+        }
+    }
+    panic!("the LED survived");
+}
+
+#[test]
+fn time_runs_on_from_the_past_with_the_repaired_circuit() {
+    for steps in [false, true] {
+        for by_value in [false, true] {
+            let mut rig = Rig::new(None);
+            rig.load(lamp(2.0), false);
+            rig.pass(1e-3);
+            burn(&mut rig);
+            let broke = rig.bench.status().failures[0].failure.time;
+            rig.bench.repair("D1").unwrap();
+            if by_value {
+                rig.bench.set_param("R1", "resistance", Value::Number(1e3)).unwrap();
+            } else {
+                rig.load(lamp(1e3), true);
+            }
+            rig.pass(5e-3);
+            rig.bench.seek(broke / 2.0).unwrap();
+            if steps {
+                let seconds = 2.0 * broke;
+                rig.step(Direction::Forward, StepUnit::Duration { seconds });
+            } else {
+                rig.pass(2.0 * broke);
+            }
+            assert!(rig.frame().time() > 1.5 * broke);
+            assert!(rig.bench.status().failures.is_empty());
+            // 12 V less the LED's 1.9 V, over 1 kΩ.
+            close(rig.frame().voltage(2), 1.9, 0.15);
+        }
+    }
+}
+
+#[test]
+fn an_unchanged_circuit_replays_what_happened() {
+    let mut rig = Rig::new(None);
+    rig.load(lamp(2.0), false);
+    burn(&mut rig);
+    let broke = rig.bench.status().failures[0].failure.time;
+    let end = rig.frame().history_end();
+    rig.bench.seek(broke / 2.0).unwrap();
+    assert!(rig.bench.status().failures.is_empty());
+    rig.pass(0.6 * broke);
+    let failure = &rig.bench.status().failures[0].failure;
+    assert_eq!(failure.time, broke);
+    assert!(rig.frame().history_end() >= end);
+}
+
+#[test]
+fn a_burnt_led_names_its_rated_current() {
+    let mut rig = Rig::new(None);
+    rig.load(lamp(2.0), false);
+    burn(&mut rig);
+    let why = &rig.bench.status().failures[0].explanation.why;
+    assert!(why.contains("rated for 20.0 mA"), "{why}");
+}

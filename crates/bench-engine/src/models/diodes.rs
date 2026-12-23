@@ -496,7 +496,7 @@ fn diode(b: &mut Builder) {
     let index = b.device_index();
     let max = b.p("max_current");
     // Rated current is a limit for the average; surges far above it are normal.
-    b.rating(Cause::OverCurrent, max * 30.0, move |v| v.terminal_current(index, 0).abs());
+    b.surge_rating(Cause::OverCurrent, max, 30.0, move |v| v.terminal_current(index, 0).abs());
     let (r, t_max) = (b.p("thermal_resistance"), b.p("max_temperature"));
     b.heat_path(0.3 * r, 0.02, 0.7 * r, 8.0, t_max);
     b.fails_short(0, 1, 0.1);
@@ -567,9 +567,9 @@ fn led(b: &mut Builder) {
     };
     light(b, glow, a, k, "brightness");
     let reverse = b.p("max_reverse");
-    b.rating(Cause::ReverseVoltage, reverse * 2.0, move |v| v.v(k, a));
+    b.surge_rating(Cause::ReverseVoltage, reverse, 2.0, move |v| v.v(k, a));
     let index = b.device_index();
-    b.rating(Cause::OverCurrent, 25.0 * i, move |v| v.terminal_current(index, 0).abs());
+    b.surge_rating(Cause::OverCurrent, i, 25.0, move |v| v.terminal_current(index, 0).abs());
     let (r, t_max) = (b.p("thermal_resistance"), b.p("max_temperature"));
     b.heat_path(0.5 * r, 0.05, 0.5 * r, 5.0, t_max);
 }

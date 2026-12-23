@@ -1,6 +1,6 @@
 //! Comparators, references, drivers, optocouplers and switching controllers.
 
-use super::integrated::{OPAMP_ENDS, POS};
+use super::integrated::{OPAMP_ENDS, POS, input_bias};
 use crate::circuit::{Builder, Cause, Held, Nd};
 use crate::devices::blocks::{
     Comparator, Driver, Lopsided, OpAmp, Phototransistor, Regulator, ShuntReference,
@@ -254,8 +254,7 @@ fn comparator(b: &mut Builder, [inp, inn, out, vp, vn]: [Nd; 5], share: f64, nam
     b.c(inp, inn, 3e-12);
     b.c(out, vn, 5e-12);
     let bias = b.p("bias_current");
-    b.i(inp, vn, Wave::Const(bias));
-    b.i(inn, vn, Wave::Const(bias));
+    input_bias(b, [(inp, bias), (inn, bias)], vp, vn);
     b.state(name, move |v| ((v.v(g, vn) - 0.5) * 2.0).clamp(0.0, 1.0));
     let (index, max) = (b.device_index(), b.p("max_output_current"));
     b.lenient_rating(Cause::OverCurrent, max, 2.0, move |v| {
@@ -477,10 +476,9 @@ fn controller(b: &mut Builder) {
         [(wanted, comp)],
         [true],
     );
-    b.i(vfb, gnd, Wave::Const(-0.3e-6));
+    input_bias(b, [(vfb, -0.3e-6), (sense, -2e-6)], vref, gnd);
     b.r(comp, gnd, 10e6);
     b.r(sense, gnd, 1e6);
-    b.i(sense, gnd, Wave::Const(-2e-6));
 
     // Oscillator and output stage.
     let drives = move |v: &Held| {

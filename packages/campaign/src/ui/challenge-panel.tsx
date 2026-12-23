@@ -191,7 +191,11 @@ function explainFailure({ name, type, failure, later }: DestroyedPart): string {
       : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.`;
   }
   const time = formatQuantity(failure.time, 's', 2);
-  return `${name} ${text} after ${time}: ${value}, and it can take ${limit}.`;
+  const allowed =
+    failure.rated < failure.limit
+      ? `it is rated for ${formatQuantity(failure.rated, unit)}, and ${limit} destroys it at once`
+      : `it can take ${limit}`;
+  return `${name} ${text} after ${time}: ${value}, and ${allowed}.`;
 }
 
 function DebriefSection({ debrief }: { debrief: Debrief }) {

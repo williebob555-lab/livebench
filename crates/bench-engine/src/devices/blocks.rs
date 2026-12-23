@@ -60,8 +60,8 @@ impl Equations<4, 5> for OpAmp {
         let wanted = (vg - vo) * (1.0 / (self.r_out * self.i_short));
         let io = wanted.sat() * self.i_short;
         let eps = 0.02 * self.i_quiescent;
-        out[2].i = io.pos(eps);
-        out[3].i = (-io).pos(eps);
+        out[2].i = io.pos(eps) * alive;
+        out[3].i = (-io).pos(eps) * alive;
         out[4].i = alive * self.i_quiescent;
     }
 
@@ -80,9 +80,33 @@ impl Equations<4, 5> for OpAmp {
         match m {
             0 => k == 0 || k == 3,
             1 => k == 1 || k == 3,
-            2 | 3 => k == 1 || k == 2,
+            2 | 3 => k > 0,
             _ => k == 3,
         }
+    }
+}
+
+/// Small steady currents that a chip's inputs take or give, as long as it has a supply to drive
+/// them. Controls: two inputs and the positive supply, from the negative one. Branches: one for
+/// each input, to the negative supply if its current flows in, from the positive one if out.
+#[derive(Clone, Debug)]
+pub struct InputBias(pub [f64; 2]);
+
+impl Equations<3, 2> for InputBias {
+    #[inline]
+    fn eval(&self, [a, b, supply]: [Dual<3>; 3], _env: Env, out: &mut [Branch<3>; 2]) {
+        let zero = Dual::c(0.0);
+        let alive = if supply.v > 0.0 { supply.sat() } else { zero };
+        for ((branch, input), amps) in out.iter_mut().zip([a, b]).zip(self.0) {
+            // What flows in ends at the negative supply, what flows out comes from the positive
+            // one, and neither pulls the input beyond.
+            let room = if amps > 0.0 { input } else { supply - input };
+            let flows = if room.v > 0.0 { (room * 10.0).sat() } else { zero };
+            branch.i = flows * alive * amps.abs();
+        }
+    }
+    fn depends(&self, m: usize, k: usize) -> bool {
+        k == m || k == 2
     }
 }
 
@@ -141,7 +165,8 @@ impl Equations<3, 3> for Regulator {
         out[0].i = i;
         // Bias flows only when there is input voltage to drive it.
         let vin = vio + voa;
-        out[1].i = if vin.v > 0.0 { vin.sat() * self.i_bias } else { Dual::c(0.0) };
+        let alive = if vin.v > 0.0 { vin.sat() } else { Dual::c(0.0) };
+        out[1].i = alive * self.i_bias;
         let short_of_voltage = -voa - i * self.r_out + self.v_ref;
         let headroom = vio - self.dropout;
         let f = either(short_of_voltage, headroom, 1e-8);
@@ -347,7 +372,9 @@ pub struct Driver {
 #[inline(always)]
 fn rough_diode<const K: usize>(v: Dual<K>, v_f: f64, r: f64) -> Dual<K> {
     const WIDTH: f64 = 0.05;
-    ((v - v_f) * (1.0 / WIDTH)).softplus() * (WIDTH / r)
+    // None at 0 V, or a chip without a supply would make a voltage of its own.
+    let idle = (-v_f / WIDTH).exp().ln_1p();
+    (((v - v_f) * (1.0 / WIDTH)).softplus() - idle) * (WIDTH / r)
 }
 
 impl Equations<3, 3> for Driver {

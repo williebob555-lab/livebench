@@ -322,7 +322,7 @@ fn abuse_is_blamed_on_the_right_cause() {
 
 #[test]
 fn parts_within_their_ratings_survive_and_warm_up_plausibly() {
-    // A quarter-watt resistor at its rating ends up hot but whole.
+    // A quarter-watt resistor may be at 155 °C at its rating in surroundings of 70 °C.
     let n = Netlist::new().with("V", "voltage_source", &[1, 0], &[("voltage", 5.0)]).with(
         "R",
         "resistor",
@@ -330,7 +330,7 @@ fn parts_within_their_ratings_survive_and_warm_up_plausibly() {
         &[("resistance", 100.0)],
     );
     let sim = run(&n, Config { max_step: 1e-3, ..Config::default() }, 60.0);
-    assert!((sim.state("R", "temperature").unwrap() - 155.0).abs() < 1.0);
+    assert!((sim.state("R", "temperature").unwrap() - 110.0).abs() < 1.0);
     assert!(sim.failures().is_empty());
 }
 
@@ -482,5 +482,42 @@ fn a_burnt_out_resistor_leaves_its_led_dark_but_whole() {
         let (low, high) = seen.iter().fold((0.0f64, 0.0f64), |(l, h), v| (l.min(*v), h.max(*v)));
         assert!(low > -0.1 && high < 9.6, "between {low} V and {high} V");
         assert!(sim.state("D", "brightness").unwrap() < 1e-3);
+    }
+}
+
+/// Amplitude at `f` of a recorded signal, whose samples are unevenly spaced.
+fn recorded_tone(sim: &Simulation, id: SignalId, f: f64, from: f64, to: f64) -> f64 {
+    let (t, v) = samples(sim, id, from, to);
+    let (mut c, mut s, mut span) = (0.0, 0.0, 0.0);
+    for i in 1..t.len() {
+        let window = |t: f64| 0.5 - 0.5 * (TAU * (t - from) / (to - from)).cos();
+        let h = t[i] - t[i - 1];
+        for k in [i - 1, i] {
+            let p = TAU * f * t[k];
+            c += 0.5 * h * window(t[k]) * v[k] * p.cos();
+            s += 0.5 * h * window(t[k]) * v[k] * p.sin();
+            span += 0.5 * h * window(t[k]);
+        }
+    }
+    2.0 * c.hypot(s) / span
+}
+
+#[test]
+fn fast_sines_keep_their_size_and_frequency_at_live_settings() {
+    for f in [1e3, 15e3, 40e3, 150e3, 200e3, 500e3, 1e6, 25e6] {
+        let n = Netlist::new()
+            .with("G", "function_generator", &[1, 0], &[("frequency", f), ("amplitude", 2.0)])
+            .with("R", "resistor", &[1, 2], &[("resistance", 1e3)])
+            .with("C", "capacitor", &[2, 0], &[("capacitance", 1.0 / (TAU * f * 1e3))]);
+        let mut sim = Simulation::new(&n, Config::live(48_000.0, 4)).unwrap();
+        let input = sim.record_signal(Signal::Voltage { plus: 1, minus: 0 }).unwrap();
+        let output = sim.record_signal(Signal::Voltage { plus: 2, minus: 0 }).unwrap();
+        let (from, to) = (20.0 / f, 60.0 / f);
+        sim.advance(to).unwrap();
+        let [a, b] = [input, output].map(|id| recorded_tone(&sim, id, f, from, to));
+        let measured = frequency(&sim, output, from, to);
+        println!("{f:9.0} Hz: in {a:.4}, out/in {:.4}, measured {measured:.0} Hz", b / a);
+        assert!((measured / f - 1.0).abs() < 0.005, "{f} Hz reads as {measured} Hz");
+        assert!((b / a - 0.5f64.sqrt()).abs() < 0.015, "{f} Hz: {}", b / a);
     }
 }

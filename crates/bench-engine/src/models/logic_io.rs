@@ -384,8 +384,10 @@ fn segment(b: &mut Builder, anode: usize, cathode: usize, name: &'static str) {
     let (a, k) = (b.pin(anode), b.pin(cathode));
     segment_between(b, a, k, name);
     let index = b.device_index();
-    let limit = 25.0 * b.p("rated_current");
-    b.rating(Cause::OverCurrent, limit, move |v| v.terminal_current(index, anode).abs());
+    let rated = b.p("rated_current");
+    b.surge_rating(Cause::OverCurrent, rated, 25.0, move |v| {
+        v.terminal_current(index, anode).abs()
+    });
 }
 
 fn segment_between(
@@ -402,7 +404,7 @@ fn segment_between(
     };
     light(b, glow, a, k, name);
     let reverse = b.p("max_reverse");
-    b.rating(Cause::ReverseVoltage, reverse * 2.0, move |v| v.v(k, a));
+    b.surge_rating(Cause::ReverseVoltage, reverse, 2.0, move |v| v.v(k, a));
 }
 
 fn lights(b: &mut Builder) {
@@ -420,8 +422,10 @@ fn seven_segments(b: &mut Builder, common_anode: bool) {
         let (a, k) = if common_anode { (com, own) } else { (own, com) };
         segment_between(b, a, k, name);
         let index = b.device_index();
-        let limit = 25.0 * b.p("rated_current");
-        b.rating(Cause::OverCurrent, limit, move |v| v.terminal_current(index, pin).abs());
+        let rated = b.p("rated_current");
+        b.surge_rating(Cause::OverCurrent, rated, 25.0, move |v| {
+            v.terminal_current(index, pin).abs()
+        });
     }
     lights(b);
 }
