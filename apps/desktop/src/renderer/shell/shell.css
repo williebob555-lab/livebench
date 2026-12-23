@@ -322,7 +322,7 @@ body {
 }
 .banner-name {
   flex: none;
-  height: 78%;
+  height: 62%;
 }
 .banner-path {
   flex: 0 1 auto;
@@ -332,10 +332,6 @@ body {
 .banner-letters {
   font: 700 98px var(--font-label);
   letter-spacing: -0.01em;
-}
-.banner-line {
-  font: 600 17px var(--font-label);
-  letter-spacing: 0.06em;
 }
 .banner-legend {
   font: 600 12px var(--font-label);

@@ -49,7 +49,7 @@ export function Banner() {
 /** The L is a supply lead and the B a signal wire, as in the icon. The i is an LED on its resistor. */
 function Name() {
   return (
-    <svg viewBox="0 0 446 122" height="100%" aria-hidden>
+    <svg viewBox="0 7 446 86" height="100%" aria-hidden>
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         <g strokeWidth="15" transform="translate(1.5 2.5)" stroke="rgb(0 0 0 / 0.35)">
           <path d="M12 20 V80 H46" />
@@ -90,9 +90,6 @@ function Name() {
           ench
         </text>
       </g>
-      <text className="banner-line" x="5" y="116" fill="currentColor">
-        Build it. Power it up. Stop time.
-      </text>
     </svg>
   );
 }
