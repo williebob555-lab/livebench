@@ -22,6 +22,7 @@ import { CircuitSync } from './circuit-sync.ts';
 import { appCommands } from './commands/app-commands.ts';
 import { CommandRegistry } from './commands/registry.ts';
 import { transportCommands } from './commands/transport-commands.ts';
+import { partDrawSetting, realPartsSetting } from './settings.ts';
 import { ThemeController } from './theme.ts';
 import { Transport } from './transport.ts';
 
@@ -91,6 +92,34 @@ export class App implements BenchContext {
     this.commands = new CommandRegistry(this, [
       ...appCommands(this),
       ...transportCommands(this.transport),
+      {
+        id: 'simulation.realParts',
+        title: 'Use real or exact parts',
+        description:
+          'Real parts stray from their printed values, each within its tolerance. Exact ones do not.',
+        keywords: ['tolerance', 'spread', 'ideal'],
+        menu: { name: 'Simulation', group: 3 },
+        run: () => {
+          const real = !this.settings.get(realPartsSetting);
+          this.settings.set(realPartsSetting, real);
+          this.notify({
+            tone: 'info',
+            title: real ? 'Parts now stray from their printed values' : 'All parts are exact',
+            detail: real
+              ? 'Each one is a little different, within its tolerance.'
+              : 'Every part has precisely its printed value.',
+          });
+        },
+      },
+      {
+        id: 'simulation.drawParts',
+        title: 'Take other parts from the drawer',
+        description:
+          'Swaps every part for another of the same kind, to see if the circuit still works.',
+        keywords: ['tolerance', 'spread', 'random'],
+        menu: { name: 'Simulation', group: 3 },
+        run: () => this.drawParts(),
+      },
       ...this.panels.map((panel) => this.#panelCommand(panel)),
       ...modules.flatMap((module) => module.commands ?? []),
     ]);
@@ -113,6 +142,7 @@ export class App implements BenchContext {
     this.commands.listen(window);
     this.#connectCore();
     this.audio.start();
+    this.#chooseParts();
     this.#sync.start();
     this.#status.start();
     this.transport.start();
@@ -152,6 +182,17 @@ export class App implements BenchContext {
   readonly dismissNotice = (id: number): void =>
     this.notices.set(this.notices.get().filter((notice) => notice.id !== id));
 
+  /** Builds the circuit from other parts with real tolerances. */
+  readonly drawParts = (): void => {
+    this.settings.set(partDrawSetting, this.settings.get(partDrawSetting) + 1);
+    this.settings.set(realPartsSetting, true);
+    this.notify({
+      tone: 'info',
+      title: 'These are other parts now',
+      detail: 'Each strays from its printed value in its own way, within its tolerance.',
+    });
+  };
+
   /** Restarts into the downloaded version, after offering to save. */
   async installUpdate(): Promise<void> {
     if (await this.session.leave()) this.desktop.updates.install();
@@ -161,6 +202,21 @@ export class App implements BenchContext {
   #partName(device: string): string {
     const [part = device] = device.split(':');
     return this.circuit.get()?.get().parts[part]?.name ?? device;
+  }
+
+  #chooseParts(): void {
+    const real = this.settings.watch(realPartsSetting);
+    const draw = this.settings.watch(partDrawSetting);
+    const send = () => {
+      if (this.core.status.get() !== 'ready') return;
+      this.core
+        .request('circuit.setSpread', { draw: real.get() ? draw.get() : null })
+        .catch((error) => console.error('The parts were not exchanged', error));
+    };
+    this.core.status.subscribe(send);
+    real.subscribe(send);
+    draw.subscribe(send);
+    send();
   }
 
   #connectCore(): void {

@@ -10,6 +10,15 @@ export const themeSetting: Setting<ThemeChoice> = choiceSetting(
 /** Main reads this key too, in src/main/updates.ts. */
 export const automaticUpdatesSetting = booleanSetting('updates.automatic', true);
 
+export const realPartsSetting = booleanSetting('simulation.realParts', false);
+
+/** Which draw of real parts circuits are built from. */
+export const partDrawSetting: Setting<number> = {
+  key: 'simulation.partDraw',
+  default: 1,
+  accepts: (value): value is number => Number.isSafeInteger(value) && Number(value) > 0,
+};
+
 export const layoutSetting: Setting<object | null> = {
   key: 'layout.panels',
   default: null,

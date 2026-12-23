@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { type ReactNode, useEffect, useState } from 'react';
 import type { UpdateState } from '../../shared/api.ts';
-import { automaticUpdatesSetting, themeSetting } from '../settings.ts';
+import { automaticUpdatesSetting, realPartsSetting, themeSetting } from '../settings.ts';
 import { useApp } from './shell.tsx';
 
 export function SettingsDialog({ onClose }: { onClose(): void }) {
@@ -25,6 +25,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
           <div className="settings-body">
             <Appearance />
             <Folder />
+            <Simulation />
             {app.modules
               .flatMap((module) => module.settings ?? [])
               .map(({ id, title, component: Section }) => (
@@ -87,6 +88,26 @@ function Folder() {
         </div>
         {path && <Button onClick={desktop.folder.reveal}>Show</Button>}
         <Button onClick={() => session.chooseFolder()}>{path ? 'Change…' : 'Choose…'}</Button>
+      </div>
+    </SettingsSection>
+  );
+}
+
+function Simulation() {
+  const { settings, drawParts } = useApp();
+  const [real, setReal] = useSetting(settings, realPartsSetting);
+  return (
+    <SettingsSection title="Simulation">
+      <div className="settings-row">
+        <div>
+          <span>Parts as they come from the drawer</span>
+          <p>
+            Each part strays from its printed value, within its tolerance. A 1 kΩ resistor may have
+            987 Ω. Campaign challenges are always tested with exact parts.
+          </p>
+        </div>
+        {real && <Button onClick={drawParts}>Take others</Button>}
+        <Switch label="Parts as they come from the drawer" checked={real} onChange={setReal} />
       </div>
     </SettingsSection>
   );
