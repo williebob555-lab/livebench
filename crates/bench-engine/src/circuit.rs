@@ -87,6 +87,14 @@ impl View<'_> {
 
 pub(crate) type Read = Box<dyn Fn(&View) -> f64 + Send + Sync>;
 /// Updates latched states after an accepted step; returns whether any changed.
+/// Changes that come at set times, such as the ticks of a clock.
+pub(crate) trait Timer: Send + Sync {
+    /// Time from `offset`, measured from the last grid point, to the next change.
+    fn next(&self, ctl: &[f64], aux: &[f64], offset: f64) -> f64;
+    /// Moves on by one grid interval.
+    fn advance(&self, ctl: &[f64], aux: &mut [f64], dt: f64);
+}
+
 pub(crate) type Latch = Box<dyn Fn(&[f64], &[f64], &mut [f64]) -> bool + Send + Sync>;
 
 pub(crate) struct Conductor {
@@ -227,6 +235,9 @@ pub struct Circuit {
     banks: Vec<Bank>,
     singles: Vec<usize>,
     pub(crate) latches: Vec<Latch>,
+    pub(crate) timers: Vec<Box<dyn Timer>>,
+    /// Whether anything reacts to edges, so that steps after one start small.
+    pub(crate) digital: bool,
     pub(crate) noise: Vec<Source>,
     /// Slow components of all sources with 1/f noise.
     pub(crate) nflicker: usize,
@@ -348,6 +359,8 @@ impl Circuit {
                 banks: Vec::new(),
                 singles: Vec::new(),
                 latches: Vec::new(),
+                timers: Vec::new(),
+                digital: false,
                 noise: Vec::new(),
                 nflicker: 0,
                 taps: Vec::new(),
@@ -722,6 +735,14 @@ impl Builder<'_> {
         let i = self.c.conductors.len() - 1;
         self.c.variable.push((i, Box::new(g)));
     }
+    /// Like [`Builder::g_var`], for contacts and outputs whose noise does not matter.
+    pub fn contact(&mut self, a: Nd, b: Nd, g: impl Fn(&View) -> f64 + Send + Sync + 'static) {
+        let index = self.c.conductors.len();
+        let device = self.dev.index;
+        self.c.conductors.push(Conductor { a: a.u, b: b.u, g: 0.0, device });
+        self.element(a, b, Flow::Conductor(index));
+        self.c.variable.push((index, Box::new(g)));
+    }
     pub fn c(&mut self, a: Nd, b: Nd, farads: f64) {
         if farads > 0.0 {
             self.capacitance(a, b, farads);
@@ -862,6 +883,32 @@ impl Builder<'_> {
     ) {
         self.c.latches.push(Box::new(f));
     }
+    pub fn timer(&mut self, timer: impl Timer + 'static) {
+        self.c.timers.push(Box::new(timer));
+    }
+    /// Declares that this part reacts to edges.
+    pub fn digital(&mut self) {
+        self.c.digital = true;
+    }
+    /// The terminals this part has.
+    pub fn terminals(&self) -> &'static [crate::spec::Terminal] {
+        self.c.devices[self.dev.index].spec.terminals
+    }
+    /// A number that belongs to this part alone.
+    pub fn seed(&self) -> u64 {
+        noise::seed(&self.c.devices[self.dev.index].id)
+    }
+    /// Whether nothing that has a voltage of its own is connected to a terminal.
+    pub fn floats(&self, terminal: usize) -> bool {
+        let net = self.c.devices[self.dev.index].nets[terminal];
+        net != crate::netlist::GROUND
+            && self.c.netlist.devices.iter().all(|d| {
+                d.nets.iter().enumerate().filter(|&(_, n)| *n == net).all(|(i, _)| {
+                    crate::models::find(&d.model)
+                        .is_some_and(|s| s.terminals[i].role == crate::spec::Role::Input)
+                })
+            })
+    }
     /// Number of the audio input this device reads.
     pub fn input_port(&mut self) -> usize {
         let id = self.info().id.clone();
@@ -913,6 +960,19 @@ impl Builder<'_> {
     ) {
         if limit > 0.0 {
             let law = Law::Level { margin: 1.15, tau: 0.5 };
+            self.info().ratings.push(Rating { cause, limit, measure: Box::new(measure), law });
+        }
+    }
+    /// A rating that parts exceed for a while without harm.
+    pub fn lenient_rating(
+        &mut self,
+        cause: Cause,
+        limit: f64,
+        margin: f64,
+        measure: impl Fn(&View) -> f64 + Send + Sync + 'static,
+    ) {
+        if limit > 0.0 {
+            let law = Law::Level { margin, tau: 2.0 };
             self.info().ratings.push(Rating { cause, limit, measure: Box::new(measure), law });
         }
     }

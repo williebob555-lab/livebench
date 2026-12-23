@@ -26,6 +26,8 @@ const MAX_LEVEL: u32 = 24;
 /// repeated with a sturdier method.
 const HOPELESS: f64 = 30.0;
 const MAX_ITERATIONS: usize = 40;
+/// Factorised matrices to keep.
+const CACHED: usize = 96;
 /// Latched parts are resolved to a grid interval divided by 2 to this power.
 const LATCH_LEVEL: u32 = 7;
 
@@ -53,9 +55,10 @@ impl Tolerances {
     pub const LIVE: Tolerances = Tolerances { relative: 3e-3, max_level: 2, newton: 4e-4 };
 }
 
-/// Factorised linear part for one step size.
+/// Factorised linear part for one step size and one set of conductances.
 struct Cached {
     a: u64,
+    g: u64,
     used: u64,
     vals: Vec<f64>,
 }
@@ -81,7 +84,9 @@ pub struct Workspace {
     aux: Vec<f64>,
     cache: Vec<Cached>,
     cache_plan: usize,
+    /// Conductances last seen, and their hash.
     cache_g: Vec<f64>,
+    cache_key: u64,
     clock: u64,
     pub(crate) iterations: u64,
 }
@@ -130,6 +135,7 @@ impl Workspace {
             cache: vec![],
             cache_plan: 0,
             cache_g: vec![],
+            cache_key: 0,
             clock: 0,
             iterations: 0,
         }
@@ -282,15 +288,16 @@ fn linear_factor(ws: &mut Workspace, s: &mut State, a: f64, gmin: f64) -> Result
     for attempt in 0..2 {
         apply_plan(ws, s);
         if ws.cache_g != ws.g {
-            ws.cache.clear();
             ws.cache_g.clone_from(&ws.g);
+            // Switches tend to return to where they were, so older ones are kept.
+            ws.cache_key = ws.g.iter().fold(0, |h, g| noise::hash(h, g.to_bits()));
         }
-        if let Some(i) = ws.cache.iter().position(|k| k.a == key) {
+        if let Some(i) = ws.cache.iter().position(|k| k.a == key && k.g == ws.cache_key) {
             ws.cache[i].used = ws.clock;
             return Ok(i);
         }
         let c = Arc::clone(&s.circuit);
-        let mut vals = if ws.cache.len() >= 32 {
+        let mut vals = if ws.cache.len() >= CACHED {
             let oldest = (0..ws.cache.len()).min_by_key(|&i| ws.cache[i].used).unwrap_or(0);
             ws.cache.swap_remove(oldest).vals
         } else {
@@ -309,7 +316,7 @@ fn linear_factor(ws: &mut Workspace, s: &mut State, a: f64, gmin: f64) -> Result
         }
         match s.plan.factor_linear(&mut vals) {
             Ok(()) => {
-                ws.cache.push(Cached { a: key, used: ws.clock, vals });
+                ws.cache.push(Cached { a: key, g: ws.cache_key, used: ws.clock, vals });
                 return Ok(ws.cache.len() - 1);
             }
             Err(e) => {
@@ -641,6 +648,7 @@ pub(crate) fn step(
         .map(|v| &v.wave)
         .chain(c.isources.iter().map(|i| &i.wave))
         .map(|w| w.next_corner(&s.ctl, &s.aux, offset))
+        .chain(c.timers.iter().map(|t| t.next(&s.ctl, &s.aux, offset)))
         .fold(f64::INFINITY, f64::min);
 
     let mut last_trouble = None;
@@ -689,7 +697,9 @@ pub(crate) fn step(
         for l in &c.latches {
             switched |= l(&ws.x, &s.ctl, &mut ws.aux);
         }
-        if switched && level < LATCH_LEVEL.min(tol.max_level + 3) {
+        let finest = LATCH_LEVEL.min(tol.max_level + 3);
+        // Steps that end on a corner can be short already.
+        if switched && level < finest && h * f64::from(1u32 << finest) > s.dt * 1.001 {
             level += 1;
             continue;
         }
@@ -715,14 +725,16 @@ pub(crate) fn step(
         s.step += 1;
         s.fraction = end;
         s.restart = switched || at_corner || firm;
-        s.level = level;
-        if error < 0.08 && level > 0 {
-            let coarse = f64::from(1u32 << (level - 1));
-            let p = end * coarse;
-            if (p - p.round()).abs() < 1e-6 {
-                s.level = level - 1;
-            }
-        }
+        let coarse = f64::from(1u32 << level) / 2.0;
+        let aligned = (end * coarse - (end * coarse).round()).abs() < 1e-6;
+        s.level = if at_corner && c.digital {
+            // What reacts to an edge does so at once.
+            level.max(finest)
+        } else if error < 0.08 && level > 0 && aligned {
+            level - 1
+        } else {
+            level
+        };
         let t = s.time();
         for (out, i) in s.src.iter_mut().zip(&c.isources) {
             *out = i.wave.at(&s.ctl, &ws.aux, ports, t, end * s.dt);
@@ -748,6 +760,9 @@ fn finish_grid(s: &mut State, c: &Circuit) {
         if let Wave::Generator(g) = w {
             g.advance(&s.ctl, &mut s.aux, dt);
         }
+    }
+    for t in &c.timers {
+        t.advance(&s.ctl, &mut s.aux, dt);
     }
     s.grid_index += 1;
     s.fraction = 0.0;
@@ -857,6 +872,23 @@ pub(crate) fn operating_point(
     s: &mut State,
     ports: &[(String, InputPort)],
 ) -> Result<(), Trouble> {
+    // Each round lets one more gate of a chain react. Oscillators never settle.
+    const ROUNDS: usize = 40;
+    for _ in 0..ROUNDS {
+        if !settle(ws, s, ports)? || !s.circuit.digital {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Finds the steady state for the present positions of latched parts, then
+/// lets them react. Returns whether any did.
+fn settle(
+    ws: &mut Workspace,
+    s: &mut State,
+    ports: &[(String, InputPort)],
+) -> Result<bool, Trouble> {
     let c = Arc::clone(&s.circuit);
     ws.fit(&c, &s.plan);
     let mut g = std::mem::take(&mut ws.g);
@@ -925,8 +957,9 @@ pub(crate) fn operating_point(
     s.cur.copy_from_slice(&ws.cur);
     s.g.clone_from(&ws.g);
     s.restart = true;
+    let mut switched = false;
     for l in &c.latches {
-        l(&s.x, &s.ctl, &mut s.aux);
+        switched |= l(&s.x, &s.ctl, &mut s.aux);
     }
-    Ok(())
+    Ok(switched)
 }
