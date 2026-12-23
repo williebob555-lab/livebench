@@ -1,4 +1,5 @@
 import { booleanSetting, choiceSetting, type Setting } from '@livebench/module';
+import { type MaterialKind, type Materials, materials } from '@livebench/ui';
 import type { ThemeChoice } from '../shared/api.ts';
 
 export const themeSetting: Setting<ThemeChoice> = choiceSetting(
@@ -6,6 +7,14 @@ export const themeSetting: Setting<ThemeChoice> = choiceSetting(
   ['system', 'dark', 'light'],
   'dark',
 );
+
+/** What the workbench is made of, one setting for each kind of material. */
+export const materialSettings: { [K in MaterialKind]: Setting<Materials[K]> } = {
+  frame: choiceSetting('appearance.frame', materials.frame, 'walnut'),
+  mat: choiceSetting('appearance.mat', materials.mat, 'green'),
+  pages: choiceSetting('appearance.pages', materials.pages, 'cream'),
+  highlight: choiceSetting('appearance.highlight', materials.highlight, 'orange'),
+};
 
 /** Main reads this key too, in src/main/updates.ts. */
 export const automaticUpdatesSetting = booleanSetting('updates.automatic', true);
