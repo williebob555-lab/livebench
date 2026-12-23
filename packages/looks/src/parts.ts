@@ -227,46 +227,54 @@ function electrolytic(params: Params): Look {
   };
 }
 
-function led(color: string): Look {
+function led(color: string, size: number): Look {
+  /** Against the 5 mm one that the drawing is made for. */
+  const scale = size === 3 ? 0.68 : 1;
   const middle = { x: 0, y: 0 };
   return {
     extent: box(-2.1, -1, 4.2, 2),
-    height: 1.5,
+    height: 1.5 * scale,
     hasLegs: true,
     build(model) {
       // The flat side is the cathode.
       const flange = new Path2D();
-      flange.arc(0, 0, 0.98, 0.5, 2 * Math.PI - 0.5);
+      flange.arc(0, 0, 0.98 * scale, 0.5, 2 * Math.PI - 0.5);
       flange.closePath();
-      for (const side of [-1, 1]) leg(model, [side * 0.6, 0, 0.2], { x: side * 2, y: 0 });
+      for (const side of [-1, 1]) leg(model, [side * 0.6 * scale, 0, 0.2], { x: side * 2, y: 0 });
       model.slab(
         flange,
-        around(middle, 0.98),
+        around(middle, 0.98 * scale),
         { color: dim(color, 0.62), rough: 0.18 },
-        { top: 0.42, edge: 0.07 },
+        { top: 0.42 * scale, edge: 0.07 },
       );
-      model.dome(middle, 0.8, { color: dim(color, 0.8), rough: 0.05 }, 0.42, 0.95);
+      model.dome(
+        middle,
+        0.8 * scale,
+        { color: dim(color, 0.8), rough: 0.05 },
+        0.42 * scale,
+        0.95 * scale,
+      );
       const { pen } = model;
       // The cup and the wire inside, seen through the lens, and the light that the lens gathers.
-      const inside = pen.createRadialGradient(0, 0, 0.05, 0, 0, 0.5);
+      const inside = pen.createRadialGradient(0, 0, 0.05 * scale, 0, 0, 0.5 * scale);
       inside.addColorStop(0, dim(color, 0.95));
       inside.addColorStop(0.45, dim(color, 0.5));
       inside.addColorStop(0.6, dim(color, 0.36));
       inside.addColorStop(1, `${dim(color, 0.6)}00`);
-      model.ink(circle(middle, 0.5), inside);
-      model.line(new Path2D('M.3 .02L.02 0'), dim(color, 0.25), 0.05);
-      const gathered = model.towardsLamp(middle, -0.42);
+      model.ink(circle(middle, 0.5 * scale), inside);
+      model.line(new Path2D(`M${0.3 * scale} .02L.02 0`), dim(color, 0.25), 0.05 * scale);
+      const gathered = model.towardsLamp(middle, -0.42 * scale);
       const glow = pen.createRadialGradient(
         gathered.x,
         gathered.y,
         0,
         gathered.x,
         gathered.y,
-        0.46,
+        0.46 * scale,
       );
       glow.addColorStop(0, 'rgb(255 220 200 / 0.6)');
       glow.addColorStop(1, 'rgb(255 220 200 / 0)');
-      model.ink(circle(middle, 0.8), glow);
+      model.ink(circle(middle, 0.8 * scale), glow);
     },
   };
 }
@@ -1252,6 +1260,66 @@ function knob(
   model.line(pointer, '#e8671c', radius * 0.13);
 }
 
+function screwTerminal(places: readonly number[]): Look {
+  const left = Math.min(...places) - 1;
+  const width = 2 * places.length;
+  return {
+    extent: box(left - 0.1, -1.6, width + 0.2, 3.7),
+    height: 1.9,
+    hasLegs: true,
+    build(model) {
+      const green = { color: '#2f8a4e', rough: 0.42, grain: 0.1 };
+      for (const x of places) leg(model, [x, 1.1, 0.4], { x, y: 2 });
+      const front = box(left, -1.5, width, 3);
+      model.slab(rounded(front, 0.08), front, green, { top: 1, edge: 0.07 });
+      const top = box(left, -1.5, width, 2.3);
+      model.slab(rounded(top, 0.08), top, green, { top: 1.7, edge: 0.1 });
+      for (const x of places) {
+        // The opening for the wire, in the lower step at the front.
+        model.ink(rounded(box(x - 0.55, 0.92, 1.1, 0.44), 0.06), '#0e2416');
+        model.ink(circle({ x, y: -0.35 }, 0.76), '#174a2a');
+        model.disc(
+          { x, y: -0.35 },
+          0.64,
+          { color: '#c9ccd0', metal: 1, rough: 0.3 },
+          { top: 1.75, edge: 0.08 },
+        );
+        const slot = new Path2D(`M${x - 0.42} -.05L${x + 0.42} -.65`);
+        model.line(slot, '#3a3d42', 0.14);
+      }
+    },
+  };
+}
+
+function pinHeader(places: readonly number[]): Look {
+  const left = Math.min(...places) - 0.5;
+  return {
+    extent: box(left - 0.1, -0.6, places.length + 0.2, 1.7),
+    height: 1.5,
+    hasLegs: true,
+    build(model) {
+      const plastic = { color: '#1d1f23', rough: 0.5, grain: 0.15 };
+      for (const x of places) leg(model, [x, 0.4, 0.2], { x, y: 1 });
+      for (const x of places) {
+        // Notches between the pins are where the strip breaks.
+        const block = new Path2D(
+          `M${x - 0.4} -.5H${x + 0.4}L${x + 0.5} -.32V.32L${x + 0.4} .5H${x - 0.4}L${x - 0.5} .32V-.32Z`,
+        );
+        model.slab(block, box(x - 0.5, -0.5, 1, 1), plastic, { top: 0.6, edge: 0.05 });
+      }
+      for (const x of places) {
+        const pin = box(x - 0.15, -0.15, 0.3, 0.3);
+        model.slab(
+          rounded(pin, 0.03),
+          pin,
+          { color: '#e0b84c', metal: 1, rough: 0.25 },
+          { top: 1.5, edge: 0.06 },
+        );
+      }
+    },
+  };
+}
+
 /** Two digits and the number of zeros after them: 103 is 10 kΩ. */
 function digitCode(value: number): string {
   if (!(value >= 10)) return String(value);
@@ -2040,7 +2108,7 @@ export function lookOf(
     case 'schottky':
       return diode(preset);
     case 'led':
-      return led(lightsOf(definition, params, preset)[0]?.color ?? '#ff3b30');
+      return led(lightsOf(definition, params, preset)[0]?.color ?? '#ff3b30', num(params, 'size'));
     case 'npn':
     case 'pnp':
     case 'nmos':
@@ -2093,6 +2161,11 @@ export function lookOf(
     case 'CD4047':
     case 'UC3842':
       return pinoutBoard(definition, '#702036', definition.type, params, preset);
+    case 'screw-terminal-2':
+    case 'screw-terminal-3':
+      return screwTerminal(definition.terminals.map(({ at }) => at.x));
+    case 'pin-header-6':
+      return pinHeader(definition.terminals.map(({ at }) => at.x));
     case 'trimmer':
       return trimmer(params);
     case 'potentiometer':

@@ -45,7 +45,7 @@ interface ParamBase {
   help: string;
   /** Shown only when the user opens the full parameter list. */
   advanced?: boolean;
-  /** Read by the session instead of the engine, for example which speaker to use. */
+  /** Not for the engine, for example which speaker to use or how large an LED is. */
   session?: boolean;
 }
 
