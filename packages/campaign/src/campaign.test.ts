@@ -1,9 +1,10 @@
 import { catalog } from '@livebench/catalog';
-import { addPart, createDocument } from '@livebench/document';
+import { addPart, createDocument, placedLeads, removeItems } from '@livebench/document';
 import { describe, expect, test, vi } from 'vitest';
 import { equipment, paths, skillById, skills } from './content/index.ts';
 import { relatives } from './content/relatives.ts';
 import { campaignAccess, upgradeInstruments } from './model/access.ts';
+import { addListening, hasListening, restoreGiven, startingCircuit } from './model/check.ts';
 import {
   type CampaignEvent,
   type Progress,
@@ -304,5 +305,32 @@ describe('the shop', () => {
     expect(part.width).toBeUndefined();
     upgradeInstruments(document, meters);
     expect(part.model).toBeUndefined();
+  });
+});
+
+describe('what goes with a challenge', () => {
+  const written = skills.flatMap((skill) =>
+    skill.challenge ? [{ skill, c: skill.challenge }] : [],
+  );
+
+  test.each(written)('$skill.id can be listened to where it says', ({ skill, c }) => {
+    if (!c.listen) return;
+    const document = startingCircuit(skill, c, catalog);
+    addListening(document, c.listen, catalog);
+    expect(hasListening(document)).toBe(true);
+    // Each place gets a cable for the sound and one to ground.
+    expect(placedLeads(document).filter(({ lead }) => lead.on)).toHaveLength(2 * c.listen.length);
+  });
+
+  test.each(written)('$skill.id gets deleted parts back with their wires', ({ skill, c }) => {
+    const whole = startingCircuit(skill, c, catalog);
+    const wires = Object.keys(whole.wires).length;
+    for (const given of c.given) {
+      const document = structuredClone(whole);
+      removeItems(document, [given.id]);
+      restoreGiven(document, c, catalog);
+      expect(document.parts[given.id]?.type).toBe(given.type);
+      expect(Object.keys(document.wires)).toHaveLength(wires);
+    }
   });
 });

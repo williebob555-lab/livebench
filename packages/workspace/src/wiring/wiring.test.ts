@@ -5,12 +5,14 @@ import {
   type CircuitDocument,
   compileNetlist,
   createDocument,
+  DocumentStore,
   type Endpoint,
   type Rotation,
   terminalKey,
 } from '@livebench/document';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { wireShares } from './currents.ts';
+import { drawWire, takeWire } from './drawing.ts';
 import {
   addJunction,
   bendWire,
@@ -27,9 +29,11 @@ import {
   setDirect,
   targetAt,
   targetOnWire,
+  type WireTarget,
 } from './edits.ts';
 import { partBox, placedTerminals, wirePath } from './geometry.ts';
 import { Router } from './routing.ts';
+import { shareWays } from './sharing.ts';
 
 let circuit: CircuitDocument;
 beforeEach(() => {
@@ -567,4 +571,91 @@ describe('a branch', () => {
       }
     }
   });
+});
+
+describe('wires of one connection', () => {
+  const draw = (from: Endpoint, to: Endpoint) => {
+    const router = new Router(circuit, catalog);
+    const targetOf = (end: Endpoint): WireTarget => ({
+      kind: 'end',
+      end,
+      at: router.end(end)?.at ?? { x: 0, y: 0 },
+    });
+    const hand = takeWire(circuit, catalog, targetOf(from));
+    const path = drawWire(hand, targetOf(to), router);
+    connect(circuit, catalog, hand.from, targetOf(to), path.slice(1, -1));
+  };
+
+  test('share their way and branch off, without a bump', () => {
+    const left = place('resistor', 0, 0);
+    const right = place('resistor', 12, 0);
+    const below = place('capacitor', 6, 6, 90);
+    const [top] = [at(below, 'a'), at(below, 'b')].sort(
+      (a, b) =>
+        (new Router(circuit, catalog).end(a)?.at.y ?? 0) -
+        (new Router(circuit, catalog).end(b)?.at.y ?? 0),
+    );
+    if (!top) throw new Error('No terminal');
+    draw(at(left, 'b'), top);
+    draw(at(left, 'b'), at(right, 'a'));
+    expect(Object.values(circuit.junctions).map((junction) => junction.at)).toEqual([
+      { x: 6, y: 0 },
+    ]);
+    expect(Object.keys(circuit.wires)).toHaveLength(3);
+    expect(Object.keys(circuit.wires).every((id) => pathOf(id).length === 2)).toBe(true);
+    expect(netOf(left, 'b')).toBe(netOf(right, 'a'));
+
+    // A second wire between the same places adds nothing.
+    draw(at(right, 'a'), top);
+    expect(Object.keys(circuit.wires)).toHaveLength(3);
+  });
+
+  test('a column of resistors is joined by one straight line', () => {
+    const column = [0, 2, 4, 6, 8].map((y) => place('resistor', 0, y));
+    for (const [index, below] of column.slice(1).entries()) {
+      draw(at(column[index] as string, 'b'), at(below, 'b'));
+    }
+    const corners = Object.keys(circuit.wires).flatMap((id) => pathOf(id));
+    expect(new Set(corners.map(({ x }) => x))).toEqual(new Set([2, 3]));
+    expect(Object.keys(circuit.junctions)).toHaveLength(3);
+  });
+
+  test('a terminal that lies on a wire is joined to it', () => {
+    const left = place('resistor', 0, 0);
+    const right = place('resistor', 12, 0);
+    const below = place('capacitor', 6, 2, 90);
+    wire(at(left, 'b'), at(right, 'a'));
+    const terminal = ['a', 'b'].find(
+      (id) => new Router(circuit, catalog).end(at(below, id))?.at.y === 0,
+    );
+    if (!terminal) throw new Error('No terminal on the wire');
+    draw(at(below, terminal), at(right, 'a'));
+    expect(netOf(below, terminal)).toBe(netOf(left, 'b'));
+    expect(Object.keys(circuit.wires).every((id) => pathOf(id).every(({ y }) => y === 0))).toBe(
+      true,
+    );
+  });
+});
+
+test('a circuit that is opened gets its joints without counting as changed', () => {
+  const source = place('voltage-source', 0, 0, 90);
+  const near = place('resistor', 6, -6);
+  const far = place('resistor', 6, -10);
+  const plus = at(source, 'plus');
+  const start = new Router(circuit, catalog).end(plus)?.at ?? { x: 0, y: 0 };
+  // As they come from a file: both leave the source on the same way.
+  wire(plus, at(near, 'a'), [{ x: start.x, y: -6 }]);
+  wire(plus, at(far, 'a'), [{ x: start.x, y: -10 }]);
+  const nets = [netOf(near, 'a'), netOf(far, 'a')];
+
+  const store = new DocumentStore(circuit);
+  store.prepare((draft) => shareWays(draft, catalog));
+  circuit = store.get();
+  expect(Object.values(circuit.junctions).map((junction) => junction.at)).toEqual([
+    { x: start.x, y: -6 },
+  ]);
+  expect(Object.keys(circuit.wires)).toHaveLength(3);
+  expect([netOf(near, 'a'), netOf(far, 'a')]).toEqual(nets);
+  expect(store.isModified()).toBe(false);
+  expect(store.history().undo).toBeNull();
 });

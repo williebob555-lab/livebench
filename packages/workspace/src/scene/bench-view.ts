@@ -50,6 +50,8 @@ const REST = 0.18;
 const FADE = 0.16;
 /** Seconds without zooming until parts are painted for the new size. */
 const SETTLED = 0.12;
+/** Seconds in which most of a turn of the wheel has been followed. */
+const ZOOM_GLIDE = 0.045;
 const READOUT_INTERVAL = 0.12;
 /** Fluttering this many times a second is still seen as movement. */
 const VISIBLE_SHAKE = 7;
@@ -220,6 +222,8 @@ export class BenchView {
   };
   #overlay: Overlay = {};
   #sinceReadout = 0;
+  /** The zoom that is still to come, as a logarithm. */
+  #zoom: { left: number; around: Point } | null = null;
   #flight: {
     from: Camera['centre'];
     fromScale: number;
@@ -395,6 +399,12 @@ export class BenchView {
     this.#hoveredEnd = endKey;
     this.#refreshEmphasis();
     this.#drawMarks();
+  }
+
+  /** The failed part whose red mark is here. */
+  brokenAt(at: Point): string | undefined {
+    for (const [id, view] of this.#parts) if (view.isOnWarning(at)) return id;
+    return undefined;
   }
 
   setOverlay(overlay: Overlay): void {
@@ -882,6 +892,7 @@ export class BenchView {
         this.#poses.set(id, pose);
         this.#isStirring = true;
       }
+      if (!isBroken) this.#failed.delete(id);
       const heat = Math.min(1, Math.max(0, (temperature - SMOKES_FROM) / 70));
       const rate = isBroken ? 11 * heat : stress > 0.97 ? Math.min(14, 8 * stress) * heat : 0;
       if (rate > 0) this.#smoke.smoulder(id, at, rate, seconds);
@@ -921,6 +932,22 @@ export class BenchView {
 
   stopFlight(): void {
     this.#flight = null;
+  }
+
+  /** Zooms by this much around a point on screen, gliding there within a moment. */
+  zoomTowards(factor: number, around: Point): void {
+    const left = (this.#zoom?.left ?? 0) + Math.log(factor);
+    this.#zoom = { left, around };
+  }
+
+  #glide(seconds: number): void {
+    const zoom = this.#zoom;
+    if (!zoom) return;
+    const isLast = this.#options.reducedMotion || Math.abs(zoom.left) < 0.002;
+    const step = isLast ? zoom.left : zoom.left * (1 - Math.exp(-seconds / ZOOM_GLIDE));
+    this.camera.zoomBy(Math.exp(step), zoom.around);
+    this.#zoom = isLast ? null : { ...zoom, left: zoom.left - step };
+    this.cameraChanged();
   }
 
   #fly(seconds: number): void {
@@ -980,6 +1007,7 @@ export class BenchView {
       if (this.#document) this.#buildRows(this.#document);
     }
     this.#fly(seconds);
+    this.#glide(seconds);
     this.#lookInside(seconds);
     this.#stir(seconds);
     const { reducedMotion, current } = this.#options;
@@ -1328,15 +1356,15 @@ export class BenchView {
   /** The box around a part where it is drawn now. */
   #drawnBox(view: PartView): Box {
     const pose = this.#poses.get(view.part.id);
-    const { x, y, width, height } = view.outline;
-    if (!pose) return view.outline;
+    const { x, y, width, height } = view.frame;
+    if (!pose) return view.frame;
     const corners = [
       { x, y },
       { x: x + width, y },
       { x, y: y + height },
       { x: x + width, y: y + height },
     ].map((corner) => pose.apply(corner, view.part.at));
-    return boxAround(corners) ?? view.outline;
+    return boxAround(corners) ?? view.frame;
   }
 
   /** Terminals, junctions and control handles. */

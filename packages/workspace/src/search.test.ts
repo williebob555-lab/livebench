@@ -18,3 +18,13 @@ test("the user's own parts are listed by number, with a ground to connect them t
   // Too many to list one by one.
   expect(names.filter((name) => name.startsWith('Zener'))).toEqual(['Zener diode']);
 });
+
+test.each([
+  ['film capacitor', 'capacitor'],
+  ['ceramic', 'capacitor'],
+  ['mylar', 'capacitor'],
+  ['pot', 'potentiometer'],
+  ['tactile', 'push-button'],
+])('%s finds its part', (words, type) => {
+  expect(searchParts(catalog, words, kit).map(({ definition }) => definition.type)).toContain(type);
+});

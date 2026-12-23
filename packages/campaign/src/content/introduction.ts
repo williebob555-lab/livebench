@@ -13,13 +13,24 @@ export const introduction: Skill[] = [
     parts: ['battery', 'lamp', 'switch', 'ground'],
     challenge: {
       brief:
-        'There is a battery and a lamp on the bench. **Make the lamp light, and let the switch turn it on and off.**\n\nDrag from one terminal to another to lay a wire.',
+        'There is a battery and a lamp on the bench. **Make the lamp light, and let the switch turn it on and off.**',
       lesson:
         'A battery pushes electric charge around a closed path, called a **circuit**. If the path is broken anywhere, nothing moves, and that is all a switch does: it breaks the path.\n\nIt does not matter whether the switch sits before or after the lamp. The current is the same everywhere along a single loop, because charge does not pile up anywhere. Slow time down and watch it: it starts moving everywhere at once.\n\nThe **ground** symbol marks the point we call 0 V. Every other voltage is measured from there.',
       hints: [
         'Follow the path with your finger, starting at the battery\u2019s plus. Can you get back to its minus without lifting it?',
         'You need three wires: battery to switch, switch to lamp, and lamp back to the battery.',
       ],
+      tip: 'Drag from one terminal to another to lay a wire. **Run** starts the circuit, and a click on the switch flips it. If something goes wrong, undo it or turn back time. Nothing here is damaged for good.',
+      debrief: {
+        shown:
+          'One complete path, one current. Every circuit from here on, from a flashlight to an amplifier, is made of loops like this one.',
+        tries: [
+          'Move the switch to the other side of the lamp. It works just as well.',
+          'Take away the wire back to the battery and point at the terminals. The voltage is still there, but nothing flows.',
+          'Slow time down and flip the switch. The filament needs a moment to heat up.',
+        ],
+        real: 'A 9 V battery, a small lamp for 9 or 12 V and two jumper wires will do. Never join plus and minus of a battery directly: without the lamp, hardly anything holds the current back, and the battery gets hot.',
+      },
       given: [
         {
           id: 'battery',
@@ -121,6 +132,17 @@ export const introduction: Skill[] = [
         'The LED keeps about 2 V for itself. The resistor gets the remaining 7 V.',
         '7 V ÷ 10 mA = 700 Ω. Pick a standard value near it, and mind which way round the LED goes.',
       ],
+      tip: 'Drag parts from the list on the left. Select one, and the inspector shows its value for you to change, and what it is doing right now. Point at anything on the bench to read its voltage or current.',
+      debrief: {
+        shown:
+          'You chose the current by choosing a resistance. The same sum, voltage left over divided by the current you want, sets the brightness of every indicator light on your equipment.',
+        tries: [
+          'Swap the resistor for 330 Ω. The current doubles, but the light hardly looks twice as bright.',
+          'Turn the LED around. Nothing burns, and nothing lights.',
+          'Make the LED blue. It keeps about 3 V for itself, so less is left for the resistor and the current drops.',
+        ],
+        real: 'The longer leg of an LED is its plus side. Modern LEDs are bright at 2 to 5 mA already, so 1.5 kΩ or 2.2 kΩ on 9 V also works well.',
+      },
       given: [
         {
           id: 'battery',
@@ -207,6 +229,16 @@ export const introduction: Skill[] = [
         'Two resistors in a row, from 9 V to ground. The device connects to the middle.',
         'Without the device, 2 kΩ over 1 kΩ gives 3 V. With it, the voltage sinks a little, so make the upper resistor slightly smaller.',
       ],
+      tip: 'Turn a potentiometer by dragging its handle. In the inspector you can type an exact value too.',
+      debrief: {
+        shown:
+          'Two resistors set a voltage, and whatever you connect there changes it. The rule of thumb: let the divider carry at least ten times the current that the load takes.',
+        tries: [
+          'Make both resistors a hundred times larger. Without the device you still get 3 V. With it, almost nothing is left.',
+          'Replace both with a potentiometer and turn it while the circuit runs.',
+        ],
+        real: 'Measure with your multimeter before and after you connect the load. A divider suits signals and settings. To power something, use a regulator, which you meet on the power path.',
+      },
       given: [
         {
           id: 'battery',
@@ -311,6 +343,17 @@ export const introduction: Skill[] = [
         'To keep 50 Hz, the corner should lie well below it: C = 1 ÷ (2π × 10 kΩ × f).',
         'With 10 kΩ, 1 µF puts the corner at 16 Hz.',
       ],
+      tip: 'The oscilloscope is in the parts list, under instruments. Drag its probe tips onto the places you want to see. To change the note, select the music player and set its frequency.',
+      debrief: {
+        shown:
+          'One capacitor kept the steady voltage out and let the sound through. You will find one at the input and output of nearly every audio device.',
+        tries: [
+          'Shrink the capacitor to 10 nF and compare 100 Hz with 5 kHz. Only the high notes are left, as in a tiny radio.',
+          'Put a probe on each side of the capacitor. It is the same wave, 4.5 V apart.',
+        ],
+        real: 'A film or ceramic capacitor can go in either way round. With an electrolytic one, the plus side belongs where the steady voltage is higher, which is at the player here.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         {
           id: 'player',

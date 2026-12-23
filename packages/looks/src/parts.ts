@@ -620,6 +620,44 @@ function loudspeaker(): Look {
   };
 }
 
+/** A flat plate with a small dome of silk in a short horn. */
+function tweeter(): Look {
+  const middle = { x: 0, y: 0 };
+  return {
+    extent: box(-2.15, -1.7, 3.85, 3.4),
+    height: 0.8,
+    hasLegs: true,
+    build(model) {
+      for (const y of [-1, 1]) leg(model, [-1.2, y, 0.4], { x: -2, y });
+      model.disc(
+        middle,
+        1.6,
+        { color: '#26282b', rough: 0.55, grain: 0.3 },
+        { top: 0.6, edge: 0.06 },
+      );
+      for (let index = 0; index < 4; index += 1) {
+        const angle = ((index + 0.5) * Math.PI) / 2;
+        const at = { x: 1.32 * Math.cos(angle), y: 1.32 * Math.sin(angle) };
+        model.disc(at, 0.13, { color: '#0b0c0d', rough: 0.9 }, { top: 0.6, edge: 0.02 });
+        model.dome(at, 0.1, STEEL_STUFF, 0.6, 0.06);
+      }
+      model.solid(
+        circle(middle, 1),
+        around(middle, 1),
+        { color: '#34373b', rough: 0.4 },
+        (x, y) => 0.28 + 0.34 * Math.hypot(x, y) ** 2,
+      );
+    },
+    moving: {
+      reading: 'displacement',
+      extent: around(middle, 0.62),
+      build(model) {
+        model.dome(middle, 0.58, { color: '#5b4a3c', rough: 0.7, grain: 0.35 }, 0.3, 0.36);
+      },
+    },
+  };
+}
+
 /** The ideal sources do not exist as such, so they are small modules that do the same job. */
 function sourceModule(kind: 'voltage' | 'current' | 'signal', legend: string): Look {
   const area = box(-1.6, -1.12, 3.2, 2.24);
@@ -2166,7 +2204,7 @@ export function lookOf(
     case 'signal-source':
       return sourceModule('signal', text(num(params, 'frequency'), 'Hz'));
     case 'loudspeaker':
-      return loudspeaker();
+      return /tweeter/.test(preset ?? '') ? tweeter() : loudspeaker();
     case 'electret-microphone':
       return electret();
     case 'dynamic-microphone':

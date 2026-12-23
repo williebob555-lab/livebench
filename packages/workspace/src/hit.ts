@@ -20,6 +20,8 @@ export type Hit =
   | { kind: 'junction'; id: string; at: Point }
   | { kind: 'control'; id: string; control: PartControl }
   | { kind: 'part'; id: string }
+  /** The red mark of a part that has failed. Found by the view that draws it. */
+  | { kind: 'broken'; id: string }
   | { kind: 'wire'; id: string; at: Point }
   | { kind: 'note'; id: string }
   /** The tip of an instrument's cable. Found by the layer that draws it. */

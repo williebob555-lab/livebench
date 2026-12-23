@@ -70,7 +70,7 @@ export const pushButton: PartDefinition = {
   name: 'Push button',
   prefix: 'S',
   category: 'electromechanical',
-  keywords: ['momentary', 'key', 'press', 'trigger'],
+  keywords: ['momentary', 'key', 'press', 'trigger', 'tactile', 'tact switch', 'foot switch'],
   terminals: plainEnds,
   ...fromModel('push_button', {
     pressed: {

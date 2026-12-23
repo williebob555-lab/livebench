@@ -23,7 +23,7 @@ test('a solved challenge pays, unlocks the next one and is remembered', async ({
 
   // Nothing is connected yet, so the lamp stays dark.
   await first.page.getByRole('button', { name: 'Test my circuit' }).click();
-  await expect(first.page.getByLabel('Not met')).toHaveCount(1);
+  await expect(first.page.locator('.challenge').getByLabel('Not met')).toHaveCount(1);
   await first.electron.close();
 
   // Wire it up as the bench would save it.
@@ -145,4 +145,41 @@ test('a burnt part is replaced by passing, and the circuit is saved without aski
   await expect
     .poll(async () => JSON.parse(await readFile(path, 'utf8')).parts.r.params.resistance)
     .toBe(680);
+});
+
+test('the skill tree works with the keyboard, and the goals stay in view with the inspector', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  await writeFile(join(progress, 'laptop.json'), log('close-the-loop'));
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  const passed = page.getByRole('button', { name: 'Close the loop, passed' });
+  await passed.focus();
+  await page.keyboard.press('Enter');
+  await expect(passed).toHaveAttribute('aria-pressed', 'true');
+  const next = page.getByRole('button', { name: 'Set the current, open' });
+  await next.focus();
+  await page.keyboard.press('Space');
+  await expect(next).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Go to the bench' }).click();
+
+  // The card is there without being asked for, and stays when the panel gives way.
+  const card = page.locator('.ws-pin').filter({ hasText: 'Between 8 and 12 mA' });
+  await expect(card).toBeVisible();
+  await page.getByText('Inspector', { exact: true }).click();
+  await expect(card).toBeVisible();
+  await card.getByRole('button', { name: 'Test' }).click();
+  await expect(card.getByLabel('Not met')).toHaveCount(2);
+
+  // Taken down, it stays away.
+  await page.getByText('Challenge', { exact: true }).click();
+  await page.getByRole('button', { name: 'Take the goals off the bench' }).click();
+  await expect(card).toBeHidden();
+  await page.getByRole('button', { name: 'Skill tree' }).last().click();
+  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await expect(page.getByRole('button', { name: 'Pin the goals to the bench' })).toBeVisible();
+  await expect(card).toBeHidden();
 });
