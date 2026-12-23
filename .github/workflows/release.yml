@@ -1,21 +1,32 @@
 name: Release
 
-# Pushing a tag such as v0.2.0 checks everything, builds the installers and publishes them.
-# Installed copies then offer the new version by themselves.
+# "Run workflow" on GitHub publishes the version in apps/desktop/package.json: it checks
+# everything, builds the installers and creates the release. Installed copies then offer it.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   version:
-    name: Compare tag and version
+    name: Find the version
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
-      - run: test "v$(node -p "require('./apps/desktop/package.json').version")" = "$GITHUB_REF_NAME"
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./apps/desktop/package.json').version")"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "::error::$tag is already published. Raise the version first."
+            exit 1
+          fi
+          node scripts/release-notes.mjs "$tag" > /dev/null
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   checks:
     needs: version
@@ -23,10 +34,12 @@ jobs:
 
   publish:
     name: Publish
-    needs: checks
+    needs: [version, checks]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -38,6 +51,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" installers/* \
-            --title "LiveBench ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          node scripts/release-notes.mjs "$TAG" > notes.md
+          gh release create "$TAG" installers/* --target "$GITHUB_SHA" \
+            --title "LiveBench ${TAG#v}" --notes-file notes.md

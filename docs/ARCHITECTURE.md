@@ -328,4 +328,5 @@ campaign if its document has `campaign`. All others are free of rules.
 `cargo clippy -D warnings` cover Rust. `pnpm test:app` starts the real app, and
 `pnpm test:engine` solves every challenge in the real engine.
 CI runs all of them on Windows and Linux, and checks the rpm in a Fedora
-container. Releases are built only from tags.
+container. A release is made with "Run workflow" on the Release page of GitHub Actions, which publishes
+the version in `apps/desktop/package.json` if all of that passes.
