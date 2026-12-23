@@ -242,6 +242,28 @@ fn steps_by_solver_duration_and_event() {
 }
 
 #[test]
+fn steps_from_mark_to_mark() {
+    let mut rig = Rig::new(None);
+    rig.load(charging(), false);
+    rig.pass(0.7e-3);
+    let mark = StepUnit::Mark { spacing: 0.5e-3 };
+    for (direction, expected) in [
+        (Direction::Forward, 1.0e-3),
+        (Direction::Forward, 1.5e-3),
+        (Direction::Backward, 1.0e-3),
+        (Direction::Backward, 0.5e-3),
+        (Direction::Backward, 0.0),
+        (Direction::Backward, 0.0),
+        (Direction::Forward, 0.5e-3),
+    ] {
+        rig.step(direction, mark);
+        close(rig.frame().time(), expected, 1e-12);
+    }
+    rig.step(Direction::Forward, StepUnit::Mark { spacing: 0.0 });
+    close(rig.frame().time(), 0.5e-3, 1e-12);
+}
+
+#[test]
 fn averages_cover_the_time_between_frames() {
     let mut rig = Rig::new(None);
     rig.load(generator(0, 1e3, 2.0), false);

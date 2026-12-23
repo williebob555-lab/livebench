@@ -185,8 +185,8 @@ running circuit and has no thread, so tests drive its clock. `Session` is the
 thread around it, and runs every request between two slices of about 4 ms.
 
 - **Transport**: `playing | paused`, direction, and speed as simulated seconds
-  per real second, from 1e-9 to 1. Steps are one solver step, a duration, or the
-  next event. Seeking works across retained history. In slow time the solver
+  per real second, from 1e-9 to 1. Steps are one solver step, a duration, to the next
+  mark of the timeline's ruler, or the next event. Seeking works across retained history. In slow time the solver
   steps shrink, so that motion stays smooth.
 - **Audio is the clock.** With a sound output in the circuit and an audible speed,
   the audio callback consumes from a lock-free ring and the simulation keeps the
@@ -248,6 +248,14 @@ agree and everything can be found by name.
 **Controls can be changed by the user**, so no key is ever written into a component. `shortcut` of a
 command and `defaults` of a module's `gestures` are only where they start. Show a key with
 `useShortcut(commandId)`, and ask `BenchContext.controls.isGesture(id, event)` for the mouse.
+
+### The timeline
+
+`TimelineView` holds the stretch of time that the ruler shows and has no canvas, so tests drive it.
+Its scale changes only when the user zooms or changes the speed, never because time runs.
+`TimelineSurface` draws it and answers the pointer, and `TimelineMarks` remembers changes and
+failures. "Start over" loads the circuit on the bench again without its state. Mouse actions with
+an `area` compete for the same gesture only within that area.
 
 ### The LiveBench folder
 

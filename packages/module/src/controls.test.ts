@@ -108,6 +108,25 @@ describe('controls', () => {
     expect(controls.of('pan')).toEqual(['MiddleDrag', 'RightDrag']);
   });
 
+  test('the same gesture can do something else in another place', () => {
+    const wheel = (id: string, area?: string): ControlAction => ({
+      id,
+      title: id,
+      description: '',
+      group: 'Mouse',
+      kind: 'mouse',
+      defaults: ['Wheel'],
+      ...(area ? { area } : {}),
+    });
+    const controls = new Controls(new SettingsStore({}, () => {}), [
+      wheel('bench'),
+      wheel('timeline', 'timeline'),
+    ]);
+    expect(controls.usedBy('Wheel', 'bench')).toBeUndefined();
+    controls.add('bench', 'Wheel');
+    expect(controls.of('timeline')).toEqual(['Wheel']);
+  });
+
   test('gestures are told apart by button and modifiers', () => {
     const { controls } = create();
     const mouse = (type: string, button: number, shiftKey = false) =>

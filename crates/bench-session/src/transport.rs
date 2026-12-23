@@ -32,6 +32,11 @@ pub enum StepUnit {
     Duration {
         seconds: f64,
     },
+    /// To the next moment that is a whole number of spacings from the start of time, as the marks
+    /// of a ruler are.
+    Mark {
+        spacing: f64,
+    },
     /// A waveform corner, a switching part or a failure.
     Event,
 }
@@ -142,6 +147,15 @@ impl Bench {
     pub fn step(&mut self, direction: Direction, unit: StepUnit) -> Result<(), EngineError> {
         self.halt();
         let backward = direction == Direction::Backward;
+        let unit = match unit {
+            StepUnit::Mark { spacing } => StepUnit::Duration {
+                seconds: self
+                    .running
+                    .as_ref()
+                    .map_or(0.0, |r| to_mark(r.sim.time(), spacing, backward)),
+            },
+            other => other,
+        };
         let result = match (unit, backward) {
             (StepUnit::Solver, false) => self.step_forward(),
             (StepUnit::Solver, true) => self.with_running(|r| {
@@ -152,6 +166,7 @@ impl Bench {
             (StepUnit::Duration { seconds }, true) => {
                 self.with_running(|r| r.go_back_to(r.sim.time() - seconds.max(0.0)))
             }
+            (StepUnit::Mark { .. }, _) => unreachable!("replaced by a duration above"),
             (StepUnit::Event, false) => self.next_event(),
             (StepUnit::Event, true) => self.with_running(Running::previous_event),
         };
@@ -293,6 +308,19 @@ impl Bench {
         }
         Ok(behind)
     }
+}
+
+/// How far it is from `time` to the next mark. A time that is on a mark, give or take rounding,
+/// goes on to the one after it.
+fn to_mark(time: f64, spacing: f64, backward: bool) -> f64 {
+    if !(spacing > 0.0 && spacing.is_finite()) {
+        return 0.0;
+    }
+    const ROUNDING: f64 = 1e-3;
+    let marks = time / spacing;
+    let next =
+        if backward { (marks - ROUNDING).ceil() - 1.0 } else { (marks + ROUNDING).floor() + 1.0 };
+    (next * spacing - time).abs()
 }
 
 impl Running {

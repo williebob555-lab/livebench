@@ -3,7 +3,7 @@ import type { Frame } from '@livebench/protocol';
 import { formatQuantity, IconButton, useObservable } from '@livebench/ui';
 import { Pause, Play } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { SLOWEST, stepChoices } from '../transport.ts';
+import { describeSpeed, SPEEDS, stepChoices } from '../transport.ts';
 import { useApp } from './shell.tsx';
 import { Timeline } from './timeline.tsx';
 
@@ -11,12 +11,12 @@ import { Timeline } from './timeline.tsx';
 export function TransportBar() {
   const app = useApp();
   const available = useObservable(app.live) !== null;
-  const step = useObservable(app.transport.step);
   const motion = useMotion();
   const shortcut = useShortcut('transport.toggle');
   return (
     <section className="transport" aria-label="Time" data-available={available || undefined}>
       <div className="transport-buttons">
+        <CommandButton id="transport.startOver" />
         <CommandButton id="transport.stepBack" />
         <CommandButton id="transport.reverse" pressed={motion === 'backward'} />
         <IconButton
@@ -35,32 +35,45 @@ export function TransportBar() {
           {motion === 'paused' ? <Play /> : <Pause />}
         </IconButton>
         <CommandButton id="transport.stepForward" />
-        <label className="step-size">
-          <span>Step</span>
-          {/* Narrow windows hide the text of the labels here, and their names with it. */}
-          <select
-            aria-label="Step"
-            value={step.id}
-            onChange={(event) => {
-              const choice = stepChoices.find(({ id }) => id === event.target.value);
-              if (choice) app.transport.step.set(choice);
-            }}
-          >
-            {stepChoices.map(({ id, label }) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
       <Timeline />
-      <Speed />
+      <div className="pace">
+        <StepSize />
+        <Speed />
+      </div>
     </section>
   );
 }
 
-function CommandButton({ id, pressed }: { id: string; pressed?: boolean }) {
+function StepSize() {
+  const { transport, timeline } = useApp();
+  const step = useObservable(transport.step);
+  const mark = useObservable(timeline.step);
+  return (
+    <>
+      <label htmlFor="step">Step</label>
+      <select
+        id="step"
+        aria-label="Step"
+        value={step.id}
+        onChange={(event) => {
+          const choice = stepChoices.find(({ id }) => id === event.target.value);
+          if (choice) transport.step.set(choice);
+          // Keys such as Space go back to controlling time.
+          event.target.blur();
+        }}
+      >
+        {stepChoices.map(({ id, label }) => (
+          <option key={id} value={id}>
+            {id === 'mark' ? `${label}: ${formatQuantity(mark, 's')}` : label}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
+export function CommandButton({ id, pressed }: { id: string; pressed?: boolean }) {
   const app = useApp();
   // Drawn again when a circuit becomes available or stops being so.
   useObservable(app.live);
@@ -97,40 +110,49 @@ function useMotion(): Motion {
   return motion;
 }
 
-const SLIDER_DECADES = -Math.log10(SLOWEST);
-
 function Speed() {
   const { transport } = useApp();
   const speed = useObservable(transport.speed);
   const limited = useSpeedLimit();
+  const nearest = SPEEDS.reduce(
+    (best, candidate, index) =>
+      Math.abs(Math.log(candidate / speed)) < Math.abs(Math.log((SPEEDS[best] ?? 1) / speed))
+        ? index
+        : best,
+    0,
+  );
+  const choose = (index: number) => {
+    const chosen = SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, index))];
+    if (chosen !== undefined && chosen !== speed) transport.setSpeed(chosen);
+  };
   return (
-    <div className="speed">
+    <>
       <label htmlFor="speed">Speed</label>
       <input
         id="speed"
         aria-label="Speed"
         type="range"
-        min={-SLIDER_DECADES}
-        max={0}
-        step={0.25}
-        value={Math.log10(speed)}
+        min={0}
+        max={SPEEDS.length - 1}
+        step={1}
+        value={nearest}
         aria-valuetext={describeSpeed(speed)}
-        onChange={(event) =>
-          transport.setSpeed(Number((10 ** Number(event.target.value)).toPrecision(2)))
-        }
+        onChange={(event) => choose(Number(event.target.value))}
+        // Keys such as Space go back to controlling time.
+        onPointerUp={(event) => event.currentTarget.blur()}
+        onWheel={(event) => choose(nearest - Math.sign(event.deltaY))}
       />
       <output className="lb-reading" htmlFor="speed">
         {describeSpeed(speed)}
+        {limited !== null ? (
+          <span className="speed-limited">running at {formatQuantity(limited, 's', 2)} per s</span>
+        ) : (
+          speed < 1 && <span>{formatQuantity(speed, 's', 2)} per second</span>
+        )}
       </output>
-      {limited !== null && (
-        <span className="speed-limited">running at {describeSpeed(limited)}</span>
-      )}
-    </div>
+    </>
   );
 }
-
-const describeSpeed = (speed: number): string =>
-  speed === 1 ? 'real time' : `${formatQuantity(speed, 's', 2)} per s`;
 
 /** The speed the computer manages, if that is clearly less than what was asked for. */
 function useSpeedLimit(): number | null {

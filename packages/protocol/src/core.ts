@@ -6,7 +6,11 @@ import type { Trial, TrialReport } from './trial.ts';
 export type Direction = 'forward' | 'backward';
 
 export type StepUnit =
-  { kind: 'solver' } | { kind: 'duration'; seconds: number } | { kind: 'event' };
+  | { kind: 'solver' }
+  | { kind: 'duration'; seconds: number }
+  /** To the next whole multiple of `spacing` seconds, as the marks of a ruler are. */
+  | { kind: 'mark'; spacing: number }
+  | { kind: 'event' };
 
 /**
  * What a tap measures: the voltage between two nets, the current into a device terminal, or a named

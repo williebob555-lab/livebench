@@ -417,7 +417,7 @@ body {
   flex: none;
   gap: var(--space-4);
   align-items: center;
-  height: 68px;
+  height: 82px;
   padding: 0 14px;
 }
 .transport-buttons {
@@ -457,26 +457,45 @@ body {
   box-shadow: var(--key-down);
   color: var(--cap-on);
 }
-.step-size {
-  display: flex;
-  gap: var(--space-2);
+/* What a step is and how fast time runs, one above the other to leave the timeline its width. */
+.pace {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto 10.5rem;
+  gap: 3px var(--space-3);
   align-items: center;
-  margin-left: var(--space-3);
 }
-.step-size span,
-.speed label {
+.pace label {
   color: var(--ink-2);
   font: 600 var(--text-md) / 1 var(--font-label);
   letter-spacing: 0.4px;
 }
-.step-size select {
-  height: 1.75rem;
+.pace select {
+  height: 1.625rem;
   padding: 0 var(--space-1);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--panel-sunken);
   box-shadow: var(--recess);
   font-size: var(--text-sm);
+}
+.pace input {
+  width: 100%;
+  height: 1.25rem;
+}
+.pace output {
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  line-height: 1;
+  white-space: nowrap;
+}
+.pace output span {
+  color: var(--ink-2);
+}
+.pace output .speed-limited {
+  color: var(--caution);
 }
 .timeline {
   /* A display behind dark glass. It glows by day and by night. */
@@ -485,6 +504,8 @@ body {
   --ink-3: color-mix(in srgb, var(--lamp), #6a7a78 45%);
   --line: color-mix(in srgb, var(--lamp) 30%, #061110);
   --line-strong: color-mix(in srgb, var(--lamp) 58%, #061110);
+  --glass: color-mix(in srgb, var(--lamp) 5%, #030908);
+  --failure: #ff7a5c;
 
   position: relative;
   display: flex;
@@ -492,34 +513,84 @@ body {
   gap: var(--space-3);
   align-items: center;
   min-width: 0;
-  height: 50px;
-  padding: 0 var(--space-3) 0 0;
+  height: 68px;
+  padding: 0 var(--space-1) 0 0;
   overflow: hidden;
   border: 1px solid #040404;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--lamp) 5%, #030908);
+  background: var(--glass);
   box-shadow:
     inset 2px 3px 9px rgb(0 0 0 / 0.9),
     0 1px 0 rgb(255 255 255 / 0.18);
 }
 .timeline-time {
   flex: none;
-  min-width: 9.5rem;
+  width: 9rem;
+  padding-left: var(--space-2);
   color: var(--accent);
   font: 600 1.5rem / 1 var(--font-label);
   letter-spacing: 0.5px;
+}
+.timeline-time button,
+.timeline-time input {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
   text-align: right;
+}
+.timeline-time button:not(:disabled) {
+  cursor: text;
+}
+.timeline-time button:hover:not(:disabled),
+.timeline-time input {
+  border-color: var(--line-strong);
+}
+.timeline-time input::placeholder {
+  color: var(--line-strong);
+}
+.timeline-time output[data-long='true'] {
+  font-size: 1.0625rem;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .timeline-track {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 36px;
-  overflow: hidden;
+  height: 56px;
+  border-radius: var(--radius-sm);
   touch-action: none;
 }
-.transport[data-available] .timeline-track {
-  cursor: ew-resize;
+.timeline-track:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+.timeline-zoom {
+  display: grid;
+  flex: none;
+  gap: 1px;
+}
+.timeline-zoom .lb-button {
+  width: 1.5rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0;
+  outline-offset: -2px;
+  color: var(--ink-3);
+}
+.timeline-zoom .lb-button:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--ink);
+}
+.timeline-zoom .lb-button svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
 }
 .timeline-track canvas {
   display: block;
@@ -532,27 +603,11 @@ body {
   overflow: hidden;
   color: var(--ink-3);
   font-size: var(--text-sm);
-  line-height: 36px;
+  line-height: 56px;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.speed {
-  display: grid;
-  grid-template-columns: auto 7.5rem 6rem;
-  gap: 0 var(--space-3);
-  align-items: center;
-  font-size: var(--text-sm);
-}
-.speed input {
-  width: 100%;
-}
-.speed-limited {
-  grid-column: 2 / -1;
-  color: var(--caution);
-  font-size: var(--text-xs);
-}
-
 /* Status */
 .status-bar {
   display: flex;
@@ -584,7 +639,7 @@ body {
 .notices {
   position: fixed;
   right: var(--space-4);
-  bottom: 92px;
+  bottom: 114px;
   z-index: 45;
   display: grid;
   gap: var(--space-2);
@@ -790,9 +845,7 @@ body {
 }
 
 @media (max-width: 1100px) {
-  .title-bar .lb-kbd,
-  .step-size span,
-  .speed label {
+  .title-bar .lb-kbd {
     display: none;
   }
 }

@@ -1,125 +1,119 @@
-import { useObservable } from '@livebench/ui';
-import { type PointerEvent, useEffect, useRef } from 'react';
+import { parseQuantity, useObservable } from '@livebench/ui';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useApp } from './shell.tsx';
-import { formatTime, tickSpacing } from './timeline-scale.ts';
+import { formatTime, readingResolution } from './timeline-scale.ts';
+import { TimelineSurface } from './timeline-surface.ts';
+import { CommandButton } from './transport-bar.tsx';
 
-const TICK_GAP = 88;
+/** Readings longer than this are written smaller, so that the ruler keeps its width. */
+const LONG_READING = 9;
 
-/** What the circuit has been through so far. Drag to go to any moment of it. */
+/**
+ * What the circuit has been through so far. The ruler shows a stretch of it and is dragged to go
+ * to any moment. The strip below shows all of it, and which part the ruler is on.
+ */
 export function Timeline() {
   const app = useApp();
   const available = useObservable(app.live) !== null;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const slider = useRef<HTMLDivElement>(null);
   const reading = useRef<HTMLOutputElement>(null);
 
-  // Drawn directly, because it changes with every frame.
   useEffect(() => {
-    const element = canvas.current;
-    const context = element?.getContext('2d');
-    if (!element || !context) return;
-    const draw = () => {
-      const frame = app.core.frame.get();
-      const { width, height } = fitToDisplay(element, context);
-      context.clearRect(0, 0, width, height);
+    const context = canvas.current?.getContext('2d');
+    if (!canvas.current || !context) return;
+    const surface = new TimelineSurface(app, canvas.current, context);
+    let shown = '';
+    // Written directly, because it changes with every frame.
+    surface.onTime = (time) => {
+      const resolution = readingResolution(app.timeline.step.get());
+      const text = time === null ? '–' : formatTime(time, resolution);
+      if (text === shown) return;
+      shown = text;
       if (reading.current) {
-        reading.current.textContent = frame
-          ? formatTime(frame.time, Math.min(1e-6, frame.requestedSpeed * 1e-3))
-          : '–';
+        reading.current.textContent = text;
+        reading.current.dataset.long = String(text.length > LONG_READING);
       }
-      if (frame) drawRuler(context, getComputedStyle(element), width, height, frame);
+      slider.current?.setAttribute('aria-valuenow', String(time ?? 0));
+      slider.current?.setAttribute('aria-valuetext', text);
     };
-    const resize = new ResizeObserver(draw);
-    resize.observe(element);
-    const stops = [
-      app.core.frame.subscribe(draw),
-      app.theme.subscribe(draw),
-      app.materials.subscribe(draw),
-    ];
-    return () => {
-      resize.disconnect();
-      for (const stop of stops) stop();
-    };
+    return surface.start();
   }, [app]);
 
-  const seek = (event: PointerEvent<HTMLElement>) => {
-    const frame = app.core.frame.get();
-    if (!frame || event.buttons !== 1) return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const share = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-    app.transport.seek(frame.historyStart + share * (frame.historyEnd - frame.historyStart));
+  const onKeyDown = (event: KeyboardEvent) => {
+    const command = { ArrowLeft: 'transport.stepBack', ArrowRight: 'transport.stepForward' }[
+      event.key
+    ];
+    if (!command) return;
+    // Otherwise they would move the selected parts too.
+    event.preventDefault();
+    event.stopPropagation();
+    app.runCommand(command);
   };
 
   return (
     <div className="timeline">
-      <output className="lb-reading timeline-time" ref={reading} aria-label="Time in the circuit" />
+      <TimeReading reading={reading} />
       <div
+        ref={slider}
         className="timeline-track"
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-          seek(event);
-        }}
-        onPointerMove={seek}
+        role="slider"
+        tabIndex={available ? 0 : -1}
+        aria-label="Timeline"
+        aria-valuenow={0}
+        aria-disabled={!available}
+        onKeyDown={onKeyDown}
       >
         <canvas ref={canvas} />
         {!available && <p>Time starts when the circuit has parts to simulate.</p>}
+      </div>
+      <div className="timeline-zoom">
+        <CommandButton id="timeline.zoomIn" />
+        <CommandButton id="timeline.zoomOut" />
+        <CommandButton id="timeline.showAll" />
       </div>
     </div>
   );
 }
 
-function fitToDisplay(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D) {
-  const { clientWidth: width, clientHeight: height } = canvas;
-  const ratio = window.devicePixelRatio;
-  const pixelWidth = Math.round(width * ratio);
-  const pixelHeight = Math.round(height * ratio);
-  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-    canvas.width = pixelWidth;
-    canvas.height = pixelHeight;
-  }
-  context.setTransform(ratio, 0, 0, ratio, 0, 0);
-  return { width, height };
-}
-
-function drawRuler(
-  context: CanvasRenderingContext2D,
-  style: CSSStyleDeclaration,
-  width: number,
-  height: number,
-  {
-    time,
-    historyStart: start,
-    historyEnd: end,
-  }: { time: number; historyStart: number; historyEnd: number },
-): void {
-  const span = end - start;
-  const color = (token: string) => style.getPropertyValue(`--${token}`);
-  const xOf = (moment: number) => (span > 0 ? ((moment - start) / span) * width : 0);
-
-  if (span > 0) {
-    const major = tickSpacing((span * TICK_GAP) / width);
-    const minor = major / 5;
-    context.font = `500 11px ${color('font-label')}`;
-    context.textBaseline = 'top';
-    for (let index = Math.ceil(start / minor); index * minor <= end; index += 1) {
-      const moment = index * minor;
-      const isMajor = index % 5 === 0;
-      const x = Math.round(xOf(moment)) + 0.5;
-      context.fillStyle = color(isMajor ? 'line-strong' : 'line');
-      context.fillRect(x, height, 1, isMajor ? -12 : -6);
-      if (!isMajor) continue;
-      const label = formatTime(moment, major);
-      if (x + 4 + context.measureText(label).width > width) continue;
-      context.fillStyle = color('ink-3');
-      context.fillText(label, x + 4, height - 16);
-    }
-  }
-
-  // What lies ahead of the present moment has happened before and will replay the same way.
-  const now = xOf(time);
-  context.fillStyle = color('accent');
-  context.fillRect(0, 0, now, 3);
-  context.fillStyle = color('line-strong');
-  context.fillRect(now, 0, width - now, 3);
-  context.fillStyle = color('ink');
-  context.fillRect(Math.min(width - 2, Math.max(0, now - 1)), 0, 2, height);
+/** The present moment. A click lets people type the one they want to see. */
+function TimeReading({ reading }: { reading: React.RefObject<HTMLOutputElement | null> }) {
+  const app = useApp();
+  const available = useObservable(app.live) !== null;
+  const [typed, setTyped] = useState<string | null>(null);
+  const go = () => {
+    const time = typed === null ? null : parseQuantity(typed, 's');
+    if (time !== null) app.transport.goTo(time);
+    setTyped(null);
+  };
+  return (
+    <div className="timeline-time">
+      {/* Stays in place under the field, so that the frames always have where to write. */}
+      <button
+        type="button"
+        title="Type a time to go to"
+        disabled={!available}
+        hidden={typed !== null}
+        onClick={() => setTyped('')}
+      >
+        <output className="lb-reading" ref={reading} aria-label="Time in the circuit" />
+      </button>
+      {typed !== null && (
+        <input
+          // biome-ignore lint/a11y/noAutofocus: it appears because the user clicked to type here
+          autoFocus
+          aria-label="Go to a time"
+          placeholder="2.5 ms"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          onBlur={() => setTyped(null)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') go();
+            if (event.key === 'Escape') setTyped(null);
+            event.stopPropagation();
+          }}
+        />
+      )}
+    </div>
+  );
 }
