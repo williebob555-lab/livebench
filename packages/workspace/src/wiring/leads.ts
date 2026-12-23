@@ -49,7 +49,7 @@ export interface PlacedLead {
   touching: boolean;
   /** Leaves the handle of a probe instead of a socket. */
   onProbe: boolean;
-  /** The part that the tip touches. */
+  /** The part that the tip rests on. A held tip stays with the pointer instead. */
   on?: PartId | undefined;
 }
 
@@ -106,7 +106,7 @@ export function placedLeads(
       parked,
       touching: lead?.on !== undefined,
       onProbe: Boolean(probe),
-      on: lead?.on && 'part' in lead.on ? lead.on.part : undefined,
+      on: !isHeld && lead?.on && 'part' in lead.on ? lead.on.part : undefined,
       socket,
     });
   }

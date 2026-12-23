@@ -52,7 +52,7 @@ import {
   type WireTarget,
 } from './wiring/edits.ts';
 import { documentBox, LEAVES, partBox, samePoint, simplifyPath, snap } from './wiring/geometry.ts';
-import { contactAt, parkLead, placedLeads, putLead } from './wiring/leads.ts';
+import { contactAt, parkLead, putLead } from './wiring/leads.ts';
 import { Router } from './wiring/routing.ts';
 
 /** What is about to be put on the bench: a new part, or a copied piece of a circuit. */
@@ -660,7 +660,7 @@ export class Editor {
         if (!before) return;
         const contact = contactAt(before, this.catalog, at, reach, lead);
         const key = JSON.stringify(contact?.on ?? null);
-        this.heldLead.set({ ...lead, at: contact?.at ?? at });
+        this.heldLead.set({ ...lead, at });
         if (key !== touched) {
           touched = key;
           gesture?.update((draft) => putLead(draft, this.catalog, lead, at, contact));
@@ -682,14 +682,6 @@ export class Editor {
         this.view?.setOverlay({});
       },
     };
-  }
-
-  leadTip(partId: string, terminal: string): Point | undefined {
-    const document = this.document;
-    const part = document?.parts[partId];
-    if (!document || !part) return undefined;
-    return placedLeads(document, this.catalog, part).find((lead) => lead.terminal === terminal)
-      ?.tip;
   }
 
   /** Hangs a probe or clip back at its instrument. */
