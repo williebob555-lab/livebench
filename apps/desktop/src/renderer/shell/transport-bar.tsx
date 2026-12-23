@@ -37,8 +37,8 @@ export function TransportBar() {
         <CommandButton id="transport.stepForward" />
         <label className="step-size">
           <span>Step</span>
+          {/* Narrow windows hide the text of the labels here, and their names with it. */}
           <select
-            // The word beside it is hidden in a narrow window.
             aria-label="Step"
             value={step.id}
             onChange={(event) => {
@@ -108,6 +108,7 @@ function Speed() {
       <label htmlFor="speed">Speed</label>
       <input
         id="speed"
+        aria-label="Speed"
         type="range"
         min={-SLIDER_DECADES}
         max={0}
