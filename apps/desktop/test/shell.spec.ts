@@ -73,6 +73,27 @@ test('finds actions by related words and remembers the theme', async ({ launch }
   await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
+test('changes what the workbench is made of, as a theme or one by one', async ({ launch }) => {
+  const { page, crash } = await launch();
+  const html = page.locator('html');
+  const look = (attribute: string, value: string) =>
+    expect(html).toHaveAttribute(`data-${attribute}`, value);
+  await page.keyboard.press('Control+,');
+  await page.getByRole('radio', { name: 'Laboratory' }).check({ force: true });
+  await look('frame', 'enamel');
+  await look('mat', 'blue');
+  await page.getByRole('group', { name: 'Mat' }).getByText('Black').click();
+  await look('frame', 'enamel');
+  await look('mat', 'black');
+  await expect(page.getByText('This is your own mix.')).toBeVisible();
+  // Settings are written shortly after they change.
+  await page.waitForTimeout(500);
+  await crash();
+
+  const again = await launch();
+  await expect(again.page.locator('html')).toHaveAttribute('data-mat', 'black');
+});
+
 test('restarts the core when it stops', async ({ launch }) => {
   const { electron, page } = await launch();
   await page.keyboard.press('Control+,');

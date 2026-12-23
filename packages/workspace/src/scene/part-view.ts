@@ -31,6 +31,8 @@ export interface Conducting {
   covered?: [number, number] | undefined;
 }
 
+const isDark = (color: number): boolean => ((color >> 8) & 255) < 128;
+
 /** How much of the case is left while the inside is shown. */
 const GLASS = 0.13;
 const BURNT = 0x5a4f49;
@@ -104,9 +106,12 @@ export class PartView {
     this.#box = partBox(part, definition);
     const symbol = symbolOf(definition, part);
     const real = packageOf(part, definition);
-    this.look = real
-      ? packageLook(real, part.params, part.preset)
-      : partLook(definition, part.params, part.preset);
+    // A board lies under the wires, and there is nothing to see inside.
+    this.look = definition.board
+      ? undefined
+      : real
+        ? packageLook(real, part.params, part.preset)
+        : partLook(definition, part.params, part.preset);
     this.#outline = this.box;
     this.#seen = visibleBox(part, definition);
     if (this.look) {
@@ -135,7 +140,17 @@ export class PartView {
           : this.look && coveredPart(points, this.look.extent),
       };
     });
-    if (definition.board) this.#drawBoard(definition.board);
+    // In the light theme boards are white, drawn in the colours of the theme.
+    const board = definition.board && isDark(palette.board) && partLook(definition);
+    if (board) {
+      const painted = new Container();
+      painted.addChild(this.#art);
+      painted.position.set(part.at.x, part.at.y);
+      this.body.addChild(painted);
+      this.#appearance = appearanceOf(board, definition, part);
+      this.#leave = this.#appearance.use(() => this.#showPictures());
+      this.#showPictures();
+    } else if (definition.board) this.#drawBoard(definition.board);
     else this.#drawBody(symbol);
     this.#drawHeat();
     this.#drawLight(symbol);

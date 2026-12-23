@@ -19,6 +19,11 @@ const isWindowState = (value: unknown): value is WindowState => {
   return [state?.x, state?.y, state?.width, state?.height].every(Number.isFinite);
 };
 
+const isTitleBarColors = (value: unknown): value is TitleBarColors => {
+  const colors = value as TitleBarColors | null;
+  return [colors?.background, colors?.ink].every((color) => /^#[0-9a-f]{6}$/.test(String(color)));
+};
+
 export const isThemeChoice = (value: unknown): value is ThemeChoice =>
   value === 'system' || value === 'dark' || value === 'light';
 
@@ -26,6 +31,14 @@ export function createMainWindow(settings: Settings): BrowserWindow {
   const theme = settings.get('appearance.theme');
   nativeTheme.themeSource = isThemeChoice(theme) ? theme : 'dark';
   const dark = nativeTheme.shouldUseDarkColors;
+
+  // Those the window had last, so that nothing flashes before the first paint.
+  const last = settings.get('window.colors');
+  const colors = isTitleBarColors(last)
+    ? last
+    : dark
+      ? { background: '#251a13', ink: '#f3e9d8' }
+      : { background: '#efe3cd', ink: '#24170d' };
 
   const saved = settings.get('window.state');
   const state = isWindowState(saved) && isOnScreen(saved) ? saved : null;
@@ -37,12 +50,11 @@ export function createMainWindow(settings: Settings): BrowserWindow {
     minHeight: 560,
     show: false,
     title: PRODUCT_NAME,
-    // Close to the panel colour, so that nothing flashes before the first paint.
-    backgroundColor: dark ? '#2a190f' : '#d9bf92',
+    backgroundColor: colors.background,
     titleBarStyle: 'hidden',
     titleBarOverlay: {
-      color: dark ? '#2a190f' : '#d9bf92',
-      symbolColor: dark ? '#f3e9d8' : '#24170d',
+      color: colors.background,
+      symbolColor: colors.ink,
       height: TITLE_BAR_HEIGHT,
     },
     webPreferences: {
