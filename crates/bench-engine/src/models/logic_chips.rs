@@ -294,7 +294,7 @@ pub const MODELS: &[ModelSpec] = &[
             vcc(14),
         ],
         GATE,
-        |b| digital(b, |i, was, m| flip_flops(i, was, m)),
+        |b| digital(b, flip_flops),
     ),
     chip(
         "74HC125",
@@ -434,7 +434,7 @@ pub const MODELS: &[ModelSpec] = &[
             vcc(16),
         ],
         GATE,
-        |b| digital(b, |i, was, m| counter(i, was, m)),
+        |b| digital(b, counter),
     ),
     chip(
         "74HC164",
@@ -456,7 +456,7 @@ pub const MODELS: &[ModelSpec] = &[
             vcc(14),
         ],
         GATE,
-        |b| digital(b, |i, was, m| shift_out(i, was, m)),
+        |b| digital(b, shift_out),
     ),
     chip(
         "74HC165",
@@ -480,7 +480,7 @@ pub const MODELS: &[ModelSpec] = &[
             vcc(16),
         ],
         GATE,
-        |b| digital(b, |i, was, m| shift_in(i, was, m)),
+        |b| digital(b, shift_in),
     ),
     chip(
         "74HC174",
@@ -644,7 +644,7 @@ pub const MODELS: &[ModelSpec] = &[
             vcc(20),
         ],
         DRIVER,
-        |b| digital(b, |i, was, m| switched_register(i, was, m)),
+        |b| digital(b, switched_register),
     ),
     chip(
         "74HC393",
@@ -666,7 +666,7 @@ pub const MODELS: &[ModelSpec] = &[
             vcc(14),
         ],
         GATE,
-        |b| digital(b, |i, was, m| two_counters(i, was, m)),
+        |b| digital(b, two_counters),
     ),
     chip(
         "74HC573",
@@ -722,7 +722,7 @@ pub const MODELS: &[ModelSpec] = &[
             vcc(20),
         ],
         DRIVER,
-        |b| digital(b, |i, was, m| switched_register(i, was, m)),
+        |b| digital(b, switched_register),
     ),
     chip(
         "74HC595",
@@ -746,6 +746,6 @@ pub const MODELS: &[ModelSpec] = &[
             vcc(16),
         ],
         DRIVER,
-        |b| digital(b, |i, was, m| shift_and_store(i, was, m)),
+        |b| digital(b, shift_and_store),
     ),
 ];

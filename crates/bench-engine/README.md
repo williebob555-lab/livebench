@@ -27,6 +27,23 @@ audio devices or UI. The API documentation starts in `src/lib.rs`.
    interpolated.
 3. Every change by the user goes through `Simulation::change`.
 
+## Digital parts
+
+`src/models/logic.rs` holds one model for single gates and all 74HC chips; a
+chip only adds its logic function and its pins.
+
+- Outputs are resistances to the supply pins that weaken like the transistors
+  they stand for, so they sag under a load and burn out when shorted. Inputs
+  compare with thresholds that follow the supply. Analog parts connect directly.
+- Inputs work after a step, at the moment they are crossed. Steps shrink to
+  find it, and start small again after every edge.
+- An input left open drifts between high and low. The state
+  `floating_inputs` counts them. Memories wake up holding anything.
+- Terminals carry their pin number (`leg`) and what they do (`role`). A leading
+  `/` in a name means that it is active low.
+- Contacts that follow latched states use `Builder::held`, which costs nothing
+  while those stay the same.
+
 ## Adding a part
 
 Add a `ModelSpec` in `src/models`. The tests in `tests/models.rs` pick it up:
@@ -36,6 +53,7 @@ it has to start, settle, run, and have terminal currents that sum to zero.
 
 `tests/reference` holds results from ngspice and the script that made them.
 `tests/noise.rs` measures the parts' noise.
+`tests/logic.rs` checks every chip's truth table, and logic among analog parts.
 `tests/parts.rs` measures real parts against their data sheets.
 `tests/bench.rs` checks whole circuits against theory, `tests/time.rs` checks
 moving through time. Run them with `--release`.
@@ -47,3 +65,6 @@ moving through time. Run them with `--release`.
   clipping, current limits and supply current, but without internal transistors.
 - A capacitor that fails becomes a plain resistor; parts do not affect their
   neighbours by heat.
+- Logic switches without delay: propagation times, input capacitance and the
+  supply current of switching are left out. A ring of gates that never settles
+  is slowed down to where it can be followed.

@@ -11,6 +11,7 @@ use crate::state::State;
 use crate::wave::Wave;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Leak from every node to ground, so that a floating node has a voltage.
 pub(crate) const GMIN: f64 = 1e-12;
@@ -65,7 +66,7 @@ impl View<'_> {
         match f {
             Flow::Conductor(i) => {
                 let g = &self.c.conductors[i];
-                s.g[i] * (s.x[g.a as usize] - s.x[g.b as usize])
+                s.g[i] * (s.x[g.a as usize] - s.x[g.b as usize] - g.emf)
             }
             Flow::Capacitor(i) => s.iq[self.c.capacitors[i].q],
             Flow::Branch(u) => s.x[u as usize],
@@ -95,12 +96,43 @@ pub(crate) trait Timer: Send + Sync {
     fn advance(&self, ctl: &[f64], aux: &mut [f64], dt: f64);
 }
 
+/// What a [`Builder::held`] contact may depend on: the latched states of all
+/// parts, and a slow count that hundreds of times a second goes up by one.
+pub(crate) struct Held<'a> {
+    pub aux: &'a [f64],
+    pub tick: u64,
+}
+impl Held<'_> {
+    /// Ticks per second.
+    pub const RATE: f64 = 100.0;
+}
+/// The held contacts of one part, worked out again only when its latched
+/// states changed.
+pub(crate) struct HeldGroup {
+    pub device: usize,
+    /// Whether any of them follows the tick.
+    pub ticks: bool,
+    pub contacts: Vec<HeldContact>,
+}
+pub(crate) struct HeldContact {
+    pub conductor: usize,
+    pub conductance: Box<dyn Fn(&Held) -> f64 + Send + Sync>,
+}
+
+/// Numbers that tell circuits and elimination orders apart.
+pub(crate) fn unique() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 pub(crate) type Latch = Box<dyn Fn(&[f64], &[f64], &mut [f64]) -> bool + Send + Sync>;
 
 pub(crate) struct Conductor {
     pub a: u32,
     pub b: u32,
     pub g: f64,
+    /// Voltage that has to be overcome before current flows from `a` to `b`.
+    pub emf: f64,
     pub device: usize,
 }
 pub(crate) struct Capacitor {
@@ -224,6 +256,8 @@ pub struct Circuit {
     pub(crate) index: HashMap<String, usize>,
     pub(crate) conductors: Vec<Conductor>,
     pub(crate) variable: Vec<(usize, Read)>,
+    pub(crate) held: Vec<HeldGroup>,
+    pub(crate) id: u64,
     pub(crate) capacitors: Vec<Capacitor>,
     pub(crate) inductors: Vec<Inductor>,
     pub(crate) vsources: Vec<VoltageSource>,
@@ -349,6 +383,8 @@ impl Circuit {
                 devices: Vec::new(),
                 index: HashMap::new(),
                 conductors: Vec::new(),
+                held: Vec::new(),
+                id: unique(),
                 variable: Vec::new(),
                 capacitors: Vec::new(),
                 inductors: Vec::new(),
@@ -689,7 +725,13 @@ impl Builder<'_> {
         let index = self.c.conductors.len();
         let abstracted = self.dev.abstracted;
         let device = if abstracted { usize::MAX } else { self.dev.index };
-        self.c.conductors.push(Conductor { a: a.u, b: b.u, g: 1.0 / ohms.max(1e-6), device });
+        self.c.conductors.push(Conductor {
+            a: a.u,
+            b: b.u,
+            g: 1.0 / ohms.max(1e-6),
+            emf: 0.0,
+            device,
+        });
         self.element(a, b, Flow::Conductor(index));
         if !abstracted && noise::AUDIBLE.contains(&ohms) {
             self.noise_between(a, b, Density::Conductor { index, device }, 0.0);
@@ -737,11 +779,41 @@ impl Builder<'_> {
     }
     /// Like [`Builder::g_var`], for contacts and outputs whose noise does not matter.
     pub fn contact(&mut self, a: Nd, b: Nd, g: impl Fn(&View) -> f64 + Send + Sync + 'static) {
+        let index = self.open(a, b, 0.0);
+        self.c.variable.push((index, Box::new(g)));
+    }
+    fn open(&mut self, a: Nd, b: Nd, emf: f64) -> usize {
         let index = self.c.conductors.len();
         let device = self.dev.index;
-        self.c.conductors.push(Conductor { a: a.u, b: b.u, g: 0.0, device });
+        self.c.conductors.push(Conductor { a: a.u, b: b.u, g: 0.0, emf, device });
         self.element(a, b, Flow::Conductor(index));
-        self.c.variable.push((index, Box::new(g)));
+        index
+    }
+    /// A contact that depends on nothing but the latched states of this part,
+    /// so that it costs nothing while those stay as they are. Current from `a`
+    /// to `b` first has to overcome `emf` volts.
+    pub fn held(
+        &mut self,
+        a: Nd,
+        b: Nd,
+        emf: f64,
+        g: impl Fn(&Held) -> f64 + Send + Sync + 'static,
+    ) {
+        let conductor = self.open(a, b, emf);
+        self.held_group().contacts.push(HeldContact { conductor, conductance: Box::new(g) });
+    }
+    /// Like [`Builder::held`] with no voltage to overcome, following the tick too.
+    pub fn held_ticking(&mut self, a: Nd, b: Nd, g: impl Fn(&Held) -> f64 + Send + Sync + 'static) {
+        self.held(a, b, 0.0, g);
+        self.held_group().ticks = true;
+    }
+    fn held_group(&mut self) -> &mut HeldGroup {
+        let device = self.dev.index;
+        let held = &mut self.c.held;
+        if held.last().is_none_or(|g| g.device != device) {
+            held.push(HeldGroup { device, ticks: false, contacts: Vec::new() });
+        }
+        held.last_mut().expect("just added")
     }
     pub fn c(&mut self, a: Nd, b: Nd, farads: f64) {
         if farads > 0.0 {
@@ -1072,7 +1144,13 @@ impl Builder<'_> {
                 .copied()
                 .find(|&u| members.contains(&u) && net_of(u).is_some())
                 .unwrap_or(members[0]);
-            self.c.conductors.push(Conductor { a: tie, b: 0, g: TIE, device: usize::MAX });
+            self.c.conductors.push(Conductor {
+                a: tie,
+                b: 0,
+                g: TIE,
+                emf: 0.0,
+                device: usize::MAX,
+            });
             // A lone net with one terminal is just an unconnected leg.
             if let (true, Some(reference)) = (nets.len() > 1, net_of(tie)) {
                 self.c.warnings.push(Warning::NoGround { nets, reference });
