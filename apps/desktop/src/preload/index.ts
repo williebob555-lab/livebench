@@ -63,6 +63,11 @@ const api: DesktopApi = {
     onChange: (listener) => listen('logs:change', listener),
   },
 
+  music: {
+    list: () => ipcRenderer.invoke('music:list'),
+    reveal: () => ipcRenderer.send('music:reveal'),
+  },
+
   core: {
     connect: () => ipcRenderer.send('core:connect'),
     onStopped: (listener) => listen('core:stopped', listener),

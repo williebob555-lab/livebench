@@ -15,6 +15,7 @@ import type {
   PinContribution,
   ToolDisplay,
 } from './module.ts';
+import type { MusicFiles } from './music.ts';
 import type { Pins } from './pins.ts';
 import type { SettingsStore } from './settings.ts';
 
@@ -70,6 +71,8 @@ export interface BenchContext {
   audio: AudioLink;
   /** Tells whoever makes sounds about moments that are not visible in the circuit. */
   cues: Cues;
+  /** Recordings to play as music, apart from any circuit. */
+  music: MusicFiles;
   /** What the core has accepted and is simulating. Null while nothing is loaded. */
   live: Readable<LiveCircuit | null>;
   /** Why the newest version of the circuit cannot be simulated, or null if it can. */
@@ -108,6 +111,8 @@ export interface BenchContext {
   runCommand(id: string): void;
   /** Opens a panel, or brings it to the front. */
   showPanel(id: string): void;
+  /** The module's screen that covers the bench or start screen, if any. */
+  screen: Readable<{ id: string } | null>;
   /** Covers the bench with a module's screen, or goes back to the bench with null. */
   showScreen(id: string | null): void;
   /**

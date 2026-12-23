@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- A new main menu: a banner, a different running circuit each time you open the app, with switches you can flip, and challenges and ready-made circuits at the top.
+- Music for the start screen, the workspace and the campaign: put your recordings into Music in your LiveBench folder. It fades out while a circuit uses your speakers or microphone.
+- The sounds of the bench are softer. The other versions are in Settings.
+- Connecting a wire while time runs no longer burns parts for no reason, and a repaired circuit stays repaired when you go back in time.
+
 ## 0.4.0
 
 - The challenges are reworked: tips from the bench, what you learned, notes for building it for real, and goals that stay in a corner beside the inspector.

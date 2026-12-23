@@ -232,6 +232,13 @@ states of the document, and new failures in `circuit.status` destroy a part audi
 feature gets the right sounds by editing the document. For a moment that is not in the
 document, there is `BenchContext.cues`.
 
+**Music** (`packages/audio/src/music`) is played by the renderer too. Files come from
+`apps/desktop/music` and from `Music` in the LiveBench folder, and the start of their name says
+where they are played (see the README there). `main/music.ts` streams them under an address of
+their own, so the window reads no other files. `startMusic` decides on the scene, and
+`MusicPlayer` crosses over to it. Music fades out while a circuit plays into the speakers or uses
+the microphone, and returns four seconds after.
+
 `packages/protocol` defines the messages. Commands are JSON with a request id
 and receive a result or a structured error. Per-frame data is binary:
 
@@ -302,6 +309,7 @@ Until then, the app uses one of its own.
 LiveBench/
   Circuits/         one file per circuit
   Campaign/         one progress log per device
+  Music/            recordings of the user, made by "Open music folder"
   Older versions/   circuits that the user has replaced by another version
 ```
 
