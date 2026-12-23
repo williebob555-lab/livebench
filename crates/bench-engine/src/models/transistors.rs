@@ -1,7 +1,8 @@
 //! Bipolar transistors, JFETs and MOSFETs.
 
 use crate::circuit::{Builder, Cause, Nd};
-use crate::devices::semiconductors::{Bjt, Diode, Jfet, Mosfet};
+use crate::devices::semiconductors::{Bjt, Diode, Graded, Jfet, Mosfet};
+use crate::noise::thermal;
 use crate::spec::*;
 
 const POS: (f64, f64) = (0.0, 1e12);
@@ -37,8 +38,9 @@ const P_TMAX: Param =
     fixed("max_temperature", "°C", 150.0, (0.0, 1e3), "Junction temperature it survives.");
 
 const BJT_PARAMS: &[Param] = &[
-    fixed("is", "A", 1e-14, (1e-30, 1.0), "Saturation current. Sets the base-emitter voltage."),
-    fixed("bf", "", 200.0, (0.1, 1e5), "Current gain (beta, hFE)."),
+    fixed("is", "A", 1e-14, (1e-30, 1.0), "Saturation current. Sets the base-emitter voltage.")
+        .varies(Spread::Relative(0.4)),
+    fixed("bf", "", 200.0, (0.1, 1e5), "Current gain (beta, hFE).").varies(Spread::Relative(0.6)),
     fixed("nf", "", 1.0, (0.5, 5.0), "Forward emission coefficient."),
     fixed("vaf", "V", 100.0, (0.1, 1e9), "Early voltage. Sets the output resistance."),
     fixed("ikf", "A", 0.1, (1e-9, 1e9), "Collector current where the gain starts to fall."),
@@ -72,6 +74,13 @@ const BJT_PARAMS: &[Param] = &[
     fixed("max_vce", "V", 40.0, POS, "Rated collector-emitter voltage. 0 for unlimited."),
     fixed("max_vbe_reverse", "V", 6.0, POS, "Rated reverse base-emitter voltage. 0 for unlimited."),
     fixed("max_current", "A", 0.2, POS, "Rated collector current. 0 for unlimited."),
+    fixed(
+        "noise_corner",
+        "Hz",
+        1e3,
+        (0.0, 1e7),
+        "Below this frequency the noise of its base current rises as 1/f.",
+    ),
     P_RJC,
     P_RCA,
     P_TMAX,
@@ -80,8 +89,10 @@ const BJT_PARAMS: &[Param] = &[
 const FET_REGION: &[StateInfo] = REGION;
 
 const JFET_PARAMS: &[Param] = &[
-    fixed("vto", "V", -2.0, (-100.0, 0.0), "Gate voltage that shuts it off (pinch-off)."),
-    fixed("beta", "A/V²", 1e-3, (1e-9, 1e3), "Transconductance coefficient."),
+    fixed("vto", "V", -2.0, (-100.0, 0.0), "Gate voltage that shuts it off (pinch-off).")
+        .varies(Spread::Relative(0.5)),
+    fixed("beta", "A/V²", 1e-3, (1e-9, 1e3), "Transconductance coefficient.")
+        .varies(Spread::Relative(0.2)),
     fixed(
         "lambda",
         "1/V",
@@ -96,14 +107,17 @@ const JFET_PARAMS: &[Param] = &[
     fixed("rd", "Ω", 10.0, POS, "Drain resistance."),
     fixed("rs", "Ω", 10.0, POS, "Source resistance."),
     fixed("max_vds", "V", 25.0, POS, "Rated drain-source voltage. 0 for unlimited."),
+    fixed("noise_corner", "Hz", 100.0, (0.0, 1e7), "Below this frequency its noise rises as 1/f."),
     P_RJC,
     P_RCA,
     P_TMAX,
 ];
 
 const MOS_PARAMS: &[Param] = &[
-    fixed("vto", "V", 2.0, (-20.0, 20.0), "Gate voltage where it starts to conduct (threshold)."),
-    fixed("kp", "A/V²", 0.2, (1e-9, 1e4), "Transconductance coefficient."),
+    fixed("vto", "V", 2.0, (-20.0, 20.0), "Gate voltage where it starts to conduct (threshold).")
+        .varies(Spread::Relative(0.3)),
+    fixed("kp", "A/V²", 0.2, (1e-9, 1e4), "Transconductance coefficient.")
+        .varies(Spread::Relative(0.2)),
     fixed("lambda", "1/V", 5e-3, (0.0, 1.0), "Channel-length modulation."),
     fixed("ksub", "V", 0.05, (1e-3, 1.0), "Width of the soft turn-on below the threshold."),
     fixed("rd", "Ω", 0.5, POS, "Drain resistance."),
@@ -124,6 +138,7 @@ const MOS_PARAMS: &[Param] = &[
         "Rated gate voltage. Beyond it the gate oxide is punctured. 0 for unlimited.",
     ),
     fixed("max_current", "A", 0.3, POS, "Rated drain current. 0 for unlimited."),
+    fixed("noise_corner", "Hz", 2e4, (0.0, 1e7), "Below this frequency its noise rises as 1/f."),
     P_RJC,
     P_RCA,
     P_TMAX,
@@ -216,6 +231,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("tr", 0.0),
                     ("max_vce", 45.0),
                     ("max_current", 0.1),
+                    ("noise_corner", 100.0),
                 ],
             ),
             preset(
@@ -406,6 +422,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("max_vce", 45.0),
                     ("max_vbe_reverse", 5.0),
                     ("max_current", 0.1),
+                    ("noise_corner", 100.0),
                 ],
             ),
             preset(
@@ -508,6 +525,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("junction_to_case", 40.0),
                     ("case_to_ambient", 250.0),
                     ("max_temperature", 90.0),
+                    ("noise_corner", 1e4),
                 ],
             ),
         ],
@@ -781,29 +799,27 @@ fn bjt(b: &mut Builder, sign: f64) {
         is: b.p("is"),
         bf: b.p("bf"),
         nf: b.p("nf"),
-        vaf: b.p("vaf"),
-        ikf: b.p("ikf"),
+        per_vaf: 1.0 / b.p("vaf"),
+        per_ikf: 1.0 / b.p("ikf"),
         ise: b.p("ise"),
         ne: b.p("ne"),
         br: b.p("br"),
         nr: 1.0,
-        var: b.p("var"),
-        ikr: b.p("ikr"),
+        per_var: 1.0 / b.p("var"),
+        per_ikr: 1.0 / b.p("ikr"),
         isc: b.p("isc"),
         nc: b.p("nc"),
-        cje: b.p("cje"),
-        vje: b.p("vje"),
-        mje: b.p("mje"),
-        cjc: b.p("cjc"),
-        vjc: b.p("vjc"),
-        mjc: b.p("mjc"),
+        be: Graded::new(b.p("cje"), b.p("vje"), b.p("mje")),
+        bc: Graded::new(b.p("cjc"), b.p("vjc"), b.p("mjc")),
         tf: b.p("tf"),
         tr: b.p("tr"),
         eg: b.p("eg"),
         xti: b.p("xti"),
         xtb: b.p("xtb"),
     };
-    b.nonlinear(q, sign, [(bi, ei), (bi, ci)], [(ci, ei), (bi, ei), (bi, ci)], [true; 3]);
+    let u = b.transistor(q, sign, ci, bi, ei);
+    let corner = b.p("noise_corner");
+    b.transistor_noise(u, ci, bi, ei, corner);
     let d = b.device_index();
     b.state("region", move |v| {
         let ic = (sign * v.terminal_current(d, 0)).abs();
@@ -857,11 +873,14 @@ fn jfet(b: &mut Builder, sign: f64) {
         beta: b.p("beta"),
         lambda: b.p("lambda"),
         is: b.p("is"),
-        cgs: b.p("cgs"),
-        cgd: b.p("cgd"),
-        pb: b.p("pb"),
+        gs: Graded::new(b.p("cgs"), b.p("pb"), 0.5),
+        gd: Graded::new(b.p("cgd"), b.p("pb"), 0.5),
     };
+    let (corner, noisy, index) = (b.p("noise_corner"), j.clone(), b.device_index());
     b.nonlinear(j, sign, [(g, si), (g, di)], [(di, si), (g, si), (g, di)], [true; 3]);
+    b.noise(di, si, corner, move |v| {
+        thermal(noisy.conductance(sign * v.v(g, si), sign * v.v(g, di)).1, v.s.tj[index])
+    });
     b.state("region", move |v| channel_region(sign * v.v(g, si) - vto, sign * v.v(di, si)));
     let max = b.p("max_vds");
     b.rating(Cause::OverVoltage, max, move |v| (v.v(d, s)).abs());
@@ -892,6 +911,7 @@ fn mosfet(b: &mut Builder, sign: f64) {
         cgd_a: 1.0,
         vto_tc: -4e-3,
     };
+    let noisy = m.clone();
     b.nonlinear(
         m,
         sign,
@@ -899,15 +919,17 @@ fn mosfet(b: &mut Builder, sign: f64) {
         [(di, si), (gi, si), (gi, di)],
         [true, false, false],
     );
+    let (corner, index) = (b.p("noise_corner"), b.device_index());
+    b.noise(di, si, corner, move |v| {
+        thermal(noisy.noise_conductance(sign * v.v(gi, si), sign * v.v(di, si)), v.s.tj[index])
+    });
     let body = Diode {
         is: b.p("body_is"),
         n: 1.0,
         bv: f64::INFINITY,
         ibv: 1e-6,
         nbv: 1.0,
-        cj: b.p("body_cj"),
-        vj: 0.8,
-        m: 0.45,
+        junction: Graded::new(b.p("body_cj"), 0.8, 0.45),
         tt: 100e-9,
         eg: 1.11,
         xti: 3.0,

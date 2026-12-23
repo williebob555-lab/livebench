@@ -37,17 +37,7 @@ export function ParamForm({
           <select
             aria-label="Type"
             value={part.preset ?? ''}
-            onChange={(event) => {
-              const preset = event.target.value;
-              editor.store?.edit(`Change ${part.name} type`, (draft) => {
-                const target = draft.parts[part.id];
-                if (!target) return;
-                // A real part brings its own values, so the old ones must not stay on top.
-                target.params = {};
-                if (preset) target.preset = preset;
-                else delete target.preset;
-              });
-            }}
+            onChange={(event) => editor.setPreset(part.id, event.target.value || undefined)}
           >
             <option value="">Generic</option>
             {definition.presets.map(({ id, description }) => (

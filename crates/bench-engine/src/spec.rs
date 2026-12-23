@@ -15,6 +15,21 @@ pub enum Change {
     Swap,
 }
 
+/// How far real parts stray from the value printed on them. Nearly all parts
+/// lie within the limits given here, most of them well inside.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Spread {
+    /// Always exactly as stated.
+    None,
+    /// Up to this fraction above, and as many times below.
+    Relative(f64),
+    /// Up to as many percent as this other parameter says.
+    Percent(&'static str),
+    /// Up to as many units either way as this other parameter says.
+    Within(&'static str),
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Terminal {
     pub name: &'static str,
@@ -30,7 +45,13 @@ pub struct Param {
     pub min: f64,
     pub max: f64,
     pub change: Change,
+    pub spread: Spread,
     pub about: &'static str,
+}
+impl Param {
+    pub(crate) const fn varies(self, spread: Spread) -> Param {
+        Param { spread, ..self }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -84,7 +105,7 @@ const fn par(
     change: Change,
     about: &'static str,
 ) -> Param {
-    Param { name, unit, default, min: range.0, max: range.1, change, about }
+    Param { name, unit, default, min: range.0, max: range.1, change, spread: Spread::None, about }
 }
 /// A fixed property of the part.
 pub(crate) const fn fixed(
@@ -95,6 +116,16 @@ pub(crate) const fn fixed(
     about: &'static str,
 ) -> Param {
     par(name, unit, default, range, Change::Swap, about)
+}
+/// How closely a part keeps to its value.
+pub(crate) const fn tolerance(percent: f64) -> Param {
+    fixed(
+        "tolerance",
+        "%",
+        percent,
+        (0.0, 90.0),
+        "How far its value may stray from the one printed on it. Counts when tolerances are on.",
+    )
 }
 /// A continuous control.
 pub(crate) const fn knob(

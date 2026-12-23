@@ -1,5 +1,9 @@
 import { fromModel } from '../models.ts';
+import { dualInLine } from '../packages.ts';
 import type { PartDefinition } from '../types.ts';
+
+/** The others hold two amplifiers. Only the first one is simulated. */
+const isSingle = (preset: string) => preset === '' || preset === 'LM741';
 
 export const opamp: PartDefinition = {
   type: 'opamp',
@@ -31,6 +35,13 @@ export const opamp: PartDefinition = {
       { d: 'M-2 -2.25L2.2 0L-2 2.25Z', fill: 'body' },
       { d: 'M-1.7 -1H-1.2M-1.7 1H-1.2M-1.45 .75V1.25' },
     ],
+  },
+  packageFor: (_, preset = '') => {
+    // Power amplifiers have many staggered legs that do not fit into a breadboard.
+    if (preset === 'LM3886' || preset === 'TDA2030') return undefined;
+    return isSingle(preset)
+      ? dualInLine([null, 'in-', 'in+', 'v-', null, 'out', 'v+', null])
+      : dualInLine(['out', 'in-', 'in+', 'v-', null, null, null, 'v+']);
   },
   explanation: {
     summary: 'Amplifies the difference between its two inputs enormously. Feedback tames it.',

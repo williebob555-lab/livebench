@@ -2,7 +2,7 @@
 
 use crate::circuit::{Circuit, Failed, Layout, check_param};
 use crate::error::{EngineError, Warning};
-use crate::history::{Recorder, Signal, SignalId};
+use crate::history::{Pin, Recorder, Signal, SignalId};
 use crate::netlist::{Net, Netlist, Value};
 use crate::solver::{self, StepEvents, Tolerances, Trouble, Workspace};
 use crate::spec::{COMMON_STATES, Change};
@@ -33,6 +33,11 @@ pub struct Config {
     pub ambient: f64,
     /// Whether parts warm up, which shifts their behaviour and can destroy them.
     pub heating: bool,
+    /// Whether parts hiss, as real ones do.
+    pub noise: bool,
+    /// Whether parts stray from their stated values, as real ones do. The number
+    /// picks which parts come out of the drawer.
+    pub spread: Option<u64>,
     /// Sample rate of audio inputs.
     pub input_rate: f64,
     /// Memory for recorded signals. The oldest history goes first.
@@ -48,6 +53,8 @@ impl Default for Config {
             fragile: true,
             ambient: 25.0,
             heating: true,
+            noise: true,
+            spread: None,
             input_rate: 48_000.0,
             history_bytes: 512 << 20,
         }
@@ -74,6 +81,7 @@ enum Edit {
     MaxStep(f64),
     Tolerances(Tolerances),
     Fragile(bool),
+    Noise(bool),
 }
 
 #[derive(Clone)]
@@ -171,7 +179,7 @@ fn apply(s: &mut State, change: &Edit) -> Result<(), EngineError> {
         Edit::Param { slot, value, glide } => {
             s.target[*slot] = *value;
             if !glide {
-                s.ctl[*slot] = *value;
+                s.ctl[*slot] = s.circuit.actual(*slot, *value);
                 s.restart = true;
             }
         }
@@ -197,6 +205,11 @@ fn apply(s: &mut State, change: &Edit) -> Result<(), EngineError> {
             *s = next;
         }
         Edit::MaxStep(dt) => {
+            // The noise goes on from where it is, towards the same next value.
+            let phase = crate::noise::phase(s, s.fraction * s.dt);
+            for i in 0..s.hiss_from.len() {
+                s.hiss_from[i] = crate::noise::at(s, i, phase);
+            }
             s.grid_start = s.time();
             s.grid_index = 0;
             s.fraction = 0.0;
@@ -205,6 +218,12 @@ fn apply(s: &mut State, change: &Edit) -> Result<(), EngineError> {
         }
         Edit::Tolerances(t) => s.tolerances = *t,
         Edit::Fragile(f) => s.fragile = *f,
+        Edit::Noise(on) => {
+            s.noise = *on;
+            for v in [&mut s.hiss_level, &mut s.hiss_from, &mut s.hiss_to] {
+                v.fill(0.0);
+            }
+        }
     }
     s.changes += 1;
     Ok(())
@@ -247,7 +266,7 @@ fn break_parts(
     let remains = remains(&c, |id| failures.iter().any(|f| f.device == id));
     let netlist = current_netlist(s);
     let mut index = |id: &str| ports.iter().position(|p| p.0 == id).unwrap_or(usize::MAX);
-    let mut next = Circuit::compile(&netlist, &remains, &mut index)?;
+    let mut next = Circuit::compile(&netlist, &remains, &mut index, c.spread)?;
     next.generation = c.generation;
     let next = Arc::new(next);
     let mut state = s.migrate(Arc::clone(&next)).map_err(|e| factor_error(&next, e))?;
@@ -283,9 +302,9 @@ impl Simulation {
     pub fn new(netlist: &Netlist, config: Config) -> Result<Self, EngineError> {
         check_step(config.max_step)?;
         let mut ports = Vec::new();
-        let circuit = Arc::new(Circuit::compile(netlist, &HashMap::new(), &mut |id| {
-            register(&mut ports, id, config.input_rate, 0.0)
-        })?);
+        let mut index = |id: &str| register(&mut ports, id, config.input_rate, 0.0);
+        let circuit = Circuit::compile(netlist, &HashMap::new(), &mut index, config.spread)?;
+        let circuit = Arc::new(circuit);
         let mut now =
             State::at_rest(Arc::clone(&circuit), &config).map_err(|e| factor_error(&circuit, e))?;
         let mut ws = Workspace::new();
@@ -524,6 +543,16 @@ impl Simulation {
             self.head_time = self.now.time();
             self.record();
             self.snapshot();
+        } else {
+            // A signal added inside history catches up while time passes again.
+            for (id, signal) in self.signals.iter().enumerate() {
+                let id = id as u32;
+                if let Some(signal) =
+                    signal.as_ref().filter(|_| !self.recorder.knows(id, self.now.step))
+                {
+                    self.recorder.fill(id, self.now.step, value(&self.now, signal) as f32);
+                }
+            }
         }
         Ok(events)
     }
@@ -625,12 +654,15 @@ impl Simulation {
 
     /// The value a parameter was last set to.
     pub fn param(&self, device: &str, name: &str) -> Result<f64, EngineError> {
+        Ok(self.now.target[self.param_slot(device, name)?])
+    }
+    fn param_slot(&self, device: &str, name: &str) -> Result<usize, EngineError> {
         let d = &self.now.circuit.devices[self.find(device)?];
         let i = d.spec.param_index(name).ok_or_else(|| EngineError::UnknownParameter {
             device: device.into(),
             parameter: name.into(),
         })?;
-        Ok(self.now.target[d.ctl + i])
+        Ok(d.ctl + i)
     }
 
     /// Replaces the circuit while it runs. Devices that keep their id and model
@@ -643,7 +675,7 @@ impl Simulation {
                     .device(id)
                     .is_some_and(|d| d.model == old.devices[old.index[id]].spec.name)
         });
-        self.replace(netlist, still_broken_shorts(&self.now, still_broken))
+        self.replace(netlist, still_broken_shorts(&self.now, still_broken), old.spread)
     }
 
     /// Puts in a fresh part for a broken one.
@@ -653,18 +685,38 @@ impl Simulation {
         let broken = remains(&old, |id| id != device && old.failed[old.index[id]]);
         let broken = still_broken_shorts(&self.now, broken);
         let netlist = current_netlist(&self.now);
-        self.replace(&netlist, broken)
+        self.replace(&netlist, broken, old.spread)
+    }
+
+    /// Lets parts stray from their stated values, or makes them exact again with
+    /// `None`. Every number stands for another set of parts from the drawer.
+    pub fn set_spread(&mut self, spread: Option<u64>) -> Result<(), EngineError> {
+        let old = Arc::clone(&self.now.circuit);
+        let broken = remains(&old, |id| old.failed[old.index[id]]);
+        let broken = still_broken_shorts(&self.now, broken);
+        let netlist = current_netlist(&self.now);
+        self.replace(&netlist, broken, spread)
+    }
+    pub fn spread(&self) -> Option<u64> {
+        self.now.circuit.spread
+    }
+
+    /// What a parameter really is on this part, tolerance included. A knob in
+    /// motion is caught where it stands.
+    pub fn actual(&self, device: &str, name: &str) -> Result<f64, EngineError> {
+        Ok(self.now.ctl[self.param_slot(device, name)?])
     }
 
     fn replace(
         &mut self,
         netlist: &Netlist,
         broken: HashMap<String, Failed>,
+        spread: Option<u64>,
     ) -> Result<(), EngineError> {
         let (rate, time) = (self.config.input_rate, self.now.time());
         let ports = &mut self.ports;
-        let mut next =
-            Circuit::compile(netlist, &broken, &mut |id| register(ports, id, rate, time))?;
+        let mut index = |id: &str| register(ports, id, rate, time);
+        let mut next = Circuit::compile(netlist, &broken, &mut index, spread)?;
         self.generation += 1;
         next.generation = self.generation;
         self.change(Edit::Circuit(Arc::new(next)))
@@ -684,6 +736,11 @@ impl Simulation {
     /// Turns the destruction of abused parts on or off.
     pub fn set_fragile(&mut self, fragile: bool) -> Result<(), EngineError> {
         self.change(Edit::Fragile(fragile))
+    }
+
+    /// Turns the noise that parts make on or off.
+    pub fn set_noise(&mut self, on: bool) -> Result<(), EngineError> {
+        self.change(Edit::Noise(on))
     }
 
     // --- Audio ---
@@ -810,6 +867,14 @@ impl Simulation {
         self.signals.get(id.0 as usize).and_then(Option::as_ref).ok_or(EngineError::UnknownSignal)
     }
 
+    fn check_terminal(&self, device: &str, terminal: usize) -> Result<(), EngineError> {
+        let d = &self.now.circuit.devices[self.find(device)?];
+        if terminal >= d.spec.terminals.len() {
+            return Err(EngineError::UnknownTerminal { device: device.into(), terminal });
+        }
+        Ok(())
+    }
+
     fn check_signal(&self, signal: &Signal) -> Result<(), EngineError> {
         let c = &self.now.circuit;
         match signal {
@@ -820,12 +885,12 @@ impl Simulation {
                     }
                 }
             }
-            Signal::Current { device, terminal } => {
-                if *terminal >= c.devices[self.find(device)?].spec.terminals.len() {
-                    let (device, terminal) = (device.clone(), *terminal);
-                    return Err(EngineError::UnknownTerminal { device, terminal });
+            Signal::Between { plus, minus } => {
+                for p in std::iter::once(plus).chain(minus) {
+                    self.check_terminal(&p.device, p.terminal)?;
                 }
             }
+            Signal::Current { device, terminal } => self.check_terminal(device, *terminal)?,
             Signal::Power { device } => {
                 self.find(device)?;
             }
@@ -1031,6 +1096,13 @@ fn value(s: &State, signal: &Signal) -> f64 {
         Signal::Voltage { plus, minus } => {
             let v = |n: &Net| c.net_unknown.get(n).map(|&u| s.x[u as usize]);
             v(plus).zip(v(minus)).map(|(p, m)| p - m)
+        }
+        Signal::Between { plus, minus } => {
+            let v = |p: &Pin| {
+                let pins = &c.devices[device(&p.device)?].pins;
+                pins.get(p.terminal).map(|&u| s.x[u as usize])
+            };
+            v(plus).zip(minus.as_ref().map_or(Some(0.0), v)).map(|(p, m)| p - m)
         }
         Signal::Current { device: id, terminal } => device(id)
             .filter(|&d| *terminal < c.devices[d].taps.len())

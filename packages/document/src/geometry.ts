@@ -1,4 +1,11 @@
-import type { Catalog, FaceDefinition } from '@livebench/catalog';
+import {
+  type Catalog,
+  effectiveParams,
+  type FaceDefinition,
+  type PackageDefinition,
+  type PartDefinition,
+  type TerminalDefinition,
+} from '@livebench/catalog';
 import type { CircuitDocument, Endpoint, Part, Point, Rotation } from './types.ts';
 
 /** Turns clockwise on screen, where y points down. */
@@ -22,6 +29,24 @@ export function partToBench(part: Pick<Part, 'at' | 'rotation' | 'mirrored'>, po
   return { x: turned.x + part.at.x, y: turned.y + part.at.y };
 }
 
+/** The real package a part is shown in, or undefined while it is a symbol. */
+export function packageOf(
+  part: Pick<Part, 'params' | 'preset' | 'onBoard'>,
+  definition: PartDefinition,
+): PackageDefinition | undefined {
+  if (!part.onBoard) return undefined;
+  return definition.packageFor?.(effectiveParams(definition, part), part.preset);
+}
+
+/** Where a terminal is in the part's own coordinates: at the symbol, or at the real pin. */
+export function terminalOffset(
+  part: Part,
+  definition: PartDefinition,
+  terminal: TerminalDefinition,
+): Point {
+  return packageOf(part, definition)?.terminals[terminal.id] ?? terminal.at;
+}
+
 /** Size on the bench of a part with a front panel, in grid units. */
 export function faceSize({ width }: Pick<Part, 'width'>, face: FaceDefinition) {
   const { default: usual, min, max } = face.width;
@@ -37,8 +62,9 @@ export function endpointPosition(
 ): Point | undefined {
   if ('junction' in endpoint) return document.junctions[endpoint.junction]?.at;
   const part = document.parts[endpoint.part];
-  const face = part && catalog.get(part.type)?.face;
-  if (face) {
+  const definition = part && catalog.get(part.type);
+  const face = definition?.face;
+  if (part && face) {
     const socket = face.sockets[endpoint.terminal];
     const { width, height } = faceSize(part, face);
     return (
@@ -49,5 +75,7 @@ export function endpointPosition(
     );
   }
   const terminal = part && catalog.terminal(part.type, endpoint.terminal);
-  return part && terminal ? partToBench(part, terminal.at) : undefined;
+  return definition && terminal
+    ? partToBench(part, terminalOffset(part, definition, terminal))
+    : undefined;
 }

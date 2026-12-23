@@ -1,4 +1,5 @@
 import { fromModel } from '../models.ts';
+import { dualInLine, inLine } from '../packages.ts';
 import type { PartDefinition, SymbolDefinition, TerminalDefinition } from '../types.ts';
 
 const regulatorTerminals = (common: string): TerminalDefinition[] => [
@@ -35,6 +36,8 @@ export const regulator: PartDefinition = {
   terminals: regulatorTerminals('Common / adjust'),
   ...fromModel('regulator', regulatorMain),
   symbol: regulatorSymbol,
+  packageFor: (_, preset) =>
+    inLine('TO-220', preset === 'LM317' ? ['common', 'out', 'in'] : ['in', 'common', 'out']),
   explanation: {
     summary: 'Turns a higher, uneven voltage into a steady one.',
     howItWorks:
@@ -53,6 +56,7 @@ export const negativeRegulator: PartDefinition = {
   terminals: regulatorTerminals('Common / adjust'),
   ...fromModel('regulator_negative', regulatorMain),
   symbol: regulatorSymbol,
+  packageFor: () => inLine('TO-220', ['common', 'in', 'out']),
   explanation: {
     summary: 'A voltage regulator for the negative side of a dual supply.',
     howItWorks:
@@ -103,6 +107,8 @@ export const timer555: PartDefinition = {
       { text: 'out', at: { x: 2.3, y: 0 } },
     ],
   },
+  packageFor: () =>
+    dualInLine(['gnd', 'trigger', 'out', 'reset', 'control', 'threshold', 'discharge', 'vcc']),
   explanation: {
     summary: 'Makes single pulses or a steady square wave, timed by a resistor and a capacitor.',
     howItWorks:
@@ -146,6 +152,7 @@ export const lm386: PartDefinition = {
       { d: 'M-2.5 -1H-2M-2.5 1H-2M-2.25 .75V1.25' },
     ],
   },
+  packageFor: () => dualInLine(['gain1', 'in-', 'in+', 'gnd', 'out', 'vs', 'bypass', 'gain8']),
   explanation: {
     summary: 'A small audio power amplifier. It drives a speaker from a battery.',
     howItWorks:

@@ -1,4 +1,5 @@
 import { fromModel } from '../models.ts';
+import { inLine } from '../packages.ts';
 import type { PartDefinition, SymbolDefinition, TerminalDefinition } from '../types.ts';
 
 const threeTerminals = (
@@ -10,6 +11,29 @@ const threeTerminals = (
   { id: side[0], label: side[1], at: { x: -2, y: 0 }, leaves: 'left' },
   { id: bottom[0], label: bottom[1], at: { x: 1, y: 2 }, leaves: 'down' },
 ];
+
+type Pins = [string, string, string];
+
+/**
+ * Packages by preset. `usual` is the pin order for the presets that are not listed, and null marks
+ * those whose metal case does not fit on a breadboard.
+ */
+const packages =
+  (usual: Pins, special: Record<string, ['TO-92' | 'TO-220', Pins] | null> = {}) =>
+  (_: unknown, preset = '') => {
+    const known = special[preset];
+    if (known === null) return undefined;
+    return known ? inLine(...known) : inLine('TO-92', usual);
+  };
+
+const EBC: Pins = ['emitter', 'base', 'collector'];
+const CBE: Pins = ['collector', 'base', 'emitter'];
+const BCE: Pins = ['base', 'collector', 'emitter'];
+const ECB: Pins = ['emitter', 'collector', 'base'];
+const DGS: Pins = ['drain', 'gate', 'source'];
+const SGD: Pins = ['source', 'gate', 'drain'];
+const GDS: Pins = ['gate', 'drain', 'source'];
+const DSG: Pins = ['drain', 'source', 'gate'];
 
 const bounds = { x: -2, y: -2, width: 4, height: 4 };
 
@@ -39,6 +63,12 @@ export const npn: PartDefinition = {
     max_current: { label: 'Rated current', range: [0.01, 30] },
   }),
   symbol: bipolar('M.78 1.32L.2 1.18L.42 .72Z'),
+  packageFor: packages(EBC, {
+    BC547B: ['TO-92', CBE],
+    BD139: ['TO-220', ECB],
+    TIP31C: ['TO-220', BCE],
+    '2N3055': null,
+  }),
   explanation: {
     summary: 'A small current into the base controls a much larger one from collector to emitter.',
     howItWorks:
@@ -60,6 +90,13 @@ export const pnp: PartDefinition = {
     max_current: { label: 'Rated current', range: [0.01, 30] },
   }),
   symbol: bipolar('M-.2 .52L.38 .5L.16 .98Z'),
+  packageFor: packages(EBC, {
+    BC557B: ['TO-92', CBE],
+    BD140: ['TO-220', ECB],
+    TIP32C: ['TO-220', BCE],
+    MJ2955: null,
+    AC128: null,
+  }),
   explanation: {
     summary: 'The mirror image of an NPN transistor. It conducts when its base is pulled down.',
     howItWorks:
@@ -97,6 +134,11 @@ export const nmos: PartDefinition = {
     max_current: { label: 'Rated current', range: [0.05, 100] },
   }),
   symbol: mosfet('M-.05 0L.4 -.24V.24Z'),
+  packageFor: packages(SGD, {
+    BS170: ['TO-92', DGS],
+    IRF540N: ['TO-220', GDS],
+    IRLZ44N: ['TO-220', GDS],
+  }),
   explanation: {
     summary:
       'A switch or amplifier controlled by the voltage on its gate. The gate takes no current.',
@@ -119,6 +161,7 @@ export const pmos: PartDefinition = {
     max_current: { label: 'Rated current', range: [0.05, 100] },
   }),
   symbol: mosfet('M.5 0L.05 -.24V.24Z'),
+  packageFor: packages(DGS, { IRF9540N: ['TO-220', GDS] }),
   explanation: {
     summary: 'A MOSFET that opens when its gate is pulled below its source.',
     howItWorks:
@@ -154,6 +197,7 @@ export const njfet: PartDefinition = {
     beta: { label: 'Transconductance (β)', range: [1e-4, 0.1] },
   }),
   symbol: junctionFet('M-.4 0L-.85 -.24V.24Z'),
+  packageFor: packages(DSG, { '2N3819': ['TO-92', DGS] }),
   explanation: {
     summary: 'A quiet transistor that hardly loads its source. It is popular for audio inputs.',
     howItWorks:
@@ -175,6 +219,7 @@ export const pjfet: PartDefinition = {
     beta: { label: 'Transconductance (β)', range: [1e-4, 0.1] },
   }),
   symbol: junctionFet('M-.95 0L-.5 -.24V.24Z'),
+  packageFor: packages(DSG),
   explanation: {
     summary: 'The mirror image of the N-channel JFET. A positive gate voltage closes it.',
     howItWorks:

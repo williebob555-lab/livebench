@@ -56,7 +56,8 @@ export function campaignAccess(
       if (!giver) return { available: true };
       const path = paths.find(({ id }) => id === giver.path);
       const where = path ? ` on the path "${path.title}"` : '';
-      const others = givers.length > 1 ? ' and elsewhere' : '';
+      // Everyone comes through the introduction, so its parts need no second way.
+      const others = path && givers.length > 1 ? ' and elsewhere' : '';
       return {
         available: false,
         reason: `Unlocks with "${giver.title}"${where}${others}.`,

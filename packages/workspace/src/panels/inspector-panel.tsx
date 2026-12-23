@@ -6,6 +6,7 @@ import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { partOfDevice } from '../editor.ts';
 import { describeReading } from '../live/readings.ts';
+import { bridgedParts } from '../wiring/boards.ts';
 import { useDocument, useEditor, useLive } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
 import { PartPicture } from './part-symbol.tsx';
@@ -152,7 +153,7 @@ function PartFailure({ part }: { part: Part }) {
 
 function PartReadings({ part, definition }: { part: Part; definition: PartDefinition }) {
   const live = useLive();
-  if (!live || definition.simulation.kind === 'none') return null;
+  if (!live || definition.board || definition.simulation.kind === 'none') return null;
   const { readings, frame } = live;
   if (!(part.id in readings.circuit.document.parts)) return null;
   const power = readings.part(frame, part.id, 'power');
@@ -213,7 +214,10 @@ function WireDetails({ wire }: { wire: Wire }) {
     const { terminalNets, wireNets } = compileNetlist(document, editor.catalog);
     const own = wireNets.get(wire.id);
     return Object.values(document.parts).flatMap((part) =>
-      (editor.catalog.get(part.type)?.terminals ?? []).flatMap((terminal) =>
+      (editor.catalog.get(part.type)?.board
+        ? []
+        : (editor.catalog.get(part.type)?.terminals ?? [])
+      ).flatMap((terminal) =>
         terminalNets.get(`${part.id}/${terminal.id}`) === own
           ? [{ id: part.id, name: part.name, label: terminal.label }]
           : [],
@@ -288,6 +292,10 @@ function CircuitDetails() {
     () => (document ? compileNetlist(document, editor.catalog).problems : []),
     [document, editor],
   );
+  const bridged = useMemo(
+    () => (document ? bridgedParts(document, editor.catalog) : []),
+    [document, editor],
+  );
   const count = Object.keys(document?.parts ?? {}).length;
   const show = (ids: string[]) => {
     editor.select(ids);
@@ -322,7 +330,7 @@ function CircuitDetails() {
           {error.message}
         </button>
       )}
-      {problems.length > 0 && (
+      {problems.length + bridged.length > 0 && (
         <section>
           <h3 className="lb-section-title">To check</h3>
           <ul className="ws-links">
@@ -331,10 +339,17 @@ function CircuitDetails() {
                 <ProblemLine problem={problem} onShow={show} />
               </li>
             ))}
+            {bridged.map((part) => (
+              <li key={part.id}>
+                <button type="button" onClick={() => show([part.id])}>
+                  {part.name} has two pins in one strip, so the breadboard joins them.
+                </button>
+              </li>
+            ))}
           </ul>
         </section>
       )}
-      {problems.length === 0 && !error && (
+      {problems.length + bridged.length === 0 && !error && (
         <p className="ws-summary">
           Everything is connected. Select a part or a wire to see what happens in it.
         </p>

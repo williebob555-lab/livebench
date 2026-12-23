@@ -18,7 +18,15 @@ export interface WireShare {
  */
 export function wireShares(document: CircuitDocument, catalog: Catalog): WireShare[] {
   const nodes = new Map<string, Node>();
-  const nodeOf = (id: string): Node => {
+  // A strip of a breadboard is one place, whichever of its holes a wire is in.
+  const strips = new Map<string, string>();
+  for (const part of Object.values(document.parts)) {
+    for (const joined of catalog.get(part.type)?.joined ?? []) {
+      for (const id of joined) strips.set(`${part.id}/${id}`, `${part.id}/${joined[0]}`);
+    }
+  }
+  const nodeOf = (end: string): Node => {
+    const id = strips.get(end) ?? end;
     let node = nodes.get(id);
     if (!node) {
       node = { id, edges: [], grounded: false };
@@ -47,7 +55,7 @@ export function wireShares(document: CircuitDocument, catalog: Catalog): WireSha
   const sources = new Map<Node, string[]>();
   for (const part of Object.values(document.parts)) {
     const definition = catalog.get(part.type);
-    if (!definition) continue;
+    if (!definition || definition.board) continue;
     const { simulation } = definition;
     const earthed =
       simulation.kind === 'ground'
@@ -60,7 +68,7 @@ export function wireShares(document: CircuitDocument, catalog: Catalog): WireSha
       // A probe resting on the middle of a wire takes far too little current to be worth showing.
       const on = part.leads?.[terminal.id]?.on;
       for (const id of [own, ...(on && !('wire' in on) ? [endpointId(on)] : [])]) {
-        const node = nodes.get(id);
+        const node = nodes.get(strips.get(id) ?? id);
         if (!node) continue;
         if (simulation.kind !== 'ground') sources.set(node, [...(sources.get(node) ?? []), own]);
         if (earthed.includes(terminal.id)) node.grounded = true;

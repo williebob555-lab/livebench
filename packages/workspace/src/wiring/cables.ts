@@ -203,7 +203,8 @@ function survey(document: CircuitDocument, catalog: Catalog, leads: PlacedLead[]
     if (!definition) continue;
     const box = partBox(part, definition);
     points.push(box, { x: box.x + box.width, y: box.y + box.height });
-    if (definition.face) {
+    // A cable may lie on a breadboard, or it could not reach what is plugged in there.
+    if (definition.face || definition.board) {
       boxes.push({ box, cost: COST.face, margin: 0 });
       continue;
     }

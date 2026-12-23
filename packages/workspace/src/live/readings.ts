@@ -25,8 +25,11 @@ export const swingOf = ({ mean, rms }: Reading): number =>
 const NOTHING: Reading = { now: 0, mean: 0, rms: 0 };
 
 /** After going back past an edit, what did not exist yet reads as NaN. */
-const known = (reading: Reading): Reading | undefined =>
-  Number.isNaN(reading.now) ? undefined : reading;
+const known = ({ now, mean, rms }: Reading): Reading | undefined =>
+  Number.isNaN(now) ? undefined : { now: settle(now), mean: settle(mean), rms: settle(rms) };
+
+/** Less than the solver's own accuracy, so it only means zero. */
+const settle = (value: number): number => (Math.abs(value) < 1e-12 ? 0 : value);
 
 interface CurrentTerm {
   index: number;
