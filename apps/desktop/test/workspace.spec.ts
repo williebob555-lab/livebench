@@ -19,6 +19,8 @@ async function openBench(page: Page, { withParts = true } = {}) {
   return {
     async add(name: string, x: number, y: number) {
       await page.mouse.dblclick(...at(x, y));
+      // Keys that come before the list is open are shortcuts of the bench.
+      await expect(page.locator('.ws-popup input')).toBeFocused();
       await page.keyboard.type(name);
       await page.keyboard.press('Enter');
     },
