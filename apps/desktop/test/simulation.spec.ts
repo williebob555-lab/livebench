@@ -73,8 +73,15 @@ test('an LED stays lit while the value of another part changes', async ({ launch
   const canvas = page.locator('.ws-canvas canvas');
   const box = await canvas.boundingBox();
   if (!box) throw new Error('The bench has no size');
-  await canvas.click({ position: { x: box.width * 0.798, y: box.height * 0.53 } });
-  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('R2');
+  // R2 is the rightmost part. Where it is depends on the cards over the bench.
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await expect(async () => {
+    for (let x = 0.9; x > 0.65; x -= 0.02) {
+      await canvas.click({ position: { x: box.width * x, y: box.height * 0.53 } });
+      if ((await name.count()) > 0) break;
+    }
+    await expect(name).toHaveValue('R2', { timeout: 500 });
+  }).toPass();
 
   // Notes how red the LED is in every picture that the bench draws.
   await canvas.evaluate((bench: HTMLCanvasElement) => {

@@ -607,7 +607,7 @@ button.ws-pinned-tool {
   padding: var(--space-4);
   border: 2px dashed var(--danger);
   border-radius: var(--radius-lg);
-  background: color-mix(in oklab, var(--panel-sunken) 90%, transparent);
+  background: color-mix(in oklab, var(--panel-sunken) 96%, transparent);
   text-align: center;
 }
 .ws-return > div {
