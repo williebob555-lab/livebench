@@ -593,10 +593,10 @@ export const power: Skill[] = [
       solutions: {
         goals: {
           parts: {
-            d1: { type: 'diode', preset: '1N5404' },
-            d2: { type: 'diode', preset: '1N5404' },
-            d3: { type: 'diode', preset: '1N5404' },
-            d4: { type: 'diode', preset: '1N5404' },
+            d1: { type: 'diode', preset: '1N5408' },
+            d2: { type: 'diode', preset: '1N5408' },
+            d3: { type: 'diode', preset: '1N5408' },
+            d4: { type: 'diode', preset: '1N5408' },
             c: { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4, max_voltage: 35 } },
             u: { type: 'regulator', preset: 'LM317' },
             r: { type: 'resistor', params: { resistance: 240 } },

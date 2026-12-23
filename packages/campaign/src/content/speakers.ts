@@ -57,8 +57,8 @@ const crossover = (from: `${string}.${string}`, steep: boolean): Solution => ({
 });
 
 const pushPull: Solution['parts'] = {
-  q1: { type: 'npn', preset: 'BD139' },
-  q2: { type: 'pnp', preset: 'BD140' },
+  q1: { type: 'npn', preset: 'TIP41C' },
+  q2: { type: 'pnp', preset: 'TIP42C' },
 };
 
 export const speakers: Skill[] = [
@@ -438,8 +438,8 @@ export const speakers: Skill[] = [
     after: ['what-a-speaker-asks'],
     at: { x: 13, y: 12.5 },
     picture: [
-      { type: 'npn', preset: 'BD139' },
-      { type: 'pnp', preset: 'BD140' },
+      { type: 'npn', preset: 'TIP41C' },
+      { type: 'pnp', preset: 'TIP42C' },
     ],
     parts: ['npn', 'pnp', 'loudspeaker', 'diode', 'voltage-source'],
     challenge: {
@@ -449,7 +449,7 @@ export const speakers: Skill[] = [
         'A speaker needs current in both directions. An **NPN** transistor from the positive supply pushes, and a **PNP** from the negative supply pulls. Both follow the same input, and each rests while the other works. This is **class B**, and it wastes far less than a stage that is always on.\n\nIt has one famous flaw. Neither transistor does anything until its base is 0.65 V away from zero, so the wave has a flat step where they hand over. This **crossover distortion** is worst on quiet notes, exactly where you hear it most.\n\nThe cure is to keep both of them just barely awake. Two diodes between the bases hold them 1.3 V apart, so that one starts before the other stops. That is **class AB**, and nearly every audio amplifier works this way.',
       hints: [
         'NPN: collector to +12 V. PNP: collector to −12 V. Both emitters to the speaker.',
-        'The transistors have to carry half an ampere: choose BD139 and BD140, not the small ones.',
+        'The transistors have to carry half an ampere: choose TIP41C and TIP42C, not the small ones.',
         'Both bases to the preamp is enough for the goals. Look at the wave near zero on the scope.',
         'For the bonus: a 470 Ω resistor from each supply to its base, two diodes in a row between the bases, and the preamp in the middle of the diodes. Add 0.5 Ω at each emitter.',
       ],
@@ -574,7 +574,7 @@ export const speakers: Skill[] = [
         'Everything on this path comes together: an op-amp for the gain, two transistors for the strength, and a crossover behind them.\n\nThe important wire is the **feedback**. Take it from the emitters of the transistors, where the speaker is connected, and not from the output of the op-amp. Then the op-amp sees the gap between the transistors as an error and jumps across it. What was 10 % distortion becomes a fraction of a percent.\n\nThe op-amp has to be fast for that. The gap lasts only microseconds, and at high notes there is less time and less spare gain. That is why real amplifiers combine both cures: feedback, and diodes that keep the transistors awake.',
       hints: [
         'Op-amp with a gain of about 14: 1 kΩ to ground and 13 kΩ as feedback.',
-        'Its output drives both bases. BD139 to +12 V, BD140 to −12 V.',
+        'Its output drives both bases. TIP41C to +12 V, TIP42C to −12 V.',
         'Take the feedback from the emitters.',
         'Then the crossover from "Share the work", starting at the emitters.',
       ],

@@ -54,7 +54,7 @@ export const amplifiers: Skill[] = [
       hints: [
         'Lamp between 12 V and the collector, emitter to ground, control signal to the base.',
         'The base takes 0.7 V. For 3 mA, the resistor needs (3.3 V − 0.7 V) ÷ 3 mA.',
-        'The lamp takes far more than 100 mA for a moment while it is cold. A 2N2222 can handle that.',
+        'The lamp takes far more than 100 mA for a moment while it is cold. An S8050 can handle that.',
         'For the bonus, let one transistor feed the base of another.',
       ],
       given: [
@@ -157,7 +157,7 @@ export const amplifiers: Skill[] = [
       solutions: {
         goals: {
           parts: {
-            q: { type: 'npn', preset: '2N2222' },
+            q: { type: 'npn', preset: 'S8050' },
             r: { type: 'resistor', params: { resistance: 820 } },
           },
           wires: [
@@ -170,7 +170,7 @@ export const amplifiers: Skill[] = [
         bonuses: {
           parts: {
             q1: { type: 'npn', preset: '2N3904' },
-            q2: { type: 'npn', preset: '2N2222' },
+            q2: { type: 'npn', preset: 'S8050' },
             r: { type: 'resistor', params: { resistance: 12_000 } },
           },
           wires: [
@@ -424,7 +424,7 @@ export const amplifiers: Skill[] = [
     summary: 'A follower adds no voltage, only the strength to drive a real load.',
     after: ['small-moves-big', 'gain-you-can-trust'],
     at: { x: 10.5, y: -13 },
-    picture: [{ type: 'npn', preset: 'BD139' }],
+    picture: [{ type: 'npn', preset: 'TIP41C' }],
     parts: ['npn', 'opamp', 'voltage-source'],
     challenge: {
       brief:
@@ -508,7 +508,7 @@ export const amplifiers: Skill[] = [
       solutions: {
         goals: {
           parts: {
-            q: { type: 'npn', preset: '2N2222' },
+            q: { type: 'npn', preset: 'S8050' },
             r: { type: 'resistor', params: { resistance: 470 } },
             c: { type: 'capacitor', params: { capacitance: 0.001 } },
           },
@@ -681,8 +681,8 @@ export const amplifiers: Skill[] = [
         goals: {
           parts: {
             u: { type: 'opamp', preset: 'NE5532' },
-            q1: { type: 'npn', preset: '2N2222' },
-            q2: { type: 'pnp', preset: '2N2907' },
+            q1: { type: 'npn', preset: 'S8050' },
+            q2: { type: 'pnp', preset: 'S8550' },
             top: { type: 'resistor', params: { resistance: 10_000 } },
             bottom: { type: 'resistor', params: { resistance: 10_000 } },
             half: { type: 'electrolytic-capacitor', params: { capacitance: 1e-4 } },
