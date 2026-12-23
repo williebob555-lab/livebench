@@ -10,7 +10,8 @@ export type WheelStep =
 const PAUSE = 250;
 /** Some systems count lines instead of pixels. */
 const LINE = 33;
-const WHEEL_SPEED = 0.0016;
+/** One notch of a usual wheel makes everything an eighth larger or smaller. */
+const WHEEL_SPEED = 0.0012;
 const PINCH_SPEED = 0.012;
 /** Pinching comes in small steps. A larger one is a wheel. */
 const PINCH_STEP = 10;

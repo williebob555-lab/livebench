@@ -24,7 +24,8 @@ export const inSentence = (name: string): string =>
 /** The name, then the real part's name or the values that matter most. */
 export function labelLines(part: Part, definition: PartDefinition): string[] {
   const values = effectiveParams(definition, part);
-  const shown = (definition.label ?? []).flatMap((id) => {
+  const label = definition.labelFor?.(values) ?? definition.label ?? [];
+  const shown = label.flatMap((id) => {
     const param = definition.params.find((candidate) => candidate.id === id);
     // A real part's name already says what its values are, except where they were changed.
     const matters = part.preset === undefined || id in part.params;

@@ -21,9 +21,16 @@ export class CoreCommandError extends Error {
   }
 }
 
+/**
+ * After this many equal frames with no command in between, everyone has seen the state, and further
+ * ones would only make the screen draw the same picture again.
+ */
+const ENOUGH_EQUAL_FRAMES = 60;
+
 export type CoreStatus = 'connecting' | 'ready' | 'restarting' | 'failed';
 
 interface Pending {
+  command: CoreCommandName;
   resolve(value: unknown): void;
   reject(error: Error): void;
 }
@@ -44,6 +51,8 @@ export class CoreClient {
   #port: CorePort | null = null;
   #nextId = 1;
   #framePending = false;
+  #lastFrame: ArrayBuffer | null = null;
+  #equalFrames = 0;
   readonly #pending = new Map<number, Pending>();
 
   /** Called for the first connection and again after every restart of the core. */
@@ -58,6 +67,7 @@ export class CoreClient {
     this.#port?.close();
     this.#port = null;
     this.#framePending = false;
+    this.#lastFrame = null;
     this.frame.set(null);
     this.status.set(status);
     const error = new CoreCommandError({
@@ -83,8 +93,9 @@ export class CoreClient {
       );
     }
     const id = this.#nextId++;
+    if (canChangeFrames(command)) this.#equalFrames = 0;
     return new Promise<CoreResult<C>>((resolve, reject) => {
-      this.#pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+      this.#pending.set(id, { command, resolve: resolve as (value: unknown) => void, reject });
       port.postMessage({ kind: 'request', id, command, args });
     });
   }
@@ -99,12 +110,31 @@ export class CoreClient {
   #receive(message: FromCore): void {
     if (message.kind === 'frame') {
       this.#framePending = false;
+      const isEqual = isSameFrame(this.#lastFrame, message.data);
+      this.#equalFrames = isEqual ? this.#equalFrames + 1 : 0;
+      this.#lastFrame = message.data;
+      if (this.#equalFrames > ENOUGH_EQUAL_FRAMES) return;
       this.frame.set(message.data && decodeFrame(message.data));
       return;
     }
     const pending = this.#pending.get(message.id);
+    if (pending && canChangeFrames(pending.command)) this.#equalFrames = 0;
     this.#pending.delete(message.id);
     if (message.kind === 'result') pending?.resolve(message.value);
     else pending?.reject(new CoreCommandError(message.error));
   }
+}
+
+/** Sound has its own status, which is asked for all the time. */
+const canChangeFrames = (command: CoreCommandName): boolean => !command.startsWith('audio.');
+
+/** Every frame has another sequence number, which is the second of its words. */
+function isSameFrame(a: ArrayBuffer | null, b: ArrayBuffer | null): boolean {
+  if (!a || !b) return a === b;
+  if (a.byteLength !== b.byteLength) return false;
+  const [one, other] = [new Uint8Array(a), new Uint8Array(b)];
+  for (let index = 8; index < one.length; index++) {
+    if (one[index] !== other[index]) return false;
+  }
+  return true;
 }

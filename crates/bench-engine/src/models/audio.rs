@@ -108,6 +108,21 @@ pub const MODELS: &[ModelSpec] = &[
                 ],
             ),
             preset(
+                "1 inch tweeter",
+                "Dome tweeter for the high notes, 8 Ω. Bass destroys it.",
+                &[
+                    ("re", 6.4),
+                    ("le", 0.05e-3),
+                    ("bl", 2.5),
+                    ("mms", 0.0004),
+                    ("fs", 900.0),
+                    ("qms", 2.0),
+                    ("sd", 0.0007),
+                    ("xmax", 0.5e-3),
+                    ("power_rating", 20.0),
+                ],
+            ),
+            preset(
                 "small 0.5 W",
                 "The small round speaker of electronics kits, 8 Ω.",
                 &[

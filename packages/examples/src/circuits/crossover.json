@@ -1,0 +1,243 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-crossover",
+  "title": "Two-way crossover",
+  "parts": {
+    "src": {
+      "id": "src",
+      "type": "signal-source",
+      "name": "Amplifier",
+      "at": { "x": 0, "y": 6 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": {
+        "shape": 0,
+        "frequency": 60,
+        "amplitude": 3,
+        "offset": 0,
+        "output_resistance": 0.05,
+        "sweep": 1,
+        "sweep_stop": 12000,
+        "sweep_time": 5
+      }
+    },
+    "c": {
+      "id": "c",
+      "type": "capacitor",
+      "name": "C1",
+      "at": { "x": 8, "y": -2 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "capacitance": 0.00001, "max_voltage": 63 }
+    },
+    "lt": {
+      "id": "lt",
+      "type": "inductor",
+      "name": "L1",
+      "at": { "x": 14, "y": 2 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "inductance": 0.0005, "resistance": 0.2 }
+    },
+    "tw": {
+      "id": "tw",
+      "type": "loudspeaker",
+      "name": "Tweeter",
+      "at": { "x": 21, "y": 0 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "1 inch tweeter",
+      "params": {}
+    },
+    "lw": {
+      "id": "lw",
+      "type": "inductor",
+      "name": "L2",
+      "at": { "x": 8, "y": 10 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "inductance": 0.001, "resistance": 0.3 }
+    },
+    "cw": {
+      "id": "cw",
+      "type": "capacitor",
+      "name": "C2",
+      "at": { "x": 14, "y": 14 },
+      "rotation": 90,
+      "mirrored": false,
+      "params": { "capacitance": 0.000015, "max_voltage": 63 }
+    },
+    "wo": {
+      "id": "wo",
+      "type": "loudspeaker",
+      "name": "Woofer",
+      "at": { "x": 21, "y": 12 },
+      "rotation": 0,
+      "mirrored": false,
+      "preset": "6.5 inch woofer",
+      "params": {}
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 0, "y": 20 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "s1": {
+      "id": "s1",
+      "type": "audio-output",
+      "name": "Woofer, left ear",
+      "at": { "x": 28, "y": -4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 3, "side": "left", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 19, "y": 11 }, "on": { "part": "wo", "terminal": "plus" } },
+        "ref": { "at": { "x": 19, "y": 13 }, "on": { "part": "wo", "terminal": "minus" } }
+      }
+    },
+    "s2": {
+      "id": "s2",
+      "type": "audio-output",
+      "name": "Tweeter, right ear",
+      "at": { "x": 44, "y": -4 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "full_scale": 3, "side": "right", "muted": false, "input_resistance": 1000000 },
+      "leads": {
+        "in": { "at": { "x": 19, "y": -1 }, "on": { "part": "tw", "terminal": "plus" } },
+        "ref": { "at": { "x": 19, "y": 1 }, "on": { "part": "tw", "terminal": "minus" } }
+      }
+    }
+  },
+  "junctions": {
+    "crossover-j1": { "id": "crossover-j1", "at": { "x": 4, "y": -2 } },
+    "crossover-j2": { "id": "crossover-j2", "at": { "x": 14, "y": -1 } },
+    "crossover-j3": { "id": "crossover-j3", "at": { "x": 14, "y": 11 } },
+    "crossover-j4": { "id": "crossover-j4", "at": { "x": 0, "y": 17 } },
+    "crossover-j5": { "id": "crossover-j5", "at": { "x": 14, "y": 17 } },
+    "crossover-j6": { "id": "crossover-j6", "at": { "x": 17, "y": 13 } },
+    "crossover-j7": { "id": "crossover-j7", "at": { "x": 17, "y": 5 } }
+  },
+  "wires": {
+    "crossover-w1": {
+      "id": "crossover-w1",
+      "from": { "part": "src", "terminal": "out" },
+      "to": { "junction": "crossover-j1" },
+      "via": [{ "x": 0, "y": -2 }]
+    },
+    "crossover-w2": {
+      "id": "crossover-w2",
+      "from": { "junction": "crossover-j1" },
+      "to": { "part": "c", "terminal": "a" },
+      "via": []
+    },
+    "crossover-w3": {
+      "id": "crossover-w3",
+      "from": { "junction": "crossover-j1" },
+      "to": { "part": "lw", "terminal": "a" },
+      "via": [{ "x": 4, "y": 10 }]
+    },
+    "crossover-w4": {
+      "id": "crossover-w4",
+      "from": { "part": "c", "terminal": "b" },
+      "to": { "junction": "crossover-j2" },
+      "via": [{ "x": 14, "y": -2 }]
+    },
+    "crossover-w5": {
+      "id": "crossover-w5",
+      "from": { "junction": "crossover-j2" },
+      "to": { "part": "lt", "terminal": "a" },
+      "via": []
+    },
+    "crossover-w6": {
+      "id": "crossover-w6",
+      "from": { "junction": "crossover-j2" },
+      "to": { "part": "tw", "terminal": "plus" },
+      "via": []
+    },
+    "crossover-w7": {
+      "id": "crossover-w7",
+      "from": { "part": "lw", "terminal": "b" },
+      "to": { "junction": "crossover-j3" },
+      "via": [{ "x": 14, "y": 10 }]
+    },
+    "crossover-w8": {
+      "id": "crossover-w8",
+      "from": { "junction": "crossover-j3" },
+      "to": { "part": "cw", "terminal": "a" },
+      "via": []
+    },
+    "crossover-w9": {
+      "id": "crossover-w9",
+      "from": { "junction": "crossover-j3" },
+      "to": { "part": "wo", "terminal": "plus" },
+      "via": []
+    },
+    "crossover-w10": {
+      "id": "crossover-w10",
+      "from": { "part": "src", "terminal": "ref" },
+      "to": { "junction": "crossover-j4" },
+      "via": []
+    },
+    "crossover-w11": {
+      "id": "crossover-w11",
+      "from": { "junction": "crossover-j4" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "crossover-w12": {
+      "id": "crossover-w12",
+      "from": { "junction": "crossover-j4" },
+      "to": { "junction": "crossover-j5" },
+      "via": []
+    },
+    "crossover-w13": {
+      "id": "crossover-w13",
+      "from": { "junction": "crossover-j5" },
+      "to": { "part": "cw", "terminal": "b" },
+      "via": []
+    },
+    "crossover-w14": {
+      "id": "crossover-w14",
+      "from": { "junction": "crossover-j5" },
+      "to": { "junction": "crossover-j6" },
+      "via": [{ "x": 17, "y": 17 }]
+    },
+    "crossover-w15": {
+      "id": "crossover-w15",
+      "from": { "junction": "crossover-j6" },
+      "to": { "part": "wo", "terminal": "minus" },
+      "via": []
+    },
+    "crossover-w16": {
+      "id": "crossover-w16",
+      "from": { "junction": "crossover-j6" },
+      "to": { "junction": "crossover-j7" },
+      "via": []
+    },
+    "crossover-w17": {
+      "id": "crossover-w17",
+      "from": { "junction": "crossover-j7" },
+      "to": { "part": "tw", "terminal": "minus" },
+      "via": [{ "x": 17, "y": 1 }]
+    },
+    "crossover-w18": {
+      "id": "crossover-w18",
+      "from": { "junction": "crossover-j7" },
+      "to": { "part": "lt", "terminal": "b" },
+      "via": [{ "x": 14, "y": 5 }]
+    }
+  },
+  "notes": {
+    "crossover-n1": {
+      "id": "crossover-n1",
+      "at": { "x": -2, "y": -7 },
+      "text": "The note glides upwards and\nmoves from the woofer to the tweeter"
+    }
+  }
+}

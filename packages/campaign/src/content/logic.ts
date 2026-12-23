@@ -164,6 +164,12 @@ const ring = (resistors: number[]): Solution => ({
   ],
 });
 
+/** With a capacitor that takes the edges off. */
+const smooth = ({ parts, wires }: Solution): Solution => ({
+  parts: { ...parts, edge: { type: 'capacitor', params: { capacitance: 1e-7 } } },
+  wires: [...wires, ['edge.a', 'input.a'], ['edge.b', 'ground.gnd']],
+});
+
 /** One knob per step pulls at the control pin of a 555 while its step is on. */
 const sequencer = (knobs: number[]): Solution => ({
   parts: {
@@ -251,6 +257,15 @@ export const logic: Skill[] = [
         'An LED still needs its resistor: 330 Ω from 2Y to the LED.',
         'For the bonus, connect 3A, 3B, 4A and 4B to ground.',
       ],
+      debrief: {
+        shown:
+          'Two switches, one rule, one answer. A processor does the same thing with billions of gates.',
+        tries: [
+          'Rewire the gates for OR: turn each switch around with a gate of its own, then put both into a third.',
+          'Watch the supply current while an input is open.',
+        ],
+        real: 'Keep to 5 V, because a 74HC chip does not survive 9 V. A L7805 behind your battery gives exactly that. Put 0.1 µF between VCC and GND, close to the chip.',
+      },
       given: [
         five({ x: 0, y: 0 }),
         { id: 'cable', type: 'logic-toggle', role: 'Cable plugged in', at: { x: 8, y: -4 } },
@@ -390,6 +405,17 @@ export const logic: Skill[] = [
         'R × C should be about 2.5 ms: with 100 nF, that is about 25 kΩ.',
         'For the bonus, add a small resistor in line with a larger one, or use a potentiometer.',
       ],
+      debrief: {
+        shown:
+          'One gate, one resistor and one capacitor, and it sings. Cheap synthesizers are built from a handful of these.',
+        tries: [
+          'Use a potentiometer as the resistor and play it.',
+          'Make the capacitor 10 µF. The tone slows down to beats that you can see.',
+          'Use a photoresistor in place of the resistor, and play it with light.',
+        ],
+        real: 'Do not connect a speaker to the chip directly, because it can only give a few milliamps. Go through 1 kΩ and a capacitor into an amplifier.',
+      },
+      listen: [{ signal: 'input.a', loudest: 5 }],
       given: [
         five({ x: 0, y: 0 }),
         resistor('input', 'Amplifier input', { x: 34, y: 0 }, { resistance: 10_000 }),
@@ -463,6 +489,15 @@ export const logic: Skill[] = [
         'From there, 1 kΩ leads to a capacitor of 1 µF to ground, and the capacitor to an inverter of the 74HC14. Its output is the clock.',
         'For the bonus, hold /1CLR low for a moment after power-on: 100 kΩ to 5 V and 100 nF to ground.',
       ],
+      debrief: {
+        shown:
+          'Your circuit remembers, and it does not fall for a bouncing button. Every effect pedal with a soft switch has to solve the same two problems.',
+        tries: [
+          'Take the capacitor away and press a few times.',
+          'Let the output drive an LED, so that you can see the state.',
+        ],
+        real: 'The push buttons in kits bounce more as they age. If a press still counts twice, make the capacitor larger.',
+      },
       given: [
         five({ x: 0, y: 0 }),
         { id: 'button', type: 'push-button', role: 'Foot switch', at: { x: 10, y: 4 } },
@@ -536,6 +571,19 @@ export const logic: Skill[] = [
         'The tone goes to 1CLK. /1Q goes back to 1D.',
         '/1PRE and /1CLR act when low, so connect them to 5 V.',
         'For the bonus, the second flip-flop of the same chip takes 1Q as its clock.',
+      ],
+      debrief: {
+        shown:
+          'You halved a frequency by counting. The same chip does it for a watch, a synthesizer and the clock of a computer.',
+        tries: [
+          'Listen to both voices: one octave down on the left, two on the right.',
+          'Change the tone while it runs. The octave follows at once.',
+        ],
+        real: 'A real guitar has to be turned into a square wave first. A comparator such as your LM393 does that.',
+      },
+      listen: [
+        { signal: 'input.a', loudest: 5, side: 'left' },
+        { signal: 'deep.a', loudest: 5, side: 'right' },
       ],
       given: [
         five({ x: 0, y: 0 }),
@@ -664,6 +712,15 @@ export const logic: Skill[] = [
         'One resistor of 330 Ω from 5 V to all eight plus sides (A1 to A8), and each minus side (K1 to K8) to its own output, /Y0 to /Y7.',
         'For the bonus, a light can do with much less current than you think. Try 1.5 kΩ.',
       ],
+      debrief: {
+        shown:
+          'A counter and a decoder turned beats into places. A drum machine puts a sound where you have a light.',
+        tries: [
+          'Connect /Y5 to /CLR of the counter. It starts again after six lights.',
+          'Slow the beat to 2 Hz and read the binary number at QA, QB and QC.',
+        ],
+        real: 'Tie every enable input to 5 V or ground, as you did here. On a breadboard, a forgotten one is the most common reason why nothing moves.',
+      },
       given: [
         five({ x: 0, y: 0 }),
         {
@@ -760,8 +817,18 @@ export const logic: Skill[] = [
         "The clock goes to SRCLK and RCLK. /OE to ground. QH' goes through an inverter to SER.",
         'Clear at power-on: /SRCLR through 100 kΩ to 5 V, with 100 nF to ground.',
         'Eight resistors of 10 kΩ, one from each output QA to QH, all joined at the amplifier input.',
-        'For the bonus, from QA to QH: 47, 18, 12, 10, 10, 12, 18 and 47 kΩ.',
+        'For the bonus, from QA to QH: 47, 18, 12, 10, 10, 12, 18 and 47 kΩ. That leaves the edges of the sixteen steps, far above the tone, and 100 nF from the output to ground rounds them off.',
       ],
+      debrief: {
+        shown:
+          'You made a smooth wave from ones and zeros. The converter in your phone is a faster and finer version of it.',
+        tries: [
+          'Compare the triangle with the sine by ear.',
+          'Change the clock. The tone follows, and its shape stays the same.',
+          'Look at the wave with a small capacitor from the output to ground and without one.',
+        ],
+      },
+      listen: [{ signal: 'input.a', loudest: 2.5 }],
       given: [
         five({ x: 0, y: 0 }),
         {
@@ -792,10 +859,10 @@ export const logic: Skill[] = [
         },
         {
           id: 'soft',
-          text: 'With at most 15 % distortion, where a square wave has 43 %',
+          text: 'With at most 18 % distortion, where a square wave has 46 %',
           test: 'on',
           measure: { quantity: 'distortion', signal: output, frequency: 440 },
-          max: 0.15,
+          max: 0.18,
           unit: '%',
         },
         {
@@ -826,7 +893,7 @@ export const logic: Skill[] = [
       reward: 35,
       solutions: {
         goals: ring(Array(8).fill(10_000)),
-        bonuses: ring([47_000, 18_000, 12_000, 10_000, 10_000, 12_000, 18_000, 47_000]),
+        bonuses: smooth(ring([47_000, 18_000, 12_000, 10_000, 10_000, 12_000, 18_000, 47_000])),
       },
     },
   },
@@ -851,6 +918,17 @@ export const logic: Skill[] = [
         'Hold the start switch at low to tune step one. Then slow the tempo down, or stop time, and read the frequency on the scope for each step.',
         'A smaller resistance gives a higher note. The high A needs around 3 kΩ, and the low one around 30 kΩ.',
       ],
+      debrief: {
+        shown:
+          'You built an instrument. Early analog sequencers worked on the same principle: one knob for each step, and a voltage for each note.',
+        tries: [
+          'Change the tempo while it plays.',
+          'Make the melody six steps long: connect /Y5 to /LOAD of the counter, and its inputs A to D to ground.',
+          'Send the output through a filter from the tone path.',
+        ],
+        real: 'Build it in the same order: first the running lights, then the 555 on its own, and then one step at a time. Trimmers save space if you do not need to retune it often.',
+      },
+      listen: [{ signal: 'input.a', loudest: 5 }],
       given: [
         five({ x: 0, y: 0 }),
         {

@@ -59,6 +59,14 @@ describe.concurrent.for(written)('$id', (skill) => {
     });
   });
 
+  test.runIf(challenge.solutions.bonuses)(
+    'asks more for its bonuses than for its goals',
+    async () => {
+      const { bonuses } = await attempt(skill, challenge, challenge.solutions.goals);
+      expect(Object.values(bonuses).filter((bonus) => !bonus.met)).not.toEqual([]);
+    },
+  );
+
   test.runIf(challenge.bonuses.length > 0)('can earn every bonus', async () => {
     const result = await attempt(
       skill,

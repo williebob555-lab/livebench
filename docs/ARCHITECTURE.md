@@ -67,6 +67,7 @@ packages/
   workspace/        bench surface: camera, placing, wiring, selection, animation.
   instruments/      fronts of the oscilloscope, power supply and meter.
   campaign/         skill tree, challenges, shop, and what is unlocked.
+  examples/         ready-made circuits and their gallery. Each is an ordinary circuit file.
   datasheets/       data sheets of real parts, with their sources, and the panel that shows them.
   audio/            the audio parts' devices on the bench, sound settings, level meters.
   notepad/          the calculator and notepad that floats above the bench.
@@ -76,14 +77,14 @@ apps/desktop/       main, preload, renderer shell, packaging.
 Dependencies point one way only:
 
 ```
-apps/desktop ─► workspace, instruments, audio, campaign, datasheets, notepad ─► module ─► ui, document ─► catalog ─► protocol
-workspace, campaign, audio, datasheets ─► looks ─► ui, catalog
+apps/desktop ─► workspace, instruments, audio, campaign, datasheets, examples, notepad ─► module ─► ui, document ─► catalog ─► protocol
+workspace, campaign, audio, datasheets, examples ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
 bench-node ─► bench-tester ─► bench-engine
 ```
 
-`workspace`, `instruments`, `audio`, `campaign`, `datasheets` and `notepad` never import each other. They meet
+`workspace`, `instruments`, `audio`, `campaign`, `datasheets`, `examples` and `notepad` never import each other. They meet
 through the document, the protocol and the contribution API (section 8).
 
 ## 4. Circuit document (`packages/document`)

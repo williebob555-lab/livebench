@@ -55,7 +55,9 @@ test('time runs, stops, steps and runs backwards', async ({ launch }) => {
 
 test('Space runs the circuit after a click on a tab', async ({ launch }) => {
   const { page } = await launch([lowPass]);
-  await page.getByRole('tab', { name: 'Challenge' }).click();
+  // The key does nothing until the circuit is loaded.
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled();
+  await page.getByRole('tab', { name: 'Inspector' }).click();
   await page.keyboard.press('Space');
   await expect.poll(() => time(page)).toBeGreaterThan(0);
 });
@@ -78,6 +80,8 @@ test('starts over at zero, running or not', async ({ launch }) => {
 
 test('the timeline zooms finely, can be dragged and takes typed times', async ({ launch }) => {
   const { page } = await launch([lowPass]);
+  // Without gliding, the timeline is where it belongs as soon as something is pressed.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await record(page);
   await page.getByRole('combobox', { name: 'Step' }).selectOption({ index: 0 });
   await page.getByRole('button', { name: 'Show all recorded time' }).click();
@@ -142,8 +146,15 @@ test('an LED stays lit while the value of another part changes', async ({ launch
   const canvas = page.locator('.ws-canvas canvas');
   const box = await canvas.boundingBox();
   if (!box) throw new Error('The bench has no size');
-  await canvas.click({ position: { x: box.width * 0.843, y: box.height * 0.53 } });
-  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('R2');
+  // R2 is the rightmost part. Where it is depends on the cards over the bench.
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await expect(async () => {
+    for (let x = 0.9; x > 0.65; x -= 0.02) {
+      await canvas.click({ position: { x: box.width * x, y: box.height * 0.53 } });
+      if ((await name.count()) > 0) break;
+    }
+    await expect(name).toHaveValue('R2', { timeout: 500 });
+  }).toPass();
 
   // Notes how red the LED is in every picture that the bench draws.
   await canvas.evaluate((bench: HTMLCanvasElement) => {
@@ -154,7 +165,7 @@ test('an LED stays lit while the value of another part changes', async ({ launch
     Object.assign(window, { seen });
     const look = () => {
       requestAnimationFrame(look);
-      const [x, y, size] = [bench.width * 0.53, bench.height * 0.53, bench.width * 0.04];
+      const [x, y, size] = [bench.width * 0.51, bench.height * 0.53, bench.width * 0.04];
       context?.clearRect(0, 0, 16, 16);
       context?.drawImage(bench, x - size / 2, y - size / 2, size, size, 0, 0, 16, 16);
       const pixels = Array.from(context?.getImageData(0, 0, 16, 16).data ?? []);

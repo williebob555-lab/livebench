@@ -8,7 +8,7 @@ import {
 } from 'dockview-react';
 import { useEffect, useMemo, useRef } from 'react';
 import type { App } from '../app.ts';
-import { floatingSetting, layoutSetting } from '../settings.ts';
+import { floatingSetting, layoutSetting, widenedSetting } from '../settings.ts';
 import { useApp } from './shell.tsx';
 
 /** Between neighbouring panels, in pixels. */
@@ -18,6 +18,10 @@ const theme: DockviewTheme = { name: 'livebench', className: 'dockview-livebench
 
 const DEFAULT_SIDE_WIDTH = 280;
 const DEFAULT_MINIMUM_WIDTH = 100;
+/** With less than this left, a panel does not open beside the centre but joins the tabs at the side. */
+const ROOM_FOR_CENTRE = 640;
+/** What a panel among those tabs leaves to the centre when it widens them. */
+const LEAST_FOR_CENTRE = 480;
 const DEFAULT_BELOW_HEIGHT = 300;
 const DEFAULT_FLOATING_HEIGHT = 310;
 
@@ -34,10 +38,25 @@ export function PanelLayout() {
 
   const onReady = ({ api }: DockviewReadyEvent) => {
     if (!restore(app, api)) arrange(app, api);
+    fitToCircuit(app, api);
     keepWide(app, api);
     const adding = api.onDidMovePanel(() => keepWide(app, api));
     const joining = api.onDidAddPanel(() => keepWide(app, api));
+    let sides = sideWidths(app, api);
+    const leaving = api.onDidRemovePanel(({ id }) => {
+      // Dockview would share the room of a closed column equally. It goes to the centre instead.
+      const kept = sides;
+      queueMicrotask(() => {
+        for (const [group, width] of kept) {
+          if (api.groups.includes(group)) group.api.setSize({ width });
+        }
+        giveBackWidth(app, api, id);
+      });
+      // What is left in the group may be narrower.
+      keepWide(app, api);
+    });
     const saving = api.onDidLayoutChange(() => {
+      sides = sideWidths(app, api);
       const layout = api.toJSON();
       app.settings.set(layoutSetting, withGaps(layout));
       rememberFloating(app, layout);
@@ -58,6 +77,7 @@ export function PanelLayout() {
       saving.dispose();
       adding.dispose();
       joining.dispose();
+      leaving.dispose();
       app.panelHost = null;
     };
   };
@@ -72,6 +92,16 @@ export function PanelLayout() {
       />
     </main>
   );
+}
+
+/** The widths of all docked groups that do not hold the centre. */
+function sideWidths(app: App, api: DockviewApi): [DockviewGroup, number][] {
+  const isCentre = (id: string) =>
+    app.panels.some((panel) => panel.id === id && panel.placement === 'centre');
+  return api.groups
+    .filter((group) => group.api.location.type === 'grid')
+    .filter((group) => !group.panels.some(({ id }) => isCentre(id)))
+    .map((group) => [group, group.api.width]);
 }
 
 /**
@@ -97,6 +127,7 @@ function releaseTab({ detail }: MouseEvent): void {
   if (detail > 0 && focused instanceof HTMLElement && focused.closest('.dv-tab')) focused.blur();
 }
 
+type DockviewGroup = DockviewApi['groups'][number];
 type GridNode = SerializedDockview['grid']['root'];
 
 /**
@@ -117,6 +148,21 @@ function withGaps(layout: SerializedDockview): SerializedDockview {
   return { ...layout, grid: { ...layout.grid, root: widen(layout.grid.root) } };
 }
 
+const suiting = (app: App): PanelContribution[] => {
+  const circuit = app.circuit.get()?.get();
+  return app.panels.filter(({ suits }) => !circuit || !suits || suits(circuit));
+};
+
+/** The saved layout can come from another kind of circuit, which has other panels. */
+function fitToCircuit(app: App, api: DockviewApi): void {
+  const wanted = new Set(suiting(app).map(({ id }) => id));
+  for (const panel of app.panels) {
+    const open = api.getPanel(panel.id);
+    if (!open && panel.suits && wanted.has(panel.id)) addPanel(app, api, panel);
+    if (open && !wanted.has(panel.id) && open.group.panels.length > 1) api.removePanel(open);
+  }
+}
+
 function restore(app: App, api: DockviewApi): boolean {
   const saved = app.settings.get(layoutSetting) as SerializedDockview | null;
   if (!saved) return false;
@@ -135,7 +181,7 @@ function restore(app: App, api: DockviewApi): boolean {
 /** The first layout: centre, then the sides, then below. */
 function arrange(app: App, api: DockviewApi): void {
   for (const placement of ['centre', 'left', 'right', 'below'] as const) {
-    for (const panel of app.panels.filter((panel) => panel.placement === placement)) {
+    for (const panel of suiting(app).filter((panel) => panel.placement === placement)) {
       addPanel(app, api, panel, { inactive: true });
     }
   }
@@ -197,18 +243,26 @@ function addPanel(
   const placement = panel.placement === 'closed' ? (panel.opens ?? 'below') : panel.placement;
 
   // Panels with the same place share a group as tabs.
-  // One that opens beside the centre keeps its own width.
-  const neighbour = panel.opens
-    ? undefined
-    : app.panels.find(
-        (other) => other.id !== panel.id && other.placement === placement && api.getPanel(other.id),
-      );
-  if (neighbour) {
+  const neighbour = app.panels.find(
+    (other) =>
+      other.id !== panel.id &&
+      other.placement === placement &&
+      api.getPanel(other.id)?.api.location.type === 'grid',
+  );
+  const centre = app.panels.find((other) => other.placement === 'centre' && api.getPanel(other.id));
+  const room = (centre && api.getPanel(centre.id)?.group.api.width) ?? 0;
+  const size = panel.size ?? DEFAULT_SIDE_WIDTH;
+  // One that opens beside the centre has a column of its own, if the centre stays wide enough.
+  const joins = !panel.opens || (placement !== 'below' && room - size - GAP < ROOM_FOR_CENTRE);
+  if (neighbour && joins) {
+    const before = api.getPanel(neighbour.id)?.group.api.width ?? 0;
     api.addPanel({
       ...base,
       inactive: options.inactive ?? false,
       position: { referencePanel: neighbour.id, direction: 'within' },
     });
+    if (panel.opens)
+      widenFor(app, api, panel.id, before, Math.min(size, before + room - LEAST_FOR_CENTRE));
     return;
   }
   if (placement === 'centre') {
@@ -216,23 +270,51 @@ function addPanel(
     return;
   }
   const direction = placement;
-  const centre = app.panels.find((other) => other.placement === 'centre' && api.getPanel(other.id));
   // The room comes from the centre, not from the panels at the side.
   const widths = api.groups.map((group) => ({ group, width: group.api.width }));
   api.addPanel({
     ...base,
     ...(placement === 'below'
       ? { initialHeight: panel.size ?? DEFAULT_BELOW_HEIGHT }
-      : { initialWidth: panel.size ?? DEFAULT_SIDE_WIDTH }),
+      : { initialWidth: size }),
     position: centre ? { referencePanel: centre.id, direction } : { direction },
   });
   if (placement === 'below' || options.inactive) return;
   const added = api.getPanel(panel.id)?.group;
   for (const { group, width } of widths) {
     const isCentre = centre && group.panels.some((other) => other.id === centre.id);
-    group.api.setSize({ width: isCentre ? width - (panel.size ?? DEFAULT_SIDE_WIDTH) : width });
-    if (isCentre) added?.api.setSize({ width: panel.size ?? DEFAULT_SIDE_WIDTH });
+    group.api.setSize({ width: isCentre ? width - size : width });
+    if (isCentre) added?.api.setSize({ width: size });
   }
+}
+
+/** Makes the group of a panel wider than it was before the panel joined, until the panel closes. */
+function widenFor(app: App, api: DockviewApi, id: string, before: number, width: number): void {
+  const group = api.getPanel(id)?.group;
+  if (!group) return;
+  // Joining may have widened it already, to the least that the panel needs.
+  if (width > group.api.width) group.api.setSize({ width });
+  if (group.api.width <= before) return;
+  app.settings.set(widenedSetting, {
+    ...app.settings.get(widenedSetting),
+    [id]: { before, since: group.api.width },
+  });
+}
+
+/** Undoes `widenFor` once the panel is closed, unless the user has chosen another width since. */
+function giveBackWidth(app: App, api: DockviewApi, id: string): void {
+  const { [id]: widened, ...others } = app.settings.get(widenedSetting);
+  if (!widened) return;
+  app.settings.set(widenedSetting, others);
+  const beside = app.panels.filter(
+    ({ placement }) => placement === 'left' || placement === 'right',
+  );
+  const group = api.groups.find(
+    (one) =>
+      Math.abs(one.api.width - widened.since) < 2 &&
+      one.panels.some((panel) => beside.some((other) => other.id === panel.id)),
+  );
+  group?.api.setSize({ width: widened.before });
 }
 
 /** At the right of the centre, below what lies in its corner. */

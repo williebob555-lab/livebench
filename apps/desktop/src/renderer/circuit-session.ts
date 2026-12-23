@@ -55,8 +55,14 @@ export class CircuitSession {
   }
 
   async create(): Promise<void> {
-    if (!(await this.leave())) return;
-    this.#show(new DocumentStore(createDocument('Untitled circuit')), null);
+    await this.begin(createDocument('Untitled circuit'));
+  }
+
+  /** Opens a new circuit that has no file yet. Returns false if the user cancelled. */
+  async begin(document: CircuitDocument): Promise<boolean> {
+    if (!(await this.leave())) return false;
+    this.#show(new DocumentStore(document), null);
+    return true;
   }
 
   async open(): Promise<void> {
@@ -87,7 +93,7 @@ export class CircuitSession {
         text: serializeDocument(document),
       });
       if (!saved) return false;
-      store.markSaved(document);
+      store.markSaved(document, saved.name);
       this.path.set(saved.path);
       clearTimeout(this.#recoveryTimer);
       if (store.isModified()) this.#scheduleRecovery(store);
@@ -237,9 +243,19 @@ export class CircuitSession {
       const file = await read();
       if (!file) return false;
       // The file's name is the title people see in their folders, so it wins.
-      const document = { ...parseDocument(file.text), title: file.name };
+      let lost = 0;
+      const parsed = parseDocument(file.text, (wires) => (lost = wires));
+      const document = { ...parsed, title: file.name };
       if (!mayReplace()) return false;
       this.#show(new DocumentStore(document), file.path);
+      if (lost > 0) {
+        this.#notify({
+          tone: 'problem',
+          title: lost === 1 ? 'One wire is missing' : `${lost} wires are missing`,
+          detail:
+            'They led nowhere in the file, so they were left out. The rest of the circuit is fine.',
+        });
+      }
       await this.#desktop.files.accept(file.path);
       this.recent.set(await this.#desktop.files.recent());
       return true;

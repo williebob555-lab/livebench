@@ -21288,6 +21288,48 @@
           ]
         },
         {
+          "about": "Dome tweeter for the high notes, 8 Ω. Bass destroys it.",
+          "name": "1 inch tweeter",
+          "params": [
+            [
+              "re",
+              6.4
+            ],
+            [
+              "le",
+              0.00005
+            ],
+            [
+              "bl",
+              2.5
+            ],
+            [
+              "mms",
+              0.0004
+            ],
+            [
+              "fs",
+              900.0
+            ],
+            [
+              "qms",
+              2.0
+            ],
+            [
+              "sd",
+              0.0007
+            ],
+            [
+              "xmax",
+              0.0005
+            ],
+            [
+              "power_rating",
+              20.0
+            ]
+          ]
+        },
+        {
           "about": "The small round speaker of electronics kits, 8 Ω.",
           "name": "small 0.5 W",
           "params": [

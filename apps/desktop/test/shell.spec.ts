@@ -17,6 +17,7 @@ test('saves a circuit, lists it as recent and opens it again', async ({ launch, 
   await chooseFile(path);
   await page.keyboard.press('Control+s');
   await expect.poll(() => readFile(path, 'utf8').catch(() => '')).toContain('"livebench"');
+  await expect(page.getByRole('heading', { name: 'Preamp' })).toBeVisible();
   await page.keyboard.press('Control+w');
   await page.getByRole('button', { name: /Preamp/ }).click();
   await expect(page.getByRole('heading', { name: 'Preamp' })).toBeVisible();
@@ -150,10 +151,7 @@ test('panels keep their size from one circuit to the next', async ({ launch }) =
   };
   await expect.poll(() => width('Parts')).toBeGreaterThan(0);
   const [parts, inspector] = [await width('Parts'), await width('Inspector')];
-  for (const tab of ['Challenge', 'Inspector', 'Challenge', 'Inspector']) {
-    // Makes the layout worth saving again.
-    await page.getByRole('tab', { name: tab }).click();
-    await page.waitForTimeout(300);
+  for (let round = 0; round < 4; round++) {
     await page.keyboard.press('Control+n');
     await page.waitForTimeout(300);
   }
@@ -166,7 +164,10 @@ test('side panels that were saved too narrow are widened', async ({ launch, fold
   const layout = async () => JSON.parse(await readFile(path, 'utf8'))['layout.panels'];
   const first = await launch();
   await first.page.getByRole('button', { name: 'New circuit' }).click();
-  await first.page.getByRole('tab', { name: 'Challenge' }).click();
+  // The layout is saved once it has changed.
+  await first.page.locator('.ws-canvas').click();
+  await first.page.keyboard.press('i');
+  await first.page.getByRole('tab', { name: 'Data sheet' }).getByRole('button').click();
   await expect.poll(() => layout().catch(() => null)).toBeTruthy();
   await first.crash();
 

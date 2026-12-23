@@ -2,7 +2,7 @@ import type { Catalog, PartDefinition, Point } from '@livebench/catalog';
 import { type CircuitDocument, type Part, packageOf, partToBench } from '@livebench/document';
 import { packageLook, partLook } from '@livebench/looks';
 import { labelLines } from '../labels.ts';
-import { type Box, boxesOverlap, partBox, placedTerminals, wirePath } from './geometry.ts';
+import { type Box, boxesOverlap, noteBox, partBox, placedTerminals, wirePath } from './geometry.ts';
 
 /**
  * Where a part's text is. 'around' is for large parts: the name above and the value below, on the
@@ -146,6 +146,9 @@ export function placeLabels(
       taken.push({ box: between(path[index] as Point, end), cost: COST.wire });
     });
   }
+  for (const note of Object.values(document.notes)) {
+    taken.push({ box: noteBox(note), cost: COST.label });
+  }
   const choose = ({ part, box, sides, lines, onRight }: Labelled): LabelPlace | undefined => {
     const others = [
       ...taken,
@@ -174,6 +177,10 @@ export function placeLabels(
   known.set(document, places);
   return places;
 }
+
+/** Where all texts beside parts are. */
+export const labelBoxes = (document: CircuitDocument, catalog: Catalog): Box[] =>
+  [...placeLabels(document, catalog).values()].flatMap(({ boxes }) => boxes);
 
 /** Text comes at most this much closer to a slim part than its box allows. */
 const SLIM = 0.4;

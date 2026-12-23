@@ -2,6 +2,15 @@
 
 ## 0.4.0
 
+- The challenges are reworked: tips from the bench, what you learned, notes for building it for real, and goals that stay in a corner beside the inspector.
+- Twelve ready-made circuits on the start screen, to run, change and take apart.
+- Wires of one connection join at the nearest point instead of running side by side.
+- Drag a part into the parts list to delete it. Replace a burnt part from its red mark.
+- LiveBench rests when nothing changes, which saves a lot of battery.
+- A data sheet opens beside the inspector when there is little room, and closing it gives the bench its room back.
+- A circuit takes the name you save it under at once.
+- Questions such as "Save changes?" are no longer covered by notices.
+- Outside the campaign, the inspector is in front, and the empty Challenge panel is gone.
 - Start over: the first key beside the timeline, or Ctrl+Home, brings time back to 0 s with everything discharged, cool and whole. Home only goes back to the oldest recorded moment.
 - A new timeline. It keeps its scale while time runs, zooms finely around the pointer, and shows failures and changes as marks that you can click. Click the time to type one.
 - Dragging the timeline holds time, and lets it go on afterwards.
@@ -24,7 +33,7 @@
 - The logic analyzer is in the shop.
 - Wires in a breadboard have stripped metal ends, and nothing on a breadboard is soldered.
 - The inspector shows what a part with real tolerances really measures.
-- Safer files: a circuit from a newer version, a crash or two quick saves can no longer cost you work.
+- Safer files: a circuit from a newer version, a crash or two quick saves can no longer cost you work, and a circuit with a broken wire still opens.
 - Side panels keep their width, and notices no longer cover buttons.
 - New installations start with the Laboratory theme.
 

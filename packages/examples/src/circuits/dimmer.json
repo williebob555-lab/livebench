@@ -1,0 +1,131 @@
+{
+  "format": "livebench",
+  "version": 1,
+  "id": "example-dimmer",
+  "title": "Light with a dimmer",
+  "parts": {
+    "bat": {
+      "id": "bat",
+      "type": "battery",
+      "name": "Battery",
+      "at": { "x": 0, "y": 0 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "9 V block",
+      "params": {}
+    },
+    "g": {
+      "id": "g",
+      "type": "ground",
+      "name": "GND1",
+      "at": { "x": 0, "y": 6 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": {}
+    },
+    "sw": {
+      "id": "sw",
+      "type": "switch",
+      "name": "Switch",
+      "at": { "x": 6, "y": -6 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "closed": true }
+    },
+    "r": {
+      "id": "r",
+      "type": "resistor",
+      "name": "R1",
+      "at": { "x": 13, "y": -6 },
+      "rotation": 0,
+      "mirrored": false,
+      "params": { "resistance": 330, "power_rating": 0.25 }
+    },
+    "pot": {
+      "id": "pot",
+      "type": "potentiometer",
+      "name": "Brightness",
+      "at": { "x": 20, "y": -6 },
+      "rotation": 180,
+      "mirrored": false,
+      "params": { "resistance": 10000, "position": 0.7, "taper": 0 }
+    },
+    "led": {
+      "id": "led",
+      "type": "led",
+      "name": "LED",
+      "at": { "x": 20, "y": 0 },
+      "rotation": 90,
+      "mirrored": false,
+      "preset": "red",
+      "params": {}
+    }
+  },
+  "junctions": {
+    "dimmer-j1": { "id": "dimmer-j1", "at": { "x": 20, "y": -3 } },
+    "dimmer-j2": { "id": "dimmer-j2", "at": { "x": 0, "y": 4 } }
+  },
+  "wires": {
+    "dimmer-w1": {
+      "id": "dimmer-w1",
+      "from": { "part": "bat", "terminal": "plus" },
+      "to": { "part": "sw", "terminal": "a" },
+      "via": [{ "x": 0, "y": -6 }]
+    },
+    "dimmer-w2": {
+      "id": "dimmer-w2",
+      "from": { "part": "sw", "terminal": "b" },
+      "to": { "part": "r", "terminal": "a" },
+      "via": []
+    },
+    "dimmer-w3": {
+      "id": "dimmer-w3",
+      "from": { "part": "r", "terminal": "b" },
+      "to": { "part": "pot", "terminal": "b" },
+      "via": []
+    },
+    "dimmer-w4": {
+      "id": "dimmer-w4",
+      "from": { "part": "pot", "terminal": "wiper" },
+      "to": { "junction": "dimmer-j1" },
+      "via": []
+    },
+    "dimmer-w5": {
+      "id": "dimmer-w5",
+      "from": { "junction": "dimmer-j1" },
+      "to": { "part": "led", "terminal": "anode" },
+      "via": []
+    },
+    "dimmer-w6": {
+      "id": "dimmer-w6",
+      "from": { "junction": "dimmer-j1" },
+      "to": { "part": "pot", "terminal": "a" },
+      "via": [{ "x": 23, "y": -3 }, { "x": 23, "y": -6 }]
+    },
+    "dimmer-w7": {
+      "id": "dimmer-w7",
+      "from": { "part": "bat", "terminal": "minus" },
+      "to": { "junction": "dimmer-j2" },
+      "via": []
+    },
+    "dimmer-w8": {
+      "id": "dimmer-w8",
+      "from": { "junction": "dimmer-j2" },
+      "to": { "part": "g", "terminal": "gnd" },
+      "via": []
+    },
+    "dimmer-w9": {
+      "id": "dimmer-w9",
+      "from": { "junction": "dimmer-j2" },
+      "to": { "part": "led", "terminal": "cathode" },
+      "via": [{ "x": 20, "y": 4 }]
+    }
+  },
+  "notes": {
+    "dimmer-n1": {
+      "id": "dimmer-n1",
+      "at": { "x": 8, "y": -3 },
+      "text": "Keeps the LED safe,\neven with the knob fully up"
+    }
+  }
+}

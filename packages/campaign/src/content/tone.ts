@@ -4,6 +4,9 @@ import { ground, resistor, signalSource, voltage } from './bench.ts';
 const output = voltage('input.a', 'input.b');
 const source = voltage('player.out', 'player.ref');
 
+/** Index of the shape in the catalog's list. */
+const WHITE_NOISE = 5;
+
 const resonator = (series: number): Solution => ({
   parts: {
     r: { type: 'resistor', params: { resistance: series } },
@@ -35,7 +38,7 @@ export const tone: Skill[] = [
     parts: [],
     challenge: {
       brief:
-        'This recording hisses. The music is mostly below 1 kHz and the hiss is above it. **Turn 10 kHz down to a tenth, and leave 100 Hz alone.**',
+        'This old recording hisses. The music is mostly below 1 kHz, and most of the hiss is above it. **Turn 10 kHz down to a tenth, and leave 100 Hz alone.**',
       lesson:
         'Put a resistor in line and a capacitor from its far end to ground. For slow changes the capacitor has time to follow and does nothing. For fast ones it is nearly a wire to ground, and takes the signal with it. That is a **low-pass filter**.\n\nThe turning point is the **corner frequency**, f = 1 ÷ (2π × R × C). There, 71 % of the signal is left, which is called −3 dB. From there on, every tenfold increase in frequency leaves a tenth.\n\nIf that is not steep enough, a second filter behind the first one makes it twice as steep. But the second one loads the first, so give it ten times the resistance.',
       hints: [
@@ -43,39 +46,54 @@ export const tone: Skill[] = [
         'The corner should lie between 210 Hz and 1 kHz. Pick 500 Hz and calculate C for R = 1 kΩ.',
         'For the bonus, follow the first filter with a second one that has a ten times larger resistor and a ten times smaller capacitor.',
       ],
+      debrief: {
+        shown:
+          'Two parts told low notes from high ones. This filter is hidden everywhere: in tone knobs, in hiss filters, and in front of every sound card.',
+        tries: [
+          'Connect your speakers and listen with the filter and without it. The note stays, and the hiss turns into a soft rush.',
+          'Set the music to 500 Hz, then to 5 kHz, and compare what comes through.',
+          'Make the capacitor ten times larger. The corner moves down, and voices would turn dull.',
+        ],
+        real: 'Capacitors are often 10 or 20 % off, so the corner lands a little beside your sum. For audio that rarely matters. Find it by turning up the frequency until 71 % is left.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
-        {
-          id: 'player',
-          type: 'signal-source',
-          role: 'Recording',
-          at: { x: 0, y: 0 },
-          rotation: 90,
-          params: { frequency: 1000, amplitude: 1, output_resistance: 50 },
-        },
-        {
-          id: 'input',
-          type: 'resistor',
-          role: 'Amplifier input',
-          at: { x: 22, y: 0 },
-          rotation: 90,
-          params: { resistance: 1e6 },
-        },
-        { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 4 } },
+        signalSource(
+          'player',
+          'Music',
+          { x: 0, y: 0 },
+          { frequency: 220, amplitude: 1, output_resistance: 25 },
+        ),
+        signalSource(
+          'hiss',
+          'Hiss',
+          { x: 0, y: 6 },
+          { shape: WHITE_NOISE, amplitude: 0.4, output_resistance: 25 },
+        ),
+        resistor('input', 'Amplifier input', { x: 22, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 10 }),
       ],
       wired: [
-        ['player.ref', 'ground.gnd'],
-        ['input.b', 'player.ref'],
+        ['player.ref', 'hiss.out'],
+        ['hiss.ref', 'ground.gnd'],
+        ['input.b', 'ground.gnd'],
       ],
       tests: [
         {
           id: 'music',
-          set: [{ part: 'player', param: 'frequency', value: 100 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 100 },
+            { part: 'hiss', param: 'amplitude', value: 0 },
+          ],
           settle: 0.05,
           window: 0.05,
         },
         {
           id: 'hiss',
-          set: [{ part: 'player', param: 'frequency', value: 10_000 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 10_000 },
+            { part: 'hiss', param: 'amplitude', value: 0 },
+          ],
           settle: 0.02,
           window: 0.002,
         },
@@ -171,30 +189,52 @@ export const tone: Skill[] = [
         'Aim for a corner near 350 Hz. With 1 kΩ to ground, that is about 0.5 µF.',
         'For the bonus, let the second capacitor use the 10 kΩ of the recorder as its resistor.',
       ],
+      debrief: {
+        shown:
+          'The same two parts, swapped, and the rumble is gone. A mixing desk calls it low cut, and a microphone often has a switch for it.',
+        tries: [
+          'Connect your speakers or, better, headphones, and listen with your filter and without it. On the scope you see the voice stop riding on the slow wave.',
+          "Take your resistor away. The recorder's own 10 kΩ still makes a filter, with its corner ten times lower.",
+        ],
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         signalSource(
           'player',
-          'Microphone',
+          'Voice',
           { x: 0, y: 0 },
-          { frequency: 1000, amplitude: 1, output_resistance: 50 },
+          { frequency: 1000, amplitude: 0.5, output_resistance: 25 },
+        ),
+        signalSource(
+          'rumble',
+          'Rumble',
+          { x: 0, y: 6 },
+          { frequency: 50, amplitude: 1, output_resistance: 25 },
         ),
         resistor('input', 'Recorder', { x: 22, y: 0 }, { resistance: 10_000 }),
-        ground({ x: 0, y: 4 }),
+        ground({ x: 0, y: 10 }),
       ],
       wired: [
-        ['player.ref', 'ground.gnd'],
-        ['input.b', 'player.ref'],
+        ['player.ref', 'rumble.out'],
+        ['rumble.ref', 'ground.gnd'],
+        ['input.b', 'ground.gnd'],
       ],
       tests: [
         {
           id: 'rumble',
-          set: [{ part: 'player', param: 'frequency', value: 50 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 50 },
+            { part: 'rumble', param: 'amplitude', value: 0 },
+          ],
           settle: 0.2,
           window: 0.1,
         },
         {
           id: 'voice',
-          set: [{ part: 'player', param: 'frequency', value: 1000 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 1000 },
+            { part: 'rumble', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.01,
         },
@@ -284,48 +324,93 @@ export const tone: Skill[] = [
         'Standard values add up side by side: 2.2 µF and 0.33 µF.',
         'For the bonus, try a larger resistor in front.',
       ],
+      debrief: {
+        shown:
+          'A coil and a capacitor picked one note out of three. Every radio finds its station this way, and every wah pedal its voice.',
+        tries: [
+          'Connect your speakers and take the capacitors away. The motor and the fan come back.',
+          'Turn the flute slowly from 500 Hz to 2 kHz and watch its height on the scope. It peaks at the resonance.',
+          'Give the coil 50 Ω of wire resistance. The peak gets lower and wider, because the swing loses energy.',
+        ],
+        real: 'Coils of 10 mH are not in most assortments. With one of 1 mH, use ten times the capacitance and expect a blunter peak, because the resistor in front has to be smaller too.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         signalSource(
           'player',
-          'Recording',
+          'Flute',
           { x: 0, y: 0 },
-          { frequency: 1000, amplitude: 1, output_resistance: 50 },
+          { frequency: 1000, amplitude: 0.5, output_resistance: 20 },
+        ),
+        signalSource(
+          'motor',
+          'Motor',
+          { x: 0, y: 6 },
+          { frequency: 250, amplitude: 0.5, output_resistance: 20 },
+        ),
+        signalSource(
+          'fan',
+          'Fan',
+          { x: 0, y: 12 },
+          { shape: WHITE_NOISE, amplitude: 0.4, output_resistance: 10 },
         ),
         resistor('input', 'Amplifier input', { x: 22, y: 0 }, { resistance: 1e6 }),
-        ground({ x: 0, y: 4 }),
+        ground({ x: 0, y: 16 }),
       ],
       wired: [
-        ['player.ref', 'ground.gnd'],
-        ['input.b', 'player.ref'],
+        ['player.ref', 'motor.out'],
+        ['motor.ref', 'fan.out'],
+        ['fan.ref', 'ground.gnd'],
+        ['input.b', 'ground.gnd'],
       ],
       tests: [
         {
           id: 'note',
-          set: [{ part: 'player', param: 'frequency', value: 1000 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 1000 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.01,
         },
         {
           id: 'motor',
-          set: [{ part: 'player', param: 'frequency', value: 250 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 250 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.04,
         },
         {
           id: 'fan',
-          set: [{ part: 'player', param: 'frequency', value: 4000 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 4000 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.01,
         },
         {
           id: 'below',
-          set: [{ part: 'player', param: 'frequency', value: 800 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 800 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.05,
         },
         {
           id: 'above',
-          set: [{ part: 'player', param: 'frequency', value: 1250 }],
+          set: [
+            { part: 'player', param: 'frequency', value: 1250 },
+            { part: 'motor', param: 'amplitude', value: 0 },
+            { part: 'fan', param: 'amplitude', value: 0 },
+          ],
           settle: 0.1,
           window: 0.04,
         },
@@ -403,6 +488,16 @@ export const tone: Skill[] = [
         'Mind the direction: position 0 is at end A.',
         'For the bonus, connect end A to the filtered signal, end B to the guitar, and the wiper to the amplifier.',
       ],
+      debrief: {
+        shown:
+          'You made a control that a player can feel. Blending two signals with one knob is an idea you can use again and again.',
+        tries: [
+          'Listen at 5 kHz while you turn the knob.',
+          'Build both versions and compare them at the middle of the turn.',
+        ],
+        real: 'Potentiometers come in two kinds. B, or linear, changes evenly and suits this blend. A, or logarithmic, is made for volume, because we hear in ratios.',
+      },
+      listen: [{ signal: 'input.a', loudest: 1 }],
       given: [
         signalSource(
           'player',
@@ -574,6 +669,17 @@ export const tone: Skill[] = [
         'Bass lies between end A of Treble and Middle. Connect its wiper to its end B, so that turning it up adds resistance.',
         'Middle lies between Bass and ground: end A to ground, the wiper to the lower end of Bass.',
       ],
+      debrief: {
+        shown:
+          'This is the circuit that shaped fifty years of guitar sound, and it is now yours to change.',
+        tries: [
+          'Set the preamp to 80 Hz, 500 Hz and 5 kHz, and find the knob that rules each one.',
+          'Use 560 pF for the treble capacitor. The scoop in the middle moves down, toward the British sound.',
+          'Put a recording from the parts list in place of the preamp and play with the knobs.',
+        ],
+        real: 'It takes away most of the signal, so it needs an amplifier behind it with an input of 1 MΩ or so. Keep the wires short, because at these resistances they pick up hum.',
+      },
+      listen: [{ signal: 'input.a', loudest: 0.5 }],
       given: [
         signalSource(
           'player',

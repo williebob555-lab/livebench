@@ -1,4 +1,4 @@
-import type { FromCore, ToCore } from '@livebench/protocol';
+import { FRAME_HEADER_BYTES, FRAME_MAGIC, type FromCore, type ToCore } from '@livebench/protocol';
 import { expect, test } from 'vitest';
 import { CoreClient, type CorePort } from './core-client.ts';
 
@@ -48,4 +48,33 @@ test('fails open requests when the core stops, and works again after a restart',
   await expect(client.request('transport.pause', {})).rejects.toThrow('not running');
   client.connect(new TestPort());
   expect(client.status.get()).toBe('ready');
+});
+
+test('stops passing on equal frames until something can have changed', async () => {
+  const client = new CoreClient();
+  const port = new TestPort();
+  client.connect(port);
+  let seen = 0;
+  client.frame.subscribe(() => seen++);
+  let sequence = 0;
+  const receive = (time: number, count: number) => {
+    seen = 0;
+    for (let index = 0; index < count; index++) {
+      const data = new ArrayBuffer(FRAME_HEADER_BYTES);
+      const view = new DataView(data);
+      view.setUint32(0, FRAME_MAGIC, true);
+      view.setUint32(4, sequence++, true);
+      view.setFloat64(8, time, true);
+      port.reply({ kind: 'frame', data });
+    }
+    return seen;
+  };
+  expect(receive(1, 200)).toBeLessThan(100);
+  expect(receive(1, 10)).toBe(0);
+  expect(receive(2, 1)).toBe(1);
+  receive(2, 200);
+  void client.request('audio.levels', {});
+  expect(receive(2, 10)).toBe(0);
+  void client.request('transport.pause', {});
+  expect(receive(2, 10)).toBe(10);
 });

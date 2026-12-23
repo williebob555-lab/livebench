@@ -1,13 +1,15 @@
-import { Button, Dialog, formatQuantity, useObservable } from '@livebench/ui';
-import { Check, Circle, Flame, GraduationCap, Play, Star, X } from 'lucide-react';
-import { useState } from 'react';
-import type { CheckState, Winnings } from '../campaign.ts';
-import type { DestroyedPart, GoalResult, Obstacle } from '../model/check.ts';
-import { bonusKey } from '../model/progress.ts';
-import type { Challenge, Skill } from '../model/types.ts';
+import { catalog } from '@livebench/catalog';
+import { useBench } from '@livebench/module';
+import { Button, Dialog, formatQuantity, IconButton, useObservable } from '@livebench/ui';
+import { Flame, GraduationCap, Pin, PinOff, Play, Volume2 } from 'lucide-react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { type CheckState, GOALS_PIN, type Winnings } from '../campaign.ts';
+import { type DestroyedPart, hasListening, type Obstacle } from '../model/check.ts';
+import type { Challenge, Debrief, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
+import { GoalList } from './goals.tsx';
 import { formatMoney } from './money.tsx';
-import { formatMeasured, keepUnits, Prose, partName } from './text.tsx';
+import { keepUnits, Prose, partName } from './text.tsx';
 
 /** Beside the bench: what to build, whether it works, and help on the way. */
 export function ChallengePanel() {
@@ -32,8 +34,9 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
   const campaign = useCampaign();
   const check = useObservable(campaign.check);
   const progress = useObservable(campaign.progress);
+  const bench = useBench();
+  const pinned = useObservable(useMemo(() => bench.pins.isPinned(GOALS_PIN), [bench]));
   const [celebrated, setCelebrated] = useState<Winnings | null>(null);
-  const result = check.kind === 'done' ? check.result : null;
   const outdated = check.kind === 'done' && check.outdated;
   const winnings = check.kind === 'done' ? check.winnings : null;
   return (
@@ -41,42 +44,31 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
       <div className="challenge-scroll">
         <h2>{skill.title}</h2>
         <Prose text={challenge.brief} />
+        {challenge.tip && (
+          <aside className="challenge-tip">
+            <h3 className="lb-section-title">On the bench</h3>
+            <Prose text={challenge.tip} />
+          </aside>
+        )}
 
         <section data-outdated={outdated || undefined}>
-          <h3 className="lb-section-title">Goals</h3>
-          <ul className="goals">
-            {challenge.goals.map((goal) => (
-              <GoalRow
-                key={goal.id}
-                text={goal.text}
-                results={result ? [[result.goals[goal.id], goal.unit]] : []}
-                met={result?.goals[goal.id]?.met ?? null}
-              />
-            ))}
-            {challenge.bonuses.map((bonus) => (
-              <GoalRow
-                key={bonus.id}
-                text={bonus.text}
-                bonus={
-                  progress.bonuses.has(bonusKey(skill.id, bonus.id))
-                    ? 'bonus earned'
-                    : `bonus, ${formatMoney(bonus.reward)}`
-                }
-                results={
-                  result
-                    ? bonus.goals.map((goal) => [
-                        result.bonuses[bonus.id]?.goals[goal.id],
-                        goal.unit,
-                      ])
-                    : []
-                }
-                met={result ? (result.bonuses[bonus.id]?.met ?? null) : null}
-              />
-            ))}
-          </ul>
+          <header className="goals-title">
+            <h3 className="lb-section-title">Goals</h3>
+            <IconButton
+              title={pinned ? 'Take the goals off the bench' : 'Pin the goals to the bench'}
+              description="Keeps them in a corner of the bench, also while another panel is open."
+              aria-pressed={pinned}
+              onClick={() => bench.pins.toggle(GOALS_PIN)}
+            >
+              {pinned ? <PinOff /> : <Pin />}
+            </IconButton>
+          </header>
+          <GoalList skill={skill} challenge={challenge} />
         </section>
 
         <Outcome check={check} />
+        {progress.passed.has(skill.id) && <DebriefSection debrief={challenge.debrief} />}
+        {challenge.listen && <Listen />}
         <Hints key={skill.id} hints={challenge.hints} />
         <details className="challenge-lesson">
           <summary>The idea behind it</summary>
@@ -99,34 +91,6 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
         <Celebration winnings={winnings} onClose={() => setCelebrated(winnings)} />
       )}
     </div>
-  );
-}
-
-interface GoalRowProps {
-  text: string;
-  bonus?: string;
-  results: [GoalResult | undefined, unit: string][];
-  /** Null before the circuit has been tested. */
-  met: boolean | null;
-}
-
-function GoalRow({ text, bonus, results, met }: GoalRowProps) {
-  const Icon = met === null ? (bonus ? Star : Circle) : met ? Check : X;
-  return (
-    <li data-met={met ?? undefined} data-bonus={bonus ? true : undefined}>
-      <Icon aria-label={met === null ? 'Not tested' : met ? 'Met' : 'Not met'} />
-      <div>
-        <span>{keepUnits(text)}</span>
-        {bonus && <em> {bonus}</em>}
-        {results.map(([result, unit]) =>
-          result ? (
-            <p key={unit} className="lb-reading">
-              Measured: {formatMeasured(result.value, unit)}
-            </p>
-          ) : null,
-        )}
-      </div>
-    </li>
   );
 }
 
@@ -190,7 +154,7 @@ const list = new Intl.ListFormat('en', { type: 'conjunction' });
 function explainObstacle(obstacle: Obstacle): string {
   switch (obstacle.kind) {
     case 'missing-given':
-      return `The test needs parts that are gone from the bench: ${list.format(obstacle.roles)}.`;
+      return `The test needs parts that are gone from the bench: ${list.format(obstacle.roles)}. They come back with the wires that they had at the start.`;
     case 'locked-parts':
       return `You have not unlocked every part in this circuit yet: ${list.format(obstacle.types.map(partName))}.`;
     case 'no-ground':
@@ -207,12 +171,74 @@ const causes: Record<DestroyedPart['failure']['cause'], [text: string, unit: str
   blown: ['blew', 'A'],
 };
 
-function explainFailure({ name, failure }: DestroyedPart): string {
+/** What helps a part that gets too hot. */
+function wayOut(type: string): string {
+  const { params = [] } = catalog.get(type) ?? {};
+  const sink = params.find(({ id }) => id === 'case_to_ambient');
+  if (sink) return `Give it less work or a heat sink, which lowers its "${sink.label}".`;
+  return params.some(({ id }) => id === 'power_rating')
+    ? 'Give it less work or a higher power rating.'
+    : 'Give it less work.';
+}
+
+function explainFailure({ name, type, failure, later }: DestroyedPart): string {
   const [text, unit] = causes[failure.cause];
   const value = formatQuantity(failure.value, unit);
   const limit = formatQuantity(failure.limit, unit);
+  if (later) {
+    return failure.cause === 'overheated'
+      ? `${name} would burn if the circuit stayed on. It is heading for ${value}, and it can take ${limit}. ${wayOut(type)}`
+      : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.`;
+  }
   const time = formatQuantity(failure.time, 's', 2);
   return `${name} ${text} after ${time}: ${value}, and it can take ${limit}.`;
+}
+
+function DebriefSection({ debrief }: { debrief: Debrief }) {
+  return (
+    <section className="debrief">
+      <h3 className="lb-section-title">What you have shown</h3>
+      <Prose text={debrief.shown} />
+      <h3 className="lb-section-title">Try next</h3>
+      <ul>
+        {debrief.tries.map((text) => (
+          <li key={text}>{keepUnits(text)}</li>
+        ))}
+      </ul>
+      {debrief.real && (
+        <>
+          <h3 className="lb-section-title">With real parts</h3>
+          <Prose text={debrief.real} />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Offers a speaker output for as long as there is none on the bench. */
+function Listen() {
+  const campaign = useCampaign();
+  const { circuit } = useBench();
+  const store = useObservable(circuit);
+  const subscribe = useCallback(
+    (changed: () => void) => store?.subscribe(changed) ?? (() => {}),
+    [store],
+  );
+  const listening = useSyncExternalStore(
+    subscribe,
+    () => store !== null && hasListening(store.get()),
+  );
+  return (
+    <section className="listen">
+      {listening ? (
+        <p>Your speakers are connected. Run the circuit at real speed to hear it.</p>
+      ) : (
+        <Button onClick={() => campaign.listen()}>
+          <Volume2 aria-hidden /> Connect my speakers
+        </Button>
+      )}
+    </section>
+  );
 }
 
 function Hints({ hints }: { hints: string[] }) {
@@ -237,7 +263,7 @@ function Celebration({ winnings, onClose }: { winnings: Winnings; onClose(): voi
   return (
     <Dialog
       title={`Passed: ${skill.title}`}
-      description={skill.summary}
+      description={skill.challenge?.debrief.shown.split('\n\n')[0] ?? skill.summary}
       onClose={onClose}
       actions={
         <>

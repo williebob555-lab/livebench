@@ -47,6 +47,8 @@ export class CableLayer {
   readonly #router = new CableRouter();
   /** The one that moved last is at the end, and on top. */
   readonly #cables = new Map<string, Cable>();
+  /** The circuit they belong to. */
+  #circuit = '';
   #isMoving = false;
   #isDirty = true;
   #rest = 0;
@@ -69,6 +71,9 @@ export class CableLayer {
     leads: readonly PlacedLead[],
     isMoving: boolean,
   ): void {
+    // Those of another circuit have nothing to do with these, even if they share a name.
+    if (circuit.id !== this.#circuit) this.#cables.clear();
+    this.#circuit = circuit.id;
     const shapes = this.#router.lay(circuit, catalog, leads, isMoving);
     const gone = new Set(this.#cables.keys());
     leads.forEach((lead, index) => {

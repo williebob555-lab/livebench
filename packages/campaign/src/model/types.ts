@@ -64,6 +64,12 @@ export interface Challenge {
   lesson: string;
   /** Shown one at a time, from a nudge to nearly the answer. */
   hints: string[];
+  /** How to do something on the bench that this challenge needs for the first time. */
+  tip?: string;
+  /** Shown after passing. */
+  debrief: Debrief;
+  /** Where to listen, for challenges whose result can be heard. */
+  listen?: Listening[];
   /** Parts that are on the bench from the start. The checks refer to them. */
   given: GivenPart[];
   /** Connections that are made from the start. */
@@ -74,6 +80,23 @@ export interface Challenge {
   reward: number;
   /** One circuit that meets all goals, and one that also earns every bonus. For tests only. */
   solutions: { goals: Solution; bonuses?: Solution };
+}
+
+export interface Debrief {
+  /** What the learner has just proved, and where it turns up in real equipment. */
+  shown: string;
+  /** Changes to the finished circuit that show something new. */
+  tries: string[];
+  /** What to mind when building it from real parts. */
+  real?: string;
+}
+
+/** A speaker output that the learner can add with one click. */
+export interface Listening {
+  signal: TerminalName;
+  /** The highest voltage to expect there. It plays at full volume. */
+  loudest: number;
+  side?: 'left' | 'right';
 }
 
 /** '<given part>.<terminal>', for example 'lamp.a'. */

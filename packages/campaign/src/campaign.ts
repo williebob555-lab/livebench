@@ -1,10 +1,11 @@
 import { catalog } from '@livebench/catalog';
 import type { DocumentStore } from '@livebench/document';
-import { type BenchContext, CoreCommandError, fullAccess } from '@livebench/module';
+import { type BenchContext, CoreCommandError, fullAccess, type Setting } from '@livebench/module';
 import { Observable } from '@livebench/ui';
 import { equipment, partPrice, paths, rules, skillById, skills } from './content/index.ts';
 import { campaignAccess, upgradeInstruments } from './model/access.ts';
 import {
+  addListening,
   type CheckResult,
   gradeReport,
   type Obstacle,
@@ -26,7 +27,16 @@ import type { Equipment, Skill } from './model/types.ts';
 
 export const TREE_SCREEN = 'campaign.tree';
 export const CHALLENGE_PANEL = 'campaign.challenge';
+export const GOALS_PIN = 'campaign.goals';
 const LOG_KIND = 'Campaign/Progress';
+const DAMAGED_LOG_KIND = 'Campaign/Damaged progress';
+
+/** The goals are put up by themselves once, so that everyone knows of the card. */
+const goalsShown: Setting<boolean> = {
+  key: 'campaign.goalsShown',
+  default: false,
+  accepts: (value): value is boolean => typeof value === 'boolean',
+};
 
 /** What passing brought, for celebrating it. */
 export interface Winnings {
@@ -145,6 +155,10 @@ export class Campaign {
       .get()
       ?.edit('Use better instruments', (draft) => upgradeInstruments(draft, this.owned()));
     this.#bench.showScreen(null);
+    if (!this.#bench.settings.get(goalsShown)) {
+      this.#bench.settings.set(goalsShown, true);
+      if (!this.#bench.pins.isPinned(GOALS_PIN).get()) this.#bench.pins.toggle(GOALS_PIN);
+    }
     // The bench has to be on screen before it can show a panel.
     setTimeout(() => this.#bench.showPanel(CHALLENGE_PANEL));
   }
@@ -161,6 +175,16 @@ export class Campaign {
     this.#bench.circuit
       .get()
       ?.edit('Restore given parts', (draft) => restoreGiven(draft, challenge, catalog));
+  }
+
+  /** Puts a speaker output on the bench and starts the circuit, so that it can be heard. */
+  listen(): void {
+    const places = this.current.get()?.challenge?.listen;
+    if (!places) return;
+    this.#bench.circuit
+      .get()
+      ?.edit('Listen to the circuit', (draft) => addListening(draft, places, catalog));
+    setTimeout(() => this.#bench.runCommand('workspace.fit'));
   }
 
   async runCheck(): Promise<void> {
@@ -264,8 +288,18 @@ export class Campaign {
   async #load(): Promise<void> {
     try {
       const { own, others } = await this.#bench.logs.read(LOG_KIND);
-      const events = own === null ? [] : parseLog(own);
-      if (events === null) throw new Error('This device\u2019s progress file is damaged.');
+      let events = own === null ? [] : parseLog(own);
+      if (events === null) {
+        // Keep it for a rescue by hand, and go on, so that nothing earned from now on is lost.
+        await this.#bench.logs.write(DAMAGED_LOG_KIND, own ?? '');
+        events = [];
+        this.#bench.notify({
+          tone: 'problem',
+          title: 'Your campaign progress on this computer was damaged',
+          detail:
+            'A copy of the file is in the LiveBench folder, under Campaign. Progress from your other devices is still there.',
+        });
+      }
       // Events recorded while reading are not in the file yet.
       const known = new Set(events.map((event) => event.id));
       this.#own = [...events, ...this.#own.filter((event) => !known.has(event.id))];
