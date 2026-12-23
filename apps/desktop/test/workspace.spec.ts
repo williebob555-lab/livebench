@@ -83,3 +83,32 @@ test('text fields keep their own editing keys', async ({ launch }) => {
   await expect(search).toHaveValue('');
   await expect(page.locator('.ws-inspector')).toContainText('Resistor');
 });
+
+test('parts plugged into one column of a breadboard are connected', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  await bench.add('breadboard', 0, 0);
+  await bench.add('resistor', 0, 4);
+  await bench.add('led', 4, 5);
+  await page.keyboard.press('Escape');
+  await expect(inspector).toContainText('3 parts on the bench');
+  await expect(inspector).not.toContainText('not connected');
+
+  // Standing upright in one column, the strip joins both of its ends.
+  await bench.click(0, 4);
+  await page.keyboard.press('r');
+  await page.keyboard.press('Escape');
+  await expect(inspector).toContainText('R1 has two pins in one strip');
+});
+
+test('tabs along the parts list lead to each kind of part', async ({ launch }) => {
+  const { page } = await launch();
+  await openBench(page);
+  const tab = page.getByRole('navigation', { name: 'Kinds of parts' }).getByRole('button', {
+    name: 'Audio',
+  });
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('button', { name: 'Guitar pickup' })).toBeInViewport();
+});

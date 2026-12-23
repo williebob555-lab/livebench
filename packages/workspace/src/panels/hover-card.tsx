@@ -49,7 +49,12 @@ function describe(
     const current = live?.readings.terminalCurrent(live.frame, part.id, terminal.id);
     if (voltage) rows.push(['Voltage', describeReading(voltage, 'V')]);
     if (current) rows.push(['Current into part', describeReading(current, 'A')]);
-    return { title: `${part.name}: ${terminal.label}`, rows, hint: 'Drag to draw a wire' };
+    const isHole = editor.catalog.get(part.type)?.board !== undefined;
+    return {
+      title: isHole ? terminal.label : `${part.name}: ${terminal.label}`,
+      rows,
+      hint: isHole ? 'The lit holes are connected. Drag for a wire' : 'Drag to draw a wire',
+    };
   }
   if (hit.kind === 'wire') {
     const rows: [string, string][] = [];

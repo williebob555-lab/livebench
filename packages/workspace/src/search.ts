@@ -53,7 +53,7 @@ export const categoryNames: Record<PartCategory, string> = {
   integrated: 'Integrated circuits',
   electromechanical: 'Switches and controls',
   audio: 'Audio',
-  instrument: 'Instruments',
+  instrument: 'Instruments and board',
 };
 
 /** Short enough for the tabs along the list. */

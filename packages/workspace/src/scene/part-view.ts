@@ -1,9 +1,10 @@
-import type { PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
-import { type Part, partToBench } from '@livebench/document';
+import type { BoardDefinition, PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
+import { type Part, packageOf, partToBench } from '@livebench/document';
 import type { CanvasPalette } from '@livebench/ui';
 import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Text } from 'pixi.js';
 import { labelLines } from '../labels.ts';
 import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
+import { drawBreadboard } from './breadboard.ts';
 import { DETAIL, flattenPath, roundCorners } from './polyline.ts';
 import type { Ribbon } from './ribbons.ts';
 
@@ -72,14 +73,15 @@ export class PartView {
       from: conductor.from,
       to: conductor.to,
     }));
-    this.#drawBody(symbol);
+    if (definition.board) this.#drawBoard(definition.board);
+    else this.#drawBody(symbol);
     this.#drawHeat();
     this.#drawLight(symbol);
 
     for (const mark of symbol.marks ?? []) {
       this.#addText(mark.text, partToBench(part, mark.at), { color: palette['bench-ink'] });
     }
-    if (definition.simulation.kind !== 'ground') this.#addLabel();
+    if (definition.simulation.kind !== 'ground' && !definition.board) this.#addLabel();
     this.#temperature = this.#addText(
       '',
       { x: this.box.x + this.box.width / 2, y: this.box.y },
@@ -91,11 +93,19 @@ export class PartView {
     this.#drawWarning();
   }
 
+  #drawBoard(board: BoardDefinition): void {
+    const { at, rotation } = this.part;
+    const view = drawBreadboard(board, this.definition.symbol.bounds, this.#palette, rotation);
+    view.position.set(at.x, at.y);
+    view.angle = rotation;
+    this.body.addChild(view);
+  }
+
   #drawBody(symbol: SymbolDefinition): void {
     const { at, rotation, mirrored } = this.part;
     const graphics = new Graphics();
     const palette = this.#palette;
-    if (this.definition.simulation.kind !== 'ground') {
+    if (this.definition.simulation.kind !== 'ground' && !packageOf(this.part, this.definition)) {
       const { x, y, width, height } = symbol.bounds;
       const card = (grow: number, drop: number) =>
         graphics.roundRect(
@@ -109,6 +119,19 @@ export class PartView {
       card(0, 0)
         .fill(palette.block)
         .stroke({ width: WEIGHT.fine * DETAIL, color: palette['block-line'] });
+    }
+    const real = packageOf(this.part, this.definition);
+    for (const pin of real ? (real.legs ?? Object.values(real.terminals)) : []) {
+      graphics
+        .roundRect(
+          (pin.x - 0.16) * DETAIL,
+          (pin.y - 0.24) * DETAIL,
+          0.32 * DETAIL,
+          0.48 * DETAIL,
+          3,
+        )
+        .fill(0xb9bfc8)
+        .stroke({ width: 0.04 * DETAIL, color: 0x5a6069 });
     }
     for (const stroke of symbol.strokes ?? []) {
       const path = new GraphicsPath(stroke.d).transform(new Matrix().scale(DETAIL, DETAIL));
