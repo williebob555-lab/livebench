@@ -342,8 +342,6 @@
   justify-content: center;
   height: 16rem;
   margin-bottom: var(--space-3);
-  background: radial-gradient(closest-side at 50% 60%, rgb(255 236 205 / 0.1), transparent);
-  filter: drop-shadow(0 0.7rem 0.6rem rgb(0 0 0 / 0.55));
 }
 .offer-picture > * {
   width: 100%;

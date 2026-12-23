@@ -1,19 +1,9 @@
-import type { Point } from '@livebench/catalog';
 import { paintCable } from '@livebench/looks';
 import { paths, skills } from '../../content/index.ts';
 import type { SkillState } from '../../model/progress.ts';
 import type { PathId, Skill } from '../../model/types.ts';
 import type { Camera, View } from './camera.ts';
-import {
-  CENTRE,
-  lastStep,
-  NAME_SIZE,
-  namePlace,
-  pictureSize,
-  pointAlong,
-  type Wire,
-  wires,
-} from './layout.ts';
+import { lastStep, NAME_SIZE, namePlace, pointAlong, type Wire, wires } from './layout.ts';
 import { spriteOf } from './pictures.ts';
 
 export interface MapScene {
@@ -38,7 +28,6 @@ const INK = '#e6e9ef';
 const DIM = '#79818e';
 const ACCENT = '#4da3ff';
 const GOOD = '#6fd48a';
-const WARM = '#ffe2b0';
 /** The wire of the introduction. */
 const PLAIN = '#c4cad3';
 const WIRE = 0.1;
@@ -49,21 +38,12 @@ const colors = new Map<PathId | null, string>([
 ]);
 const colorOf = ({ from, to }: Wire): string => colors.get((to ?? from).path) ?? PLAIN;
 
-/** A soft round light. */
-function pool(
-  pen: Pen,
-  { x, y }: Point,
-  radius: number,
-  color: string,
-  strength: number,
-  flat = 1,
-) {
+/** The glow of a lamp or an LED. Nothing else on the map gives light. */
+function glow(pen: Pen, color: string, strength: number): void {
+  const radius = 1.5;
   pen.save();
-  pen.translate(x, y);
-  pen.scale(1, flat);
   const light = pen.createRadialGradient(0, 0, 0, 0, 0, radius);
   light.addColorStop(0, color);
-  light.addColorStop(0.45, `color-mix(in srgb, ${color} 42%, transparent)`);
   light.addColorStop(1, 'transparent');
   pen.globalAlpha *= strength;
   pen.globalCompositeOperation = 'lighter';
@@ -98,33 +78,10 @@ export function paintGround(
   pen.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   pen.fillStyle = BENCH;
   pen.fillRect(0, 0, view.width, view.height);
-  // The lamp stands at the upper left, as over the bench.
-  const lamp = pen.createRadialGradient(
-    view.width * 0.3,
-    view.height * 0.15,
-    0,
-    view.width * 0.3,
-    view.height * 0.15,
-    Math.hypot(view.width, view.height) * 0.85,
-  );
-  lamp.addColorStop(0, 'rgb(255 236 205 / 0.075)');
-  lamp.addColorStop(0.5, 'rgb(255 236 205 / 0.015)');
-  lamp.addColorStop(1, 'rgb(0 0 0 / 0.3)');
-  pen.fillStyle = lamp;
-  pen.fillRect(0, 0, view.width, view.height);
 
   pen.translate((view.width - view.inset) / 2, view.height / 2);
   pen.scale(camera.scale, camera.scale);
   pen.translate(-camera.x, -camera.y);
-
-  for (const path of paths) {
-    const places = skills.filter((skill) => skill.path === path.id);
-    const middle = {
-      x: places.reduce((sum, { at }) => sum + at.x, 0) / places.length,
-      y: places.reduce((sum, { at }) => sum + at.y, 0) / places.length,
-    };
-    pool(pen, middle, 10, path.color, 0.055);
-  }
 
   const unit = camera.scale * pixelRatio;
   for (const wire of wires) {
@@ -178,8 +135,9 @@ export function paintLife(
   }
 }
 
-/** Light that travels along a wire, thin and quiet unless it has just arrived. */
-function paintCurrent(pen: Pen, wire: Wire, { light, time }: MapScene): void {
+/** What travels along a wire. */
+function paintCurrent(pen: Pen, wire: Wire, scene: MapScene): void {
+  const { light, time } = scene;
   const color = colorOf(wire);
   const reached = light.get(wire.key);
   if (reached !== undefined) {
@@ -196,16 +154,17 @@ function paintCurrent(pen: Pen, wire: Wire, { light, time }: MapScene): void {
     pen.restore();
     if (reached >= wire.length) return;
     const head = pointAlong(wire.points, reached);
-    pool(pen, head, 1.7, WARM, 0.9);
     pen.fillStyle = '#fffaf0';
     pen.beginPath();
     pen.arc(head.x, head.y, 0.13, 0, 2 * Math.PI);
     pen.fill();
     return;
   }
+  // Current runs only to what can be done next, so that motion means something.
+  if (!wire.to || scene.stateOf(wire.to) !== 'open') return;
   const spacing = 2.4;
-  pen.strokeStyle = 'rgb(255 255 255 / 0.8)';
-  pen.lineWidth = 0.075;
+  pen.strokeStyle = 'rgb(255 255 255 / 0.6)';
+  pen.lineWidth = 0.06;
   for (let at = (time * 0.9) % spacing; at < wire.length; at += spacing) {
     const front = pointAlong(wire.points, at);
     const back = pointAlong(wire.points, at - 0.22);
@@ -218,22 +177,16 @@ function paintCurrent(pen: Pen, wire: Wire, { light, time }: MapScene): void {
 
 function paintSource(pen: Pen, scene: MapScene, unit: number): void {
   const on = scene.stateOf(lastStep) === 'passed' && !scene.light.has(`${lastStep.id} `);
-  if (on) pool(pen, CENTRE, 4.2, WARM, 0.2, 0.8);
   const { lit, dark, width, height } = spriteOf(null, unit);
   pen.drawImage(on ? lit : dark, -width / 2, -height / 2, width, height);
 }
 
 function paintSkill(pen: Pen, skill: Skill, scene: MapScene, unit: number): void {
   const state = scene.stateOf(skill);
-  const half = pictureSize(skill);
-  const active = scene.hovered === skill.id || scene.selected === skill.id;
   const landing = state === 'passed' ? scene.landing(skill) : 1;
   const { lit, dark, width, height } = spriteOf(skill, unit);
   pen.save();
   pen.translate(skill.at.x, skill.at.y);
-
-  if (state === 'open') pool(pen, CENTRE, half.x * 1.9, WARM, active ? 0.34 : 0.22, 0.78);
-  else if (active) pool(pen, CENTRE, half.x * 1.8, '#9fc6ff', 0.16, 0.78);
 
   pen.save();
   // A part that is put down comes from a little above.
@@ -243,7 +196,7 @@ function paintSkill(pen: Pen, skill: Skill, scene: MapScene, unit: number): void
   pen.restore();
   if (state === 'passed' && Array.isArray(skill.picture)) {
     for (const { light } of skill.picture) {
-      if (light) pool(pen, CENTRE, 2.3, light, 0.75 * landing);
+      if (light) glow(pen, light, 0.5 * landing);
     }
   }
   paintName(pen, skill, state, scene);
@@ -255,16 +208,21 @@ function paintName(pen: Pen, skill: Skill, state: SkillState, scene: MapScene): 
   pen.textAlign = 'left';
   pen.textBaseline = 'middle';
   const { x, y, align } = namePlace(skill);
-  const check = state === 'passed' ? 0.64 : 0;
-  const width = pen.measureText(skill.title).width + check;
+  const mark = state === 'passed' ? 0.64 : state === 'open' ? 0.42 : 0;
+  const width = pen.measureText(skill.title).width + mark;
   const left = align === 'left' ? x : align === 'right' ? x - width : x - width / 2;
   // Wires can pass below a name.
-  pen.strokeStyle = 'rgb(20 23 28 / 0.85)';
+  pen.strokeStyle = BENCH;
   pen.lineWidth = 0.24;
-  pen.strokeText(skill.title, left + check, y);
+  pen.strokeText(skill.title, left + mark, y);
   pen.fillStyle = state === 'locked' ? DIM : INK;
-  pen.fillText(skill.title, left + check, y);
-  if (check) {
+  pen.fillText(skill.title, left + mark, y);
+  if (state === 'open') {
+    pen.fillStyle = colors.get(skill.path) ?? PLAIN;
+    pen.beginPath();
+    pen.arc(left + 0.13, y, 0.13, 0, 2 * Math.PI);
+    pen.fill();
+  } else if (state === 'passed') {
     pen.beginPath();
     pen.moveTo(left + 0.02, y);
     pen.lineTo(left + 0.16, y + 0.15);

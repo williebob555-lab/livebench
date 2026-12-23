@@ -3,7 +3,7 @@ import type { DocumentStore } from '@livebench/document';
 import { type BenchContext, CoreCommandError, fullAccess } from '@livebench/module';
 import { Observable } from '@livebench/ui';
 import { equipment, partPrice, paths, rules, skillById, skills } from './content/index.ts';
-import { campaignAccess } from './model/access.ts';
+import { campaignAccess, upgradeInstruments } from './model/access.ts';
 import {
   type CheckResult,
   gradeReport,
@@ -139,6 +139,9 @@ export class Campaign {
       );
       if (!opened) return;
     }
+    this.#bench.circuit
+      .get()
+      ?.edit('Use better instruments', (draft) => upgradeInstruments(draft, this.owned()));
     this.#bench.showScreen(null);
     // The bench has to be on screen before it can show a panel.
     setTimeout(() => this.#bench.showPanel(CHALLENGE_PANEL));
