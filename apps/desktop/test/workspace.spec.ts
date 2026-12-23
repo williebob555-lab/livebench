@@ -67,6 +67,7 @@ test('a wire dropped in the open offers a part, which it runs into', async ({ la
   const inspector = page.locator('.ws-inspector');
   await bench.add('resistor', -4, -3);
   await bench.drag([-2, -3], [2, -3]);
+  await expect(page.locator('.ws-popup input')).toBeFocused();
   await page.keyboard.type('capacitor');
   await page.keyboard.press('Enter');
   await expect(inspector.getByRole('textbox', { name: 'Name' })).toHaveValue('C1');
