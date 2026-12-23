@@ -961,7 +961,11 @@ export class BenchView {
       const target =
         symbols ||
         // What is in the hand stays the thing it is.
-        (id === this.#hovered && !this.#hoveredEnd && this.#rested >= REST && this.#hold === NOBODY)
+        (id === this.#hovered &&
+          !view.definition.readFromOutside &&
+          !this.#hoveredEnd &&
+          this.#rested >= REST &&
+          this.#hold === NOBODY)
           ? 1
           : 0;
       if (view.inside === target) continue;
