@@ -282,7 +282,12 @@ export class CircuitSession {
 
   #scheduleRecovery(store: DocumentStore): void {
     clearTimeout(this.#recoveryTimer);
-    this.#recoveryTimer = setTimeout(() => {
+    this.#recoveryTimer = setTimeout(async () => {
+      // Challenges have a fixed place, so their file itself is kept up to date.
+      if (store.isModified() && store.get().campaign && this.path.get() && (await this.save())) {
+        return;
+      }
+      if (this.#circuit.get() !== store) return;
       const document = store.get();
       const keeping = store.isModified()
         ? this.#desktop.files.keepRecovery({

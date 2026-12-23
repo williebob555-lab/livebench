@@ -44,6 +44,10 @@ export class BenchFolder {
     return path.startsWith(this.root + sep);
   }
 
+  isChallenge(path: string): boolean {
+    return path.startsWith(join(this.root, CAMPAIGN) + sep);
+  }
+
   /**
    * Uses `picked` if it is a LiveBench folder, and otherwise makes one inside it. Everything made
    * before comes along. Returns the folder.

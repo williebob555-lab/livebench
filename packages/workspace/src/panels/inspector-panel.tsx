@@ -2,7 +2,7 @@ import { type PartDefinition, partKey } from '@livebench/catalog';
 import { compileNetlist, type Part, type Problem, type Wire } from '@livebench/document';
 
 import { useBench, useSetting, useShortcut } from '@livebench/module';
-import { Button, Kbd, Segmented, useObservable } from '@livebench/ui';
+import { Button, Segmented, useObservable } from '@livebench/ui';
 import { BookOpenText, ChevronRight, TriangleAlert } from 'lucide-react';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -61,8 +61,11 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
         </div>
       </header>
       {bench.dataSheets.has(part.type, part.preset ?? definition.defaultPreset) && (
-        <Button onClick={() => bench.runCommand('datasheets.open')}>
-          <BookOpenText aria-hidden="true" /> Data sheet {sheetKey && <Kbd>{sheetKey}</Kbd>}
+        <Button
+          title={sheetKey ? `Key: ${sheetKey}` : undefined}
+          onClick={() => bench.runCommand('datasheets.open')}
+        >
+          <BookOpenText aria-hidden="true" /> Data sheet
         </Button>
       )}
       <p className="ws-summary">{definition.explanation.summary}</p>

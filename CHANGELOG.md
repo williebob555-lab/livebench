@@ -12,6 +12,10 @@
 - Crystals from 32.768 kHz to 48 MHz are in the parts list, with their data sheets.
 - Part values follow the data sheets of their makers more closely.
 - A voltage regulator without power goes to 0 V.
+- The timeline can be zoomed and moved while time is stopped.
+- Notices appear in the corner and no longer cover the circuit.
+- The name LiveBench at the top left leads back to the main menu.
+- Challenges save themselves while you work, and stay out of the lists of recent and unsaved circuits.
 
 ## 0.4.0
 

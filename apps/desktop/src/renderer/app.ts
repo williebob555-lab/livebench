@@ -244,6 +244,12 @@ export class App implements BenchContext {
     this.screen.set(screens.find((screen) => screen.id === id) ?? null);
   };
 
+  /** The start screen, after offering to save the circuit. */
+  readonly goHome = async (): Promise<void> => {
+    if (this.circuit.get()) await this.session.close();
+    else this.showScreen(null);
+  };
+
   readonly openCircuit = (path: string, create: () => CircuitDocument): Promise<boolean> =>
     this.session.openOrCreate(path, create);
   readonly startCircuit = (document: CircuitDocument): Promise<boolean> =>
