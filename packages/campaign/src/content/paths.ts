@@ -20,7 +20,7 @@ export const paths: Path[] = [
   },
   {
     id: 'amplifiers',
-    sign: { x: 9.5, y: -14.5 },
+    sign: { x: 8.5, y: -14.5 },
     mask: '#10502f',
     title: 'Amplifiers',
     promise: 'Make small signals big without spoiling them.',

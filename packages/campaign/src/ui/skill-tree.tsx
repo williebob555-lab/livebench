@@ -8,7 +8,7 @@ import { useCampaign } from './context.ts';
 import { Arrival } from './map/arrival.ts';
 import { type Camera, closeUp, limited, overview, type View, zoomedAt } from './map/camera.ts';
 import { bodySize, CENTRE } from './map/layout.ts';
-import { paintMap } from './map/paint.ts';
+import { paintGround, paintLife } from './map/paint.ts';
 
 /** Width of the data sheet with its margin, as in campaign.css. */
 const SHEET = 372;
@@ -29,7 +29,8 @@ export function SkillTree() {
   const [focused, setFocused] = useState<string | null>(null);
 
   const frame = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const groundCanvas = useRef<HTMLCanvasElement>(null);
+  const lifeCanvas = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLDivElement>(null);
   const view = useRef<View>({ width: 1, height: 1, inset: SHEET });
   const camera = useRef<Camera>({ ...CENTRE, scale: UNIT });
@@ -56,15 +57,18 @@ export function SkillTree() {
 
   useLayoutEffect(() => {
     const element = frame.current;
-    const surface = canvas.current;
-    if (!element || !surface) return;
+    const surfaces = [groundCanvas.current, lifeCanvas.current];
+    if (!element) return;
     let placed = false;
     const resize = () => {
       const { clientWidth: width, clientHeight: height } = element;
       if (width === 0 || height === 0) return;
       view.current = { width, height, inset: width > 2 * SHEET ? SHEET : 0 };
-      surface.width = Math.round(width * devicePixelRatio);
-      surface.height = Math.round(height * devicePixelRatio);
+      for (const surface of surfaces) {
+        if (!surface) continue;
+        surface.width = Math.round(width * devicePixelRatio);
+        surface.height = Math.round(height * devicePixelRatio);
+      }
       if (placed) return place(camera.current);
       placed = true;
       const news = campaign.takeNews();
@@ -74,7 +78,7 @@ export function SkillTree() {
       }
       const start = news?.skill ?? skillById.get(latest.current.selected);
       // Between the centre and the skill, so that both the way and the goal are in sight.
-      const at = start?.path ? { x: start.at.x / 2, y: start.at.y / 2 } : CENTRE;
+      const at = start ? { x: start.at.x / 2, y: start.at.y / 2 } : CENTRE;
       place(closeUp(at, view.current));
     };
     resize();
@@ -84,8 +88,10 @@ export function SkillTree() {
   }, [campaign, place]);
 
   useEffect(() => {
-    const ctx = canvas.current?.getContext('2d');
-    if (!ctx) return;
+    const ground = groundCanvas.current?.getContext('2d');
+    const life = lifeCanvas.current?.getContext('2d');
+    if (!ground || !life) return;
+    let painted: unknown[] = [];
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
     const font = getComputedStyle(document.body).fontFamily;
     let request = 0;
@@ -118,7 +124,12 @@ export function SkillTree() {
       if (news && (since > news.show.duration || calm.matches)) arrival.current = null;
       const show = arrival.current?.show;
       const scene = latest.current;
-      paintMap(ctx, view.current, camera.current, devicePixelRatio, {
+      const seen = [camera.current, view.current];
+      if (seen.some((value, i) => value !== painted[i])) {
+        painted = seen;
+        paintGround(ground, view.current, camera.current, devicePixelRatio, font);
+      }
+      paintLife(life, view.current, camera.current, devicePixelRatio, {
         ...scene,
         font,
         time: calm.matches ? 0 : now / 1000,
@@ -195,7 +206,8 @@ export function SkillTree() {
       // Focusing a button outside the view scrolls the frame. The map moves instead.
       onScroll={(event) => event.currentTarget.scrollTo(0, 0)}
     >
-      <canvas ref={canvas} />
+      <canvas ref={groundCanvas} />
+      <canvas ref={lifeCanvas} />
       <div className="map-places" ref={layer}>
         {skills.map((skill) => {
           const size = bodySize(skill);

@@ -37,12 +37,9 @@ export function route(a: Point, b: Point): Point[] {
     Math.abs(dx) >= Math.abs(dy)
       ? { x: Math.sign(dx) * straight, y: 0 }
       : { x: 0, y: Math.sign(dy) * straight };
-  return [
-    a,
-    { x: a.x + along.x, y: a.y + along.y },
-    { x: b.x - along.x, y: b.y - along.y },
-    b,
-  ].filter((p, i, all) => i === 0 || p.x !== all[i - 1]?.x || p.y !== all[i - 1]?.y);
+  // Without a bend there is nothing between the ends.
+  if (slanted === 0 || straight === 0) return [a, b];
+  return [a, { x: a.x + along.x, y: a.y + along.y }, { x: b.x - along.x, y: b.y - along.y }, b];
 }
 
 export function lengthOf(points: readonly Point[]): number {
@@ -135,3 +132,12 @@ export function regionShares({ x, y }: Point): Map<PathId | null, number> {
   for (const [path, share] of nearest) nearest.set(path, share / sum);
   return nearest;
 }
+
+/** True where a skill or its name covers the board. */
+export const isCovered = ({ x, y }: Point): boolean =>
+  Math.hypot(x, y) < 2 ||
+  skills.some((skill) => {
+    const size = bodySize(skill);
+    const down = y - skill.at.y;
+    return Math.abs(skill.at.x - x) < size.x + 0.7 && down > -size.y - 0.6 && down < size.y + 1.5;
+  });

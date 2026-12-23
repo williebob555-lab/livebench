@@ -9,6 +9,8 @@ import {
   skillState,
   summarize,
 } from './model/progress.ts';
+import type { Skill } from './model/types.ts';
+import { CENTRE, traces, wayTo } from './ui/map/layout.ts';
 
 const nothing = summarize([], 0);
 const having = (changes: Partial<Progress>): Progress => ({ ...nothing, ...changes });
@@ -120,6 +122,59 @@ describe('challenges', () => {
     for (const solution of Object.values(challenge.solutions)) {
       for (const { type } of Object.values(solution.parts)) expect(parts).toContain(type);
     }
+  });
+});
+
+describe('the challenges', () => {
+  /** Parts that everyone has when a skill opens, whichever way they came. */
+  const available = (id: string): Set<string> => {
+    const skill = skillById.get(id);
+    const [first = new Set<string>(), ...rest] = (skill?.after ?? []).map(available);
+    const shared = [...first].filter((part) => rest.every((way) => way.has(part)));
+    return new Set([...shared, ...(skill?.parts ?? [])]);
+  };
+
+  test('can be solved with the parts that everyone has by then', () => {
+    for (const { id, challenge } of skills) {
+      if (!challenge) continue;
+      const { goals, bonuses } = challenge.solutions;
+      for (const { type } of [goals, bonuses].flatMap((s) => Object.values(s?.parts ?? {}))) {
+        expect(available(id), `${type} in ${id}`).toContain(type);
+      }
+    }
+  });
+});
+
+describe('the map', () => {
+  test('leaves room around every skill', () => {
+    for (const a of skills) {
+      for (const b of skills) {
+        if (a === b) continue;
+        const [dx, dy] = [Math.abs(a.at.x - b.at.x), Math.abs(a.at.y - b.at.y)];
+        expect(dx >= 3.5 || dy >= 3, `${a.id} and ${b.id}`).toBe(true);
+      }
+    }
+  });
+
+  test('draws traces with 45 degree bends that end at their skills', () => {
+    for (const { points, to } of traces) {
+      expect(points.at(-1)).toEqual(to?.at ?? CENTRE);
+      for (const [i, b] of points.slice(1).entries()) {
+        const a = points[i] as (typeof points)[0];
+        const [dx, dy] = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)];
+        expect(dx < 1e-9 || dy < 1e-9 || Math.abs(dx - dy) < 1e-9).toBe(true);
+      }
+    }
+  });
+
+  test('sends light from the centre to a passed skill', () => {
+    const passed = new Set(['let-the-music-through', 'clip-the-tops', 'bend-it-softly']);
+    const way = wayTo(skillById.get('build-overdrive') as Skill, passed);
+    expect(way.map(({ to }) => to?.id)).toEqual([
+      'clip-the-tops',
+      'bend-it-softly',
+      'build-overdrive',
+    ]);
   });
 });
 

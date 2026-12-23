@@ -8,7 +8,7 @@ export const introduction: Skill[] = [
     title: 'Close the loop',
     summary: 'Current only flows when it has a way back.',
     after: [],
-    at: { x: 0, y: 13 },
+    at: { x: 0, y: 14.5 },
     glyph: 'M12 4a7 7 0 1 1-6.1 3.6M5 4v4h4M9 12h2l1-3 2 6 1-3h1',
     parts: ['battery', 'lamp', 'switch', 'ground'],
     challenge: {
@@ -107,7 +107,7 @@ export const introduction: Skill[] = [
     title: 'Set the current',
     summary: 'A resistor decides how much current a voltage can push.',
     after: ['close-the-loop'],
-    at: { x: 0, y: 10 },
+    at: { x: 0, y: 11 },
     glyph: 'M2 12h4l1.5-4 3 8 3-8 3 8 1.5-4h4',
     parts: ['resistor', 'led'],
     gift: 'meter-basic',
@@ -195,7 +195,7 @@ export const introduction: Skill[] = [
     title: 'Split the voltage',
     summary: 'Two resistors in a row share a voltage. So does every volume knob.',
     after: ['set-the-current'],
-    at: { x: 0, y: 7 },
+    at: { x: 0, y: 7.5 },
     glyph: 'M12 2v3M9 5h6v6H9zM12 11v2M9 13h6v6H9zM12 19v3M12 12h9',
     parts: ['potentiometer'],
     challenge: {

@@ -248,6 +248,9 @@ agree and everything can be found by name.
 `packages/campaign` holds the skill tree, its challenges and the shop. A circuit belongs to the
 campaign if its document has `campaign`. All others are free of rules.
 
+- **The map** is painted on canvases (`ui/map`). A skill only states its place on a grid, with the
+  centre at 0, 0. Traces, regions and the size of the board follow from that, so a new skill needs
+  no drawing. Transparent buttons above the canvas serve the pointer, keyboard and screen readers.
 - **Locking** goes through `BenchContext.access`, which the campaign sets for the open circuit.
   Whatever offers parts asks `access.part(type)`, and instruments ask `access.limits(type)`. Parts
   already in a circuit keep working. Without a campaign circuit, everything is available.

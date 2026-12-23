@@ -540,7 +540,7 @@ export const amplifiers: Skill[] = [
     title: 'Build: headphone amp',
     summary: 'Clean, quiet and strong enough for 32 Ω. Plug your own music into it.',
     after: ['make-it-bigger', 'push-harder'],
-    at: { x: 3, y: -15 },
+    at: { x: 0, y: -15.5 },
     glyph: 'M4 15v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z',
     parts: ['npn', 'pnp', 'opamp', 'diode', 'loudspeaker'],
     challenge: {

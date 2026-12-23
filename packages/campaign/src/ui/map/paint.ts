@@ -7,6 +7,7 @@ import {
   board,
   bodySize,
   CENTRE,
+  isCovered,
   isMilestone,
   lastStep,
   pointAlong,
@@ -40,6 +41,9 @@ const TIN = '#d9dde0';
 const WARM = '#ffab3d';
 
 const glyphs = new Map(skills.map((skill) => [skill.id, new Path2D(skill.glyph)]));
+
+/** Where traces bend, unless a part sits there. */
+const vias = traces.flatMap(({ points }) => points.slice(1, -1)).filter((p) => !isCovered(p));
 
 const channels = (hex: string): number[] =>
   [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
@@ -122,25 +126,41 @@ function glow(ctx: Context, { x, y }: Point, radius: number, colour: string, str
   ctx.restore();
 }
 
-export function paintMap(
+/** Lets the context draw in grid units. */
+function look(ctx: Context, view: View, camera: Camera, pixelRatio: number): void {
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  ctx.clearRect(0, 0, view.width, view.height);
+  ctx.translate((view.width - view.inset) / 2, view.height / 2);
+  ctx.scale(camera.scale, camera.scale);
+  ctx.translate(-camera.x, -camera.y);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+}
+
+/** The bare board. It only has to be painted again when the camera moves. */
+export function paintGround(
+  ctx: Context,
+  view: View,
+  camera: Camera,
+  pixelRatio: number,
+  font: string,
+): void {
+  look(ctx, view, camera, pixelRatio);
+  paintBoard(ctx, camera.scale, font);
+  for (const trace of traces) paintCopper(ctx, trace);
+  for (const via of vias) paintHole(ctx, via, 0.2, 0.09);
+}
+
+/** Everything that lives on the board: currents, the centre and the skills. */
+export function paintLife(
   ctx: Context,
   view: View,
   camera: Camera,
   pixelRatio: number,
   scene: MapScene,
 ): void {
+  look(ctx, view, camera, pixelRatio);
   const { scale } = camera;
-  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-  ctx.fillStyle = '#0c0e11';
-  ctx.fillRect(0, 0, view.width, view.height);
-  ctx.translate((view.width - view.inset) / 2, view.height / 2);
-  ctx.scale(scale, scale);
-  ctx.translate(-camera.x, -camera.y);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  paintBoard(ctx, scale, scene);
-  for (const trace of traces) paintCopper(ctx, trace);
   for (const trace of traces) {
     if (scene.stateOf(trace.from) === 'passed') paintCurrent(ctx, trace, scene);
   }
@@ -155,7 +175,7 @@ export function paintMap(
   }
 }
 
-function paintBoard(ctx: Context, scale: number, { font }: MapScene): void {
+function paintBoard(ctx: Context, scale: number, font: string): void {
   const { x, y, width, height } = board;
   ctx.save();
   ctx.shadowColor = 'rgb(0 0 0 / 0.8)';
@@ -244,7 +264,6 @@ function paintCopper(ctx: Context, { points, to }: Trace): void {
   ctx.strokeStyle = 'rgb(255 255 255 / 0.13)';
   ctx.lineWidth = width;
   ctx.stroke();
-  for (const bend of points.slice(1, -1)) paintHole(ctx, bend, 0.2, 0.09);
 }
 
 function paintCurrent(ctx: Context, trace: Trace, { light, time }: MapScene): void {
@@ -345,7 +364,7 @@ function paintSkill(ctx: Context, skill: Skill, scene: MapScene): void {
   }
 
   // A clearing in the mask, so that traces end at the pads and not under the drawing.
-  ctx.fillStyle = 'rgb(0 0 0 / 0.42)';
+  ctx.fillStyle = 'rgb(14 17 18 / 0.88)';
   box(ctx, -size.x - 0.5, -size.y - 0.4, 2 * size.x + 1, 2 * size.y + 0.8, 0.22);
   ctx.fill();
 
