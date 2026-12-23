@@ -51,8 +51,9 @@ export function spriteOf(skill: Skill | null, pixelsPerUnit: number): Sprite {
 
 /** The bare chip, without the small board that brings out its legs on the bench. */
 function chipLook(name: string): Look {
-  const real = catalog.get(name)?.packageFor?.({});
-  return (real && packageLook(real, {}, name)) ?? chip(name);
+  const definition = catalog.get(name);
+  const real = definition?.packageFor?.({});
+  return (definition && real && packageLook(definition, real, {})) ?? chip(name);
 }
 
 function canvasOf(width: number, height: number): HTMLCanvasElement {
