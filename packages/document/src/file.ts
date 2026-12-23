@@ -76,10 +76,9 @@ function withoutLostWires(
     ([, wire]) => !(isRecord(wire) && (isLost(wire.from) || isLost(wire.to))),
   );
   const lost = Object.keys(wires).length - kept.length;
-  if (lost === 0) return file;
-  onLost?.(lost);
+  if (lost > 0) onLost?.(lost);
   const ids = new Set(kept.map(([id]) => id));
-  // The tip of a lead on such a wire stays where it is, on nothing.
+  // The tip of a lead on a wire that is not there stays where it is, on nothing.
   const letGo = (lead: unknown): unknown => {
     if (!isRecord(lead) || !isRecord(lead.on)) return lead;
     const { on, ...free } = lead;

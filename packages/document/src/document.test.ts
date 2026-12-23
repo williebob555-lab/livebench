@@ -309,5 +309,10 @@ describe('file', () => {
     expect(lost).toBe(1);
     expect(Object.keys(read.wires)).toEqual([good]);
     expect(read.parts[a]?.leads).toEqual({ tip: { at: { x: 1, y: 2 } } });
+
+    // The lead alone can be wrong too.
+    delete document.wires.w;
+    const again = parseDocument(serializeDocument(document));
+    expect(again.parts[a]?.leads).toEqual({ tip: { at: { x: 1, y: 2 } } });
   });
 });
