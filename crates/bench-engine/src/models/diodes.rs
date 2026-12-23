@@ -551,7 +551,7 @@ fn zener(b: &mut Builder) {
     // The breakdown has a path of its own, because its resistance does not count forwards. Split
     // that between a soft knee and a series resistor.
     const VT: f64 = 0.025865;
-    let nbv = (0.7 * z * i / VT).clamp(1.0, 20.0);
+    let nbv = (0.55 * z * i / VT).clamp(1.0, 20.0);
     let rs = (z - nbv * VT / i).max(0.1 * z);
     let breakdown =
         Diode { is: 1e-30, bv: v - rs * i, nbv, junction: Graded::new(0.0, 0.75, 0.33), ..forward };

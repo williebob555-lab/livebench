@@ -279,6 +279,7 @@ export const amplifiers: DataSheet[] = [
       }),
       measured('Slew rate', 'V/µs', [null, 1, null], {
         symbol: 'SR',
+        source: 1,
         check: { measure: 'param', param: 'slew_rate', factor: 1e-6 },
         meaning:
           'From the sheet of the Japanese maker. The RC4558 of Texas Instruments reaches 2.2. A sine wave of 5 V peak at 20 kHz needs 0.63 V/µs, so either is enough for a pedal.',
@@ -319,6 +320,12 @@ export const amplifiers: DataSheet[] = [
     test: FOLLOWER_TEST,
     sources: [
       ti('RC4558 Dual General-Purpose Operational Amplifier', 'SLOS073H, October 2024', 'rc4558'),
+      {
+        maker: 'New Japan Radio',
+        title: 'NJM4558/4559',
+        edition: 'Ver.2013-11-05',
+        url: 'https://akizukidenshi.com/goodsaffix/NJM4558.pdf',
+      },
     ],
   },
   {
