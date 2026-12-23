@@ -8,7 +8,7 @@ import { menuItems } from './menus.ts';
 import { readScope, scopeRequest, triggerLevels } from './params.ts';
 
 const limits = limitsOf('hantek-dso2d15');
-const run = { stoppedAt: null, armedAt: null, forcedAt: null };
+const run = { stoppedAt: null, armedAt: null, forcedAt: null, testedFrom: 0 };
 
 const scope = (params: Record<string, ParamValue>) =>
   readScope({ id: 'scope', type: oscilloscope.type, params } as unknown as Part);

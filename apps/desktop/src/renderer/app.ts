@@ -12,6 +12,7 @@ import {
   fullAccess,
   type Notice,
   type PanelContribution,
+  type SaveFileRequest,
   type ScreenContribution,
   SettingsStore,
 } from '@livebench/module';
@@ -184,6 +185,10 @@ export class App implements BenchContext {
     this.session.openOrCreate(path, create);
   readonly chooseFile = (request: FileRequest): Promise<string | null> =>
     this.desktop.files.choose(request);
+  readonly readTextFile = (request: FileRequest): Promise<{ name: string; text: string } | null> =>
+    this.desktop.files.readText(request);
+  readonly saveFile = (request: SaveFileRequest): Promise<string | null> =>
+    this.desktop.files.export(request);
 
   readonly notify = (notice: Notice): void => {
     const id = this.#nextNotice++;

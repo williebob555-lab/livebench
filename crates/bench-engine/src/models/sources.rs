@@ -3,13 +3,104 @@
 use crate::circuit::{Builder, Cause, Nd};
 use crate::devices::blocks::Supply;
 use crate::spec::*;
-use crate::wave::{Generator, Wave};
+use crate::wave::{Generator, TABLE_MAX, TABLE_PARAMS, Wave};
 
 const POS: (f64, f64) = (0.0, 1e12);
 const ANY: (f64, f64) = (-1e6, 1e6);
 const FLAG: (f64, f64) = (0.0, 1.0);
 
 const POLES: &[Terminal] = &[t("plus", "Positive terminal."), t("minus", "Negative terminal.")];
+
+const GENERATOR_CONTROLS: [Param; 22] = [
+    switch(
+        "shape",
+        "",
+        0.0,
+        (0.0, 9.0),
+        "0 sine, 1 square, 2 triangle, 3 ramp, 4 pulse, 5 white noise, 6 pink noise, 7 exponential, 8 DC (offset only), 9 drawn.",
+    ),
+    switch("frequency", "Hz", 1e3, (0.0, 1e9), "Frequency. Changes without a jump in phase."),
+    knob("amplitude", "V", 1.0, (0.0, 1e4), "Peak voltage without load."),
+    knob("offset", "V", 0.0, ANY, "Steady voltage added to the signal."),
+    switch(
+        "duty",
+        "",
+        0.5,
+        (0.001, 0.999),
+        "Fraction of the cycle spent high, for pulse and exponential.",
+    ),
+    switch("phase", "°", 0.0, (-360.0, 360.0), "Phase shift."),
+    switch("rise_time", "s", 20e-9, (1e-12, 1.0), "Duration of the edges."),
+    switch("on", "", 1.0, FLAG, "Output switch."),
+    fixed("output_resistance", "Ω", 50.0, (1e-6, 1e6), "Output resistance."),
+    switch("sweep", "", 0.0, (0.0, 2.0), "0 off, 1 linear, 2 logarithmic."),
+    switch(
+        "sweep_stop",
+        "Hz",
+        20e3,
+        (0.0, 1e9),
+        "Frequency at the end of the sweep. It starts at `frequency`.",
+    ),
+    switch("sweep_time", "s", 1.0, (1e-6, 1e4), "Duration of one sweep."),
+    switch("seed", "", 1.0, (0.0, 1e9), "Selects the noise sequence."),
+    switch(
+        "modulation",
+        "",
+        0.0,
+        (0.0, 2.0),
+        "0 off, 1 amplitude, 2 frequency. Has no effect on bursts.",
+    ),
+    switch("mod_shape", "", 0.0, (0.0, 3.0), "0 sine, 1 square, 2 triangle, 3 ramp."),
+    switch("mod_frequency", "Hz", 100.0, (0.0, 1e6), "Frequency of the modulation."),
+    switch("mod_depth", "", 1.0, (0.0, 1.0), "How far the amplitude falls. At 1 it reaches zero."),
+    switch(
+        "deviation",
+        "Hz",
+        100.0,
+        (0.0, 1e9),
+        "How far the frequency moves each way, at most down to zero.",
+    ),
+    switch(
+        "burst",
+        "",
+        0.0,
+        (0.0, 2.0),
+        "0 off, 1 a burst every `burst_period`, 2 a burst whenever `burst_trigger` grows.",
+    ),
+    switch("burst_cycles", "", 3.0, (1.0, 1e6), "Whole cycles in a burst."),
+    switch("burst_period", "s", 10e-3, (1e-6, 1e4), "From one burst to the next."),
+    switch("burst_trigger", "", 0.0, (0.0, 1e9), "Counts the triggers given so far."),
+];
+
+/// Names have to be constants, so they are written out.
+const TABLE_NAMES: [&str; TABLE_PARAMS] = [
+    "wave_00", "wave_01", "wave_02", "wave_03", "wave_04", "wave_05", "wave_06", "wave_07",
+    "wave_08", "wave_09", "wave_10", "wave_11", "wave_12", "wave_13", "wave_14", "wave_15",
+    "wave_16", "wave_17", "wave_18", "wave_19", "wave_20", "wave_21", "wave_22", "wave_23",
+    "wave_24", "wave_25", "wave_26", "wave_27", "wave_28", "wave_29", "wave_30", "wave_31",
+];
+
+/// The controls, then the drawn waveform.
+const GENERATOR: [Param; GENERATOR_CONTROLS.len() + TABLE_PARAMS] = {
+    let empty = switch(
+        "",
+        "",
+        0.0,
+        (0.0, TABLE_MAX),
+        "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+    );
+    let mut all = [empty; GENERATOR_CONTROLS.len() + TABLE_PARAMS];
+    let mut i = 0;
+    while i < all.len() {
+        if i < GENERATOR_CONTROLS.len() {
+            all[i] = GENERATOR_CONTROLS[i];
+        } else {
+            all[i].name = TABLE_NAMES[i - GENERATOR_CONTROLS.len()];
+        }
+        i += 1;
+    }
+    all
+};
 
 pub const MODELS: &[ModelSpec] = &[
     ModelSpec {
@@ -113,78 +204,7 @@ pub const MODELS: &[ModelSpec] = &[
         name: "function_generator",
         about: "Produces test signals of a chosen shape, frequency and size.",
         terminals: &[t("out", "Signal."), t("ref", "Signal return.")],
-        params: &[
-            switch(
-                "shape",
-                "",
-                0.0,
-                (0.0, 8.0),
-                "0 sine, 1 square, 2 triangle, 3 ramp, 4 pulse, 5 white noise, 6 pink noise, 7 exponential, 8 DC (offset only).",
-            ),
-            switch(
-                "frequency",
-                "Hz",
-                1e3,
-                (0.0, 1e9),
-                "Frequency. Changes without a jump in phase.",
-            ),
-            knob("amplitude", "V", 1.0, (0.0, 1e4), "Peak voltage without load."),
-            knob("offset", "V", 0.0, ANY, "Steady voltage added to the signal."),
-            switch(
-                "duty",
-                "",
-                0.5,
-                (0.001, 0.999),
-                "Fraction of the cycle spent high, for pulse and exponential.",
-            ),
-            switch("phase", "°", 0.0, (-360.0, 360.0), "Phase shift."),
-            switch("rise_time", "s", 20e-9, (1e-12, 1.0), "Duration of the edges."),
-            switch("on", "", 1.0, FLAG, "Output switch."),
-            fixed("output_resistance", "Ω", 50.0, (1e-6, 1e6), "Output resistance."),
-            switch("sweep", "", 0.0, (0.0, 2.0), "0 off, 1 linear, 2 logarithmic."),
-            switch(
-                "sweep_stop",
-                "Hz",
-                20e3,
-                (0.0, 1e9),
-                "Frequency at the end of the sweep. It starts at `frequency`.",
-            ),
-            switch("sweep_time", "s", 1.0, (1e-6, 1e4), "Duration of one sweep."),
-            switch("seed", "", 1.0, (0.0, 1e9), "Selects the noise sequence."),
-            switch(
-                "modulation",
-                "",
-                0.0,
-                (0.0, 2.0),
-                "0 off, 1 amplitude, 2 frequency. Has no effect on bursts.",
-            ),
-            switch("mod_shape", "", 0.0, (0.0, 3.0), "0 sine, 1 square, 2 triangle, 3 ramp."),
-            switch("mod_frequency", "Hz", 100.0, (0.0, 1e6), "Frequency of the modulation."),
-            switch(
-                "mod_depth",
-                "",
-                1.0,
-                (0.0, 1.0),
-                "How far the amplitude falls. At 1 it reaches zero.",
-            ),
-            switch(
-                "deviation",
-                "Hz",
-                100.0,
-                (0.0, 1e9),
-                "How far the frequency moves each way, at most down to zero.",
-            ),
-            switch(
-                "burst",
-                "",
-                0.0,
-                (0.0, 2.0),
-                "0 off, 1 a burst every `burst_period`, 2 a burst whenever `burst_trigger` grows.",
-            ),
-            switch("burst_cycles", "", 3.0, (1.0, 1e6), "Whole cycles in a burst."),
-            switch("burst_period", "s", 10e-3, (1e-6, 1e4), "From one burst to the next."),
-            switch("burst_trigger", "", 0.0, (0.0, 1e9), "Counts the triggers given so far."),
-        ],
+        params: &GENERATOR,
         states: &[st("frequency", "Hz", "Frequency at this moment.")],
         presets: &[],
         build: function_generator,
@@ -327,6 +347,7 @@ fn function_generator(b: &mut Builder) {
         burst_cycles: b.live("burst_cycles"),
         burst_period: b.live("burst_period"),
         burst_trigger: b.live("burst_trigger"),
+        table: b.live(TABLE_NAMES[0]),
         aux: b.aux(Generator::STATES),
     };
     let meter = g.clone();
