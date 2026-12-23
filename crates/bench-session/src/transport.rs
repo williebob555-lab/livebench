@@ -107,6 +107,9 @@ impl Bench {
         if turned {
             self.sound.jump_to(now);
         }
+        if turned && let Some(running) = &mut self.running {
+            running.averages.clear();
+        }
         let ticked = if self.transport.playing { self.transport.ticked } else { None };
         self.transport = Transport {
             playing: true,
@@ -126,6 +129,10 @@ impl Bench {
     }
 
     pub(crate) fn halt(&mut self) {
+        // Standing still, everything shows what it is at this very moment.
+        if let Some(running) = &mut self.running {
+            running.averages.clear();
+        }
         self.transport.playing = false;
         self.transport.achieved = 0.0;
         self.transport.ticked = None;
@@ -182,7 +189,8 @@ impl Bench {
     }
 
     fn moved(&mut self) {
-        let Some(running) = &self.running else { return };
+        let Some(running) = &mut self.running else { return };
+        running.averages.clear();
         let now = running.sim.time();
         self.transport.jumped(now);
         self.sound.jump_to(now);
@@ -278,7 +286,7 @@ impl Bench {
                 running.sim.advance_until(goal, stride)?;
             }
             let moved = (running.sim.time() - from).abs();
-            running.averages.add(&mut running.view, &running.sim, moved);
+            running.averages.add(&mut running.view, &running.sim, moved, speed);
             if backward && running.sim.time() <= history_start {
                 break;
             }

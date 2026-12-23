@@ -1,3 +1,5 @@
+import { catalog } from '@livebench/catalog';
+import { addPart, createDocument } from '@livebench/document';
 import {
   type BenchContext,
   type CommandContribution,
@@ -7,7 +9,7 @@ import {
 import type { Netlist } from '@livebench/protocol';
 import { describe, expect, test } from 'vitest';
 import { replaceName } from './circuit-status.ts';
-import { changedParams } from './circuit-sync.ts';
+import { changedParams, withNames } from './circuit-sync.ts';
 import { CommandRegistry } from './commands/registry.ts';
 import { editsText } from './commands/shortcuts.ts';
 import { describeChange } from './shell/timeline-marks.ts';
@@ -42,6 +44,15 @@ describe('command search', () => {
     expect(ids('new file')).toEqual(['c']);
     expect(ids('')).toEqual(['a', 'b', 'c']);
     expect(ids('save rewind')).toEqual([]);
+  });
+
+  test('puts the exact title first', () => {
+    const similar = [
+      command('long', 'Zoom out on the timeline', '', ['zoom', 'out']),
+      command('exact', 'Zoom out', ''),
+    ];
+    const found = new CommandRegistry({} as BenchContext, similar, controls).search('zoom out');
+    expect(found.map(({ id }) => id)).toEqual(['exact', 'long']);
   });
 });
 
@@ -221,4 +232,13 @@ test('puts names in place of ids, but not inside of words', () => {
     'R1 burned out. Lower the current through R1.',
   );
   expect(replaceName('led:a failed', 'led:a', 'D$&')).toBe('D$& failed');
+});
+
+test('messages of the core call parts by their names', () => {
+  const circuit = createDocument('Test');
+  const definition = catalog.get('resistor');
+  if (!definition) throw new Error('There is no resistor');
+  const part = addPart(circuit, definition, { x: 0, y: 0 });
+  const error = { code: 'x', message: `'${part.id}' is wrong`, devices: [part.id], nets: [] };
+  expect(withNames(error, circuit).message).toBe(`'${part.name}' is wrong`);
 });

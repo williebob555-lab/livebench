@@ -6,9 +6,10 @@ use crate::sound::{Sound, SoundLink};
 use crate::transport::Transport;
 use bench_audio::AudioSystem;
 use bench_engine::{
-    Config, Device, EngineError, Explanation, Failure, Netlist, Simulation, Value, Warning,
+    Config, Device, EngineError, Explanation, Failure, Netlist, Simulation, Spread, Value, Warning,
 };
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// Rate at which the simulation exchanges samples with sound devices and files.
@@ -229,6 +230,16 @@ impl Bench {
         Ok(())
     }
 
+    /// What the parameters of a part that stray from their printed values really are. Empty while
+    /// all parts are exact, and for a part that is not in the circuit at this time.
+    pub fn real_params(&self, device: &str) -> BTreeMap<&'static str, f64> {
+        let Some(sim) = self.running.as_ref().map(|r| &r.sim) else { return BTreeMap::new() };
+        let model = sim.netlist().device(device).and_then(|d| bench_engine::model(&d.model));
+        let (Some(model), Some(_)) = (model, sim.spread()) else { return BTreeMap::new() };
+        let varying = model.params.iter().filter(|p| p.spread != Spread::None);
+        varying.filter_map(|p| Some((p.name, sim.actual(device, p.name).ok()?))).collect()
+    }
+
     pub fn status(&self) -> Status {
         let sim = self.running.as_ref().map(|r| &r.sim);
         Status {
@@ -253,8 +264,9 @@ impl Bench {
         }
         self.probes.nets_changed(&running.netlist, &netlist, running.sim.time());
         running.netlist = netlist;
-        running.view = View::new(&running.netlist, &running.sim);
-        running.averages = Averages::default();
+        let view = View::new(&running.netlist, &running.sim);
+        running.averages.follow(&running.view, &view);
+        running.view = view;
         self.changed(head);
         Ok(())
     }

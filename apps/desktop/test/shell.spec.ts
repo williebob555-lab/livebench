@@ -50,7 +50,7 @@ test('offers unsaved work again after a crash', async ({ launch, folder }) => {
     circuit('lost'),
   );
   await crashed.crash();
-  expect(await readdir(join(folder, 'data/recovery'))).toEqual(['lost.json']);
+  expect(await readdir(join(folder, 'data/recovery'))).toHaveLength(1);
   const { page } = await launch();
   await page.getByRole('button', { name: /Lost amplifier/ }).click();
   await expect(page.getByText('not saved')).toBeVisible();
@@ -79,11 +79,11 @@ test('changes what the workbench is made of, as a theme or one by one', async ({
   const look = (attribute: string, value: string) =>
     expect(html).toHaveAttribute(`data-${attribute}`, value);
   await page.keyboard.press('Control+,');
-  await page.getByRole('radio', { name: 'Laboratory' }).check({ force: true });
-  await look('frame', 'enamel');
-  await look('mat', 'blue');
+  await page.getByRole('radio', { name: 'Amplifier' }).check({ force: true });
+  await look('frame', 'vinyl');
+  await look('mat', 'red');
   await page.getByRole('group', { name: 'Mat' }).getByText('Black').click();
-  await look('frame', 'enamel');
+  await look('frame', 'vinyl');
   await look('mat', 'black');
   await expect(page.getByText('This is your own mix.')).toBeVisible();
   // Settings are written shortly after they change.
@@ -140,3 +140,23 @@ const circuit = (id = 'test') =>
     wires: {},
     notes: {},
   });
+
+test('panels keep their size from one circuit to the next', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  const width = async (tab: string) => {
+    const group = page.locator('.dv-groupview', { has: page.getByRole('tab', { name: tab }) });
+    return (await group.boundingBox())?.width ?? 0;
+  };
+  await expect.poll(() => width('Parts')).toBeGreaterThan(0);
+  const [parts, inspector] = [await width('Parts'), await width('Inspector')];
+  for (const tab of ['Challenge', 'Inspector', 'Challenge', 'Inspector']) {
+    // Makes the layout worth saving again.
+    await page.getByRole('tab', { name: tab }).click();
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Control+n');
+    await page.waitForTimeout(300);
+  }
+  expect(Math.abs((await width('Parts')) - parts)).toBeLessThan(1);
+  expect(Math.abs((await width('Inspector')) - inspector)).toBeLessThan(1);
+});

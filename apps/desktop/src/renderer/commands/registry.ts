@@ -96,6 +96,8 @@ export class CommandRegistry {
       );
       if (!command) return;
       event.preventDefault();
+      // Holding a key repeats steps and moves. Saving, opening and closing happen once.
+      if (event.repeat && command.menu?.name === 'File') return;
       if (!isSpace || !this.#controls.usesSpace()) this.run(command.id);
       else if (!event.repeat) onRelease = command.id;
     });
@@ -128,7 +130,8 @@ function score(command: CommandContribution, words: string[]): number {
   const title = command.title.toLowerCase();
   const keywords = (command.keywords ?? []).join(' ').toLowerCase();
   const description = command.description.toLowerCase();
-  let total = 1;
+  // A command that is called exactly that comes before those that say more.
+  let total = title === words.join(' ') ? 10 : 1;
   for (const word of words) {
     if (title.startsWith(word)) total += 8;
     else if (title.includes(` ${word}`)) total += 6;

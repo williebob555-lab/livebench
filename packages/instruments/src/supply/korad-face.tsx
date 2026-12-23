@@ -1,17 +1,45 @@
 import { formatQuantity, Tooltip } from '@livebench/ui';
 import { centredAt, Face, FaceKey } from '../shared/face.tsx';
 import { Knob } from '../shared/knob.tsx';
+import { displayOn } from '../shared/layout.ts';
 import type { Instrument } from '../shared/use-instrument.ts';
+import { type SupplyKnob, useDigits } from './digits.ts';
 import { KORAD_SIZE, koradArt } from './korad-art.tsx';
 import { displayText, explain } from './reading.ts';
 import { SevenSegment } from './seven-segment.tsx';
 import { turnCurrentLimit, turnVoltage, useSupply } from './use-supply.ts';
 
+/** The digits on the black glass, without the print above them. */
+export const KORAD_DISPLAY = displayOn(KORAD_SIZE, [340, 605, 632, 850]);
+
 /** A working model of the Korad U202's front panel. */
 export function Korad({ instrument }: { instrument: Instrument }) {
   const { part, set } = instrument;
   const { settings, reading } = useSupply(part);
-  const lines = settings.power ? displayText(settings, reading) : [];
+  const { digits, setting, press, touch } = useDigits(part.id, settings.power);
+  const lines = settings.power ? displayText(settings, reading, setting) : [];
+  const blinking = (unit: 'V' | 'A' | 'W') => {
+    if (!setting || unit !== (setting === 'current' ? 'A' : 'V')) return null;
+    // Power of ten 0 is the second digit of the voltage line and the first of the current line.
+    return (unit === 'V' ? 2 : 0) - digits[setting];
+  };
+  const knob = (id: SupplyKnob) => {
+    const unit = id === 'current' ? 'A' : 'V';
+    const step = 10 ** digits[id];
+    return {
+      value: `${formatQuantity(id === 'current' ? settings.currentLimit : settings.voltage, unit, 4)}, ${formatQuantity(step, unit)} per click`,
+      onTurn: (steps: number) => {
+        if (!settings.power) return;
+        touch(id);
+        if (id === 'current') turnCurrentLimit(instrument, steps * step);
+        else turnVoltage(instrument, steps * step);
+      },
+      push: {
+        label: 'go to the next digit. The one that a turn changes blinks',
+        run: () => settings.power && press(id),
+      },
+    };
+  };
 
   return (
     <Face label="Korad U202 power supply" className="lb-korad" {...KORAD_SIZE} art={koradArt}>
@@ -23,7 +51,7 @@ export function Korad({ instrument }: { instrument: Instrument }) {
         >
           {(['V', 'A', 'W'] as const).map((unit, index) => (
             <div key={unit}>
-              <SevenSegment text={lines[index] ?? ''} cells={5} />
+              <SevenSegment text={lines[index] ?? ''} cells={5} blinking={blinking(unit)} />
               <span>{unit}</span>
             </div>
           ))}
@@ -33,23 +61,20 @@ export function Korad({ instrument }: { instrument: Instrument }) {
       <Knob
         at={[822, 211, 168]}
         label="Voltage, coarse"
-        description="Changes the set voltage by 1 V per click."
-        value={formatQuantity(settings.voltage, 'V', 4)}
-        onTurn={(steps) => turnVoltage(instrument, steps)}
+        description="Turns the first two digits of the set voltage."
+        {...knob('coarse')}
       />
       <Knob
         at={[822, 497, 168]}
         label="Voltage, fine"
-        description="Changes the set voltage by 0.1 V per click, or 0.01 V with Shift."
-        value={formatQuantity(settings.voltage, 'V', 4)}
-        onTurn={(steps, fine) => turnVoltage(instrument, steps * (fine ? 0.01 : 0.1))}
+        description="Turns the last two digits of the set voltage."
+        {...knob('fine')}
       />
       <Knob
         at={[822, 780, 168]}
         label="Current limit"
-        description="The most the supply lets through. 10 mA per click, or 1 mA with Shift."
-        value={formatQuantity(settings.currentLimit, 'A', 4)}
-        onTurn={(steps, fine) => turnCurrentLimit(instrument, steps * (fine ? 0.001 : 0.01))}
+        description="Turns the digits of the current limit, the most the supply lets through."
+        {...knob('current')}
       />
       <FaceKey
         at={[822, 1056, 94, 94]}

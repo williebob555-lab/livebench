@@ -2,6 +2,7 @@ import { catalog } from '@livebench/catalog';
 import { addPart, createDocument } from '@livebench/document';
 import { describe, expect, test, vi } from 'vitest';
 import { equipment, paths, skillById, skills } from './content/index.ts';
+import { relatives } from './content/relatives.ts';
 import { campaignAccess, upgradeInstruments } from './model/access.ts';
 import {
   type CampaignEvent,
@@ -238,12 +239,43 @@ describe('access', () => {
     expect(campaignAccess(passed, undefined, world).part('led').available).toBe(true);
   });
 
+  test('explains when a part unlocks that no challenge is about', () => {
+    const { part } = campaignAccess(nothing, undefined, world);
+    expect(part('photoresistor')).toMatchObject({
+      available: false,
+      reason: 'Unlocks with "Split the voltage".',
+    });
+    expect(part('electret-microphone')).toMatchObject({
+      available: false,
+      reason: 'Unlocks with "Let the music through".',
+    });
+    expect(part('audio-output').available).toBe(true);
+    const passed = having({ passed: new Set(['split-the-voltage']) });
+    expect(campaignAccess(passed, undefined, world).part('photoresistor').available).toBe(true);
+    for (const [type, skill] of Object.entries(relatives)) {
+      expect(catalog.get(type), type).toBeDefined();
+      expect(skillById.has(skill), skill).toBe(true);
+      expect(
+        skills.some(({ parts }) => parts.includes(type)),
+        type,
+      ).toBe(false);
+    }
+  });
+
   test('uses the best instrument that is owned', () => {
     const gifted = having({ passed: new Set(['let-the-music-through']) });
     expect(campaignAccess(gifted, undefined, world).limits('hantek-dso2d15')?.channels).toBe(1);
     const bought = having({ ...gifted, equipment: new Set(['scope-hantek']) });
     expect(campaignAccess(bought, undefined, world).limits('hantek-dso2d15')).toBeNull();
     expect(campaignAccess(nothing, undefined, world).part('hantek-dso2d15').available).toBe(false);
+  });
+
+  test('sells an instrument that has no grades', () => {
+    const type = 'logic-analyzer';
+    expect(catalog.get(type)?.category).toBe('instrument');
+    expect(campaignAccess(nothing, undefined, world).part(type).available).toBe(false);
+    const bought = having({ equipment: new Set([type]) });
+    expect(campaignAccess(bought, undefined, world).part(type).available).toBe(true);
   });
 });
 

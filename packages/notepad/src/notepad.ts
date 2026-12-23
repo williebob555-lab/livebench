@@ -1,0 +1,67 @@
+import type { BenchContext, Setting } from '@livebench/module';
+import { Observable } from '@livebench/ui';
+import { calculate, type LineResult } from './calculate.ts';
+import { copyText } from './format.ts';
+
+export const NOTEPAD_PANEL = 'notepad';
+
+const pageSetting: Setting<string> = {
+  key: 'notepad.page',
+  default: `Low-pass filter
+R = 10k
+C = 100n
+cut-off: 1/(2π R C)
+
+Two in parallel
+10k || 4k7
+`,
+  accepts: (value): value is string => typeof value === 'string',
+};
+
+/** The one page of notes and calculations. It stays the same for every circuit. */
+export class Notepad {
+  readonly #context: BenchContext;
+  /** The line with the text cursor. */
+  readonly line = new Observable(0);
+  /** The line whose result was copied a moment ago. */
+  readonly copied = new Observable<number | null>(null);
+  readonly page;
+  #results: { page: string; lines: LineResult[] } | null = null;
+  #timer = 0;
+
+  constructor(context: BenchContext) {
+    this.#context = context;
+    this.page = context.settings.watch(pageSetting);
+  }
+
+  write(page: string): void {
+    this.copied.set(null);
+    this.#context.settings.set(pageSetting, page);
+  }
+
+  get results(): LineResult[] {
+    const page = this.page.get();
+    if (this.#results?.page !== page) this.#results = { page, lines: calculate(page) };
+    return this.#results.lines;
+  }
+
+  async copy(line: number): Promise<void> {
+    const result = this.results[line];
+    if (result?.kind !== 'value') return;
+    await navigator.clipboard.writeText(copyText(result.quantity));
+    this.copied.set(line);
+    window.clearTimeout(this.#timer);
+    this.#timer = window.setTimeout(() => this.copied.set(null), 1500);
+  }
+}
+
+const notepads = new WeakMap<BenchContext, Notepad>();
+
+export function notepadFor(context: BenchContext): Notepad {
+  let notepad = notepads.get(context);
+  if (!notepad) {
+    notepad = new Notepad(context);
+    notepads.set(context, notepad);
+  }
+  return notepad;
+}

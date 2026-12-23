@@ -147,7 +147,9 @@ impl Equations<3, 3> for Regulator {
         let f = either(short_of_voltage, headroom, 1e-8);
         let f = either(f, -i + env.par[0], 1e-8);
         // A pass transistor cannot conduct backwards.
-        out[2].i = -either(-f, i + 1e-6, 1e-10);
+        // The last term is zero wherever it regulates. It shows the solver the
+        // way when nothing but this law decides on the output voltage.
+        out[2].i = -either(-f, i + 1e-6, 1e-10) + f * 2e-6;
     }
 
     fn limit(&self, u: &mut [f64; 3], last: &[f64], _env: Env) {
@@ -195,5 +197,235 @@ impl Equations<1, 1> for Core {
     }
     fn limit(&self, u: &mut [f64; 1], last: &[f64], _env: Env) {
         u[0] = limit_change(u[0], last[0], 0.5 * self.flux_sat + 0.5 * last[0].abs());
+    }
+}
+
+/// The smaller of two positive quantities, with a rounded corner.
+#[inline(always)]
+fn lesser<const K: usize>(a: Dual<K>, b: Dual<K>) -> Dual<K> {
+    let sum = (a.powi(4) + b.powi(4) + 1e-60).sqrt().sqrt();
+    a * b * sum.recip()
+}
+
+/// Comparator whose output only pulls down. Controls: differential input, gain
+/// node, output and supply, the last three measured from ground. Branches: input
+/// stage into the gain node, its load, output, and supply current.
+#[derive(Clone, Debug)]
+pub struct Comparator {
+    /// Input stage transconductance and its maximum current.
+    pub gm: f64,
+    pub i_max: f64,
+    pub c: f64,
+    pub g_load: f64,
+    pub offset: f64,
+    /// Current the output can sink, and its resistance while on.
+    pub i_sink: f64,
+    pub r_on: f64,
+    pub i_quiescent: f64,
+    pub v_min: f64,
+}
+
+impl Comparator {
+    /// The gain node moves between 0 and this many volts.
+    const SWING: f64 = 1.0;
+}
+
+impl Equations<4, 4> for Comparator {
+    #[inline]
+    fn eval(&self, [vd, vg, vo, vs]: [Dual<4>; 4], _env: Env, out: &mut [Branch<4>; 4]) {
+        let alive = if vs.v > 0.0 { (vs * (1.0 / self.v_min)).sat() } else { Dual::c(0.0) };
+        // A higher inverting input turns the output on.
+        let drive = (vd + self.offset) * (-self.gm / self.i_max);
+        out[0].i = drive.sat() * alive * self.i_max;
+        const WIDTH: f64 = 0.02;
+        let over = ((vg - Self::SWING) * (1.0 / WIDTH)).softplus();
+        let under = (-vg * (1.0 / WIDTH)).softplus();
+        out[1].i = (vg - 0.5 * Self::SWING) * self.g_load + (over - under) * (WIDTH * 1e-3);
+        out[1].q = vg * self.c;
+        let on = ((vg - 0.5 * Self::SWING) * 40.0).softplus() * (1.0 / (20.0 * Self::SWING));
+        out[2].i = (vo * (1.0 / (self.r_on * self.i_sink))).sat() * on * alive * self.i_sink;
+        out[3].i = alive * self.i_quiescent;
+    }
+
+    #[inline]
+    fn limit(&self, u: &mut [f64; 4], last: &[f64], _env: Env) {
+        u[0] = limit_change(u[0], last[0], 4.0 * self.i_max / self.gm + 0.5 * last[0].abs());
+        u[1] = limit_change(u[1], last[1], 0.3);
+        for k in 2..4 {
+            u[k] = limit_change(u[k], last[k], 2.0 + 0.5 * last[k].abs());
+        }
+    }
+
+    fn depends(&self, m: usize, k: usize) -> bool {
+        match m {
+            0 => k == 0 || k == 3,
+            1 => k == 1,
+            2 => k > 0,
+            _ => k == 3,
+        }
+    }
+}
+
+/// Adjustable shunt reference. Controls: reference input, gain node and
+/// cathode, all measured from the anode. Branches: input stage into the gain
+/// node, its load, and cathode current.
+#[derive(Clone, Debug)]
+pub struct ShuntReference {
+    pub v_ref: f64,
+    /// Change of the reference voltage per volt at the cathode.
+    pub drift: f64,
+    /// Transconductance from the reference input to the cathode.
+    pub gm: f64,
+    /// Frequency up to which it is that strong.
+    pub corner: f64,
+    pub i_max: f64,
+    /// Current it needs before it regulates.
+    pub i_idle: f64,
+    /// Lowest cathode voltage it can pull down to.
+    pub v_low: f64,
+}
+
+impl ShuntReference {
+    /// Cathode current per volt at the gain node.
+    const STAGE: f64 = 0.1;
+    const G_LOAD: f64 = 1e-6;
+}
+
+impl Equations<3, 3> for ShuntReference {
+    #[inline]
+    fn eval(&self, [vr, vg, vk]: [Dual<3>; 3], _env: Env, out: &mut [Branch<3>; 3]) {
+        let error = vr - self.v_ref - (vk - self.v_ref) * self.drift;
+        let drive = error * (self.gm / Self::STAGE);
+        // The input stage gives up beyond a few hundred millivolts.
+        const REACH: f64 = 20.0;
+        out[0].i = (drive * (1.0 / REACH)).sat() * (REACH * Self::G_LOAD);
+        const WIDTH: f64 = 0.02;
+        let top = self.i_max / Self::STAGE;
+        let over = ((vg - top) * (1.0 / WIDTH)).softplus();
+        let under = ((-vg - 0.2) * (1.0 / WIDTH)).softplus();
+        out[1].i = vg * Self::G_LOAD + (over - under) * (WIDTH * 1e-3);
+        out[1].q = vg * (Self::G_LOAD / (std::f64::consts::TAU * self.corner));
+        // Output transistors need room to work in.
+        let room = ((vk - self.v_low) * 15.0).softplus();
+        let room = room * (room + 1.0).recip();
+        let awake = ((vr - 0.9 * self.v_ref) * 25.0).softplus();
+        let awake = awake * (awake + 1.0).recip();
+        out[2].i = (vg.pos(1e-4) * Self::STAGE + awake * self.i_idle) * room;
+    }
+
+    #[inline]
+    fn limit(&self, u: &mut [f64; 3], last: &[f64], _env: Env) {
+        for k in 0..3 {
+            u[k] = limit_change(u[k], last[k], 0.5 + 0.3 * last[k].abs());
+        }
+    }
+
+    fn depends(&self, m: usize, k: usize) -> bool {
+        match m {
+            0 => k != 1,
+            1 => k == 1,
+            _ => true,
+        }
+    }
+}
+
+/// One channel of a driver array: a Darlington pair with its input resistor and
+/// the diodes around it. Controls: input, output and common cathode, measured
+/// from the emitters. Branches: input, output, and diode to the common cathode.
+#[derive(Clone, Debug)]
+pub struct Driver {
+    pub r_in: f64,
+    /// Input voltage at which it begins to conduct.
+    pub v_on: f64,
+    pub gain: f64,
+    /// Voltage left at the output while it conducts, and what each ampere adds.
+    pub v_low: f64,
+    pub r_low: f64,
+}
+
+/// Current of a diode that is not looked at closely.
+#[inline(always)]
+fn rough_diode<const K: usize>(v: Dual<K>, v_f: f64, r: f64) -> Dual<K> {
+    const WIDTH: f64 = 0.05;
+    ((v - v_f) * (1.0 / WIDTH)).softplus() * (WIDTH / r)
+}
+
+impl Equations<3, 3> for Driver {
+    #[inline]
+    fn eval(&self, [vi, vo, vc]: [Dual<3>; 3], _env: Env, out: &mut [Branch<3>; 3]) {
+        out[0].i = rough_diode(vi, self.v_on, self.r_in) - rough_diode(-vi, 0.7, self.r_in);
+        let possible = rough_diode(vi, self.v_on, self.r_in) * self.gain;
+        let allowed = rough_diode(vo, self.v_low, self.r_low);
+        // Below the emitters, the chip's substrate conducts.
+        out[1].i = lesser(possible, allowed) - rough_diode(-vo, 0.7, 1.0);
+        out[2].i = rough_diode(vo - vc, 0.75, 2.7);
+    }
+
+    #[inline]
+    fn limit(&self, u: &mut [f64; 3], last: &[f64], _env: Env) {
+        for k in 0..3 {
+            u[k] = limit_change(u[k], last[k], 1.0 + 0.5 * last[k].abs());
+        }
+    }
+
+    fn depends(&self, m: usize, k: usize) -> bool {
+        match m {
+            0 => k == 0,
+            1 => k < 2,
+            _ => k > 0,
+        }
+    }
+}
+
+/// Transistor driven by light. Controls: the light, as the LED current that
+/// makes it, and the voltage across the transistor. Branch: collector current.
+#[derive(Clone, Debug)]
+pub struct Phototransistor {
+    /// Collector current per LED current at 5 mA and 5 V.
+    pub transfer: f64,
+}
+
+impl Equations<2, 1> for Phototransistor {
+    #[inline]
+    fn eval(&self, [light, v]: [Dual<2>; 2], _env: Env, out: &mut [Branch<2>; 1]) {
+        // The transfer ratio peaks around 15 mA and falls off on both sides.
+        const LOW: f64 = 0.8e-3;
+        const HIGH: f64 = 60e-3;
+        let shape =
+            |i: Dual<2>| i * (i + LOW).recip() * ((i * (1.0 / HIGH)).sq() + 1.0).sqrt().recip();
+        let at_5_ma = 5.0 / 5.8 / (1.0f64 + (5.0f64 / 60.0).powi(2)).sqrt();
+        let light = light.pos(1e-9);
+        let possible = light * shape(light) * (self.transfer / at_5_ma);
+        let possible = possible * ((v.pos(0.01) - 5.0) * (1.0 / 80.0) + 1.0);
+        const WIDTH: f64 = 0.02;
+        let allowed = ((v - 0.06) * (1.0 / WIDTH)).softplus() * (WIDTH / 25.0);
+        out[0].i = lesser(possible, allowed);
+    }
+
+    #[inline]
+    fn limit(&self, u: &mut [f64; 2], last: &[f64], _env: Env) {
+        u[1] = limit_change(u[1], last[1], 1.0 + 0.5 * last[1].abs());
+    }
+}
+
+/// An output that pushes more weakly than it pulls. Control and branch: from
+/// the voltage it wants to the output.
+#[derive(Clone, Debug)]
+pub struct Lopsided {
+    pub r: f64,
+    pub source: f64,
+    pub sink: f64,
+}
+
+impl Equations<1, 1> for Lopsided {
+    #[inline]
+    fn eval(&self, [v]: [Dual<1>; 1], _env: Env, out: &mut [Branch<1>; 1]) {
+        let most = if v.v > 0.0 { self.source } else { self.sink };
+        out[0].i = (v * (1.0 / (self.r * most))).sat() * most;
+    }
+
+    #[inline]
+    fn limit(&self, u: &mut [f64; 1], last: &[f64], _env: Env) {
+        u[0] = limit_change(u[0], last[0], 1.0 + 0.5 * last[0].abs());
     }
 }

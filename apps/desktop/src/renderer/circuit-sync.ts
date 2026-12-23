@@ -1,5 +1,5 @@
 import { catalog } from '@livebench/catalog';
-import { compileNetlist, type DocumentStore } from '@livebench/document';
+import { type CircuitDocument, compileNetlist, type DocumentStore } from '@livebench/document';
 import { type CoreClient, CoreCommandError, type LiveCircuit } from '@livebench/module';
 import type { CoreError, Netlist, NetlistDevice } from '@livebench/protocol';
 import { Observable, type Readable } from '@livebench/ui';
@@ -110,9 +110,19 @@ export class CircuitSync {
       this.live.set({ document, compiled, readings });
     } catch (error) {
       if (!(error instanceof CoreCommandError)) throw error;
-      if (store === this.#store) this.error.set(error.info);
+      if (store === this.#store) this.error.set(withNames(error.info, document));
     }
   }
+}
+
+/** The core calls parts by their ids. People know them by name. */
+export function withNames(error: CoreError, document: CircuitDocument | undefined): CoreError {
+  let { message } = error;
+  for (const device of error.devices) {
+    const name = document?.parts[device.split(':')[0] ?? device]?.name;
+    if (name) message = message.replaceAll(device, name);
+  }
+  return { ...error, message };
 }
 
 export interface ParamChange {

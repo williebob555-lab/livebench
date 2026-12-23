@@ -27,6 +27,11 @@ struct Repair {
 }
 
 #[derive(Deserialize)]
+struct RealParams {
+    device: String,
+}
+
+#[derive(Deserialize)]
 struct SetSpread {
     draw: Option<u64>,
 }
@@ -79,6 +84,10 @@ pub fn run(session: &Session, command: &str, args: Value) -> Result<Value, Value
         "circuit.setSpread" => {
             let SetSpread { draw } = parse(args)?;
             on(session, move |bench| bench.set_spread(draw))
+        }
+        "circuit.realParams" => {
+            let RealParams { device } = parse(args)?;
+            on(session, move |bench| json!(bench.real_params(&device)))
         }
         "circuit.status" => on(session, |bench| status(bench)),
         "transport.play" => {

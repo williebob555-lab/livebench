@@ -7,7 +7,7 @@ use crate::spec::*;
 use crate::wave::Wave;
 use std::f64::consts::TAU;
 
-const POS: (f64, f64) = (0.0, 1e12);
+pub(super) const POS: (f64, f64) = (0.0, 1e12);
 
 const REG_PARAMS: &[Param] = &[
     fixed("voltage", "V", 5.0, (0.5, 1e3), "Voltage it holds between output and common terminal.")
@@ -26,10 +26,27 @@ const REG_PARAMS: &[Param] = &[
         "Heat path from the case to the air. A heat sink lowers it.",
     ),
 ];
+type Value = (&'static str, f64);
+/// What the 78L family has in common.
+const SMALL: (Value, Value, Value, Value, Value) = (
+    ("dropout", 1.7),
+    ("current_limit", 0.15),
+    ("max_input", 30.0),
+    ("junction_to_case", 74.0),
+    ("case_to_ambient", 70.0),
+);
 const REG_PINS: &[Terminal] = &[
     t("in", "Unregulated input."),
     t("common", "Ground, or the adjust terminal of an adjustable part."),
     t("out", "Regulated output."),
+];
+
+pub(super) const OPAMP_ENDS: &[Terminal] = &[
+    t("in+", "Non-inverting input."),
+    t("in-", "Inverting input."),
+    t("out", "Output."),
+    t("v+", "Positive supply."),
+    t("v-", "Negative supply."),
 ];
 
 const OPAMP_PARAMS: &[Param] = &[
@@ -344,13 +361,7 @@ pub const MODELS: &[ModelSpec] = &[
     ModelSpec {
         name: "opamp",
         about: "Amplifies the tiny difference between its inputs enormously. Feedback turns that into precision.",
-        terminals: &[
-            t("in+", "Non-inverting input."),
-            t("in-", "Inverting input."),
-            t("out", "Output."),
-            t("v+", "Positive supply."),
-            t("v-", "Negative supply."),
-        ],
+        terminals: OPAMP_ENDS,
         params: OPAMP_PARAMS,
         states: &[
             st("clipping", "", "1 while the output is stuck at a supply rail."),
@@ -427,6 +438,34 @@ pub const MODELS: &[ModelSpec] = &[
         presets: &[
             preset("7805", "5 V.", &[("voltage", 5.0)]),
             preset("7809", "9 V.", &[("voltage", 9.0)]),
+            preset(
+                "78L05",
+                "5 V, up to 100 mA. As small as a transistor.",
+                &[
+                    ("voltage", 5.0),
+                    ("bias_current", 3.8e-3),
+                    ("output_resistance", 0.15),
+                    SMALL.0,
+                    SMALL.1,
+                    SMALL.2,
+                    SMALL.3,
+                    SMALL.4,
+                ],
+            ),
+            preset(
+                "78L09",
+                "9 V, up to 100 mA. As small as a transistor.",
+                &[
+                    ("voltage", 9.0),
+                    ("bias_current", 4.1e-3),
+                    ("output_resistance", 0.19),
+                    SMALL.0,
+                    SMALL.1,
+                    SMALL.2,
+                    SMALL.3,
+                    SMALL.4,
+                ],
+            ),
             preset("7812", "12 V.", &[("voltage", 12.0)]),
             preset("7815", "15 V.", &[("voltage", 15.0)]),
             preset(

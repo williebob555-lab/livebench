@@ -2,6 +2,7 @@ import type { ParamValue } from '@livebench/catalog';
 import type { Frame, ScopeMask, ScopeScreen as Screen } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity, readCanvasPalette } from '@livebench/ui';
 import { useEffect, useRef, useState } from 'react';
+import { useClicks } from '../shared/clicks.ts';
 import { Marker } from '../shared/marker.tsx';
 import { useFrames } from '../shared/use-instrument.ts';
 import { drawAnnotations, drawGraticule, TRACE_TOKENS } from './overlay.ts';
@@ -111,23 +112,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
   // A knob must move the picture while the simulation is paused, too.
   useEffect(() => redraw.current(lastFrame.current));
 
-  const zoom = useRef(onZoomTime);
-  zoom.current = onZoomTime;
-  useEffect(() => {
-    const element = plot.current;
-    let rest = 0;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      rest +=
-        event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY / 100 : event.deltaY / 3;
-      const steps = Math.trunc(rest);
-      rest -= steps;
-      if (steps !== 0) zoom.current(steps);
-    };
-    element?.addEventListener('wheel', onWheel, { passive: false });
-    return () => element?.removeEventListener('wheel', onWheel);
-  }, []);
+  useClicks(plot, onZoomTime);
 
   const canvasSize = { width: columns, height: Math.round(height * ratio) };
   const row = height / ROWS;
