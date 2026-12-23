@@ -6,10 +6,9 @@
 //! chip is therefore a handful of constant resistors, which cost next to
 //! nothing, and many gates can run next to live sound.
 
-use crate::circuit::{Builder, Cause, Nd};
+use crate::circuit::{Builder, Cause, Held};
 use crate::noise::hash;
 use crate::spec::*;
-use crate::wave::Wave;
 
 const POS: (f64, f64) = (0.0, 1e12);
 const SHARE: (f64, f64) = (0.05, 0.95);
@@ -113,7 +112,7 @@ pub(super) fn switched_buffers(i: Bits) -> Out {
 
 /// One bit per group of four, as four bits each.
 pub(super) fn spread(groups: u32) -> u32 {
-    (groups & 1) * 0x0F | (groups >> 1 & 1) * 0xF0
+    ((groups & 1) * 0x0F) | ((groups >> 1 & 1) * 0xF0)
 }
 
 /// 74HC138: /g2a, /g2b, a, b, c, g1.
@@ -295,8 +294,6 @@ const LOST: usize = 8;
 /// Drop of the protection diodes of an input, and the resistance behind them.
 const DIODE: f64 = 0.6;
 const DIODE_OHMS: f64 = 50.0;
-/// An input that hangs in the air changes its mind this often.
-const HUM: f64 = 100.0;
 const OFF: f64 = 1e-12;
 
 /// Conductance of an output that loses `lost` volts at a supply of `power`:
@@ -330,8 +327,8 @@ fn build(
     let g_out = 1.0 / b.p("output_resistance");
     for (k, &pin) in outputs.iter().enumerate() {
         let out = b.pin(pin);
-        let drive = move |v: &crate::circuit::View, up: bool| {
-            let aux = &v.s.aux[at..];
+        let drive = move |v: &Held, up: bool| {
+            let aux = &v.aux[at..];
             let is = |word: usize| aux[word] as u32 >> k & 1 == 1;
             if is(ON) && is(HIGH) == up && aux[POWER] > 0.0 {
                 strength(aux[POWER], aux[LOST + k], g_out)
@@ -340,32 +337,28 @@ fn build(
             }
         };
         if pulls_up {
-            b.contact(vcc, out, move |v| drive(v, true));
+            b.held(vcc, out, 0.0, move |v| drive(v, true));
         }
-        b.contact(out, gnd, move |v| drive(v, false));
+        b.held(out, gnd, 0.0, move |v| drive(v, false));
     }
 
     // Protection diodes from every input to both supplies.
-    let (above, below) = (b.node(), b.node());
-    b.v(above, vcc, 1.0, Wave::Const(DIODE));
-    b.v(gnd, below, 1.0, Wave::Const(DIODE));
     for (k, &pin) in inputs.iter().enumerate() {
         let input = b.pin(pin);
-        for (word, a, c) in [(ABOVE, input, above), (BELOW, below, input)] {
-            b.contact(a, c, move |v| {
-                if v.s.aux[at + word] as u32 >> k & 1 == 1 { 1.0 / DIODE_OHMS } else { OFF }
+        for (word, a, c) in [(ABOVE, input, vcc), (BELOW, gnd, input)] {
+            b.held(a, c, DIODE, move |v| {
+                if v.aux[at + word] as u32 >> k & 1 == 1 { 1.0 / DIODE_OHMS } else { OFF }
             });
         }
     }
     let floating: Vec<usize> = inputs.iter().copied().filter(|&pin| b.floats(pin)).collect();
     for &pin in &floating {
         let input = b.pin(pin);
-        let drifts_up = move |v: &crate::circuit::View| {
-            hash(seed ^ pin as u64, (v.s.time() * HUM + 1e-6) as u64) >> 40 & 1 == 1
-        };
+        // It changes its mind at every tick.
+        let drifts_up = move |v: &Held| hash(seed ^ pin as u64, v.tick) >> 40 & 1 == 1;
         const LEAK: f64 = 1e-9;
-        b.contact(vcc, input, move |v| if drifts_up(v) { LEAK } else { OFF });
-        b.contact(input, gnd, move |v| if drifts_up(v) { OFF } else { LEAK });
+        b.held_ticking(vcc, input, move |v| if drifts_up(v) { LEAK } else { OFF });
+        b.held_ticking(input, gnd, move |v| if drifts_up(v) { OFF } else { LEAK });
     }
     let count = floating.len() as f64;
     b.state("floating_inputs", move |_| count);
@@ -450,18 +443,21 @@ fn build(
         change != 0 || clamped || (memory != before && !starts)
     });
 
-    let index = b.device_index();
+    let (index, count) = (b.device_index(), inputs.len());
     let rated = b.p("max_output_current");
     b.lenient_rating(Cause::OverCurrent, rated, 2.0, move |v| {
         outputs.iter().map(|&pin| v.terminal_current(index, pin).abs()).fold(0.0, f64::max)
     });
-    let current = move |v: &crate::circuit::View, word: usize, from: Nd, to: Nd| {
-        // The worst any of them could carry, since they share one supply rail.
-        if v.s.aux[at + word] == 0.0 { 0.0 } else { v.v(from, to).abs() }
-    };
-    // These carry whatever comes in beyond the supplies, 20 mA at most.
+    // The protection diodes carry whatever comes in beyond the supplies.
     b.lenient_rating(Cause::OverCurrent, 20e-3, 2.0, move |v| {
-        current(v, ABOVE, above, vcc).max(current(v, BELOW, gnd, below)) - DIODE
+        let clamped = v.s.aux[at + ABOVE] as u32 | v.s.aux[at + BELOW] as u32;
+        if clamped == 0 {
+            return 0.0;
+        }
+        (0..count)
+            .filter(|k| clamped >> k & 1 == 1)
+            .map(|k| v.terminal_current(index, inputs[k]).abs())
+            .fold(0.0, f64::max)
     });
     let max = b.p("max_supply");
     b.rating(Cause::OverVoltage, max, move |v| v.v(vcc, gnd));

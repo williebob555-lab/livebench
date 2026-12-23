@@ -6,12 +6,13 @@
 //! what makes exact snapshots small. After a jump, when derivatives cannot be
 //! trusted, a two-stage SDIRK step with the same matrix takes over.
 
-use crate::circuit::{Circuit, GMIN, Thermal, View};
+use crate::circuit::{Circuit, GMIN, Held, Thermal, View};
 use crate::devices::{CommitCtx, EvalCtx, KELVIN};
 use crate::lu::{FactorError, Plan};
 use crate::noise::{self, Place};
 use crate::state::State;
 use crate::wave::{InputPort, Wave};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 const GAMMA: f64 = 2.0 - std::f64::consts::SQRT_2;
@@ -26,8 +27,10 @@ const MAX_LEVEL: u32 = 24;
 /// repeated with a sturdier method.
 const HOPELESS: f64 = 30.0;
 const MAX_ITERATIONS: usize = 40;
-/// Factorised matrices to keep.
-const CACHED: usize = 96;
+/// Factorised matrices to keep: as many as fit in this many numbers, within
+/// limits. A counter visits many states, each at many step sizes.
+const CACHED_NUMBERS: usize = 2_000_000;
+const CACHED: (usize, usize) = (96, 1024);
 /// Latched parts are resolved to a grid interval divided by 2 to this power.
 const LATCH_LEVEL: u32 = 7;
 
@@ -57,8 +60,7 @@ impl Tolerances {
 
 /// Factorised linear part for one step size and one set of conductances.
 struct Cached {
-    a: u64,
-    g: u64,
+    key: (u64, u64),
     used: u64,
     vals: Vec<f64>,
 }
@@ -80,13 +82,12 @@ pub struct Workspace {
     energy: Vec<f64>,
     cur: Vec<f64>,
     tangent: Vec<f64>,
-    g: Vec<f64>,
+    g: Conductances,
     aux: Vec<f64>,
     cache: Vec<Cached>,
-    cache_plan: usize,
-    /// Conductances last seen, and their hash.
-    cache_g: Vec<f64>,
-    cache_key: u64,
+    /// Position in `cache` by step size and conductances.
+    cache_index: HashMap<(u64, u64), usize>,
+    cache_plan: u64,
     clock: u64,
     pub(crate) iterations: u64,
 }
@@ -130,12 +131,11 @@ impl Workspace {
             energy: vec![],
             cur: vec![],
             tangent: vec![],
-            g: vec![],
+            g: Conductances::default(),
             aux: vec![],
             cache: vec![],
+            cache_index: HashMap::new(),
             cache_plan: 0,
-            cache_g: vec![],
-            cache_key: 0,
             clock: 0,
             iterations: 0,
         }
@@ -214,14 +214,81 @@ pub(crate) fn stamp_linear(c: &Circuit, g: &[f64], a: f64, mut put: impl FnMut(u
     debug_assert_eq!(e, c.linear_entries);
 }
 
-/// Conductances as they are right now.
-pub(crate) fn conductances(s: &State, out: &mut Vec<f64>) {
-    let c = &*s.circuit;
-    out.clear();
-    out.extend(c.conductors.iter().map(|g| g.g));
-    let view = View { s, c };
-    for (i, f) in &c.variable {
-        out[*i] = f(&view).clamp(1e-15, 1e6);
+/// Conductances below this carry nothing worth counting.
+const CONDUCTS: f64 = 1e-11;
+
+/// Conductances as they are right now. Remembers what they followed from, so
+/// that parts at rest cost next to nothing.
+#[derive(Default)]
+pub(crate) struct Conductances {
+    pub values: Vec<f64>,
+    /// Combined hash of all values.
+    key: u64,
+    /// Conductors that carry current and heat up a part.
+    active: Vec<u32>,
+    /// Those of them that have a voltage to overcome.
+    opposed: Vec<u32>,
+    circuit: u64,
+    aux: Vec<f64>,
+    tick: u64,
+}
+
+impl Conductances {
+    pub fn update(&mut self, s: &State) {
+        let c = &*s.circuit;
+        let fresh = self.circuit != c.id;
+        if fresh {
+            self.circuit = c.id;
+            self.values.clear();
+            self.values.extend(c.conductors.iter().map(|g| g.g));
+            self.aux.clear();
+            self.aux.resize(c.naux, 0.0);
+            self.key = 0;
+            for (i, g) in self.values.iter().enumerate() {
+                self.key ^= noise::hash(i as u64, g.to_bits());
+            }
+        }
+        let mut toggled = fresh;
+        let Self { values, key, .. } = self;
+        let mut set = |i: usize, g: f64| {
+            let g = g.clamp(1e-15, 1e6);
+            let old = values[i];
+            if g != old {
+                *key ^= noise::hash(i as u64, old.to_bits()) ^ noise::hash(i as u64, g.to_bits());
+                toggled |= (g > CONDUCTS) != (old > CONDUCTS);
+                values[i] = g;
+            }
+        };
+        let view = View { s, c };
+        for (i, f) in &c.variable {
+            set(*i, f(&view));
+        }
+        let tick = (s.time() * Held::RATE + 1e-6) as u64;
+        let ticked = tick != self.tick;
+        self.tick = tick;
+        let held = Held { aux: &s.aux, tick };
+        for group in &c.held {
+            let (from, to) = c.devices[group.device].aux;
+            let (now, then) = (&s.aux[from..to], &mut self.aux[from..to]);
+            if fresh || (ticked && group.ticks) || now != then {
+                then.copy_from_slice(now);
+                for k in &group.contacts {
+                    set(k.conductor, (k.conductance)(&held));
+                }
+            }
+        }
+        if toggled {
+            self.active.clear();
+            self.opposed.clear();
+            for (i, k) in c.conductors.iter().enumerate() {
+                if self.values[i] > CONDUCTS && k.device != usize::MAX {
+                    self.active.push(i as u32);
+                    if k.emf != 0.0 {
+                        self.opposed.push(i as u32);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -274,39 +341,38 @@ struct Stage<'a> {
 }
 
 fn apply_plan(ws: &mut Workspace, s: &State) {
-    let id = Arc::as_ptr(&s.plan) as usize;
+    let id = s.plan.id;
     if ws.cache_plan != id {
         ws.cache.clear();
+        ws.cache_index.clear();
         ws.cache_plan = id;
     }
 }
 
 /// Position in the cache of the factorised linear part for `a`.
 fn linear_factor(ws: &mut Workspace, s: &mut State, a: f64, gmin: f64) -> Result<usize, Trouble> {
-    let key = a.to_bits() ^ gmin.to_bits().rotate_left(17);
+    let key = (a.to_bits() ^ gmin.to_bits().rotate_left(17), ws.g.key);
     ws.clock += 1;
     for attempt in 0..2 {
         apply_plan(ws, s);
-        if ws.cache_g != ws.g {
-            ws.cache_g.clone_from(&ws.g);
-            // Switches tend to return to where they were, so older ones are kept.
-            ws.cache_key = ws.g.iter().fold(0, |h, g| noise::hash(h, g.to_bits()));
-        }
-        if let Some(i) = ws.cache.iter().position(|k| k.a == key && k.g == ws.cache_key) {
+        // Switches tend to return to where they were, so older ones are kept.
+        if let Some(&i) = ws.cache_index.get(&key) {
             ws.cache[i].used = ws.clock;
             return Ok(i);
         }
         let c = Arc::clone(&s.circuit);
-        let mut vals = if ws.cache.len() >= CACHED {
+        let room = (CACHED_NUMBERS / s.plan.nslots.max(1)).clamp(CACHED.0, CACHED.1);
+        let (at, mut vals) = if ws.cache.len() >= room {
             let oldest = (0..ws.cache.len()).min_by_key(|&i| ws.cache[i].used).unwrap_or(0);
-            ws.cache.swap_remove(oldest).vals
+            ws.cache_index.remove(&ws.cache[oldest].key);
+            (oldest, std::mem::take(&mut ws.cache[oldest].vals))
         } else {
-            Vec::new()
+            (ws.cache.len(), Vec::new())
         };
         vals.clear();
         vals.resize(s.plan.nslots, 0.0);
         let slots = &s.plan.slots;
-        stamp_linear(&c, &ws.g, a, |e, v| vals[slots[e] as usize] += v);
+        stamp_linear(&c, &ws.g.values, a, |e, v| vals[slots[e] as usize] += v);
         if gmin > 0.0 {
             for u in 1..=c.n {
                 if c.is_node[u] {
@@ -316,8 +382,14 @@ fn linear_factor(ws: &mut Workspace, s: &mut State, a: f64, gmin: f64) -> Result
         }
         match s.plan.factor_linear(&mut vals) {
             Ok(()) => {
-                ws.cache.push(Cached { a: key, g: ws.cache_key, used: ws.clock, vals });
-                return Ok(ws.cache.len() - 1);
+                let cached = Cached { key, used: ws.clock, vals };
+                if at < ws.cache.len() {
+                    ws.cache[at] = cached;
+                } else {
+                    ws.cache.push(cached);
+                }
+                ws.cache_index.insert(key, at);
+                return Ok(at);
             }
             Err(e) => {
                 if attempt == 1 {
@@ -335,7 +407,7 @@ fn linear_factor(ws: &mut Workspace, s: &mut State, a: f64, gmin: f64) -> Result
 
 fn replan(ws: &mut Workspace, s: &mut State, a: f64) -> Result<(), Trouble> {
     let c = Arc::clone(&s.circuit);
-    let plan = make_plan(&c, s, &ws.g, &ws.x, &ws.lim, a).map_err(|e| match e {
+    let plan = make_plan(&c, s, &ws.g.values, &ws.x, &ws.lim, a).map_err(|e| match e {
         FactorError::Singular(u) => Trouble::Singular(u),
         FactorError::Unstable => Trouble::NoConvergence(1),
     })?;
@@ -366,6 +438,12 @@ fn linear_rhs(ws: &mut Workspace, s: &State, st: &Stage) {
         let v = at(&i.wave);
         b[pos[i.a as usize] as usize] -= v;
         b[pos[i.b as usize] as usize] += v;
+    }
+    for &i in &ws.g.opposed {
+        let k = &c.conductors[i as usize];
+        let v = ws.g.values[i as usize] * k.emf * st.source_scale;
+        b[pos[k.a as usize] as usize] += v;
+        b[pos[k.b as usize] as usize] -= v;
     }
     if s.noise {
         let phase = noise::phase(s, st.grid_offset);
@@ -499,11 +577,10 @@ fn commit(ws: &mut Workspace, s: &State, a: f64, h: Option<f64>) {
     let weight = h.unwrap_or(0.0);
     c.commit(&mut ctx, weight, e);
     if let Some(h) = h {
-        for (k, g) in c.conductors.iter().zip(&ws.g) {
-            if k.device != usize::MAX {
-                let v = x[k.a as usize] - x[k.b as usize];
-                e[k.device] += h * g * v * v;
-            }
+        for &i in &ws.g.active {
+            let k = &c.conductors[i as usize];
+            let v = x[k.a as usize] - x[k.b as usize];
+            e[k.device] += h * ws.g.values[i as usize] * (v - k.emf) * v;
         }
         for l in &c.inductors {
             e[l.device] += h * l.r * x[l.branch as usize].powi(2);
@@ -637,9 +714,7 @@ pub(crate) fn step(
     let c = Arc::clone(&s.circuit);
     let tol = &s.tolerances.clone();
     ws.fit(&c, &s.plan);
-    let mut g = std::mem::take(&mut ws.g);
-    conductances(s, &mut g);
-    ws.g = g;
+    ws.g.update(s);
 
     let offset = s.fraction * s.dt;
     let corner = c
@@ -718,7 +793,7 @@ pub(crate) fn step(
         s.lim.copy_from_slice(&ws.lim);
         s.cur.copy_from_slice(&ws.cur);
         s.aux.copy_from_slice(&ws.aux);
-        s.g.clone_from(&ws.g);
+        s.g.copy_from_slice(&ws.g.values);
         for (sum, e) in s.energy.iter_mut().zip(&ws.energy) {
             *sum += e;
         }
@@ -891,9 +966,7 @@ fn settle(
 ) -> Result<bool, Trouble> {
     let c = Arc::clone(&s.circuit);
     ws.fit(&c, &s.plan);
-    let mut g = std::mem::take(&mut ws.g);
-    conductances(s, &mut g);
-    ws.g = g;
+    ws.g.update(s);
     ws.hist.fill(0.0);
     let tol = Tolerances { newton: 1e-7, ..Tolerances::PRECISE };
     let (t, grid_offset) = (s.time(), s.fraction * s.dt);
@@ -955,7 +1028,7 @@ fn settle(
     s.slope.fill(0.0);
     s.lim.copy_from_slice(&ws.lim);
     s.cur.copy_from_slice(&ws.cur);
-    s.g.clone_from(&ws.g);
+    s.g.copy_from_slice(&ws.g.values);
     s.restart = true;
     let mut switched = false;
     for l in &c.latches {
