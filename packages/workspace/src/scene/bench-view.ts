@@ -6,6 +6,7 @@ import {
   type Endpoint,
   endpointPosition,
   type Part,
+  packageOf,
   partToBench,
 } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
@@ -1364,7 +1365,8 @@ export class BenchView {
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(drawn(terminal.at), hovered);
         else if (plugged.has(key)) {
-          // The leg disappears in the hole.
+          // A bare leg disappears in the hole. A case that stands on its legs covers them.
+          if (packageOf(view.part, view.definition)) continue;
           shapes.circle(drawn(terminal.at), 0.13).fill({ color: 0x050607, alpha: 0.7 });
         } else solder(drawn(terminal.at), wires > 1 ? 0.52 : 0.38, terminal.at);
       }

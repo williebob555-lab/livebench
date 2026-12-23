@@ -1823,13 +1823,16 @@ export function packageLook(
         height: 1.05,
         build(model) {
           dualInLineChip(model, legs, 1, false, 0);
-          model.print(
-            preset || CHIP_NAMES[definition.type] || definition.type,
-            { x: x + width / 2 + 0.15, y: 0.5 },
-            0.55,
-            '#d3d6da',
-            width - 1.2,
-          );
+          const name = preset || CHIP_NAMES[definition.type] || definition.type;
+          if (width < 3) {
+            // Only four legs, so the name takes two lines.
+            const [, letters = name, digits = ''] = /^([A-Z]+)(\d.*)$/.exec(name) ?? [];
+            const middle = x + width / 2 + 0.1;
+            model.print(letters, { x: middle, y: 0.2 }, 0.42, '#d3d6da', width - 0.6);
+            model.print(digits, { x: middle, y: 0.72 }, 0.42, '#d3d6da', width - 0.6);
+            return;
+          }
+          model.print(name, { x: x + width / 2 + 0.15, y: 0.5 }, 0.55, '#d3d6da', width - 1.2);
         },
       };
     case 'DIP-switch':
