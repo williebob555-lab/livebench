@@ -1104,3 +1104,78 @@ footer.lb-pocket-line {
 .lb-operating-point circle {
   fill: var(--accent);
 }
+
+/* Logic analyzer */
+.lb-logic {
+  --print: #eef4f2;
+}
+.lb-logic svg .faint {
+  fill: #a9cdd0;
+  font-weight: 550;
+  letter-spacing: 0.5px;
+}
+.lb-logic .lb-face-key[data-look='light']:not([data-lit]) {
+  background: linear-gradient(145deg, #fbf6e8, #d9d2bd 75%, #e4decb);
+}
+.lb-logic-lcd {
+  background: #05070c;
+}
+.lb-logic-names,
+.lb-logic-plot {
+  position: absolute;
+}
+.lb-logic-names > * {
+  position: absolute;
+  left: calc(8 * var(--p));
+  translate: 0 -50%;
+}
+.lb-logic-names strong {
+  min-width: calc(38 * var(--p));
+  padding: calc(3 * var(--p)) 0;
+  border-radius: calc(4 * var(--p));
+  background: var(--tint);
+  color: #0b0e12;
+  font-weight: 700;
+  font-size: calc(17 * var(--p));
+  text-align: center;
+}
+.lb-logic-names [data-loose] {
+  background: color-mix(in oklab, var(--tint) 30%, #0b0e12);
+  color: #d3d6db;
+}
+.lb-logic-names small {
+  color: #d3d6db;
+  font-weight: 600;
+  font-size: calc(13 * var(--p));
+}
+.lb-logic-advice {
+  inset: auto auto calc(56 * var(--p)) calc(70 * var(--p));
+}
+.lb-logic-advice[data-narrow] {
+  max-width: calc(560 * var(--p));
+}
+.lb-logic-cards {
+  position: absolute;
+  right: calc(8 * var(--p));
+  bottom: calc(8 * var(--p));
+  left: calc(8 * var(--p));
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: calc(4 * var(--p));
+  height: calc(32 * var(--p));
+}
+.lb-logic-cards > div {
+  display: grid;
+  place-content: center;
+  overflow: hidden;
+  border-top: calc(3 * var(--p)) solid color-mix(in oklab, var(--tint) 35%, #11151b);
+  background: #161b22;
+  color: #7f868f;
+  font-size: calc(14.5 * var(--p));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lb-logic-cards > [data-on] {
+  border-color: var(--tint);
+  color: #fff;
+}

@@ -1,7 +1,7 @@
-import { multimeter, oscilloscope, powerSupply } from '@livebench/catalog';
+import { logicAnalyzer, multimeter, oscilloscope, powerSupply } from '@livebench/catalog';
 import type { BenchModule } from '@livebench/module';
 import './instruments.css';
-import { MeterFace, ScopeFace, SupplyFace } from './models.tsx';
+import { LogicAnalyzerFace, MeterFace, ScopeFace, SupplyFace } from './models.tsx';
 import { pictureOf } from './picture.tsx';
 import { SupplyInsight } from './supply/insight.tsx';
 
@@ -12,12 +12,16 @@ const note = (t: number) => {
 };
 const clipped = (t: number) => 2.6 * Math.tanh(1.4 * note(t));
 
+/** One output of a binary counter that counts once every millisecond. */
+const bit = (index: number) => (t: number) => (Math.floor(t / 1e-3 / 2 ** index) & 1 ? 5 : 0);
+
 export const instruments: BenchModule = {
   id: 'instruments',
   faces: {
     [oscilloscope.type]: ScopeFace,
     [powerSupply.type]: SupplyFace,
     [multimeter.type]: MeterFace,
+    [logicAnalyzer.type]: LogicAnalyzerFace,
   },
   insights: {
     [powerSupply.type]: SupplyInsight,
@@ -35,6 +39,10 @@ export const instruments: BenchModule = {
     [multimeter.type]: pictureOf(multimeter, MeterFace, {
       params: { power: true, mode: 'dcVolts' },
       signals: () => [() => 9.0427],
+    }),
+    [logicAnalyzer.type]: pictureOf(logicAnalyzer, LogicAnalyzerFace, {
+      params: { lanes: 'all', secondsPerDiv: 2e-3, timeOffset: 10e-3, numberOn: true },
+      signals: () => [0, 1, 2, 3, 4, 5, 6, 7].map(bit),
     }),
   },
 };

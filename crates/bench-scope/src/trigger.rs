@@ -57,6 +57,8 @@ pub enum TriggerKind {
     Runt { polarity: Polarity, low: f64, high: f64 },
     /// The signal has not crossed `level` for `time` seconds.
     Timeout { level: f64, time: f64 },
+    /// The signal has risen through `level` and then stayed above it for `time` seconds.
+    Held { level: f64, time: f64 },
     /// The signal leaves the band between the two levels.
     Window { low: f64, high: f64 },
     /// A given time passes from one edge to the next in the same direction.
@@ -123,6 +125,7 @@ impl Detector {
             TriggerKind::Edge { level, .. }
             | TriggerKind::Pulse { level, .. }
             | TriggerKind::Timeout { level, .. }
+            | TriggerKind::Held { level, .. }
             | TriggerKind::Interval { level, .. } => (level, level),
             TriggerKind::Transition { low, high, .. }
             | TriggerKind::Runt { low, high, .. }
@@ -212,6 +215,20 @@ impl Detector {
                         event(t);
                     }
                     self.since = Some(t);
+                }
+            }
+            TriggerKind::Held { time, .. } => {
+                if let Some((t, true)) = self.first.feed(s) {
+                    self.since = Some(t);
+                }
+                // It may not get high enough for the comparator to see it fall again.
+                let floor = self.first.level - self.first.hysteresis;
+                let falls = s.v1 < floor;
+                let until = if falls && s.v0 > floor { s.crossing(floor) } else { s.t1 };
+                let due = self.since.map(|start| start + time).filter(|due| *due <= until);
+                due.into_iter().for_each(&mut event);
+                if falls || due.is_some() {
+                    self.since = None;
                 }
             }
             TriggerKind::Timeout { time, .. } => {

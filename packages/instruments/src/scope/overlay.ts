@@ -1,15 +1,10 @@
 import type { ScopeScreen, ScopeSpectrum } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity } from '@livebench/ui';
-import { busChannels, usesBus, wordings } from './bus.ts';
+import { css, drawLane, LANE, symbolBoxes } from '../shared/lane.ts';
+import { busChannels, usesBus } from './bus.ts';
 import { CHANNELS, COLUMNS_ACROSS, channelIndex, ROWS, type ScopeParams } from './params.ts';
 import { READOUTS } from './readouts.ts';
 import { ceil125 } from './scales.ts';
-
-const css = (color: number, alpha = 1) =>
-  `rgb(${color >> 16} ${(color >> 8) & 255} ${color & 255} / ${alpha})`;
-
-/** Behind the lane of a bus, so that traces do not disturb the text. */
-const LANE = 0x05070c;
 
 export const TRACE_TOKENS = ['channel-1', 'channel-2', 'channel-3'] as const;
 
@@ -107,71 +102,31 @@ export function drawAnnotations(
   if (measurement) drawMeasurement(surface, p, screen, measurement);
 }
 
-/** What the bus says, in a lane along the bottom: one box for each value, as wide as it lasts. */
+/** What the bus says, in a lane along the bottom. */
 function drawBus(surface: Surface, p: ScopeParams, screen: ScopeScreen) {
   const { context, width, height, palette } = surface;
   const sweep = screen.sweeps.find((candidate) => candidate.complete) ?? screen.sweeps[0];
   if (!sweep || screen.symbols.length === 0) return;
   const px = pixel(surface);
   const [half, middle] = [12 * px, height - 44 * px];
-  const toX = (t: number) => ((t - sweep.from) / (sweep.to - sweep.from)) * width;
-  const data = palette[TRACE_TOKENS[busChannels(p).at(-1) === 'ch2' ? 1 : 0]];
-
+  const color = palette[TRACE_TOKENS[busChannels(p).at(-1) === 'ch2' ? 1 : 0]];
+  const colors = {
+    data: color,
+    name: palette['channel-3'],
+    fault: palette.danger,
+    other: palette['ink-2'],
+  };
   context.fillStyle = css(LANE, 0.82);
   context.fillRect(0, middle - half - 4 * px, width, 2 * half + 8 * px);
-  context.strokeStyle = css(data, 0.5);
-  context.lineWidth = Math.max(1, px);
-  context.beginPath();
-  context.moveTo(0, middle);
-  context.lineTo(width, middle);
-  context.stroke();
-
-  context.font = `600 ${14 * px}px ${getComputedStyle(context.canvas).fontFamily}`;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  for (const symbol of screen.symbols) {
-    const { kind, fault } = symbol;
-    // The start bit of a UART is part of the box of its byte.
-    if (kind === 'start' && p.decodeProtocol === 'uart') continue;
-    const [from, to] = [toX(symbol.from), toX(symbol.to)];
-    const names = kind === 'address' || kind === 'id';
-    const color = fault
-      ? palette.danger
-      : kind === 'data'
-        ? data
-        : palette[names ? 'channel-3' : 'ink-2'];
-    if (to - from < 5 * px) {
-      // Too narrow for a box, or only a moment, such as the start of a message.
-      context.fillStyle = css(color);
-      context.fillRect((from + to) / 2 - px, middle - half, Math.max(2 * px, to - from), 2 * half);
-      continue;
-    }
-    const slant = Math.min(5 * px, (to - from) / 3);
-    context.beginPath();
-    context.moveTo(from, middle);
-    context.lineTo(from + slant, middle - half);
-    context.lineTo(to - slant, middle - half);
-    context.lineTo(to, middle);
-    context.lineTo(to - slant, middle + half);
-    context.lineTo(from + slant, middle + half);
-    context.closePath();
-    context.fillStyle = css(LANE);
-    context.fill();
-    context.fillStyle = css(color, 0.24);
-    context.fill();
-    context.strokeStyle = css(color);
-    context.stroke();
-    // The text stays readable while its box is only partly on the screen.
-    const [left, right] = [Math.max(0, from), Math.min(width, to)];
-    const room = right - left - 2 * slant;
-    const text = wordings(symbol, p.decodeFormat).find(
-      (candidate) => context.measureText(candidate).width <= room,
-    );
-    if (!text) continue;
-    context.fillStyle = css(palette.ink);
-    context.fillText(text, (left + right) / 2, middle + px);
-  }
-  context.textBaseline = 'alphabetic';
+  drawLane(
+    { context, left: 0, right: width, middle, half, px, color, ink: palette.ink },
+    symbolBoxes(
+      screen.symbols,
+      p,
+      colors,
+      (t) => ((t - sweep.from) / (sweep.to - sweep.from)) * width,
+    ),
+  );
 }
 
 /** The bright spot at the point being drawn, which shows when time runs slowly. */

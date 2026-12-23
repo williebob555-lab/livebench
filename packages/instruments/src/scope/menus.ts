@@ -17,16 +17,6 @@ export type MenuId =
   | 'storage'
   | 'decode';
 
-/** An entry that does something at once, instead of holding a value. */
-export interface ActionItem {
-  id: string;
-  label: string;
-  help: string;
-  /** What the button says, or null while there is nothing to do. */
-  text: string | null;
-  run(): void;
-}
-
 const definitions = new Map(oscilloscope.params.map((param) => [param.id, param]));
 
 function find(id: string): ChoiceParam | NumberParam | SwitchParam {
@@ -51,10 +41,7 @@ export const MENU_TITLES: Record<MenuId, string> = {
   decode: 'Decode',
 };
 
-/** Softkeys on one page, as on the real scope. Longer menus continue on the next page. */
-export const SOFTKEYS = 5;
-
-type ParamMenu = Exclude<MenuId, 'storage'>;
+export type ParamMenu = Exclude<MenuId, 'storage'>;
 
 /** The parameters in a menu, leaving out what has no effect or what this scope cannot do. */
 export function menuItems(menu: ParamMenu, p: ScopeParams, limits: ScopeLimits) {

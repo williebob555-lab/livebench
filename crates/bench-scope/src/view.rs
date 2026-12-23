@@ -222,15 +222,8 @@ impl ScopeView {
                 Some(Listened { source, pattern })
             })
             .collect();
-        let listened = listened.unwrap_or_default();
-        let both = match &listened[..] {
-            [a, b] => Some(Both { a, b }),
-            _ => None,
-        };
-        let trigger = match (&both, listened.first()) {
-            (Some(both), _) => Some(both as &dyn Source),
-            (None, one) => one.map(|t| t as &dyn Source),
-        };
+        let listened = Pattern(listened.unwrap_or_default());
+        let trigger = (!listened.0.is_empty()).then_some(&listened as &dyn Source);
 
         let bus = request.bus_inputs().map(|line| {
             let (i, input) = line?;
@@ -447,20 +440,26 @@ impl Source for Listened<'_> {
     }
 }
 
-/// How well two inputs meet their conditions at the same time.
-struct Both<'a> {
-    a: &'a Listened<'a>,
-    b: &'a Listened<'a>,
-}
+/// How well all inputs of a pattern meet their conditions at the same time.
+struct Pattern<'a>(Vec<Listened<'a>>);
 
-impl Source for Both<'_> {
+impl Source for Pattern<'_> {
     fn range(&self) -> Option<(f64, f64)> {
-        let (a, b) = (self.a.range()?, self.b.range()?);
-        Some((a.0.max(b.0), a.1.min(b.1))).filter(|(from, to)| from <= to)
+        let ranges: Option<Vec<_>> = self.0.iter().map(Source::range).collect();
+        let shared = |a: (f64, f64), b: (f64, f64)| (a.0.max(b.0), a.1.min(b.1));
+        ranges?.into_iter().reduce(shared).filter(|(from, to)| from <= to)
     }
 
     fn visit(&self, from: f64, to: f64, visit: &mut dyn FnMut(&[f64], &[f32])) {
-        Record::lowest(self.a, self.b, from, to).visit(from, to, visit);
+        match &self.0[..] {
+            [] => {}
+            [one] => one.visit(from, to, visit),
+            [first, second, rest @ ..] => {
+                let both = Record::lowest(first, second, from, to);
+                let worst = rest.iter().fold(both, |w, next| Record::lowest(&w, next, from, to));
+                worst.visit(from, to, visit);
+            }
+        }
     }
 }
 

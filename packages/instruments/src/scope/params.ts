@@ -13,14 +13,14 @@ import type {
   SpectrumWindow,
   TimeCondition,
 } from '@livebench/protocol';
+import type { RunState } from '../shared/run-state.ts';
 import {
-  BUS_EVENTS,
-  type BusType,
+  type BusParams,
   busChannels,
   busSettings,
-  type DataFormat,
   usesBus,
   wanted,
+  withKnownEvent,
 } from './bus.ts';
 
 /** The wave area is 770 by 400 pixels with 50 to a division, so the outer columns are partial. */
@@ -50,7 +50,7 @@ export interface ChannelParams {
   logicLevel: number;
 }
 
-export interface ScopeParams {
+export interface ScopeParams extends BusParams {
   power: boolean;
   secondsPerDiv: number;
   timeOffset: number;
@@ -71,20 +71,7 @@ export interface ScopeParams {
   triggerLowerLevel: number;
   triggerWhen: 'longer' | 'shorter' | 'equal';
   triggerTime: number;
-  /** One of `BUS_EVENTS` for the protocol. */
-  serialEvent: string;
-  serialId: number;
-  serialData: number;
-  decodeOn: boolean;
-  decodeProtocol: BusType;
   decodeSource: ChannelKey;
-  decodeBaud: number;
-  uartBits: string;
-  uartParity: 'none' | 'odd' | 'even';
-  spiBits: string;
-  spiEdge: 'rising' | 'falling';
-  decodeIdle: 'high' | 'low';
-  decodeFormat: DataFormat;
   triggerMode: 'auto' | 'normal';
   holdoff: number;
   math: 'off' | 'add' | 'subtract' | 'multiply' | 'fft';
@@ -112,22 +99,9 @@ export interface ScopeParams {
   measurements: { slot: number; type: string; source: ChannelKey }[];
 }
 
-/** Run, Stop, Single and Force Trig are not part of the circuit: they refer to one moment of one run. */
-export interface RunState {
-  stoppedAt: number | null;
-  /** Simulated time at which Single was pressed. */
-  armedAt: number | null;
-  /** Simulated time at which Force Trig was pressed. */
-  forcedAt: number | null;
-}
-
 /** Every parameter of a scope as it takes effect. */
 export function scopeValues(part: Part): Record<string, ParamValue> {
-  const values = effectiveParams(oscilloscope, part);
-  const events = BUS_EVENTS[values.decodeProtocol as BusType];
-  // Another protocol may not know what the trigger was waiting for.
-  if (events.includes(String(values.serialEvent))) return values;
-  return { ...values, serialEvent: events[0] ?? 'data' };
+  return withKnownEvent(effectiveParams(oscilloscope, part));
 }
 
 export function readScope(part: Part): ScopeParams {

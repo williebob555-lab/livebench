@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { centredAt, Face, FaceKey, type FaceKeyProps } from '../shared/face.tsx';
+import { MenuKnob, NextPageKey, SoftKey } from '../shared/menu.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import { advise } from './advice.ts';
 import {
@@ -9,14 +10,11 @@ import {
   LAMPS,
   LevelKnob,
   MenuKey,
-  MenuKnob,
-  NextPageKey,
   PositionKnob,
   PowerKey,
   RunStopKey,
   ScaleKnob,
   SingleKey,
-  SoftKey,
   TimeKnob,
   TimePositionKnob,
   usePanel,

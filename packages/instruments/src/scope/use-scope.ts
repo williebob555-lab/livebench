@@ -7,14 +7,16 @@ import {
 } from '@livebench/catalog';
 import { useBench, useSetting } from '@livebench/module';
 import type { Frame, ScopeScreen } from '@livebench/protocol';
-import { Observable, useObservable } from '@livebench/ui';
+import { useObservable } from '@livebench/ui';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { averagesRequest } from '../shared/averages.ts';
+import type { ActionItem, Menus } from '../shared/menu.tsx';
+import { RUNNING, type RunState, runState } from '../shared/run-state.ts';
 import { ScopeFeed } from '../shared/scope-feed.ts';
 import { type Instrument, useReading } from '../shared/use-instrument.ts';
 import { autoset } from './autoset.ts';
-import type { ActionItem } from './menus.ts';
-import { type RunState, readScope, type ScopeParams, scopeRequest, scopeValues } from './params.ts';
+import { MENU_TITLES, type MenuId, menuItems } from './menus.ts';
+import { CHANNELS, readScope, type ScopeParams, scopeRequest, scopeValues } from './params.ts';
 import {
   type KeptTrace,
   keepSweep,
@@ -23,19 +25,6 @@ import {
   setupsSetting,
   toSetup,
 } from './storage.ts';
-
-/** Run state survives closing the scope's panel, but not the app. */
-const runStates = new Map<string, Observable<RunState>>();
-const RUNNING: RunState = { stoppedAt: null, armedAt: null, forcedAt: null };
-
-function runState(partId: string): Observable<RunState> {
-  let state = runStates.get(partId);
-  if (!state) {
-    state = new Observable(RUNNING);
-    runStates.set(partId, state);
-  }
-  return state;
-}
 
 /** Long enough to find the rhythm of anything from 5 Hz up. */
 const AUTOSET_WINDOW = 0.5;
@@ -56,8 +45,7 @@ export interface Scope {
   change(label: string, changes: Record<string, ParamValue>): void;
   /** For knobs: `next` gets the settings as they are now. */
   turn(label: string, next: (params: ScopeParams) => Record<string, ParamValue>): void;
-  /** The entries of the Save/Recall menu. */
-  storage: ActionItem[];
+  menus: Menus<MenuId>;
   /** The trace to compare with, while it is shown. */
   kept: KeptTrace | null;
   runStop(): void;
@@ -147,7 +135,18 @@ export function useScope({ part, set, turn }: Instrument): Scope {
     screen,
     readScreen,
     setColumns,
-    storage,
+    menus: {
+      title: (menu) => MENU_TITLES[menu],
+      items: (menu) => (menu === 'storage' ? storage : menuItems(menu, params, limits)),
+      values,
+      change: set,
+      turn: (label, next) => turn(label, (current) => next(scopeValues(current))),
+      // A twentieth of a division of the channel that a level belongs to.
+      step: ({ id }, now) => {
+        const owner = CHANNELS.find((channel) => id.startsWith(channel)) ?? now.triggerSource;
+        return /Level$/.test(id) ? Number(now[`${owner}VoltsPerDiv`]) / 20 : null;
+      },
+    },
     kept: kept.shown ? kept.trace : null,
     change: set,
     turn: (label, next) => turn(label, (current) => next(readScope(current))),
@@ -156,12 +155,10 @@ export function useScope({ part, set, turn }: Instrument): Scope {
     single: () => state.set({ ...RUNNING, armedAt: now() }),
     force: () => state.set({ ...run, forcedAt: now() }),
     findSignal: async () => {
-      const probe = `${key}:autoset`;
       const { inputs, channels } = scopeRequest(part.id, params, limits, RUNNING, 1);
       const gains = channels.map(({ gain }) => gain);
-      feed.set(probe, averagesRequest(inputs, gains, AUTOSET_WINDOW));
-      const answer = await nextScreen(feed, core.frame, probe);
-      feed.set(probe, null);
+      const request = averagesRequest(inputs, gains, AUTOSET_WINDOW);
+      const answer = await feed.once(`${key}:autoset`, request);
       const changes = answer && autoset(params, answer.measurements);
       if (changes) {
         state.set(RUNNING);
@@ -181,24 +178,4 @@ export function useScope({ part, set, turn }: Instrument): Scope {
       set('Reset settings', rest);
     },
   };
-}
-
-/** Waits for the first frame that holds a newly requested screen. */
-function nextScreen(
-  feed: ScopeFeed,
-  frames: { get(): Frame | null; subscribe(listener: () => void): () => void },
-  key: string,
-): Promise<ScopeScreen | null> {
-  return new Promise((resolve) => {
-    const finish = (screen: ScopeScreen | null) => {
-      clearTimeout(timer);
-      unsubscribe();
-      resolve(screen);
-    };
-    const timer = setTimeout(() => finish(null), 1000);
-    const unsubscribe = frames.subscribe(() => {
-      const screen = feed.screen(key, frames.get());
-      if (screen) finish(screen);
-    });
-  });
 }

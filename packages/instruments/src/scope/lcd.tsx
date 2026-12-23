@@ -2,7 +2,9 @@ import { oscilloscope, type ScopeLimits } from '@livebench/catalog';
 import type { ScopeScreen as Screen } from '@livebench/protocol';
 import { formatQuantity, Tooltip } from '@livebench/ui';
 import { useState } from 'react';
+import { type MenuState, SideMenu } from '../shared/menu.tsx';
 import type { Advice } from './advice.ts';
+import type { MenuId } from './menus.ts';
 import { TRACE_TOKENS } from './overlay.ts';
 import {
   CHANNELS,
@@ -14,7 +16,6 @@ import {
 } from './params.ts';
 import { READOUTS, steady } from './readouts.ts';
 import { ScopeScreen } from './scope-screen.tsx';
-import { type MenuState, SideMenu } from './side-menu.tsx';
 import type { Scope } from './use-scope.ts';
 
 interface LcdProps {
@@ -23,8 +24,8 @@ interface LcdProps {
   brand?: string;
   /** Null while nothing needs saying. */
   advice: Advice | null;
-  menu: MenuState | null;
-  onMenu(menu: MenuState): void;
+  menu: MenuState<MenuId> | null;
+  onMenu(menu: MenuState<MenuId>): void;
   onZoomTime(steps: number): void;
 }
 
@@ -63,7 +64,7 @@ export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps
         <Readings params={params} screen={screen} onPoint={setPointedAt} />
       </div>
       <Cards params={params} limits={limits} />
-      {menu && <SideMenu state={menu} scope={scope} onChange={onMenu} />}
+      {menu && <SideMenu menus={scope.menus} state={menu} onChange={onMenu} />}
     </div>
   );
 }

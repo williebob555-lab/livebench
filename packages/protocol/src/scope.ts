@@ -18,6 +18,8 @@ export type ScopeTrigger =
   | { type: 'transition'; slope: Slope; low: number; high: number; time: TimeCondition }
   | { type: 'runt'; polarity: Polarity; low: number; high: number }
   | { type: 'timeout'; level: number; time: number }
+  /** Rises through the level and stays above it. */
+  | { type: 'held'; level: number; time: number }
   | { type: 'window'; low: number; high: number }
   | { type: 'interval'; slope: Slope; level: number; time: TimeCondition }
   /** Needs `ScopeSettings.bus`. */

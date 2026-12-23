@@ -383,6 +383,15 @@ fn window_trigger_reports_leaving_the_band_either_way() {
 }
 
 #[test]
+fn held_trigger_ignores_what_is_over_too_soon() {
+    let r = pulses(&[(1.0, 0.1), (2.0, 1.0), (4.0, 0.4), (5.0, 0.6)], 6.0);
+    let found = events(&r, TriggerKind::Held { level: 2.5, time: 0.5 }, 0.1);
+    assert_eq!(found.len(), 2, "{found:?}");
+    close(found[0], 2.5, 1e-6);
+    close(found[1], 5.5, 1e-6);
+}
+
+#[test]
 fn interval_trigger_finds_the_missing_pulse() {
     let r = pulses(&[(1.0, 0.1), (2.0, 0.1), (4.0, 0.1), (5.0, 0.1)], 6.0);
     let time = Condition::LongerThan { time: 1.5 };
@@ -698,15 +707,27 @@ fn a_forced_trigger_does_not_disturb_a_running_sweep() {
     assert_eq!(triggers(s, &wave, 20.3e-3), undisturbed);
 }
 
-/// Trigger times of a pattern on two inputs, for one that starts at each `true`.
+/// Trigger times of a pattern on two inputs, newest first.
 fn pattern(pattern: [Option<PatternInput>; 2], a: &Record, b: &Record, now: f64) -> Vec<f64> {
+    let trigger = TriggerKind::Edge { slope: Slope::Rising, level: 0.0 };
+    pattern_on(&pattern, trigger, &[a, b], now)
+}
+
+fn pattern_on(
+    pattern: &[Option<PatternInput>],
+    trigger: TriggerKind,
+    inputs: &[&Record],
+    now: f64,
+) -> Vec<f64> {
     let mut r = request();
-    r.channels = vec![ChannelInput { on: true, gain: 1.0, front_end: None }; 2];
+    r.channels = vec![ChannelInput { on: true, gain: 1.0, front_end: None }; inputs.len()];
     (r.math, r.pattern) = (None, Some(pattern.to_vec()));
     r.settings.mode = Mode::Normal;
+    r.settings.trigger = trigger;
     r.settings.time_per_div = 0.1e-3;
     let mut bytes = Vec::new();
-    ScopeView::new(r).render(&[Some(a), Some(b)], now, &mut bytes);
+    let inputs: Vec<_> = inputs.iter().map(|&r| Some(r as &dyn Source)).collect();
+    ScopeView::new(r).render(&inputs, now, &mut bytes);
     let int = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
     let ranges = 104 + int(8) * int(28) * 8;
     let trigger = |i: usize| ranges + i * 32 + 16;
@@ -748,6 +769,27 @@ fn pattern_trigger_finds_a_moment_between_two_samples() {
     let found = pattern([above(0.4), above(0.4)], &ramp(0.0, 1.0), &ramp(1.0, 0.0), 9.9e-3);
     assert_eq!(found.len(), 1);
     close(found[0], 4e-3, 1e-8);
+}
+
+#[test]
+fn pattern_trigger_finds_a_number_on_many_lines() {
+    // A four-bit counter that counts every millisecond.
+    let bit = |n: i32| {
+        let half = 1e-3 * f64::from(1 << n);
+        let ones: Vec<_> = (0..16 >> n).map(|i| (half * f64::from(2 * i + 1), half)).collect();
+        pulses(&ones, 32e-3)
+    };
+    let bits = [bit(0), bit(1), bit(2), bit(3)];
+    let wanted: Vec<_> = [true, false, true, true]
+        .map(|high| Some(PatternInput { high, level: 2.5, volts_per_div: 1.0 }))
+        .to_vec();
+    // Several bits change at once, and for a moment the lines show numbers that are not there.
+    let held = TriggerKind::Held { level: 0.0, time: 1e-6 };
+    let found = pattern_on(&wanted, held, &bits.each_ref(), 31.5e-3);
+    // Binary 1101 is 13, and 16 later it comes again.
+    assert_eq!(found.len(), 2, "{found:?}");
+    close(found[0], 29.001e-3, 1e-6);
+    close(found[1], 13.001e-3, 1e-6);
 }
 
 #[test]

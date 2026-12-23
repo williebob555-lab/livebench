@@ -1,7 +1,8 @@
 import { formatQuantity } from '@livebench/ui';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { FaceKey, type FaceKeyProps } from '../shared/face.tsx';
 import { Knob } from '../shared/knob.tsx';
+import { type MenuPanel, useMenus } from '../shared/menu.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import type { MenuId } from './menus.ts';
 import {
@@ -12,7 +13,6 @@ import {
   triggerLevels,
 } from './params.ts';
 import { middle, step125 } from './scales.ts';
-import { adjustItem, type MenuState, menuPage, pressItem } from './side-menu.tsx';
 import { type Scope, useScope } from './use-scope.ts';
 
 /** Colours of the lamps in the keys. */
@@ -27,51 +27,35 @@ export const LAMPS = {
 };
 
 /** A scope together with the state of its menus. */
-export interface Panel {
+export interface Panel extends MenuPanel<MenuId> {
   scope: Scope;
-  menu: MenuState | null;
-  setMenu(menu: MenuState | null): void;
-  open(id: MenuId): void;
-  /** Opens a menu, or closes it if it is the open one. */
-  toggle(id: MenuId): () => void;
-  /** Shows the last menu again, or hides the open one. */
-  showOrHide(): void;
-  /** Without power, keys and knobs do nothing. */
-  live(action: () => void): () => void;
   lamp(color: string, lit: boolean): string | null;
   zoomTime(steps: number): void;
 }
 
 export function usePanel(instrument: Instrument): Panel {
   const scope = useScope(instrument);
-  const [menu, setMenu] = useState<MenuState | null>(null);
-  const [last, setLast] = useState<MenuId>('ch1');
-  const { power } = scope.params;
-  const live = (action: () => void) => () => {
-    if (power) action();
-  };
-  const open = (id: MenuId) => {
-    setMenu({ menu: id, page: 0, focus: null });
-    setLast(id);
-  };
   return {
+    ...useMenus(scope.menus, 'ch1'),
     scope,
-    menu,
-    setMenu,
-    open,
-    toggle: (id) => live(() => (menu?.menu === id ? setMenu(null) : open(id))),
-    showOrHide: live(() => (menu ? setMenu(null) : open(last))),
-    live,
-    lamp: (color, lit) => (power && lit ? color : null),
+    lamp: (color, lit) => (scope.params.power && lit ? color : null),
     zoomTime: (steps) =>
-      scope.turn('Set time per division', (current) => {
-        const { minSecondsPerDiv } = scope.limits;
-        const secondsPerDiv = step125(current.secondsPerDiv, steps, minSecondsPerDiv, 100);
-        // Keeps the trigger point where it is on the screen.
-        const timeOffset = (current.timeOffset * secondsPerDiv) / current.secondsPerDiv;
-        return { secondsPerDiv, timeOffset: Number(timeOffset.toPrecision(10)) };
-      }),
+      scope.turn('Set time per division', (current) =>
+        zoomed(current, steps, scope.limits.minSecondsPerDiv, 100),
+      ),
   };
+}
+
+/** Another time base, with the trigger point where it was on the screen. */
+export function zoomed(
+  current: { secondsPerDiv: number; timeOffset: number },
+  steps: number,
+  min: number,
+  max: number,
+) {
+  const secondsPerDiv = step125(current.secondsPerDiv, steps, min, max);
+  const timeOffset = (current.timeOffset * secondsPerDiv) / current.secondsPerDiv;
+  return { secondsPerDiv, timeOffset: Number(timeOffset.toPrecision(10)) };
 }
 
 interface KnobPlace {
@@ -203,54 +187,7 @@ export function moveLevel({ scope }: Panel, steps: number): void {
 const limit = (value: number, size: number) =>
   Number(Math.min(size, Math.max(-size, value)).toFixed(3));
 
-/** The knob that changes whichever menu entry is picked. */
-export function MenuKnob({ panel, at, name }: KnobPlace & { name: string }) {
-  const { scope, menu, setMenu } = panel;
-  const item = menu && menuPage(menu, scope).items.find(({ id }) => id === menu.focus);
-  return (
-    <Knob
-      at={at}
-      label={item ? item.label : name}
-      description="Changes the menu entry that is picked with a function key."
-      value={item ? 'picked' : 'nothing picked'}
-      push={{ label: 'finish', run: () => menu && setMenu({ ...menu, focus: null }) }}
-      onTurn={(steps, fine) => scope.params.power && item && adjustItem(item, steps, fine, scope)}
-    />
-  );
-}
-
 type KeyPlace = Pick<FaceKeyProps, 'at' | 'look'> & { panel: Panel; children?: ReactNode };
-
-export function SoftKey({ panel, index, ...key }: KeyPlace & { index: number }) {
-  const { scope, menu, setMenu, live } = panel;
-  const item = menu ? menuPage(menu, scope).items[index] : undefined;
-  return (
-    <FaceKey
-      {...key}
-      name={item ? `F${index + 1}: ${item.label}` : `F${index + 1}`}
-      help={item?.help ?? 'Picks the menu entry beside it.'}
-      onPress={live(() => {
-        if (menu && item) setMenu(pressItem(item, menu, scope));
-      })}
-    />
-  );
-}
-
-export function NextPageKey({ panel, ...key }: KeyPlace) {
-  const { scope, menu, setMenu, live } = panel;
-  return (
-    <FaceKey
-      {...key}
-      name="Next page"
-      help="Turns the page of a menu that has more than five entries."
-      onPress={live(() => {
-        if (!menu) return;
-        const { page, pages } = menuPage(menu, scope);
-        setMenu({ ...menu, page: (page + 1) % pages, focus: null });
-      })}
-    />
-  );
-}
 
 export function PowerKey({ panel, ...key }: KeyPlace) {
   const { params, change } = panel.scope;

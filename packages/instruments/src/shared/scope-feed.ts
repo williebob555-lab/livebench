@@ -44,6 +44,26 @@ export class ScopeFeed {
     return (index >= 0 && frame?.scopes[index]) || null;
   }
 
+  /** Asks for one screen, or gives null if the simulation does not answer. */
+  async once(key: string, request: ScopeRequest): Promise<ScopeScreen | null> {
+    this.set(key, request);
+    const { frame } = this.#core;
+    const answer = await new Promise<ScopeScreen | null>((resolve) => {
+      const finish = (screen: ScopeScreen | null) => {
+        clearTimeout(timer);
+        unsubscribe();
+        resolve(screen);
+      };
+      const timer = setTimeout(() => finish(null), 1000);
+      const unsubscribe = frame.subscribe(() => {
+        const screen = this.screen(key, frame.get());
+        if (screen) finish(screen);
+      });
+    });
+    this.set(key, null);
+    return answer;
+  }
+
   /** A knob turn changes several instruments' requests at once, so they are sent together. */
   #schedule(): void {
     if (this.#scheduled) return;
