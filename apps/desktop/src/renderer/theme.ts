@@ -1,11 +1,12 @@
 import type { SettingsStore } from '@livebench/module';
-import { Observable } from '@livebench/ui';
+import { type MaterialKind, type Materials, materialKinds, Observable } from '@livebench/ui';
 import type { DesktopApi } from '../shared/api.ts';
-import { themeSetting } from './settings.ts';
+import { materialSettings, themeSetting } from './settings.ts';
 
-/** Resolves the theme preference and applies it to the page and the window's title bar. */
+/** Resolves the preferences for the look of the app and applies them to the page and the window's title bar. */
 export class ThemeController {
   readonly effective = new Observable<'dark' | 'light'>('dark');
+  readonly materials: Observable<Materials>;
   readonly #settings: SettingsStore;
   readonly #desktop: DesktopApi;
   readonly #systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -13,25 +14,36 @@ export class ThemeController {
   constructor(settings: SettingsStore, desktop: DesktopApi) {
     this.#settings = settings;
     this.#desktop = desktop;
+    this.materials = new Observable(this.#chosen());
   }
 
   start(): void {
     this.#settings.watch(themeSetting).subscribe(() => this.#apply());
+    for (const kind of materialKinds) {
+      this.#settings.watch(materialSettings[kind]).subscribe(() => this.#apply());
+    }
     this.#systemDark.addEventListener('change', () => this.#apply());
     this.#apply();
+  }
+
+  #chosen(): Materials {
+    const entries = materialKinds.map((kind) => [kind, this.#settings.get(materialSettings[kind])]);
+    return Object.fromEntries(entries) as Record<MaterialKind, string> as Materials;
   }
 
   #apply(): void {
     const choice = this.#settings.get(themeSetting);
     const system = this.#systemDark.matches ? 'dark' : 'light';
     const theme = choice === 'system' ? system : choice;
-    document.documentElement.dataset.theme = theme;
+    const materials = this.#chosen();
+    Object.assign(document.documentElement.dataset, materials, { theme });
     const style = getComputedStyle(document.documentElement);
     this.#desktop.setTheme(choice, {
       background: toHex(style.getPropertyValue('--panel')),
       ink: toHex(style.getPropertyValue('--ink')),
     });
     // Last, so that whoever listens already reads the new colours.
+    this.materials.set(materials);
     this.effective.set(theme);
   }
 }

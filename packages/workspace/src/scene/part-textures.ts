@@ -42,18 +42,21 @@ export class Appearance {
   readonly #part: Part;
   readonly #listeners = new Set<() => void>();
   readonly #isPackage: boolean;
+  readonly #finest: number;
   #wanted: number;
 
   constructor(look: Look, part: Part, isPackage: boolean) {
     this.#part = part;
     this.#isPackage = isPackage;
-    this.unit = QUICK;
-    this.#wanted = QUICK;
-    this.textures = upload(paintPart(look, turnOf(part), QUICK));
+    this.unit = look.quick ?? QUICK;
+    this.#wanted = this.unit;
+    this.#finest = look.finest ?? Number.POSITIVE_INFINITY;
+    this.textures = upload(paintPart(look, turnOf(part), this.unit));
   }
 
   /** Has finer textures painted in the background. The present ones stay until those are there. */
-  want(unit: number): void {
+  want(needed: number): void {
+    const unit = Math.min(needed, this.#finest);
     if (unit === this.#wanted) return;
     this.#wanted = unit;
     const { type, params, preset } = this.#part;
