@@ -207,6 +207,13 @@ thread around it, and runs every request between two slices of about 4 ms.
 - **What a sound part is joined to** (side, file, mute) is the `sound` field of a
   netlist device. The engine never sees it.
 
+**Sounds of the bench** (`packages/audio/src/bench`) are separate from all of this. The
+renderer makes and plays them, so they never enter a circuit, and they are silent while an
+open microphone could hear them. They follow from what changes: `heardBetween` compares two
+states of the document, and new failures in `circuit.status` destroy a part audibly. So a
+feature gets the right sounds by editing the document. For a moment that is not in the
+document, there is `BenchContext.cues`.
+
 `packages/protocol` defines the messages. Commands are JSON with a request id
 and receive a result or a structured error. Per-frame data is binary:
 

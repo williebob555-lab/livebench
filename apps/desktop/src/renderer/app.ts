@@ -7,6 +7,7 @@ import {
   type CommandContribution,
   Controls,
   CoreClient,
+  Cues,
   type DeviceLogs,
   type FileRequest,
   fullAccess,
@@ -48,6 +49,7 @@ export class App implements BenchContext {
   readonly core = new CoreClient();
   readonly settings: SettingsStore;
   readonly audio: AudioLink;
+  readonly cues = new Cues();
   readonly theme: ThemeController['effective'];
   readonly materials: ThemeController['materials'];
   readonly circuit = new Observable<DocumentStore | null>(null);

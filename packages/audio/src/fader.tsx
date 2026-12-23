@@ -9,10 +9,12 @@ interface FaderProps {
   /** A double click returns here. */
   home: number;
   onChange(value: number): void;
+  /** After the user has let go. */
+  onRelease?(): void;
 }
 
 /** A level in dB. Its track lines up with the meter above it. */
-export function Fader({ label, value, min, max, home, onChange }: FaderProps) {
+export function Fader({ label, value, min, max, home, onChange, onRelease }: FaderProps) {
   const id = useId();
   return (
     <div className="audio-fader">
@@ -30,6 +32,7 @@ export function Fader({ label, value, min, max, home, onChange }: FaderProps) {
         aria-valuetext={formatDecibels(value)}
         style={{ '--fill': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties}
         onChange={(event) => onChange(event.target.valueAsNumber)}
+        onPointerUp={onRelease}
         onDoubleClick={() => onChange(home)}
       />
     </div>
