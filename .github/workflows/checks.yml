@@ -1,0 +1,133 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  types:
+    name: Style, types and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          rust: false
+      - run: pnpm check
+
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          node: false
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  package:
+    name: Installer (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux, os: ubuntu-latest }
+          - { system: windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm core
+      - name: Solve every challenge in the real engine
+        run: pnpm test:engine
+      - run: pnpm build
+      - name: Test the app
+        if: runner.os == 'Linux'
+        run: |
+          sh scripts/test-sound-server.sh
+          sh scripts/with-sound-server.sh xvfb-run -a pnpm test:app
+      - name: Test the app
+        if: runner.os == 'Windows'
+        run: pnpm test:app
+      - name: Build the installer
+        run: pnpm --filter livebench package --${{ matrix.system }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer-${{ matrix.system }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/*.rpm
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest*.yml
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: failed-app-tests-${{ matrix.system }}
+          path: apps/desktop/test-results
+
+  fedora:
+    name: Install on Fedora
+    needs: package
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - run: dnf install -y git nodejs nodejs-npm xorg-x11-server-Xvfb desktop-file-utils appstream
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer-linux
+          path: installer
+      - run: dnf install -y ./installer/*.rpm
+      - name: Check the desktop integration
+        run: sh scripts/check-installed.sh
+      - run: npm install --global pnpm@10.28.0 && pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Test the installed app
+        run: xvfb-run -a pnpm test:app shell simulation
+        env:
+          LIVEBENCH_EXECUTABLE: /opt/LiveBench/livebench
+
+  windows:
+    name: Install on Windows
+    needs: package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          rust: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer-windows
+          path: installer
+      - name: Install
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem installer/*.exe | Select-Object -First 1
+          $result = Start-Process $installer.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "The installer failed with $($result.ExitCode)" }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/livebench/LiveBench.exe'
+          if (-not (Test-Path $app)) { throw "Nothing was installed at $app" }
+          "LIVEBENCH_EXECUTABLE=$app" >> $env:GITHUB_ENV
+      - name: Test the installed app
+        run: pnpm test:app shell simulation

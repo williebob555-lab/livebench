@@ -1,4 +1,5 @@
 import {
+  type CircuitDocument,
   createDocument,
   DocumentStore,
   parseDocument,
@@ -61,6 +62,12 @@ export class CircuitSession {
   async openPath(path: string): Promise<void> {
     if (!(await this.leave())) return;
     await this.#load(() => this.#desktop.files.openPath(path), path);
+  }
+
+  /** `path` is relative to the LiveBench folder. */
+  async openOrCreate(path: string, create: () => CircuitDocument): Promise<boolean> {
+    if (!(await this.leave())) return false;
+    return this.#load(() => this.#desktop.files.openOrCreate(path, serializeDocument(create())));
   }
 
   /** Returns false if the user cancelled or the file could not be written. */
@@ -143,14 +150,15 @@ export class CircuitSession {
   async #load(
     read: () => Promise<{ path: string; text: string; name: string } | null>,
     path?: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const file = await read();
-      if (!file) return;
+      if (!file) return false;
       // The file's name is the title people see in their folders, so it wins.
       const document = { ...parseDocument(file.text), title: file.name };
       this.#show(new DocumentStore(document), file.path);
       this.recent.set(await this.#desktop.files.recent());
+      return true;
     } catch (error) {
       this.#notify({
         tone: 'problem',
@@ -158,6 +166,7 @@ export class CircuitSession {
         detail: explainFileError(error),
       });
       if (path && isMissing(error)) this.recent.set(await this.#desktop.files.forgetRecent(path));
+      return false;
     }
   }
 

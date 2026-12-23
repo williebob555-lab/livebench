@@ -70,6 +70,12 @@ function validate(file: Record<string, unknown>): void {
   };
 
   if (typeof file.id !== 'string' || typeof file.title !== 'string') damaged('it has no title');
+  if (
+    file.campaign !== undefined &&
+    !(isRecord(file.campaign) && typeof file.campaign.skill === 'string')
+  ) {
+    damaged('its campaign entry is unreadable');
+  }
   const parts = new Set<unknown>();
   for (const part of collection('parts')) {
     const valid =

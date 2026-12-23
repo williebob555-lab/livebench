@@ -45,7 +45,7 @@ export function PlayerFace({ partId }: { partId: string }) {
       }
     >
       <div className="audio-message">
-        <ClipView path={path} repeat={repeat} />
+        <ClipView partId={partId} path={path} repeat={repeat} />
       </div>
       <FullScaleField controls={controls} />
     </Face>

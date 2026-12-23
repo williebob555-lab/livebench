@@ -1,6 +1,7 @@
 import type { AudioCommands } from './audio.ts';
 import type { Netlist } from './netlist.ts';
 import type { ScopeRequest } from './scope.ts';
+import type { Trial, TrialReport } from './trial.ts';
 
 export type Direction = 'forward' | 'backward';
 
@@ -53,6 +54,8 @@ export interface CircuitStatus {
   warnings: { code: 'no_ground'; nets: number[]; reference: number }[];
   /** Sound outputs beyond the eight that can play at once. */
   silentOutputs: string[];
+  /** Recordings that play into the circuit, and the simulated time at which each begins. */
+  recordings: { device: string; began: number }[];
 }
 
 export interface CoreInfo {
@@ -92,6 +95,8 @@ export interface CoreCommands extends AudioCommands {
   'taps.set': { args: { taps: Tap[] }; result: null };
   /** Replaces all scope screens. Frames after the result hold them in this order. */
   'scopes.set': { args: { scopes: ScopeRequest[] }; result: null };
+  /** Tests a circuit in simulations of its own. The live circuit is not affected. */
+  'trial.run': { args: Trial; result: TrialReport };
 }
 
 export type CoreCommandName = keyof CoreCommands;

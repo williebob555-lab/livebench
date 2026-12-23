@@ -30,7 +30,7 @@ linux:
   target: rpm
   syncDesktopName: true
   icon: build/icons
-  category: Education;Science;Electronics;Engineering
+  category: Education;Electronics;Engineering
   synopsis: Learn electronics on a virtual test bench
   description: >-
     Build circuits, power them up and watch what the electricity does. Stop time, step through it

@@ -535,7 +535,7 @@ impl OutputRenderer {
 
             let audible = self.audible.next(audible);
             if let Some(tone) =
-                self.source_tone.next(x[0] + x[1] - self.protection.dc().iter().sum::<f32>())
+                self.source_tone.next(x[0] + x[1] - self.protection.removed().iter().sum::<f32>())
             {
                 let played = self.power[0].max(self.power[1]).sqrt();
                 let verdict = if microphone {

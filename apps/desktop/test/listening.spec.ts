@@ -1,0 +1,133 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, test } from './app.ts';
+import { tone } from './wav.ts';
+
+// The devices come from scripts/with-sound-server.sh.
+test.skip(!process.env.ROOM_MODULE, 'needs the virtual sound devices');
+// The tests listen to the same speakers.
+test.describe.configure({ mode: 'serial' });
+
+test('a recording is heard through a circuit, and stops with time', async ({ launch, folder }) => {
+  const recording = join(folder, 'A4.wav');
+  await writeFile(recording, tone(440, 2));
+  const path = join(folder, 'Player.livebench');
+  await writeFile(path, circuit({ type: 'audio-file', params: { file: recording } }));
+  const { page } = await launch([path]);
+  await listenOnSecondSpeakers(page);
+
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect.poll(() => heard(), { timeout: 15_000 }).toBeCloseTo(440, -1);
+  // The player shows how far the recording has come.
+  await expect(page.getByText(/^0:0[01]\.[1-9] \/ 0:02\.0$/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect.poll(() => heard()).toBe(0);
+});
+
+test('the microphone is heard through a circuit', async ({ launch, folder }) => {
+  const voice = join(folder, 'voice.wav');
+  await writeFile(voice, tone(330, 30));
+  const path = join(folder, 'Microphone.livebench');
+  await writeFile(path, circuit({ type: 'audio-input', params: { full_scale: 1 } }));
+  const { page } = await launch([path]);
+  await listenOnSecondSpeakers(page);
+  await page.getByRole('switch', { name: 'Use my microphone' }).click();
+
+  // The virtual microphone hears what is played in its room.
+  const speaking = spawn('paplay', ['--device=room', voice]);
+  try {
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+    await expect.poll(() => heard(), { timeout: 15_000 }).toBeCloseTo(330, -1);
+  } finally {
+    await stop(speaking);
+  }
+});
+
+async function listenOnSecondSpeakers(page: Page): Promise<void> {
+  await page.keyboard.press('Control+,');
+  await page
+    .getByRole('combobox', { name: 'Speakers or headphones' })
+    .selectOption({ label: 'SecondSpeakers' });
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+/** The pitch that comes out of the second speakers, in Hz. 0 if they are silent. */
+async function heard(): Promise<number> {
+  const rate = 48_000;
+  const recorder = spawn('parec', [
+    '--device=second.monitor',
+    '--format=s16le',
+    '--channels=1',
+    `--rate=${rate}`,
+    '--latency-msec=20',
+  ]);
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of recorder.stdout) {
+    chunks.push(chunk);
+    bytes += chunk.length;
+    if (bytes >= rate) break;
+  }
+  await stop(recorder);
+  const sound = Buffer.concat(chunks);
+  // The first moments can be older than this call.
+  const samples = Array.from({ length: rate / 4 }, (_, i) => sound.readInt16LE(rate / 2 + i * 2));
+  if (Math.max(...samples) < 30) return 0;
+  const rising = samples.flatMap((sample, i) =>
+    i > 0 && (samples[i - 1] ?? 0) < 0 && sample >= 0 ? [i] : [],
+  );
+  const [first = 0] = rising;
+  const last = rising.at(-1) ?? 0;
+  return last > first ? ((rising.length - 1) * rate) / (last - first) : 0;
+}
+
+async function stop(process: ChildProcess): Promise<void> {
+  if (process.exitCode !== null || process.signalCode !== null) return;
+  const exited = once(process, 'exit');
+  process.kill();
+  await exited;
+}
+
+/** A sound source, a resistor as its load, and a speaker output across the resistor. */
+function circuit(source: { type: string; params: object }): string {
+  const part = (id: string, type: string, x: number, y: number, more: object = {}) => ({
+    id,
+    type,
+    name: id,
+    at: { x, y },
+    rotation: 0,
+    mirrored: false,
+    params: {},
+    ...more,
+  });
+  const clipped = (signal: string) => ({
+    [signal]: { at: { x: 18, y: 4 }, on: { part: 'R1', terminal: 'a' } },
+    ref: { at: { x: 22, y: 4 }, on: { part: 'R1', terminal: 'b' } },
+  });
+  return JSON.stringify({
+    format: 'livebench',
+    version: 1,
+    id: 'listening',
+    title: 'Listening',
+    parts: {
+      IN1: part('IN1', source.type, 0, 0, { params: source.params, leads: clipped('out') }),
+      R1: part('R1', 'resistor', 20, 4, { params: { resistance: 10_000 } }),
+      GND1: part('GND1', 'ground', 22, 10),
+      OUT1: part('OUT1', 'audio-output', 28, 0, { leads: clipped('in') }),
+    },
+    junctions: {},
+    wires: {
+      w1: {
+        id: 'w1',
+        from: { part: 'R1', terminal: 'b' },
+        to: { part: 'GND1', terminal: 'gnd' },
+        via: [],
+      },
+    },
+    notes: {},
+  });
+}

@@ -5,6 +5,9 @@ import type { BenchContext } from './context.ts';
 export interface BenchModule {
   id: string;
   panels?: PanelContribution[];
+  screens?: ScreenContribution[];
+  /** Sections of the start screen. */
+  home?: HomeContribution[];
   commands?: CommandContribution[];
   settings?: SettingsContribution[];
   status?: StatusContribution[];
@@ -28,6 +31,18 @@ export interface PanelContribution {
   placement: 'centre' | 'left' | 'right' | 'below' | 'closed';
   /** Preferred width at the sides, or height below, in pixels. */
   size?: number;
+}
+
+/** A page that fills the window below the title bar, in place of the bench or start screen. */
+export interface ScreenContribution {
+  id: string;
+  title: string;
+  component: FunctionComponent;
+}
+
+export interface HomeContribution {
+  id: string;
+  component: FunctionComponent;
 }
 
 export type MenuName = 'File' | 'Edit' | 'View' | 'Simulation' | 'Help';
