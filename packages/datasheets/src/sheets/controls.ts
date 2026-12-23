@@ -33,7 +33,8 @@ export const controls: DataSheet[] = [
     packageName: '16 mm, three legs',
     fit: 'Legs 5 mm apart. They hold badly in a breadboard, so solder on short wires.',
     pins: WIPER_PINS,
-    orientation: 'With the shaft towards you and the legs down, count from left to right. Turning clockwise moves the wiper towards 3.',
+    orientation:
+      'With the shaft towards you and the legs down, count from left to right. Turning clockwise moves the wiper towards 3.',
     variants: [
       {
         what: 'The letter in front of the value is the taper. On most Asian and American parts B is linear and A is for volume. This maker calls it A logarithmic, B linear and C reversed logarithmic. Old European parts have it the other way: A linear, B logarithmic.',
@@ -41,7 +42,8 @@ export const controls: DataSheet[] = [
     ],
     ratings: [
       limit('Power, linear type', 'W', 0.125, {
-        meaning: 'For the whole track. If only a tenth of it is used, only a tenth of the power is allowed.',
+        meaning:
+          'For the whole track. If only a tenth of it is used, only a tenth of the power is allowed.',
       }),
       limit('Power, logarithmic type', 'W', 0.063, {}),
       limit('Voltage, linear type', 'V', 200, {}),
@@ -49,7 +51,8 @@ export const controls: DataSheet[] = [
     ],
     characteristics: [
       measured('Tolerance of the whole track', '%', [-20, null, 20], {
-        meaning: 'A 10 kΩ potentiometer may have 8 or 12 kΩ. As a divider that does not matter, and as a variable resistor it does.',
+        meaning:
+          'A 10 kΩ potentiometer may have 8 or 12 kΩ. As a divider that does not matter, and as a variable resistor it does.',
       }),
       measured('Angle of turning', '°', [null, 300, null], {}),
       measured('Scratching while turning', 'V', [null, null, 47e-3], {}),
@@ -90,18 +93,24 @@ export const controls: DataSheet[] = [
     packageName: '3362, blue, square',
     fit: 'Legs 2.54 mm apart, so it goes straight into a breadboard.',
     pins: WIPER_PINS,
-    orientation: 'With the screw up and the print towards you, count from left to right. In most types the wiper is in the middle. In some the middle leg is set back.',
+    orientation:
+      'With the screw up and the print towards you, count from left to right. In most types the wiper is in the middle. In some the middle leg is set back.',
     ratings: [
-      limit('Power, in air up to 70 °C', 'W', 0.5, { meaning: 'For the whole track, as with a potentiometer.' }),
+      limit('Power, in air up to 70 °C', 'W', 0.5, {
+        meaning: 'For the whole track, as with a potentiometer.',
+      }),
       limit('Voltage', 'V', 300, {}),
     ],
     characteristics: [
       measured('Tolerance of the whole track', '%', [-10, null, 10], {}),
       measured('Drift with temperature', 'ppm/°C', [-100, null, 100], {}),
-      measured('Left over at the ends', '%', [null, null, 1], { meaning: 'Or 2 Ω, whichever is more. It never reaches zero.' }),
+      measured('Left over at the ends', '%', [null, null, 1], {
+        meaning: 'Or 2 Ω, whichever is more. It never reaches zero.',
+      }),
       measured('Angle of turning', '°', [null, 240, null], {}),
       measured('Life', 'turns', [200, null, null], {
-        meaning: 'Made for setting, not for playing. For a knob that is used every day, take a potentiometer.',
+        meaning:
+          'Made for setting, not for playing. For a knob that is used every day, take a potentiometer.',
       }),
     ],
     lessons: [
@@ -136,23 +145,39 @@ export const controls: DataSheet[] = [
     packageName: '6 × 6 mm, four legs',
     fit: 'Goes across the channel of a breadboard.',
     pins: [
-      { number: 1, name: 'Contact A', terminal: 'a', does: 'Two legs that are always joined inside.' },
-      { number: 2, name: 'Contact B', terminal: 'b', does: 'The other two legs, also joined inside.' },
+      {
+        number: 1,
+        name: 'Contact A',
+        terminal: 'a',
+        does: 'Two legs that are always joined inside.',
+      },
+      {
+        number: 2,
+        name: 'Contact B',
+        terminal: 'b',
+        does: 'The other two legs, also joined inside.',
+      },
     ],
-    orientation: 'It has four legs but only two contacts. The legs that face each other across the longer distance are always joined. If the button seems to be pressed all the time, turn it by 90°. Using two legs in opposite corners is always right.',
+    orientation:
+      'It has four legs but only two contacts. The legs that face each other across the longer distance are always joined. If the button seems to be pressed all the time, turn it by 90°. Using two legs in opposite corners is always right.',
     ratings: [
       limit('Current', 'A', 0.05, {
         probe: { into: 'a' },
-        meaning: 'Enough for an LED or the input of a chip, not for a motor or relay. Let it control a transistor for those.',
+        meaning:
+          'Enough for an LED or the input of a chip, not for a motor or relay. Let it control a transistor for those.',
       }),
       limit('Voltage', 'V', 12, { at: 'DC' }),
     ],
     characteristics: [
-      measured('Resistance when closed', 'Ω', [null, null, 0.1], { meaning: 'When new. At the end of its life it may be 2 Ω.' }),
+      measured('Resistance when closed', 'Ω', [null, null, 0.1], {
+        meaning: 'When new. At the end of its life it may be 2 Ω.',
+      }),
       measured('Bouncing', 's', [null, null, 10e-3], {}),
       measured('Way to press', 'mm', [0.15, 0.25, 0.45], {}),
       measured('Life', 'presses', [1e6, null, null], { at: 'The type that needs 1.6 N' }),
-      measured('Life', 'presses', [200000, null, null], { at: 'The types that need 2.5 N or more' }),
+      measured('Life', 'presses', [200000, null, null], {
+        at: 'The types that need 2.5 N or more',
+      }),
     ],
     lessons: [
       {
@@ -183,11 +208,21 @@ export const controls: DataSheet[] = [
     packageName: 'For a 6 mm hole, three lugs',
     fit: 'Its lugs are too wide for a breadboard. Solder on wires.',
     pins: [
-      { number: 1, name: 'Contact 1', terminal: 'a', does: 'Joined with the middle in one position.' },
+      {
+        number: 1,
+        name: 'Contact 1',
+        terminal: 'a',
+        does: 'Joined with the middle in one position.',
+      },
       { number: 2, name: 'Common', terminal: 'b', does: 'The middle one. Always in use.' },
-      { number: 3, name: 'Contact 3', does: 'Joined with the middle in the other position. Leave it open for a simple on and off.' },
+      {
+        number: 3,
+        name: 'Contact 3',
+        does: 'Joined with the middle in the other position. Leave it open for a simple on and off.',
+      },
     ],
-    orientation: 'The lever points away from the contact that is closed: lever up, and the middle is joined with the lower lug.',
+    orientation:
+      'The lever points away from the contact that is closed: lever up, and the middle is joined with the lower lug.',
     ratings: [
       limit('Current at 125 V AC', 'A', 6, { probe: { into: 'a' } }),
       limit('Current at 250 V AC', 'A', 3, {}),
@@ -221,15 +256,26 @@ export const controls: DataSheet[] = [
     packageName: 'Three legs in a row',
     fit: 'The usual ones have legs 2.5 mm apart, which fit into a breadboard.',
     pins: [
-      { number: 1, name: 'Contact A', terminal: 'a', does: 'Joined with the middle while the knob is on this side.' },
+      {
+        number: 1,
+        name: 'Contact A',
+        terminal: 'a',
+        does: 'Joined with the middle while the knob is on this side.',
+      },
       { number: 2, name: 'Common', terminal: 'common', does: 'The middle one.' },
-      { number: 3, name: 'Contact B', terminal: 'b', does: 'Joined with the middle while the knob is on this side.' },
+      {
+        number: 3,
+        name: 'Contact B',
+        terminal: 'b',
+        does: 'Joined with the middle while the knob is on this side.',
+      },
     ],
     orientation: 'The knob points at the contact that is closed.',
     ratings: [
       limit('Current', 'A', 0.3, {
         probe: { into: 'common' },
-        meaning: 'At 6 V DC for some types of this series, and at 30 V DC for others. Cheap ones without a name get hot well below it.',
+        meaning:
+          'At 6 V DC for some types of this series, and at 30 V DC for others. Cheap ones without a name get hot well below it.',
       }),
     ],
     characteristics: [

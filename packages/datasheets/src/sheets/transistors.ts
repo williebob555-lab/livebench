@@ -1,5 +1,15 @@
 import type { Characteristic, DataSheet, Pin, Rating, Source, Variant } from '../types.ts';
-import { across, amps, jscj, measured, onsemi, power, st, temperature, type Values } from './shared.ts';
+import {
+  across,
+  amps,
+  jscj,
+  measured,
+  onsemi,
+  power,
+  st,
+  temperature,
+  type Values,
+} from './shared.ts';
 
 /** Turned around for a PNP type, whose voltages are all the other way round. */
 const strain = (from: string, to: string, isPnp = false) =>
@@ -68,15 +78,15 @@ const bipolarRatings = (limits: {
   ...(limits.power === undefined
     ? []
     : [
-{
-    name: 'Power, in air at 25 °C',
-    symbol: 'P_D',
-    max: limits.power,
-    unit: 'W',
-    probe: power,
-    meaning:
-      'Voltage from collector to emitter times collector current. In a warmer place it is less, down to nothing at the highest junction temperature.',
-  },
+        {
+          name: 'Power, in air at 25 °C',
+          symbol: 'P_D',
+          max: limits.power,
+          unit: 'W',
+          probe: power,
+          meaning:
+            'Voltage from collector to emitter times collector current. In a warmer place it is less, down to nothing at the highest junction temperature.',
+        },
       ]),
   ...(limits.casePower === undefined
     ? []
@@ -100,7 +110,6 @@ const bipolarRatings = (limits: {
     meaning: 'The temperature of the chip inside, which is always hotter than the case you touch.',
   },
 ];
-
 
 const PIN = {
   E: {
@@ -162,6 +171,8 @@ interface Bipolar {
   limits: Omit<Parameters<typeof bipolarRatings>[0], 'isPnp'>;
   /** At this collector to emitter voltage: collector current and gain. */
   gain: { vce: number; rows: [number, Values][]; meaning?: string };
+  /** The range of all gain classes together, if the rows are those of one class. */
+  allClasses?: { ic: number; values: Values; source: number };
   /** Collector current, base current and voltage. */
   vceSat: [number, number, Values][];
   vbeSat?: [number, number, Values][];
@@ -187,7 +198,8 @@ function bipolar(t: Bipolar): DataSheet {
       return measured('Current gain', '', values, {
         symbol: 'h_FE',
         at: `I_C = ${amps(ic)}, V_CE = ${t.gain.vce} V`,
-        check: { measure: 'gain', vce: t.gain.vce, ic },
+        // The simulated one need not be of this class.
+        ...(!t.allClasses && { check: { measure: 'gain', vce: t.gain.vce, ic } }),
         ...(isMain && {
           meaning:
             t.gain.meaning ??
@@ -195,6 +207,16 @@ function bipolar(t: Bipolar): DataSheet {
         }),
       });
     }),
+    ...(t.allClasses
+      ? [
+          measured('Current gain, all classes', '', t.allClasses.values, {
+            symbol: 'h_FE',
+            at: `I_C = ${amps(t.allClasses.ic)}, V_CE = ${t.gain.vce} V`,
+            check: { measure: 'gain', vce: t.gain.vce, ic: t.allClasses.ic },
+            source: t.allClasses.source,
+          }),
+        ]
+      : []),
     ...t.vceSat.map(([ic, ib, values], index) =>
       measured('Voltage left when fully on', 'V', values, {
         symbol: 'V_CE(sat)',
@@ -290,7 +312,9 @@ function bipolar(t: Bipolar): DataSheet {
     characteristics,
     lessons: t.lessons,
     test: `${t.test ? `${t.test}\n\n` : ''}In diode mode, a multimeter shows about ${isPower ? '0.55' : '0.65'} V ${
-      isPnp ? 'from emitter to base and from collector to base' : 'from base to emitter and from base to collector'
+      isPnp
+        ? 'from emitter to base and from collector to base'
+        : 'from base to emitter and from base to collector'
     }, and nothing the other way round or between collector and emitter. The LCR-T4 finds the pins by itself and shows the gain.`,
     sources: t.sources,
   };
@@ -391,7 +415,9 @@ export const transistors: DataSheet[] = [
         'For a 50 mA load on 5 V, draw 5 mA from the base: (5 V − 0.8 V) / 5 mA = 840 Ω. Use 820 Ω.',
       ),
     ],
-    sources: [onsemi('2N3906 General Purpose Transistors', 'Rev. 4, February 2010', '2n3906-d.pdf')],
+    sources: [
+      onsemi('2N3906 General Purpose Transistors', 'Rev. 4, February 2010', '2n3906-d.pdf'),
+    ],
   }),
   bipolar({
     id: '2N5551',
@@ -524,9 +550,7 @@ export const transistors: DataSheet[] = [
         text: 'From emitter to base it takes only 3 V the wrong way, half as much as most others. A large input signal through a capacitor can exceed that when the pedal is switched off. A 1N4148 across base and emitter, pointing the other way than the junction, prevents it.',
       },
     ],
-    sources: [
-      onsemi('2N5087 Amplifier Transistor', 'Rev. 5, April 2013', '2n5087-d.pdf'),
-    ],
+    sources: [onsemi('2N5087 Amplifier Transistor', 'Rev. 5, April 2013', '2n5087-d.pdf')],
   }),
   bipolar({
     id: 'S9014',
@@ -742,6 +766,7 @@ export const transistors: DataSheet[] = [
       rows: [[1e-3, [120, null, 240]]],
       meaning: 'This is class Y. The letters behind the type number tell the class.',
     },
+    allClasses: { ic: 1e-3, values: [70, null, 700], source: 1 },
     vceSat: [[0.1, 0.01, [null, 0.15, 0.3]]],
     speed: [null, 300e6, null],
     capacitance: [null, 2.5e-12, null],
@@ -788,6 +813,7 @@ export const transistors: DataSheet[] = [
       ],
       meaning: 'This is class Y. The letters behind the type number tell the class.',
     },
+    allClasses: { ic: 2e-3, values: [70, null, 700], source: 1 },
     vceSat: [[0.1, 0.01, [null, 0.1, 0.25]]],
     vbeSat: [[0.1, 0.01, [null, null, 1]]],
     speed: [80e6, null, null],
@@ -817,9 +843,7 @@ export const transistors: DataSheet[] = [
     lead: 'A sturdy transistor for up to 3 A and 100 V: motors, lamps, power supplies and amplifier outputs.',
     drawing: 'TO-220',
     order: 'BCE',
-    variants: [
-      { what: 'The letter is the voltage: TIP31A 60 V, TIP31B 80 V, TIP31C 100 V.' },
-    ],
+    variants: [{ what: 'The letter is the voltage: TIP31A 60 V, TIP31B 80 V, TIP31C 100 V.' }],
     limits: { vceo: 100, vcbo: 100, vebo: 5, ic: 3, peak: 5, power: 2, casePower: 40, tj: 150 },
     gain: {
       vce: 4,
@@ -914,7 +938,8 @@ export const transistors: DataSheet[] = [
           [1, [80, null, null]],
           [3, [30, null, null]],
         ],
-        meaning: 'Three times that of a TIP31C at the same current, because it only has to block 30 V.',
+        meaning:
+          'Three times that of a TIP31C at the same current, because it only has to block 30 V.',
       },
       vceSat: [
         [1, 0.05, [null, null, 0.4]],
@@ -971,7 +996,12 @@ function irf540(): DataSheet {
         terminal: 'drain',
         does: 'The current enters here. The load goes here. Also the metal tab.',
       },
-      { number: 3, name: 'Source', terminal: 'source', does: 'The current leaves here, usually to ground.' },
+      {
+        number: 3,
+        name: 'Source',
+        terminal: 'source',
+        does: 'The current leaves here, usually to ground.',
+      },
     ],
     variants: [
       {
@@ -1039,16 +1069,28 @@ function irf540(): DataSheet {
         meaning:
           'What has to flow into the gate each time it switches on. Charge divided by current is the time: with 20 mA it takes 3.6 µs, with 1 A only 71 ns.',
       }),
-      measured('Input capacitance', 'F', [null, 1.96e-9, null], { symbol: 'C_iss', at: 'V_DS = 25 V' }),
-      measured('Output capacitance', 'F', [null, 250e-12, null], { symbol: 'C_oss', at: 'V_DS = 25 V' }),
+      measured('Input capacitance', 'F', [null, 1.96e-9, null], {
+        symbol: 'C_iss',
+        at: 'V_DS = 25 V',
+      }),
+      measured('Output capacitance', 'F', [null, 250e-12, null], {
+        symbol: 'C_oss',
+        at: 'V_DS = 25 V',
+      }),
       measured('Capacitance from drain to gate', 'F', [null, 40e-12, null], {
         symbol: 'C_rss',
         at: 'V_DS = 25 V',
         meaning:
           'Small, but it works against the gate drive while the drain moves. The gate voltage stands still during that time.',
       }),
-      measured('Rise time', 's', [null, 35e-9, null], { symbol: 't_r', at: 'I_D = 16 A, R_G = 5.1 Ω' }),
-      measured('Fall time', 's', [null, 35e-9, null], { symbol: 't_f', at: 'I_D = 16 A, R_G = 5.1 Ω' }),
+      measured('Rise time', 's', [null, 35e-9, null], {
+        symbol: 't_r',
+        at: 'I_D = 16 A, R_G = 5.1 Ω',
+      }),
+      measured('Fall time', 's', [null, 35e-9, null], {
+        symbol: 't_f',
+        at: 'I_D = 16 A, R_G = 5.1 Ω',
+      }),
       measured('Warming, chip to air', '°C/W', [null, null, 62], { symbol: 'R_θJA' }),
       measured('Warming, chip to case', '°C/W', [null, null, 1.15], { symbol: 'R_θJC' }),
     ],

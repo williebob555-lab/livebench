@@ -173,6 +173,52 @@
   stroke: #6b3a16;
   stroke-width: 0.12;
 }
+.ds-coated {
+  fill: #cdb48a;
+  stroke: #6d5631;
+  stroke-width: 0.12;
+}
+.ds-sleeve {
+  fill: #23334a;
+  stroke: #0f1722;
+  stroke-width: 0.12;
+}
+.ds-stripe {
+  fill: #c7ccd2;
+}
+.ds-minus {
+  stroke: #23334a;
+  stroke-width: 0.35;
+}
+.ds-lens {
+  fill: rgb(200 205 210 / 55%);
+  stroke: #6b7076;
+  stroke-width: 0.12;
+}
+.ds-ceramic {
+  fill: #e9e3d3;
+  stroke: #7a6f55;
+  stroke-width: 0.12;
+}
+.ds-track {
+  fill: none;
+  stroke: #b4552d;
+  stroke-width: 0.45;
+}
+.ds-blue {
+  fill: #1f5aa0;
+  stroke: #0f2d52;
+  stroke-width: 0.12;
+}
+.ds-board {
+  fill: #6d4a2b;
+  stroke: #3a2614;
+  stroke-width: 0.12;
+}
+.ds-slot {
+  stroke: #57503f;
+  stroke-width: 0.5;
+}
 .ds-band-dark {
   fill: #1d1a17;
 }
@@ -346,6 +392,10 @@
 }
 .ds-simulated {
   color: var(--accent);
+}
+.ds-simulated[data-outside] {
+  color: var(--danger);
+  font-weight: 600;
 }
 .ds-truth th,
 .ds-truth td {

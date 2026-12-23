@@ -1,8 +1,16 @@
 import type { DataSheet, Source } from '../types.ts';
 import { across, limit, measured, power, temperature, type Values, vishay } from './shared.ts';
 
-const FIVE = vishay('TLHR5400, TLHY5400, TLHG5400 Standard LED in Ø 5 mm', 'Rev. 2.6, 9 September 2022, document 83012', '83012/tlhg540.pdf');
-const THREE = vishay('TLHR4200, TLHY4200, TLHG4200 Standard LED in Ø 3 mm', 'Rev. 2.3, 26 February 2018, document 83005', '83005/tlhg420.pdf');
+const FIVE = vishay(
+  'TLHR5400, TLHY5400, TLHG5400 Standard LED in Ø 5 mm',
+  'Rev. 2.6, 9 September 2022, document 83012',
+  '83012/tlhg540.pdf',
+);
+const THREE = vishay(
+  'TLHR4200, TLHY4200, TLHG4200 Standard LED in Ø 3 mm',
+  'Rev. 2.3, 26 February 2018, document 83005',
+  '83005/tlhg420.pdf',
+);
 const CREE: Source = {
   maker: 'Cree LED',
   title: 'C503B 5-mm Round LED, Blue and Green',
@@ -50,38 +58,59 @@ const led = (l: Led): DataSheet => {
     packageName: '3 mm or 5 mm round',
     fit: 'Legs 2.54 mm apart, so they fit into neighbouring rows of a breadboard. Both sizes have the same values: only the lens differs.',
     pins: [
-      { number: 1, name: 'Cathode', terminal: 'cathode', does: 'The short leg, on the flat side of the rim. To the negative side.' },
+      {
+        number: 1,
+        name: 'Cathode',
+        terminal: 'cathode',
+        does: 'The short leg, on the flat side of the rim. To the negative side.',
+      },
       { number: 2, name: 'Anode', terminal: 'anode', does: 'The long leg. To the positive side.' },
     ],
-    orientation: 'The long leg is the anode. On a used one with cut legs, feel for the flat spot on the rim: it is at the cathode.',
+    orientation:
+      'The long leg is the anode. On a used one with cut legs, feel for the flat spot on the rim: it is at the cathode.',
     ...(l.variants && { variants: l.variants }),
     ratings: [
       limit('Forward current, continuous', 'A', l.current, {
         symbol: 'I_F',
         probe: { into: 'anode' },
-        meaning: 'You will not need it. Modern LEDs are bright at 5 mA, and at 1 mA good enough as an indicator.',
+        meaning:
+          'You will not need it. Modern LEDs are bright at 5 mA, and at 1 mA good enough as an indicator.',
       }),
       limit('Forward current, short pulse', 'A', l.surge[0], { symbol: 'I_FSM', at: l.surge[1] }),
       limit('Reverse voltage', 'V', l.reverse, {
         symbol: 'V_R',
         probe: across('cathode', 'anode'),
-        meaning: 'Very little. On AC, or where the polarity may be swapped, put a 1N4148 in parallel the other way round.',
+        meaning:
+          'Very little. On AC, or where the polarity may be swapped, put a 1N4148 in parallel the other way round.',
       }),
       limit('Power', 'W', l.power, { symbol: 'P_V', probe: power }),
-      ...(l.tj ? [limit('Junction temperature', '°C', l.tj, { symbol: 'T_J', probe: temperature })] : []),
+      ...(l.tj
+        ? [limit('Junction temperature', '°C', l.tj, { symbol: 'T_J', probe: temperature })]
+        : []),
     ],
     characteristics: [
       measured('Forward voltage', 'V', l.forward, {
         symbol: 'V_F',
         at: 'I_F = 20 mA',
         check: { measure: 'forward', current: 0.02 },
-        meaning: 'Set by the color: the bluer the light, the higher the voltage. It is what the LED takes for itself. The resistor gets the rest.',
+        meaning:
+          'Set by the color: the bluer the light, the higher the voltage. It is what the LED takes for itself. The resistor gets the rest.',
       }),
       ...(l.wavelength
-        ? [measured('Color of the light', 'nm', l.wavelength, { symbol: 'λ_d', meaning: 'The dominant wavelength. The eye sees from about 400 nm, violet, to 700 nm, deep red.' })]
+        ? [
+            measured('Color of the light', 'nm', l.wavelength, {
+              symbol: 'λ_d',
+              meaning:
+                'The dominant wavelength. The eye sees from about 400 nm, violet, to 700 nm, deep red.',
+            }),
+          ]
         : []),
-      ...(l.capacitance ? [measured('Capacitance at 0 V', 'F', [null, l.capacitance, null], { symbol: 'C_J' })] : []),
-      ...(l.toAir ? [measured('Warming, chip to air', '°C/W', [null, null, l.toAir], { symbol: 'R_θJA' })] : []),
+      ...(l.capacitance
+        ? [measured('Capacitance at 0 V', 'F', [null, l.capacitance, null], { symbol: 'C_J' })]
+        : []),
+      ...(l.toAir
+        ? [measured('Warming, chip to air', '°C/W', [null, null, l.toAir], { symbol: 'R_θJA' })]
+        : []),
     ],
     lessons: [
       {

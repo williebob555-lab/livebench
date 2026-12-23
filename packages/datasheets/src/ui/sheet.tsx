@@ -2,6 +2,7 @@ import { useBench } from '@livebench/module';
 import { Switch, useObservable } from '@livebench/ui';
 import { ExternalLink, TriangleAlert } from 'lucide-react';
 import { Fragment, type ReactNode, useState } from 'react';
+import { isOnBench } from '../library.ts';
 import { curvesOf, measuredValues } from '../measured.ts';
 import { explainAll } from '../state.ts';
 import type { Characteristic, DataSheet, Rating } from '../types.ts';
@@ -32,7 +33,7 @@ export function Sheet({ sheet }: { sheet: DataSheet }) {
           <>
             Following <strong>{part.name}</strong> on your bench.
           </>
-        ) : sheet.part ? (
+        ) : isOnBench(sheet) ? (
           'Put one on the bench, and its readings show up here.'
         ) : (
           'The bench does not have this part yet.'
@@ -179,8 +180,9 @@ function Pins({ sheet, measure, live }: { sheet: DataSheet; measure: Measure; li
 }
 
 /** The terminal that voltages are given against, as in the data sheet's own tables. */
-const lowest = ({ pins }: DataSheet): string | undefined =>
-  ['emitter', 'source', 'cathode', 'gnd', 'common', 'v-'].find((id) =>
+const lowest = ({ against, pins }: DataSheet): string | undefined =>
+  against ??
+  ['emitter', 'source', 'cathode', 'gnd', 'common', 'v-', 'minus'].find((id) =>
     pins.some(({ terminal }) => terminal === id),
   );
 
@@ -267,57 +269,83 @@ function Ratings({
   );
 }
 
+/** Whether the simulated part does something that the maker would not let pass. */
+const isOutside = ({ min, max }: Characteristic, value: number | undefined) =>
+  value !== undefined && (value < (min ?? value) * 0.995 || value > (max ?? value) * 1.005)
+    ? ''
+    : undefined;
+
 function Characteristics({ sheet, explain }: { sheet: DataSheet; explain: boolean }) {
   const simulated = measuredValues(sheet);
   const hasSimulated = simulated.some((value) => value !== undefined);
   const cell = (value: number | undefined, unit: string) =>
     value === undefined ? '–' : showValue(value, unit);
+  const someOutside = sheet.characteristics.some(
+    (row, index) => isOutside(row, simulated[index]) !== undefined,
+  );
   return (
-    <table className="ds-table ds-values">
-      <thead>
-        <tr>
-          <th scope="col">Property</th>
-          <th scope="col">Min</th>
-          <th scope="col">Typical</th>
-          <th scope="col">Max</th>
-          {hasSimulated && (
-            <th
-              scope="col"
-              title="What the part on the LiveBench bench does under the same conditions"
-            >
-              Simulated
-            </th>
-          )}
-        </tr>
-      </thead>
-      <tbody>
-        {sheet.characteristics.map((row, index) => (
-          <Fragment key={`${row.name}${row.at}`}>
-            <tr>
-              <RowName row={row} cite={sheet.sources.length > 1} />
-              <td>{cell(row.min, row.unit)}</td>
-              <td>{cell(row.typ, row.unit)}</td>
-              <td>{cell(row.max, row.unit)}</td>
-              {hasSimulated && (
-                <td className="ds-simulated">
-                  {simulated[index] !== undefined && showValue(simulated[index], row.unit)}
-                </td>
-              )}
-            </tr>
-            {explain && row.meaning && (
-              <Meaning text={row.meaning} columns={hasSimulated ? 5 : 4} />
+    <>
+      {someOutside && (
+        <p className="ds-variant">
+          <TriangleAlert aria-hidden />
+          <span>
+            The simulated part does not behave like the real one everywhere. The values outside the
+            maker’s limits are marked. Trust the maker.
+          </span>
+        </p>
+      )}
+      <table className="ds-table ds-values">
+        <thead>
+          <tr>
+            <th scope="col">Property</th>
+            <th scope="col">Min</th>
+            <th scope="col">Typical</th>
+            <th scope="col">Max</th>
+            {hasSimulated && (
+              <th
+                scope="col"
+                title="What the part on the LiveBench bench does under the same conditions"
+              >
+                Simulated
+              </th>
             )}
-          </Fragment>
-        ))}
-      </tbody>
-    </table>
+          </tr>
+        </thead>
+        <tbody>
+          {sheet.characteristics.map((row, index) => (
+            <Fragment key={`${row.name}${row.at}`}>
+              <tr>
+                <RowName row={row} cite={sheet.sources.length > 1} />
+                <td>{cell(row.min, row.unit)}</td>
+                <td>{cell(row.typ, row.unit)}</td>
+                <td>{cell(row.max, row.unit)}</td>
+                {hasSimulated && (
+                  <td className="ds-simulated" data-outside={isOutside(row, simulated[index])}>
+                    {simulated[index] !== undefined && showValue(simulated[index], row.unit)}
+                  </td>
+                )}
+              </tr>
+              {explain && row.meaning && (
+                <Meaning text={row.meaning} columns={hasSimulated ? 5 : 4} />
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 
 function Truth({ truth }: { truth: NonNullable<DataSheet['truth']> }) {
+  const names = truth.units.map(({ name }) => name);
   return (
     <Section title="Truth table">
-      <p>H is a high level, L a low one, and X means that it does not matter.</p>
+      <p>
+        H is a high level, L a low one, and X means that it does not matter. An arrow is the moment
+        when the level rises or falls.
+        {names.length > 1 &&
+          ` The same table holds for each of the ${names.length}: ${names[0]} to ${names.at(-1)}.`}
+      </p>
       <table className="ds-truth">
         <thead>
           <tr>
@@ -326,27 +354,26 @@ function Truth({ truth }: { truth: NonNullable<DataSheet['truth']> }) {
                 {name}
               </th>
             ))}
-            {truth.outputs.map((name) => (
+            {truth.results.map((name) => (
               <th key={name} scope="col" data-output="">
                 {name}
               </th>
             ))}
-            {truth.rows.some(({ meaning }) => meaning) && <th scope="col">Meaning</th>}
           </tr>
         </thead>
         <tbody>
-          {truth.rows.map(({ cells, meaning }) => (
-            <tr key={cells.join()}>
-              {cells.map((cell, index) => (
-                <td
-                  key={[...truth.inputs, ...truth.outputs][index]}
-                  data-level={cell}
-                  data-output={index >= truth.inputs.length ? '' : undefined}
-                >
+          {truth.rows.map(({ inputs, results }) => (
+            <tr key={inputs.join()}>
+              {inputs.map((cell, index) => (
+                <td key={truth.inputs[index]} data-level={cell}>
                   {cell}
                 </td>
               ))}
-              {meaning && <td className="ds-truth-meaning">{meaning}</td>}
+              {results.map((cell, index) => (
+                <td key={truth.results[index]} data-level={cell} data-output="">
+                  {cell}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>

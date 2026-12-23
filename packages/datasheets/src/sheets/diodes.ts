@@ -93,7 +93,8 @@ const rectifier = (d: Rectifier): DataSheet => ({
     ),
     measured('Leakage when it blocks', 'A', [null, null, d.leakage[0]], {
       symbol: 'I_R',
-      at: `At the full reverse voltage, 25 °C`,
+      at: 'At the full reverse voltage, 25 °C',
+      check: { measure: 'leakage', voltage: d.vrrm },
     }),
     measured('Leakage when it blocks', 'A', [null, null, d.leakage[1]], {
       symbol: 'I_R',
@@ -193,7 +194,10 @@ export const diodes: DataSheet[] = [
         at: 'V_R = 20 V, 150 °C',
         meaning: 'Two thousand times more than when cold. Heat makes every diode leak.',
       }),
-      measured('Leakage when it blocks', 'A', [null, null, 5e-6], { symbol: 'I_R', at: 'V_R = 75 V' }),
+      measured('Leakage when it blocks', 'A', [null, null, 5e-6], {
+        symbol: 'I_R',
+        at: 'V_R = 75 V',
+      }),
       measured('Capacitance at 0 V', 'F', [null, null, 4e-12], {
         symbol: 'C_D',
         meaning: 'Small enough not to matter in audio.',
@@ -219,7 +223,13 @@ export const diodes: DataSheet[] = [
       },
     ],
     test: `${DIODE_TEST} A 1N4148 shows about 0.6 V, a Zener diode in the same glass body 0.7 to 0.75 V. The other way round it shows nothing.`,
-    sources: [vishay('1N4148 Small Signal Fast Switching Diode', 'Rev. 1.6, 7 November 2024', '81857/1n4148.pdf')],
+    sources: [
+      vishay(
+        '1N4148 Small Signal Fast Switching Diode',
+        'Rev. 1.6, 7 November 2024',
+        '81857/1n4148.pdf',
+      ),
+    ],
   },
   rectifier({
     id: '1N4007',
@@ -257,7 +267,13 @@ export const diodes: DataSheet[] = [
       },
     ],
     test: 'Expect about 0.55 to 0.6 V, and nothing the other way round.',
-    sources: [vishay('1N4001 thru 1N4007 General Purpose Plastic Rectifier', '29 April 2020, document 88503', '88503/1n4001.pdf')],
+    sources: [
+      vishay(
+        '1N4001 thru 1N4007 General Purpose Plastic Rectifier',
+        '29 April 2020, document 88503',
+        '88503/1n4001.pdf',
+      ),
+    ],
   }),
   rectifier({
     id: '1N5399',
@@ -285,7 +301,9 @@ export const diodes: DataSheet[] = [
       measured('Warming, chip to legs', '°C/W', [null, 25, null], { symbol: 'R_θJL' }),
     ],
     variants: [
-      { what: 'Vishay makes it in the DO-41 body of a 1N4007. Others use the larger DO-15, 3.6 mm thick.' },
+      {
+        what: 'Vishay makes it in the DO-41 body of a 1N4007. Others use the larger DO-15, 3.6 mm thick.',
+      },
     ],
     lessons: [
       {
@@ -294,7 +312,13 @@ export const diodes: DataSheet[] = [
       },
     ],
     test: 'Expect about 0.55 V.',
-    sources: [vishay('1N5391 thru 1N5399 General Purpose Plastic Rectifier', '1 July 2020, document 88514', '88514/1n5391.pdf')],
+    sources: [
+      vishay(
+        '1N5391 thru 1N5399 General Purpose Plastic Rectifier',
+        '1 July 2020, document 88514',
+        '88514/1n5391.pdf',
+      ),
+    ],
   }),
   rectifier({
     id: '1N5408',
@@ -321,7 +345,13 @@ export const diodes: DataSheet[] = [
       },
     ],
     test: 'Expect about 0.5 V, less than for a small diode, because 1 mA is so little for it.',
-    sources: [vishay('1N5400 thru 1N5408 General Purpose Plastic Rectifier', '19 December 2025, document 88516', '88516/1n5400.pdf')],
+    sources: [
+      vishay(
+        '1N5400 thru 1N5408 General Purpose Plastic Rectifier',
+        '19 December 2025, document 88516',
+        '88516/1n5400.pdf',
+      ),
+    ],
   }),
   rectifier({
     id: 'FR107',
@@ -414,7 +444,11 @@ export const diodes: DataSheet[] = [
     leakage: [1e-3, 10e-3, '100 °C'],
     capacitance: 110e-12,
     heat: [toAir(50)],
-    variants: [{ what: 'The lower numbers drop less voltage but block less, too: 1N5817 20 V, 1N5818 30 V.' }],
+    variants: [
+      {
+        what: 'The lower numbers drop less voltage but block less, too: 1N5817 20 V, 1N5818 30 V.',
+      },
+    ],
     lessons: [
       {
         title: 'Against swapped polarity',
@@ -430,7 +464,13 @@ export const diodes: DataSheet[] = [
       },
     ],
     test: 'Expect only 0.15 to 0.25 V. That low value is how you recognize a Schottky diode.',
-    sources: [vishay('1N5817, 1N5818, 1N5819 Schottky Barrier Plastic Rectifier', '1 July 2020, document 88525', '88525/1n5817.pdf')],
+    sources: [
+      vishay(
+        '1N5817, 1N5818, 1N5819 Schottky Barrier Plastic Rectifier',
+        '1 July 2020, document 88525',
+        '88525/1n5817.pdf',
+      ),
+    ],
   }),
   rectifier({
     id: '1N5822',
@@ -463,6 +503,12 @@ export const diodes: DataSheet[] = [
       },
     ],
     test: 'Expect 0.15 to 0.2 V.',
-    sources: [vishay('1N5820, 1N5821, 1N5822 Schottky Barrier Plastic Rectifier', '5 April 2019, document 88526', '88526/1n5820.pdf')],
+    sources: [
+      vishay(
+        '1N5820, 1N5821, 1N5822 Schottky Barrier Plastic Rectifier',
+        '5 April 2019, document 88526',
+        '88526/1n5820.pdf',
+      ),
+    ],
   }),
 ];

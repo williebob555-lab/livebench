@@ -37,7 +37,9 @@ export const regulator: PartDefinition = {
   ...fromModel('regulator', regulatorMain),
   symbol: regulatorSymbol,
   packageFor: (_, preset) =>
-    inLine('TO-220', preset === 'LM317' ? ['common', 'out', 'in'] : ['in', 'common', 'out']),
+    preset?.startsWith('78L')
+      ? inLine('TO-92', ['out', 'common', 'in'])
+      : inLine('TO-220', preset === 'LM317' ? ['common', 'out', 'in'] : ['in', 'common', 'out']),
   explanation: {
     summary: 'Turns a higher, uneven voltage into a steady one.',
     howItWorks:

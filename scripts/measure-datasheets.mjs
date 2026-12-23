@@ -10,14 +10,15 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { catalog } from '../packages/catalog/src/index.ts';
-import { sheets } from '../packages/datasheets/src/library.ts';
+import { isOnBench, sheets } from '../packages/datasheets/src/library.ts';
 
 const root = join(import.meta.dirname, '..');
 const file = join(root, 'packages/datasheets/src/measured.json');
 
 const requests = sheets.flatMap((sheet) => {
-  const simulation = sheet.part && catalog.get(sheet.part.type)?.simulation;
-  if (simulation?.kind !== 'model') return [];
+  if (!isOnBench(sheet)) return [];
+  const { simulation } = catalog.get(sheet.part.type);
+  if (simulation.kind !== 'model') return [];
   const checks = sheet.characteristics.flatMap(({ check }) => check ?? []);
   return [{ id: sheet.id, model: simulation.model, part: sheet.part.preset ?? null, checks }];
 });

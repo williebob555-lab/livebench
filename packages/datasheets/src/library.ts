@@ -1,8 +1,8 @@
 import { catalog } from '@livebench/catalog';
 import { amplifiers } from './sheets/amplifiers.ts';
 import { chips } from './sheets/chips.ts';
-import { diodes } from './sheets/diodes.ts';
 import { controls } from './sheets/controls.ts';
+import { diodes } from './sheets/diodes.ts';
 import { leds } from './sheets/leds.ts';
 import { logic } from './sheets/logic.ts';
 import { passive } from './sheets/passive.ts';

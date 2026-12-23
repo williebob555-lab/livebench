@@ -1,9 +1,17 @@
 import type { DataSheet, Pin } from '../types.ts';
-import { across, limit, measured, power, st, temperature, ti } from './shared.ts';
+import { across, limit, measured, st, temperature, ti } from './shared.ts';
 
 const PINS: Record<'in' | 'common' | 'out', Omit<Pin, 'number'>> = {
-  in: { name: 'Input', terminal: 'in', does: 'The unregulated supply, at least 2 V above the output.' },
-  common: { name: 'Ground', terminal: 'common', does: 'What the output voltage is measured against.' },
+  in: {
+    name: 'Input',
+    terminal: 'in',
+    does: 'The unregulated supply, at least 2 V above the output.',
+  },
+  common: {
+    name: 'Ground',
+    terminal: 'common',
+    does: 'What the output voltage is measured against.',
+  },
   out: { name: 'Output', terminal: 'out', does: 'The regulated voltage.' },
 };
 
@@ -58,7 +66,8 @@ const large = (r: Large): DataSheet => ({
       symbol: 'T_J',
       min: 0,
       probe: temperature,
-      meaning: 'Above it, it lowers its output until it has cooled down. A regulator that keeps switching off is too hot, not broken.',
+      meaning:
+        'Above it, it lowers its output until it has cooled down. A regulator that keeps switching off is too hot, not broken.',
     }),
   ],
   characteristics: [
@@ -90,7 +99,8 @@ const large = (r: Large): DataSheet => ({
     measured('Its own current', 'A', [null, null, 8e-3], {
       symbol: 'I_d',
       check: { measure: 'param', param: 'bias_current' },
-      meaning: 'Flows all the time through the ground leg. A 9 V battery would last about four days on that alone.',
+      meaning:
+        'Flows all the time through the ground leg. A 9 V battery would last about four days on that alone.',
     }),
     measured('Suppression of ripple', 'dB', [r.ripple, null, null], {
       symbol: 'SVR',
@@ -140,7 +150,8 @@ const small = (r: Small): DataSheet => ({
   packageName: 'TO-92',
   fit: 'Legs 1.27 mm apart. Spread the outer two to 2.54 mm for a breadboard.',
   pins: pinsOf(['out', 'common', 'in']),
-  orientation: 'With the flat side towards you and the legs down, count from left to right. The order is the reverse of the large one!',
+  orientation:
+    'With the flat side towards you and the legs down, count from left to right. The order is the reverse of the large one!',
   variants: [
     {
       what: `Two grades: with an A (such as ${r.id}A) the output is within 4 %, without it within 8 %.`,
@@ -189,10 +200,48 @@ const small = (r: Small): DataSheet => ({
 });
 
 export const regulators: DataSheet[] = [
-  large({ id: '7805', volts: 5, testedAt: 10, tight: [4.8, 5.2], wide: [4.75, 5.25, '7 to 18 V'], line: [0.1, '7 to 25 V'], load: 0.1, ripple: 62, shorted: 0.75, drift: -1.1e-3 }),
-  large({ id: '7809', volts: 9, testedAt: 15, tight: [8.64, 9.36], wide: [8.55, 9.45, '11.5 to 22 V'], line: [0.18, '11.5 to 26 V'], load: 0.18, ripple: 55, shorted: 0.4, drift: -1e-3 }),
-  small({ id: '78L05', volts: 5, testedAt: 10, range: [4.6, 5.4], line: 0.2, load: 0.06, ripple: [40, 49] }),
-  small({ id: '78L09', volts: 9, testedAt: 15, range: [8.28, 9.72], line: 0.25, load: 0.08, ripple: [36, 44] }),
+  large({
+    id: '7805',
+    volts: 5,
+    testedAt: 10,
+    tight: [4.8, 5.2],
+    wide: [4.75, 5.25, '7 to 18 V'],
+    line: [0.1, '7 to 25 V'],
+    load: 0.1,
+    ripple: 62,
+    shorted: 0.75,
+    drift: -1.1e-3,
+  }),
+  large({
+    id: '7809',
+    volts: 9,
+    testedAt: 15,
+    tight: [8.64, 9.36],
+    wide: [8.55, 9.45, '11.5 to 22 V'],
+    line: [0.18, '11.5 to 26 V'],
+    load: 0.18,
+    ripple: 55,
+    shorted: 0.4,
+    drift: -1e-3,
+  }),
+  small({
+    id: '78L05',
+    volts: 5,
+    testedAt: 10,
+    range: [4.6, 5.4],
+    line: 0.2,
+    load: 0.06,
+    ripple: [40, 49],
+  }),
+  small({
+    id: '78L09',
+    volts: 9,
+    testedAt: 15,
+    range: [8.28, 9.72],
+    line: 0.25,
+    load: 0.08,
+    ripple: [36, 44],
+  }),
   {
     id: 'TL431',
     aliases: ['TL431A', 'TL431C', 'KA431', 'shunt regulator', 'reference'],
@@ -204,12 +253,23 @@ export const regulators: DataSheet[] = [
     packageName: 'TO-92',
     fit: 'Legs 1.27 mm apart. Spread the outer two to 2.54 mm for a breadboard.',
     pins: [
-      { number: 1, name: 'Reference', terminal: 'ref', does: 'It tries to keep this at 2.495 V above the anode.' },
+      {
+        number: 1,
+        name: 'Reference',
+        terminal: 'ref',
+        does: 'It tries to keep this at 2.495 V above the anode.',
+      },
       { number: 2, name: 'Anode', terminal: 'anode', does: 'To ground.' },
-      { number: 3, name: 'Cathode', terminal: 'cathode', does: 'The regulated side. Fed through a resistor, as with a Zener diode.' },
+      {
+        number: 3,
+        name: 'Cathode',
+        terminal: 'cathode',
+        does: 'The regulated side. Fed through a resistor, as with a Zener diode.',
+      },
     ],
     against: 'anode',
-    orientation: 'With the flat side towards you and the legs down, count from left to right. Texas Instruments counts from the other side: there 1 is the cathode.',
+    orientation:
+      'With the flat side towards you and the legs down, count from left to right. Texas Instruments counts from the other side: there 1 is the cathode.',
     variants: [
       { what: 'The letter behind it is the precision: B 0.5 %, A 1 %, none 2 %.' },
       { what: 'The TL432 is the same with other pins.' },
@@ -219,7 +279,8 @@ export const regulators: DataSheet[] = [
       limit('Cathode current', 'A', 0.15, {
         symbol: 'I_KA',
         probe: { into: 'cathode' },
-        meaning: 'Use it with 1 to 100 mA. In this case the heat comes first: at 12 V, more than about 50 mA is too much.',
+        meaning:
+          'Use it with 1 to 100 mA. In this case the heat comes first: at 12 V, more than about 50 mA is too much.',
       }),
       limit('Current into the reference', 'A', 0.01, { symbol: 'I_ref' }),
       limit('Junction temperature', '°C', 150, { symbol: 'T_J', probe: temperature }),
@@ -233,19 +294,24 @@ export const regulators: DataSheet[] = [
       measured('Current into the reference', 'A', [null, 2e-6, 4e-6], {
         symbol: 'I_ref',
         check: { measure: 'param', param: 'reference_current' },
-        meaning: 'The divider should carry at least a hundred times more, so 0.4 mA. Then it does not matter.',
+        meaning:
+          'The divider should carry at least a hundred times more, so 0.4 mA. Then it does not matter.',
       }),
       measured('Smallest current that works', 'A', [null, 0.4e-3, 1e-3], {
         symbol: 'I_min',
         check: { measure: 'param', param: 'min_current' },
-        meaning: 'Below it, the voltage collapses. The most common mistake is a resistor that is too large.',
+        meaning:
+          'Below it, the voltage collapses. The most common mistake is a resistor that is too large.',
       }),
       measured('Dynamic resistance', 'Ω', [null, 0.2, 0.5], {
         symbol: 'z_KA',
         check: { measure: 'param', param: 'impedance' },
         meaning: 'A 2.7 V Zener diode has up to 85 Ω.',
       }),
-      measured('Leakage when it is off', 'A', [null, 0.1e-6, 1e-6], { symbol: 'I_off', at: 'V_KA = 36 V, V_ref = 0 V' }),
+      measured('Leakage when it is off', 'A', [null, 0.1e-6, 1e-6], {
+        symbol: 'I_off',
+        at: 'V_KA = 36 V, V_ref = 0 V',
+      }),
       measured('Effect of the cathode voltage', 'mV/V', [-2.7, -1.4, null], {
         symbol: 'ΔV_ref/ΔV_KA',
         at: 'V_KA up to 10 V',

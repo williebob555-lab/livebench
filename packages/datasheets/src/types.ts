@@ -21,6 +21,8 @@ export type Probe =
 export type Check =
   | { measure: 'forward'; current: number }
   | { measure: 'zener'; current: number }
+  /** Current while it blocks this voltage. */
+  | { measure: 'leakage'; voltage: number }
   | { measure: 'gain' | 'vbe'; vce: number; ic: number }
   | { measure: 'vce-sat' | 'vbe-sat'; ic: number; ib: number }
   | { measure: 'threshold'; id: number }

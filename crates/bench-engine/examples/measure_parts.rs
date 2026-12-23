@@ -19,6 +19,7 @@ struct Request {
 enum Check {
     Forward { current: f64 },
     Zener { current: f64 },
+    Leakage { voltage: f64 },
     Gain { vce: f64, ic: f64 },
     Vbe { vce: f64, ic: f64 },
     VceSat { ic: f64, ib: f64 },
@@ -135,7 +136,7 @@ impl Bench {
         let s = if self.model == "regulator_negative" { -1.0 } else { 1.0 };
         let around = Netlist::new()
             .with("V", "voltage_source", &[1, 0], &[("voltage", s * vin)])
-            .with("R", "resistor", &[2, 0], &[("resistance", volts / load), ("power_rating", 1e6)]);
+            .with("R", "resistor", &[2, 0], &[("resistance", volts / load), ("power_rating", 1e5)]);
         Ok(s * self.run(&[1, 0, 2], around)?.voltage(2)?)
     }
 
@@ -143,6 +144,11 @@ impl Bench {
         Ok(match *check {
             Check::Forward { current } => self.drop(current)?,
             Check::Zener { current } => -self.drop(-current)?,
+            Check::Leakage { voltage } => {
+                let source =
+                    Netlist::new().with("V", "voltage_source", &[0, 1], &[("voltage", voltage)]);
+                self.run(&[1, 0], source)?.current("X", 0)?.abs()
+            }
             Check::Gain { vce, ic } => ic / self.operate(vce, ic)?.0,
             Check::Vbe { vce, ic } => self.operate(vce, ic)?.1,
             Check::VceSat { ic, ib } => self.saturated(ic, ib)?.0,
@@ -183,8 +189,11 @@ impl Bench {
             "zener" => {
                 let rated = 0.5 / self.param("voltage");
                 let mut points = Vec::new();
-                for i in steps(1e-6, rated, 40) {
-                    points.push((-self.drop(-i)?, i));
+                for i in steps(1e-4, rated, 40) {
+                    // The engine finds no solution for some small currents through the low voltages.
+                    if let Ok(volts) = self.drop(-i) {
+                        points.push((-volts, i));
+                    }
                 }
                 vec![one("zener", points)]
             }

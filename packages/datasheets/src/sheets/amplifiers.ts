@@ -19,7 +19,12 @@ const opampPins = (order: string[], negative: string): Pin[] =>
   order.map((terminal, index) => {
     const number = index + 1;
     if (terminal === 'v+') {
-      return { number, name: 'V+', terminal, does: 'Positive supply. 100 nF from here to ground, close by.' };
+      return {
+        number,
+        name: 'V+',
+        terminal,
+        does: 'Positive supply. 100 nF from here to ground, close by.',
+      };
     }
     if (terminal === 'v-') return { number, name: 'V−', terminal, does: negative };
     const [kind, letter] = terminal.split('_') as [keyof typeof AMPLIFIER_PIN, string];
@@ -112,15 +117,22 @@ const singleSupply = (first: 'LM358' | 'LM324'): Characteristic[] => [
     at: 'Load up to 10 kΩ to ground',
     check: { measure: 'param', param: 'headroom_low' },
   }),
-  measured('Output current, delivered', 'A', [20e-3, 30e-3, null], { symbol: 'I_O', at: '15 V supply' }),
-  measured('Output current, taken in', 'A', [10e-3, 20e-3, null], { symbol: 'I_O', at: '15 V supply' }),
+  measured('Output current, delivered', 'A', [20e-3, 30e-3, null], {
+    symbol: 'I_O',
+    at: '15 V supply',
+  }),
+  measured('Output current, taken in', 'A', [10e-3, 20e-3, null], {
+    symbol: 'I_O',
+    at: '15 V supply',
+  }),
   measured('Output current, taken in near ground', 'A', [12e-6, 30e-6, null], {
     symbol: 'I_O',
     at: 'V_O = 0.2 V',
-    meaning:
-      'Only microamperes. The output reaches 0 V only if nothing pulls it up.',
+    meaning: 'Only microamperes. The output reaches 0 V only if nothing pulls it up.',
   }),
-  measured('Suppression of equal voltages at both inputs', 'dB', [65, 80, null], { symbol: 'CMRR' }),
+  measured('Suppression of equal voltages at both inputs', 'dB', [65, 80, null], {
+    symbol: 'CMRR',
+  }),
   measured('Suppression of supply ripple', 'dB', [65, 100, null], { symbol: 'PSRR' }),
 ];
 
@@ -168,7 +180,11 @@ export const amplifiers: DataSheet[] = [
     lessons: [SWING, CROSSOVER, UNUSED],
     test: FOLLOWER_TEST,
     sources: [
-      ti('LM158, LM258, LM358 Industry-Standard Dual Operational Amplifiers', 'SLOS068AB, October 2024', 'lm358'),
+      ti(
+        'LM158, LM258, LM358 Industry-Standard Dual Operational Amplifiers',
+        'SLOS068AB, October 2024',
+        'lm358',
+      ),
     ],
   },
   {
@@ -205,7 +221,13 @@ export const amplifiers: DataSheet[] = [
       UNUSED,
     ],
     test: FOLLOWER_TEST,
-    sources: [ti('LM124, LM224, LM324 Quadruple Operational Amplifiers', 'SLOS066AE, September 2025', 'lm324')],
+    sources: [
+      ti(
+        'LM124, LM224, LM324 Quadruple Operational Amplifiers',
+        'SLOS066AE, September 2025',
+        'lm324',
+      ),
+    ],
   },
   {
     id: 'JRC4558',
@@ -226,9 +248,14 @@ export const amplifiers: DataSheet[] = [
       limit('Supply voltage, end to end', 'V', 36, {
         symbol: 'V_CC+ − V_CC−',
         probe: across('v+', 'v-'),
-        meaning: 'That is ±18 V. The maker recommends ±5 V to ±15 V. In pedals it runs on 9 V, just below that range, and works.',
+        meaning:
+          'That is ±18 V. The maker recommends ±5 V to ±15 V. In pedals it runs on 9 V, just below that range, and works.',
       }),
-      limit('Voltage at the inputs', 'V', 15, { symbol: 'V_I', min: -15, at: 'Never beyond the supplies' }),
+      limit('Voltage at the inputs', 'V', 15, {
+        symbol: 'V_I',
+        min: -15,
+        at: 'Never beyond the supplies',
+      }),
       limit('Voltage between the inputs', 'V', 30, { symbol: 'V_ID', min: -30 }),
       limit('Junction temperature', '°C', 150, { symbol: 'T_J', probe: temperature }),
     ],
@@ -237,7 +264,8 @@ export const amplifiers: DataSheet[] = [
       measured('Input current', 'A', [null, 80e-9, 500e-9], {
         symbol: 'I_IB',
         check: { measure: 'param', param: 'bias_current' },
-        meaning: 'Much more than that of a TL072. With a 1 MΩ resistor for a guitar input, 80 nA make 80 mV of DC, so couple the output with a capacitor.',
+        meaning:
+          'Much more than that of a TL072. With a 1 MΩ resistor for a guitar input, 80 nA make 80 mV of DC, so couple the output with a capacitor.',
       }),
       measured('Gain without feedback', '', [20e3, 830e3, null], {
         symbol: 'A_VD',
@@ -263,9 +291,13 @@ export const amplifiers: DataSheet[] = [
       measured('Output voltage', 'V', [10, 13.8, null], {
         symbol: 'V_OM',
         at: '±15 V supply, load 2 kΩ',
-        meaning: 'It stays about 2 V away from both supplies. On a 9 V battery about 5 to 6 V from peak to peak are left.',
+        meaning:
+          'It stays about 2 V away from both supplies. On a 9 V battery about 5 to 6 V from peak to peak are left.',
       }),
-      measured('Input voltage range', 'V', [12, 14, null], { symbol: 'V_ICR', at: '±15 V supply, in both directions' }),
+      measured('Input voltage range', 'V', [12, 14, null], {
+        symbol: 'V_ICR',
+        at: '±15 V supply, in both directions',
+      }),
       measured('Supply current, both together', 'A', [null, 2.5e-3, 5.6e-3], {
         symbol: 'I_CC',
         check: { measure: 'param', param: 'supply_current', factor: 2 },
@@ -284,7 +316,9 @@ export const amplifiers: DataSheet[] = [
       UNUSED,
     ],
     test: FOLLOWER_TEST,
-    sources: [ti('RC4558 Dual General-Purpose Operational Amplifier', 'SLOS073H, October 2024', 'rc4558')],
+    sources: [
+      ti('RC4558 Dual General-Purpose Operational Amplifier', 'SLOS073H, October 2024', 'rc4558'),
+    ],
   },
   {
     id: 'LM393',
@@ -309,7 +343,8 @@ export const amplifiers: DataSheet[] = [
       limit('Voltage at an output', 'V', 36, {
         symbol: 'V_O',
         probe: across('out_a', 'v-'),
-        meaning: 'It may be higher than the supply of the chip. So it can switch 12 V while it runs on 5 V.',
+        meaning:
+          'It may be higher than the supply of the chip. So it can switch 12 V while it runs on 5 V.',
       }),
       limit('Current into an output', 'A', 0.02, { symbol: 'I_O', probe: { into: 'out_a' } }),
     ],
@@ -321,7 +356,10 @@ export const amplifiers: DataSheet[] = [
         at: 'I_OL = 4 mA',
         meaning: 'Good for an LED with its resistor, or the input of a logic chip.',
       }),
-      measured('Current it can take in', 'A', [6e-3, null, null], { symbol: 'I_OL', at: 'V_OL = 1.5 V' }),
+      measured('Current it can take in', 'A', [6e-3, null, null], {
+        symbol: 'I_OL',
+        at: 'V_OL = 1.5 V',
+      }),
       measured('Time to react', 's', [null, 1.3e-6, null], {
         at: '5 mV beyond the threshold',
         check: { measure: 'param', param: 'response_time' },
@@ -330,7 +368,8 @@ export const amplifiers: DataSheet[] = [
       measured('Time to react', 's', [null, 0.3e-6, null], { at: 'A logic signal' }),
       measured('Highest input voltage, below the supply', 'V', [null, null, 1.5], {
         symbol: 'V_CC − V_ICR',
-        meaning: 'On 5 V, compare voltages between 0 and 3.5 V. One of the inputs may be higher, but not both.',
+        meaning:
+          'On 5 V, compare voltages between 0 and 3.5 V. One of the inputs may be higher, but not both.',
       }),
       measured('Supply current, both together', 'A', [null, 0.45e-3, 1e-3], {
         symbol: 'I_CC',
@@ -352,7 +391,9 @@ export const amplifiers: DataSheet[] = [
       },
     ],
     test: 'With 10 kΩ from the output to 5 V, connect IN− to 2.5 V. With IN+ at 5 V the output shows 5 V, and with IN+ at 0 V almost nothing.',
-    sources: [ti('LM393B, LM2903B, LM193, LM293, LM393 Dual Comparators', 'SLCS005AH, April 2025', 'lm393')],
+    sources: [
+      ti('LM393B, LM2903B, LM193, LM293, LM393 Dual Comparators', 'SLCS005AH, April 2025', 'lm393'),
+    ],
   },
   {
     id: 'LM386',
@@ -364,23 +405,56 @@ export const amplifiers: DataSheet[] = [
     ...DIP,
     packageName: 'DIP-8',
     pins: [
-      { number: 1, name: 'GAIN', terminal: 'gain1', does: '10 µF from here to leg 8 raises the gain from 20 to 200. Plus side here.' },
+      {
+        number: 1,
+        name: 'GAIN',
+        terminal: 'gain1',
+        does: '10 µF from here to leg 8 raises the gain from 20 to 200. Plus side here.',
+      },
       { number: 2, name: 'IN−', terminal: 'in-', does: 'Usually to ground.' },
-      { number: 3, name: 'IN+', terminal: 'in+', does: 'The signal, from the volume control. It may go below ground a little.' },
-      { number: 4, name: 'GND', terminal: 'gnd', does: 'Ground. The loudspeaker’s current returns here, so use a short, thick wire.' },
-      { number: 5, name: 'V_OUT', terminal: 'out', does: 'Output. Rests at half the supply, so the loudspeaker needs a capacitor in front.' },
-      { number: 6, name: 'V_S', terminal: 'vs', does: 'Supply. 100 µF and 100 nF from here to ground.' },
-      { number: 7, name: 'BYPASS', terminal: 'bypass', does: '10 µF to ground keeps the hum of the supply out. May stay open on a battery.' },
+      {
+        number: 3,
+        name: 'IN+',
+        terminal: 'in+',
+        does: 'The signal, from the volume control. It may go below ground a little.',
+      },
+      {
+        number: 4,
+        name: 'GND',
+        terminal: 'gnd',
+        does: 'Ground. The loudspeaker’s current returns here, so use a short, thick wire.',
+      },
+      {
+        number: 5,
+        name: 'V_OUT',
+        terminal: 'out',
+        does: 'Output. Rests at half the supply, so the loudspeaker needs a capacitor in front.',
+      },
+      {
+        number: 6,
+        name: 'V_S',
+        terminal: 'vs',
+        does: 'Supply. 100 µF and 100 nF from here to ground.',
+      },
+      {
+        number: 7,
+        name: 'BYPASS',
+        terminal: 'bypass',
+        does: '10 µF to ground keeps the hum of the supply out. May stay open on a battery.',
+      },
       { number: 8, name: 'GAIN', terminal: 'gain8', does: 'See leg 1.' },
     ],
     variants: [
-      { what: 'N-1 gives 325 mW on 6 V, N-3 700 mW on 9 V, and N-4 1 W on 16 V. Only the N-4 may have more than 12 V: up to 18 V. Without a number, assume the N-1.' },
+      {
+        what: 'N-1 gives 325 mW on 6 V, N-3 700 mW on 9 V, and N-4 1 W on 16 V. Only the N-4 may have more than 12 V: up to 18 V. Without a number, assume the N-1.',
+      },
     ],
     ratings: [
       limit('Supply voltage', 'V', 15, {
         symbol: 'V_S',
         probe: across('vs', 'gnd'),
-        meaning: 'For N-1 and N-3. The maker recommends 4 to 12 V. A 12 V supply without a regulator can exceed this.',
+        meaning:
+          'For N-1 and N-3. The maker recommends 4 to 12 V. A 12 V supply without a regulator can exceed this.',
       }),
       limit('Input voltage', 'V', 0.4, {
         symbol: 'V_I',
@@ -392,22 +466,39 @@ export const amplifiers: DataSheet[] = [
       limit('Junction temperature', '°C', 150, { symbol: 'T_J', probe: temperature }),
     ],
     characteristics: [
-      measured('Current without a signal', 'A', [null, 4e-3, 8e-3], { symbol: 'I_Q', at: 'V_S = 6 V' }),
+      measured('Current without a signal', 'A', [null, 4e-3, 8e-3], {
+        symbol: 'I_Q',
+        at: 'V_S = 6 V',
+      }),
       measured('Output power, N-1', 'W', [0.25, 0.325, null], {
         symbol: 'P_OUT',
         at: 'V_S = 6 V, 8 Ω, 10 % distortion',
-        meaning: 'Note the 10 %: that is with the peaks already cut off. Clean sound ends at about two thirds of it.',
+        meaning:
+          'Note the 10 %: that is with the peaks already cut off. Clean sound ends at about two thirds of it.',
       }),
-      measured('Output power, N-3', 'W', [0.5, 0.7, null], { symbol: 'P_OUT', at: 'V_S = 9 V, 8 Ω, 10 % distortion' }),
-      measured('Output power, N-4', 'W', [0.7, 1, null], { symbol: 'P_OUT', at: 'V_S = 16 V, 32 Ω, 10 % distortion' }),
-      measured('Gain', 'dB', [null, 26, null], { symbol: 'A_V', at: 'Legs 1 and 8 open', meaning: 'Twenty times.' }),
+      measured('Output power, N-3', 'W', [0.5, 0.7, null], {
+        symbol: 'P_OUT',
+        at: 'V_S = 9 V, 8 Ω, 10 % distortion',
+      }),
+      measured('Output power, N-4', 'W', [0.7, 1, null], {
+        symbol: 'P_OUT',
+        at: 'V_S = 16 V, 32 Ω, 10 % distortion',
+      }),
+      measured('Gain', 'dB', [null, 26, null], {
+        symbol: 'A_V',
+        at: 'Legs 1 and 8 open',
+        meaning: 'Twenty times.',
+      }),
       measured('Gain', 'dB', [null, 46, null], {
         symbol: 'A_V',
         at: '10 µF from leg 1 to leg 8',
         meaning: 'Two hundred times. With 1.2 kΩ in series with the capacitor it is about 50.',
       }),
       measured('Bandwidth', 'Hz', [null, 300e3, null], { symbol: 'BW', at: 'Gain 26 dB' }),
-      measured('Distortion', '%', [null, 0.2, null], { symbol: 'THD', at: '6 V, 8 Ω, 125 mW, 1 kHz' }),
+      measured('Distortion', '%', [null, 0.2, null], {
+        symbol: 'THD',
+        at: '6 V, 8 Ω, 125 mW, 1 kHz',
+      }),
       measured('Suppression of supply ripple', 'dB', [null, 50, null], {
         symbol: 'PSRR',
         at: '10 µF at leg 7',
@@ -432,7 +523,11 @@ export const amplifiers: DataSheet[] = [
 ];
 
 function tda2030(): DataSheet {
-  const source: Source = st('TDA2030 14 W Hi-Fi Audio Amplifier', 'Doc ID 1458 Rev. 3, June 2011', 'tda2030');
+  const source: Source = st(
+    'TDA2030 14 W Hi-Fi Audio Amplifier',
+    'Doc ID 1458 Rev. 3, June 2011',
+    'tda2030',
+  );
   return {
     id: 'TDA2030',
     aliases: ['TDA2030A', 'power amplifier'],
@@ -446,13 +541,21 @@ function tda2030(): DataSheet {
     pins: [
       { number: 1, name: 'IN+', terminal: 'in+', does: 'Non-inverting input: the signal.' },
       { number: 2, name: 'IN−', terminal: 'in-', does: 'Inverting input: the feedback.' },
-      { number: 3, name: '−V_S', terminal: 'v-', does: 'Negative supply, or ground. Also the metal tab.' },
+      {
+        number: 3,
+        name: '−V_S',
+        terminal: 'v-',
+        does: 'Negative supply, or ground. Also the metal tab.',
+      },
       { number: 4, name: 'OUT', terminal: 'out', does: 'To the loudspeaker.' },
       { number: 5, name: '+V_S', terminal: 'v+', does: 'Positive supply.' },
     ],
-    orientation: 'With the printed side towards you and the legs down, count from left to right. The odd ones are bent forward.',
+    orientation:
+      'With the printed side towards you and the legs down, count from left to right. The odd ones are bent forward.',
     variants: [
-      { what: 'The TDA2030A takes up to ±22 V and gives a little more power. ST no longer makes either. The ones sold today are copies or old stock, and fall short of these values sometimes.' },
+      {
+        what: 'The TDA2030A takes up to ±22 V and gives a little more power. ST no longer makes either. The ones sold today are copies or old stock, and fall short of these values sometimes.',
+      },
     ],
     ratings: [
       limit('Supply voltage, end to end', 'V', 36, {
@@ -461,8 +564,15 @@ function tda2030(): DataSheet {
         meaning: '±18 V. A 12 V transformer gives ±17 V without load: already close.',
       }),
       limit('Voltage between the inputs', 'V', 15, { symbol: 'V_i', min: -15 }),
-      limit('Output current, peak', 'A', 3.5, { symbol: 'I_o', probe: { into: 'out' }, meaning: 'It limits this by itself.' }),
-      limit('Power, with the case at 90 °C', 'W', 20, { symbol: 'P_tot', probe: { reading: 'power' } }),
+      limit('Output current, peak', 'A', 3.5, {
+        symbol: 'I_o',
+        probe: { into: 'out' },
+        meaning: 'It limits this by itself.',
+      }),
+      limit('Power, with the case at 90 °C', 'W', 20, {
+        symbol: 'P_tot',
+        probe: { reading: 'power' },
+      }),
       limit('Junction temperature', '°C', 150, { symbol: 'T_J', probe: temperature }),
     ],
     characteristics: [
@@ -471,8 +581,14 @@ function tda2030(): DataSheet {
         at: '±14 V, 4 Ω, 0.5 % distortion',
         meaning: 'Honest numbers, before the peaks are cut off.',
       }),
-      measured('Output power', 'W', [8, 9, null], { symbol: 'P_o', at: '±14 V, 8 Ω, 0.5 % distortion' }),
-      measured('Distortion', '%', [null, 0.2, 0.5], { symbol: 'd', at: '0.1 to 12 W, 4 Ω, 40 Hz to 15 kHz' }),
+      measured('Output power', 'W', [8, 9, null], {
+        symbol: 'P_o',
+        at: '±14 V, 8 Ω, 0.5 % distortion',
+      }),
+      measured('Distortion', '%', [null, 0.2, 0.5], {
+        symbol: 'd',
+        at: '0.1 to 12 W, 4 Ω, 40 Hz to 15 kHz',
+      }),
       measured('Current without a signal', 'A', [null, 40e-3, 60e-3], {
         symbol: 'I_d',
         check: { measure: 'param', param: 'supply_current' },
@@ -488,8 +604,14 @@ function tda2030(): DataSheet {
         symbol: 'R_i',
         check: { measure: 'param', param: 'input_resistance' },
       }),
-      measured('Hiss at the input', 'V', [null, 3e-6, 10e-6], { symbol: 'e_N', at: '22 Hz to 22 kHz' }),
-      measured('Suppression of supply ripple', 'dB', [40, 50, null], { symbol: 'SVR', at: '100 Hz' }),
+      measured('Hiss at the input', 'V', [null, 3e-6, 10e-6], {
+        symbol: 'e_N',
+        at: '22 Hz to 22 kHz',
+      }),
+      measured('Suppression of supply ripple', 'dB', [40, 50, null], {
+        symbol: 'SVR',
+        at: '100 Hz',
+      }),
       measured('Warming, chip to case', '°C/W', [null, null, 3], { symbol: 'R_θJC' }),
     ],
     lessons: [

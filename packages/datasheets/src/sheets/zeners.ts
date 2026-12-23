@@ -1,6 +1,6 @@
 import type { DataSheet } from '../types.ts';
 import { DIODE_PINS } from './diodes.ts';
-import { across, limit, measured, power, temperature, vishay } from './shared.ts';
+import { limit, measured, power, temperature, vishay } from './shared.ts';
 
 type Row = [
   id: string,
@@ -114,6 +114,7 @@ function zener([id, voltage, min, max, resistance, leakage, leakageAt, ...drift]
       measured('Leakage below its voltage', 'A', [null, null, leakage], {
         symbol: 'I_R',
         at: `V_R = ${leakageAt} V`,
+        check: { measure: 'leakage', voltage: leakageAt },
       }),
       measured('Drift with temperature', '%/°C', [drift[0], null, drift[1]], { symbol: 'TK_VZ' }),
       measured('Forward voltage', 'V', [null, null, 1.5], {
@@ -135,7 +136,13 @@ function zener([id, voltage, min, max, resistance, leakage, leakageAt, ...drift]
       },
     ],
     test: `A multimeter’s diode mode only shows its forward voltage of 0.7 to 0.75 V. To see the Zener voltage, connect it backwards to the Korad through 1 kΩ, turn the voltage up slowly to ${supply + 3 > 30 ? 'the largest value' : `${supply + 3} V`}, and watch where the voltage across the diode stops rising.${voltage > 24 ? ' For the types from 27 V, the 30 V of the supply are barely enough.' : ''}`,
-    sources: [vishay('BZX55 Series Small Signal Zener Diodes', 'Rev. 2.0, 7 November 2024', '85604/bzx55.pdf')],
+    sources: [
+      vishay(
+        'BZX55 Series Small Signal Zener Diodes',
+        'Rev. 2.0, 7 November 2024',
+        '85604/bzx55.pdf',
+      ),
+    ],
   };
 }
 

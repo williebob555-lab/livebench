@@ -1,8 +1,8 @@
-import { catalog, type PartCategory } from '@livebench/catalog';
+import type { PartCategory } from '@livebench/catalog';
 import { useObservable } from '@livebench/ui';
 import { ArrowLeft, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { searchSheets, sheetById } from '../library.ts';
+import { isOnBench, searchSheets, sheetById } from '../library.ts';
 import { openSheet } from '../state.ts';
 import '../datasheets.css';
 import { SheetPicture } from './picture.tsx';
@@ -13,6 +13,7 @@ const headings: Record<PartCategory, string> = {
   passive: 'Passive parts',
   semiconductor: 'Diodes and transistors',
   integrated: 'Chips',
+  logic: 'Logic chips',
   electromechanical: 'Switches and controls',
   audio: 'Audio',
   instrument: 'Instruments',
@@ -76,7 +77,7 @@ function Library() {
                     <strong>{sheet.id}</strong>
                     <small>{sheet.kind}</small>
                   </span>
-                  {(!sheet.part || !catalog.get(sheet.part.type)) && (
+                  {!isOnBench(sheet) && (
                     <small className="ds-paper-only">Not on the bench yet</small>
                   )}
                 </button>

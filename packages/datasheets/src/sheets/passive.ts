@@ -74,7 +74,8 @@ export const passive: DataSheet[] = [
       limit('Power, in air up to 70 °C', 'W', 0.4, {
         symbol: 'P_70',
         probe: power,
-        meaning: 'Volts times amperes. At this power it is far too hot to touch. Half of it is a good plan.',
+        meaning:
+          'Volts times amperes. At this power it is far too hot to touch. Half of it is a good plan.',
       }),
       limit('Voltage', 'V', 250, {
         symbol: 'U_max',
@@ -86,10 +87,12 @@ export const passive: DataSheet[] = [
       measured('Values made', 'Ω', [1, null, 10e6], {}),
       measured('Tolerance, gold band', '%', [-5, null, 5], {}),
       measured('Tolerance, brown band', '%', [-1, null, 1], {
-        meaning: 'Even a 1 % resistor of 1 kΩ may be anything from 990 Ω to 1010 Ω. Filters and dividers inherit that error.',
+        meaning:
+          'Even a 1 % resistor of 1 kΩ may be anything from 990 Ω to 1010 Ω. Filters and dividers inherit that error.',
       }),
       measured('Drift with temperature', 'ppm/°C', [-250, null, 250], {
-        meaning: 'For the 5 % type. 50 °C warmer changes it by up to 1.25 %. The 1 % type drifts by up to 100 ppm/°C.',
+        meaning:
+          'For the 5 % type. 50 °C warmer changes it by up to 1.25 %. The 1 % type drifts by up to 100 ppm/°C.',
       }),
       measured('Warming, body to air', '°C/W', [null, 200, null], {
         symbol: 'R_th',
@@ -141,22 +144,26 @@ export const passive: DataSheet[] = [
     ratings: [
       limit('Voltage', 'V', 50, {
         symbol: 'U_R',
-        meaning: 'The usual value for the small yellow or blue ones. Vishay makes this series for 50, 100, 200 and 500 V. Without a print, assume 50 V.',
+        meaning:
+          'The usual value for the small yellow or blue ones. Vishay makes this series for 50, 100, 200 and 500 V. Without a print, assume 50 V.',
       }),
     ],
     characteristics: [
       measured('Values, C0G type', 'F', [10e-12, null, 10e-9], {
-        meaning: 'C0G (also NP0) is the precise kind: it does not change with voltage, temperature or age. Take it for filters and oscillators.',
+        meaning:
+          'C0G (also NP0) is the precise kind: it does not change with voltage, temperature or age. Take it for filters and oscillators.',
       }),
       measured('Values, X7R type', 'F', [100e-12, null, 1e-6], {
-        meaning: 'X7R holds much more in the same size, but loses some of it with temperature, with age and when there is DC across it. For supplies and coupling.',
+        meaning:
+          'X7R holds much more in the same size, but loses some of it with temperature, with age and when there is DC across it. For supplies and coupling.',
       }),
       measured('Change from −55 to 125 °C, X7R', '%', [-15, null, 15], {}),
       measured('Loss factor, C0G', '%', [null, null, 0.1], { symbol: 'DF', at: '1 kHz or 1 MHz' }),
       measured('Loss factor, X7R', '%', [null, null, 2.5], { symbol: 'DF', at: '1 kHz' }),
       measured('Insulation', 'Ω', [100e9, null, null], {
         symbol: 'R_ins',
-        meaning: 'It hardly leaks. For large values, 1000 s divided by the capacitance counts: 1 GΩ at 1 µF.',
+        meaning:
+          'It hardly leaks. For large values, 1000 s divided by the capacitance counts: 1 GΩ at 1 µF.',
       }),
     ],
     lessons: [
@@ -195,15 +202,26 @@ export const passive: DataSheet[] = [
     packageName: 'Round can, two legs',
     fit: 'Legs 2 mm to 5 mm apart, depending on the size. Bend them to a step of 2.54 mm.',
     pins: [
-      { number: 1, name: 'Minus', terminal: 'minus', does: 'On the side with the light stripe. The short leg.' },
-      { number: 2, name: 'Plus', terminal: 'plus', does: 'The long leg. Must never be below the minus.' },
+      {
+        number: 1,
+        name: 'Minus',
+        terminal: 'minus',
+        does: 'On the side with the light stripe. The short leg.',
+      },
+      {
+        number: 2,
+        name: 'Plus',
+        terminal: 'plus',
+        does: 'The long leg. Must never be below the minus.',
+      },
     ],
     orientation: 'The stripe with the minus signs marks the negative leg.',
     ratings: ELECTROLYTICS.map(([volts, surge], index) =>
       limit(`Short peaks, for a ${volts} V type`, 'V', surge, {
         symbol: 'V_S',
         ...(index === 0 && {
-          meaning: 'For at most 30 seconds. All the time, not more than the voltage that is printed on the can. Choose one for 1.5 times your supply: 16 V or 25 V on a 12 V rail.',
+          meaning:
+            'For at most 30 seconds. All the time, not more than the voltage that is printed on the can. Choose one for 1.5 times your supply: 16 V or 25 V on a 12 V rail.',
         }),
       }),
     ),
@@ -214,18 +232,21 @@ export const passive: DataSheet[] = [
           symbol: 'tan δ',
           at: `${volts} V type, 120 Hz`,
           ...(index === 0 && {
-            meaning: 'Its inner resistance is this divided by 6.28 × frequency × capacitance. A 100 µF type for 25 V: 0.14 / (754 × 100 µF) = 1.9 Ω at most.',
+            meaning:
+              'Its inner resistance is this divided by 6.28 × frequency × capacitance. A 100 µF type for 25 V: 0.14 / (754 × 100 µF) = 1.9 Ω at most.',
           }),
         }),
       ),
       measured('Leakage of 100 µF at 25 V', 'A', [null, null, 25e-6], {
         symbol: 'I_L',
         at: 'After 2 minutes',
-        meaning: 'The rule is 0.01 × capacitance × voltage, but at least 3 µA. That is why they are bad at holding a voltage for hours.',
+        meaning:
+          'The rule is 0.01 × capacitance × voltage, but at least 3 µA. That is why they are bad at holding a voltage for hours.',
       }),
       measured('Temperature', '°C', [-40, null, 105], {}),
       measured('Life at 105 °C', 'h', [4000, null, 10000], {
-        meaning: 'The smallest cans have the shortest life. It doubles with every 10 °C less: at 65 °C it is sixteen times longer. In old equipment these are the first parts to replace.',
+        meaning:
+          'The smallest cans have the shortest life. It doubles with every 10 °C less: at 65 °C it is sixteen times longer. In old equipment these are the first parts to replace.',
       }),
     ],
     lessons: [
@@ -279,7 +300,8 @@ export const passive: DataSheet[] = [
     ratings: INDUCTORS.map(([value, , , amps], index) =>
       limit(`Current, ${henries(value)}`, 'A', amps, {
         ...(index === 0 && {
-          meaning: 'Beyond it the wire gets too hot and the core is full: the inductance collapses and the current shoots up. Below 200 mA for nearly all of them, so these are for signals and filters, not for power converters.',
+          meaning:
+            'Beyond it the wire gets too hot and the core is full: the inductance collapses and the current shoots up. Below 200 mA for nearly all of them, so these are for signals and filters, not for power converters.',
         }),
       }),
     ),
@@ -289,7 +311,9 @@ export const passive: DataSheet[] = [
         measured('Resistance of the wire', 'Ω', [null, null, ohms], {
           symbol: 'DCR',
           at: henries(value),
-          ...(index === 0 && { meaning: 'It is in series with the coil and wastes voltage on DC.' }),
+          ...(index === 0 && {
+            meaning: 'It is in series with the coil and wastes voltage on DC.',
+          }),
         }),
       ),
       ...INDUCTORS.map(([value, hertz], index) =>
@@ -297,7 +321,8 @@ export const passive: DataSheet[] = [
           symbol: 'SRF',
           at: henries(value),
           ...(index === 0 && {
-            meaning: 'The windings also form a small capacitor. At this frequency the two are in resonance, and above it the coil behaves like a capacitor. Stay below a tenth of it.',
+            meaning:
+              'The windings also form a small capacitor. At this frequency the two are in resonance, and above it the coil behaves like a capacitor. Stay below a tenth of it.',
           }),
         }),
       ),
@@ -350,7 +375,8 @@ export const passive: DataSheet[] = [
       limit('Power', 'W', 0.1, {
         symbol: 'P_max',
         probe: power,
-        meaning: '90 mW for the GL5516. In bright light the resistance is low, so think of that case: 12 V across 1 kΩ is already 144 mW.',
+        meaning:
+          '90 mW for the GL5516. In bright light the resistance is low, so think of that case: 12 V across 1 kΩ is already 144 mW.',
       }),
       limit('Temperature of the surroundings', '°C', 70, { min: -30 }),
     ],
@@ -360,7 +386,8 @@ export const passive: DataSheet[] = [
           at: id,
           source,
           ...(index === 0 && {
-            meaning: '10 lux is a dim room in the evening. An office has 300 to 500, the shade outdoors 10 000, and full sun 100 000.',
+            meaning:
+              '10 lux is a dim room in the evening. An office has 300 to 500, the shade outdoors 10 000, and full sun 100 000.',
           }),
         }),
       ),
@@ -368,7 +395,9 @@ export const passive: DataSheet[] = [
         measured('Resistance in the dark', 'Ω', [dark, null, null], {
           at: id,
           source,
-          ...(index === 0 && { meaning: 'Ten seconds after the light went out. It keeps rising for minutes.' }),
+          ...(index === 0 && {
+            meaning: 'Ten seconds after the light went out. It keeps rising for minutes.',
+          }),
         }),
       ),
       ...PHOTORESISTORS.flatMap(([id, , , , gamma, source]) =>
@@ -379,14 +408,16 @@ export const passive: DataSheet[] = [
               at: id,
               source,
               ...(id === 'GL5516' && {
-                meaning: 'With ten times the light the resistance falls by the factor 10 to the power of γ: 3.2 times at 0.5, and 7.9 times at 0.9.',
+                meaning:
+                  'With ten times the light the resistance falls by the factor 10 to the power of γ: 3.2 times at 0.5, and 7.9 times at 0.9.',
               }),
             }),
       ),
       measured('Time to react to light', 's', [null, 30e-3, null], { at: 'GL5516, 10 lux' }),
       measured('Time to react to darkness', 's', [null, 30e-3, null], {
         at: 'GL5516, 10 lux',
-        meaning: 'It cannot follow music or a remote control, but it can follow a hand. In dim light it is much slower.',
+        meaning:
+          'It cannot follow music or a remote control, but it can follow a hand. In dim light it is much slower.',
       }),
       measured('Color it sees best', 'nm', [null, 540, null], { meaning: 'Green, like the eye.' }),
     ],
@@ -431,23 +462,35 @@ export const passive: DataSheet[] = [
     ratings: [
       limit('Power in the crystal', 'W', 1e-3, {
         symbol: 'P_drive',
-        meaning: 'More makes it drift, and much more cracks the quartz. With 5 V logic, a resistor of some hundred ohms between the output and the crystal keeps it low.',
+        meaning:
+          'More makes it drift, and much more cracks the quartz. With 5 V logic, a resistor of some hundred ohms between the output and the crystal keeps it low.',
       }),
     ],
     characteristics: [
       measured('Accuracy at 25 °C', 'ppm', [-30, null, 30], {
-        meaning: '30 ppm are 30 millionths: 480 Hz at 16 MHz, or 2.6 seconds a day. An RC oscillator is a thousand times worse.',
+        meaning:
+          '30 ppm are 30 millionths: 480 Hz at 16 MHz, or 2.6 seconds a day. An RC oscillator is a thousand times worse.',
       }),
       measured('Change from 0 to 70 °C', 'ppm', [-50, null, 50], {}),
       measured('Drift in the first year', 'ppm', [-5, null, 5], {}),
       measured('Load capacitance it is made for', 'F', [null, 18e-12, null], {
         symbol: 'C_L',
-        meaning: 'The frequency is only right with this. See below for choosing the two capacitors.',
+        meaning:
+          'The frequency is only right with this. See below for choosing the two capacitors.',
       }),
       measured('Capacitance of its plates', 'F', [null, null, 7e-12], { symbol: 'C_0' }),
-      measured('Resistance at resonance', 'Ω', [null, null, 150], { symbol: 'ESR', at: '4 to 5 MHz' }),
-      measured('Resistance at resonance', 'Ω', [null, null, 80], { symbol: 'ESR', at: '7 to 9 MHz' }),
-      measured('Resistance at resonance', 'Ω', [null, null, 40], { symbol: 'ESR', at: '13 to 20 MHz' }),
+      measured('Resistance at resonance', 'Ω', [null, null, 150], {
+        symbol: 'ESR',
+        at: '4 to 5 MHz',
+      }),
+      measured('Resistance at resonance', 'Ω', [null, null, 80], {
+        symbol: 'ESR',
+        at: '7 to 9 MHz',
+      }),
+      measured('Resistance at resonance', 'Ω', [null, null, 40], {
+        symbol: 'ESR',
+        at: '13 to 20 MHz',
+      }),
       measured('Resistance at resonance', 'Ω', [null, null, 30], {
         symbol: 'ESR',
         at: '20 to 36 MHz',
@@ -456,7 +499,8 @@ export const passive: DataSheet[] = [
       measured('Resistance at resonance', 'Ω', [null, null, 100], {
         symbol: 'ESR',
         at: '27 to 100 MHz, third overtone',
-        meaning: 'Above about 30 MHz the quartz would be too thin, so it swings at three times its basic frequency. A 48 MHz crystal in a simple circuit may start at 16 MHz instead.',
+        meaning:
+          'Above about 30 MHz the quartz would be too thin, so it swings at three times its basic frequency. A 48 MHz crystal in a simple circuit may start at 16 MHz instead.',
       }),
     ],
     lessons: [
@@ -494,13 +538,17 @@ export const passive: DataSheet[] = [
     ratings: [
       limit('Power in the crystal', 'W', 1e-6, {
         symbol: 'P_drive',
-        meaning: 'A thousand times less than for a large crystal. Directly at the output of a 5 V logic chip it breaks. Put 330 kΩ in between.',
+        meaning:
+          'A thousand times less than for a large crystal. Directly at the output of a 5 V logic chip it breaks. Put 330 kΩ in between.',
       }),
     ],
     characteristics: [
-      measured('Accuracy at 25 °C', 'ppm', [-20, null, 20], { meaning: 'Up to 1.7 seconds a day.' }),
+      measured('Accuracy at 25 °C', 'ppm', [-20, null, 20], {
+        meaning: 'Up to 1.7 seconds a day.',
+      }),
       measured('Change with temperature', 'ppm/°C²', [null, -0.034, null], {
-        meaning: 'It is fastest at 25 °C and slower on both sides. At 5 °C: 20 × 20 × 0.034 = 14 ppm, or 1.2 seconds a day. That is why a watch keeps better time on the wrist.',
+        meaning:
+          'It is fastest at 25 °C and slower on both sides. At 5 °C: 20 × 20 × 0.034 = 14 ppm, or 1.2 seconds a day. That is why a watch keeps better time on the wrist.',
       }),
       measured('Load capacitance it is made for', 'F', [null, 12.5e-12, null], { symbol: 'C_L' }),
       measured('Capacitance of its plates', 'F', [null, 1.6e-12, null], { symbol: 'C_0' }),
@@ -510,7 +558,8 @@ export const passive: DataSheet[] = [
       }),
       measured('Quality', '', [null, 90000, null], {
         symbol: 'Q',
-        meaning: 'After a push it keeps ringing for tens of thousands of swings. It therefore also takes up to a second to start.',
+        meaning:
+          'After a push it keeps ringing for tens of thousands of swings. It therefore also takes up to a second to start.',
       }),
       measured('Resistance at resonance', 'Ω', [null, 30e3, null], { symbol: 'ESR' }),
     ],
