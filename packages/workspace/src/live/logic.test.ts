@@ -28,3 +28,8 @@ test('a decoder shows which output is chosen', () => {
   const levels = { g1: 'H', '/g2a': 'L', '/g2b': 'L', c: 'H', b: 'L', a: 'H' } as const;
   expect(rowsOf('74HC138', levels)).toEqual([{ results: ['/Y5'], units: ['Decoder'] }]);
 });
+
+test('a counter shows what it will do at the next edge', () => {
+  const levels = { '/clr': 'H', '/load': 'H', enp: 'H', ent: 'H', clk: 'L' } as const;
+  expect(rowsOf('74HC163', levels)[0]?.results).toEqual(['counts up']);
+});

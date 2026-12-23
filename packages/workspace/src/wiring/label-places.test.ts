@@ -40,3 +40,22 @@ test('stacked parts keep their text apart', () => {
   const places = placeLabels(circuit, catalog);
   expect(ids.map((id) => places.get(id)?.side)).toEqual(['above', 'below']);
 });
+
+test('text in a tall stack goes into one line between the parts', () => {
+  const { circuit, ids } = circuitWith(
+    ['resistor', 0, 0],
+    ['resistor', 0, 2],
+    ['resistor', 0, 4],
+    ['resistor', 0, 6],
+  );
+  const places = placeLabels(circuit, catalog);
+  const boxes = ids.flatMap((id) => (places.get(id)?.boxes ?? []).map((box) => ({ id, box })));
+  for (const [index, { id, box }] of boxes.entries()) {
+    expect(boxes.slice(index + 1).some((other) => boxesOverlap(box, other.box))).toBe(false);
+    for (const part of Object.values(circuit.parts)) {
+      const definition = catalog.get(part.type);
+      if (definition && part.id !== id)
+        expect(boxesOverlap(box, visibleBox(part, definition))).toBe(false);
+    }
+  }
+});

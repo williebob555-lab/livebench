@@ -1,4 +1,4 @@
-import { faceOf, type PartControl, type Point } from '@livebench/catalog';
+import { effectiveParams, faceOf, type PartControl, type Point } from '@livebench/catalog';
 import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
 import { gestureOf } from '@livebench/module';
 import type { Editor } from './editor.ts';
@@ -343,10 +343,13 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
     editor.select([id]);
     const part = editor.document?.parts[id];
-    if (hit?.kind !== 'control' || !part) return;
+    const definition = part && editor.catalog.get(part.type);
+    if (hit?.kind !== 'control' || !definition) return;
     const { kind, param } = hit.control;
-    if (kind === 'toggle') editor.setPartParam(id, param, !part.params[param]);
-    if (kind === 'pulse') editor.setPartParam(id, param, Number(part.params[param] ?? 0) + 1);
+    // The file may leave out what is at its default.
+    const now = effectiveParams(definition, part)[param];
+    if (kind === 'toggle') editor.setPartParam(id, param, !now);
+    if (kind === 'pulse') editor.setPartParam(id, param, Number(now ?? 0) + 1);
   };
 
   const openMenu = (hit: Hit | undefined, screen: Point, at: Point) => {

@@ -12,7 +12,7 @@ import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text }
 import { labelLines } from '../labels.ts';
 import type { Level } from '../live/logic.ts';
 import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
-import { type LabelSide, labelSides, visibleBox } from '../wiring/label-places.ts';
+import { type LabelSide, labelSides, TIGHT_LINE, visibleBox } from '../wiring/label-places.ts';
 import { drawBreadboard } from './breadboard.ts';
 import { LIFT, type Pose } from './motion.ts';
 import { type Appearance, appearanceOf, type PartTextures } from './part-textures.ts';
@@ -91,6 +91,7 @@ export class PartView {
   condition: PartCondition | null = null;
   readonly #texts: Text[] = [];
   readonly #marks: Text[] = [];
+  #areTextsVisible = true;
   readonly #warning = new Graphics();
   readonly #temperature: Text;
   readonly #palette: CanvasPalette;
@@ -226,6 +227,21 @@ export class PartView {
         case 'below':
           put(text, 0.5, middle.x, y + height + 0.6 + index * 0.8);
           break;
+        case 'line-above':
+        case 'line-below': {
+          const before = this.#label.slice(0, index);
+          const widthOf = (texts: readonly Text[]) =>
+            texts.reduce((sum, its) => sum + its.width + 0.25, 0);
+          const from = middle.x - (widthOf(this.#label) - 0.25) / 2;
+          const away = TIGHT_LINE / 2;
+          put(
+            text,
+            0,
+            from + widthOf(before),
+            side === 'line-above' ? y - away : y + height + away,
+          );
+          break;
+        }
         case 'left':
           put(text, 1, x - 0.3, middle.y + row);
           break;
@@ -242,7 +258,7 @@ export class PartView {
     const heat = this.#temperature;
     if (side === 'right') put(heat, 1, x - 0.4, y + height / 2);
     else if (side === 'left') put(heat, 0, x + width + 0.4, y + height / 2);
-    else put(heat, 0.5, x + width / 2, side === 'below' ? y - 0.55 : y + height + 0.55);
+    else put(heat, 0.5, x + width / 2, side.endsWith('below') ? y - 0.55 : y + height + 0.55);
   }
 
   /** Shows 1 or 0 at every leg of a digital part. */
@@ -378,6 +394,8 @@ export class PartView {
     const { rotation, mirrored } = this.part;
     const path = new GraphicsPath(d).transform(new Matrix().scale(DETAIL, DETAIL));
     const view = new Graphics();
+    // Its own color, not added to that of the plastic.
+    view.blendMode = 'normal';
     for (const share of [1, 0.6, 0.3]) {
       const width = 2 * radius * share * DETAIL;
       view.path(path).stroke({ width, color, alpha: 0.1, join: 'round' });
@@ -446,6 +464,7 @@ export class PartView {
   }
 
   setLabelsVisible(visible: boolean): void {
+    this.#areTextsVisible = visible;
     for (const text of this.#texts) text.visible = visible;
     this.#showMarks();
   }
@@ -454,7 +473,7 @@ export class PartView {
     const isShown = !this.look || this.#inside > 0;
     for (const mark of this.#marks) {
       mark.alpha = this.look ? this.#inside : 1;
-      mark.visible &&= isShown;
+      mark.visible = this.#areTextsVisible && isShown;
     }
   }
 
@@ -496,7 +515,6 @@ export class PartView {
     this.#shadowArt.alpha = 1 - 0.75 * inside;
     this.body.visible = inside > 0;
     this.#showBody();
-    for (const mark of this.#marks) mark.visible = this.#texts[0]?.visible !== false && inside > 0;
     this.#showMarks();
   }
 

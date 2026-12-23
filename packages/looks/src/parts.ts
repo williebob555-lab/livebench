@@ -1041,7 +1041,14 @@ function chipBoard(
         const place = isSide
           ? { x: pad.x + 0.06 * inward.x, y: pad.y + (pad.y > 0 ? 0.5 : -0.5) }
           : { x: pad.x + (pad.x > 0 ? 0.62 : -0.62), y: pad.y };
-        model.print(name, place, /^\w/.test(name) ? 0.36 : 0.56, '#f1ece0');
+        const size = /^\w/.test(name) ? 0.36 : 0.56;
+        model.print(name, place, size, '#f1ece0');
+        if (id.startsWith('/')) {
+          // Works while it is low, which data sheets write with a line above the name.
+          const reach = 0.11 * name.length;
+          const line = `M${place.x - reach} ${place.y - 0.23}h${2 * reach}`;
+          model.line(new Path2D(line), '#f1ece0', 0.04);
+        }
       }
       // A long board has no room for holes beside its pads.
       for (const x of tall === half ? [-1, 1] : []) {
@@ -1082,7 +1089,7 @@ function pinoutBoard(
 function padName(id: string): string {
   const [, kind, letter = ''] = /^(in\+|in-|out)_(\w)$/.exec(id) ?? [];
   if (kind) return { 'in+': '+', 'in-': '−', out: letter.toUpperCase() }[kind] ?? id;
-  return id.toUpperCase().replace('-', '−');
+  return id.replace('/', '').toUpperCase().replace('-', '−');
 }
 
 const OPAMP_NAMES = { 'in+': '+', 'in-': '−', out: 'out', 'v+': 'V+', 'v-': 'V−' };

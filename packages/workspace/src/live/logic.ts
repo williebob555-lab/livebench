@@ -45,10 +45,14 @@ export function currentRows(
   for (const { name, inputs } of units) {
     const now = inputs.map((id) => levels.get(id));
     if (now.includes(undefined)) continue;
-    // A row with an arrow is one moment, which nobody could see. The part waits in another row.
-    const row = rows.findIndex((candidate) =>
-      candidate.inputs.every((cell, index) => cell === 'X' || cell === now[index]),
-    );
+    const fits = (mayWait: boolean) => (candidate: TruthTable['rows'][number]) =>
+      candidate.inputs.every(
+        (cell, index) => cell === 'X' || cell === now[index] || (mayWait && /[↑↓]/.test(cell)),
+      );
+    // An arrow is one moment, which nobody could see. If no row says what the part does while it
+    // waits, the one with the arrow is what it will do next.
+    const waiting = rows.findIndex(fits(false));
+    const row = waiting >= 0 ? waiting : rows.findIndex(fits(true));
     if (row >= 0) current.set(row, [...(current.get(row) ?? []), name]);
   }
   return current;
