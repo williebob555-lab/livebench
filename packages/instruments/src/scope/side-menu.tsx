@@ -1,7 +1,7 @@
 import type { ChoiceParam, NumberParam, ParamValue, SwitchParam } from '@livebench/catalog';
 import { NumberField, Tooltip } from '@livebench/ui';
 import { type ActionItem, MENU_TITLES, type MenuId, menuItems, SOFTKEYS } from './menus.ts';
-import { type ScopeParams, triggerLevels } from './params.ts';
+import { CHANNELS, type ScopeParams } from './params.ts';
 import { step125 } from './scales.ts';
 import type { Scope } from './use-scope.ts';
 
@@ -74,8 +74,8 @@ export function adjustItem(item: MenuItem, steps: number, fine: boolean, scope: 
 
 /** A twentieth of a division of the channel that a level belongs to. */
 function levelStep(params: ScopeParams, id: string): number {
-  const level = triggerLevels(params).find((known) => known.id === id);
-  return params.channels[level?.channel ?? params.triggerSource].voltsPerDiv / 20;
+  const own = CHANNELS.find((key) => id.startsWith(key));
+  return params.channels[own ?? params.triggerSource].voltsPerDiv / 20;
 }
 
 interface SideMenuProps {

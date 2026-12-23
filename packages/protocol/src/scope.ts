@@ -19,7 +19,79 @@ export type ScopeTrigger =
   | { type: 'runt'; polarity: Polarity; low: number; high: number }
   | { type: 'timeout'; level: number; time: number }
   | { type: 'window'; low: number; high: number }
-  | { type: 'interval'; slope: Slope; level: number; time: TimeCondition };
+  | { type: 'interval'; slope: Slope; level: number; time: TimeCondition }
+  /** Needs `ScopeSettings.bus`. */
+  | { type: 'bus'; wanted: BusWanted };
+
+export type BusProtocol =
+  | { type: 'uart'; baud: number; bits: number; parity: 'none' | 'odd' | 'even' }
+  /** Line 0 is the clock and line 1 the data. */
+  | { type: 'i2c' }
+  | { type: 'spi'; rising: boolean; bits: number }
+  | { type: 'can' | 'lin'; baud: number; idleHigh: boolean };
+
+export interface BusLine {
+  channel: number;
+  /** In volts after `gain`. */
+  level: number;
+  hysteresis: number;
+}
+
+export interface BusSettings {
+  protocol: BusProtocol;
+  /** The second is null for a protocol with one line. */
+  lines: [BusLine | null, BusLine | null];
+}
+
+/** In the order of `SymbolKind` in the core. An address is seven bits, then 1 to read or 0 to write. */
+const SYMBOL_KINDS = [
+  'data',
+  'start',
+  'restart',
+  'stop',
+  'address',
+  'break',
+  'sync',
+  'id',
+  'length',
+  'checksum',
+  'acknowledge',
+  'error',
+] as const;
+export type SymbolKind = (typeof SYMBOL_KINDS)[number];
+
+/** In the order of `flags` in `view.rs`, which counts from 1. */
+const FAULTS = ['parity', 'framing', 'noAcknowledge', 'stuffing', 'checksum'] as const;
+export type BusFault = (typeof FAULTS)[number];
+
+/** Something that was said on a bus. */
+export interface BusSymbol {
+  kind: SymbolKind;
+  from: number;
+  to: number;
+  value: number;
+  bits: number;
+  fault: BusFault | null;
+  /** A CAN frame that asks for data instead of carrying it. */
+  remote: boolean;
+}
+
+/** Only the bits in `mask` matter. */
+export interface MaskedValue {
+  value: number;
+  mask: number;
+}
+
+/** What the trigger waits for on a bus. Everything given has to be true of one symbol. */
+export interface BusWanted {
+  kind?: SymbolKind;
+  fault?: BusFault;
+  anyFault?: boolean;
+  remote?: boolean;
+  value?: MaskedValue;
+  /** The address or identifier at the start of the same message. */
+  id?: MaskedValue;
+}
 
 export interface ScopeSettings {
   timePerDiv: number;
@@ -28,6 +100,8 @@ export interface ScopeSettings {
   triggerPosition: number;
   triggerChannel: number;
   trigger: ScopeTrigger;
+  /** The bus to read, for its own sake or to trigger on. */
+  bus?: BusSettings | null;
   hysteresis: number;
   holdoff: number;
   /** 'roll' always shows the most recent stretch, without triggering. */
@@ -165,11 +239,13 @@ export interface ScopeScreen {
   averaged: number;
   /** Triggers per second, counted at the input before sampling. NaN when they do not repeat. */
   triggerRate: number;
+  /** What the bus said during the newest finished sweep. */
+  symbols: BusSymbol[];
   spectrum: ScopeSpectrum | null;
 }
 
 const STATUS: ScopeStatus[] = ['armed', 'triggered', 'free', 'roll', 'stopped'];
-const HEADER_BYTES = 96;
+const HEADER_BYTES = 104;
 
 /** Reads the screens from `offset` to the end. The layout is in `crates/bench-scope/src/view.rs`. */
 export function decodeScopeScreens(data: ArrayBuffer, offset: number): ScopeScreen[] {
@@ -211,10 +287,25 @@ function decodeScreen(data: ArrayBuffer, view: DataView, start: number): ScopeSc
 
   const [phase = Number.NaN, resolution = Number.NaN] = doubles(2);
   const [fundamental = Number.NaN, level = 0, thd = 0, thdPlusNoise = 0] = doubles(4);
-  const [averaged = 0, triggerRate = Number.NaN] = doubles(2);
+  const [averaged = 0, triggerRate = Number.NaN, symbolCount = 0] = doubles(3);
   const harmonicLevels = doubles(harmonics);
   const measurements = Array.from({ length: channels }, () => toMeasurements(doubles(fields)));
   const ranges = Array.from({ length: sweepCount }, () => doubles(4));
+  const symbols = Array.from({ length: symbolCount }, (): BusSymbol => {
+    const [from = 0, to = 0] = doubles(2);
+    const word = (index: number) => view.getUint32(at + 4 * index, true);
+    const [kind, value, bits, flags] = [word(0), word(1), word(2), word(3)];
+    at += 16;
+    return {
+      kind: SYMBOL_KINDS[kind] ?? 'error',
+      from,
+      to,
+      value,
+      bits,
+      fault: FAULTS[(flags & 7) - 1] ?? null,
+      remote: (flags & 8) !== 0,
+    };
+  });
   const magnitude = floats(bins);
   const sweeps = ranges.map(([from = 0, to = 0, trigger = Number.NaN, complete = 0]) => ({
     from,
@@ -231,6 +322,7 @@ function decodeScreen(data: ArrayBuffer, view: DataView, start: number): ScopeSc
     phase,
     averaged,
     triggerRate,
+    symbols,
     spectrum:
       bins === 0
         ? null

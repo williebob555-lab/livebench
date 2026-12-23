@@ -1,5 +1,6 @@
 import type { ChoiceParam, NumberParam, ScopeLimits, SwitchParam } from '@livebench/catalog';
 import { oscilloscope } from '@livebench/catalog';
+import { BUS_EVENTS, busChannels, hasClock, readsData, readsId } from './bus.ts';
 import { CHANNELS, type ScopeParams, usesTwoLevels } from './params.ts';
 
 export type MenuId =
@@ -13,7 +14,8 @@ export type MenuId =
   | 'display'
   | 'acquire'
   | 'generator'
-  | 'storage';
+  | 'storage'
+  | 'decode';
 
 /** An entry that does something at once, instead of holding a value. */
 export interface ActionItem {
@@ -46,6 +48,7 @@ export const MENU_TITLES: Record<MenuId, string> = {
   acquire: 'Acquire',
   generator: 'Wave Gen',
   storage: 'Save/Recall',
+  decode: 'Decode',
 };
 
 /** Softkeys on one page, as on the real scope. Longer menus continue on the next page. */
@@ -57,7 +60,7 @@ type ParamMenu = Exclude<MenuId, 'storage'>;
 export function menuItems(menu: ParamMenu, p: ScopeParams, limits: ScopeLimits) {
   return menuParams(menu, p)
     .filter((id) => offered(id, limits))
-    .map((id) => within(find(id), limits));
+    .map((id) => within(find(id), p, limits));
 }
 
 function offered(id: string, limits: ScopeLimits): boolean {
@@ -69,9 +72,13 @@ function offered(id: string, limits: ScopeLimits): boolean {
   return id !== 'memoryDepth' || limits.memory > 4000;
 }
 
-/** Takes away the choices that this scope does not have. */
-function within(item: ReturnType<typeof find>, limits: ScopeLimits) {
-  const known = { triggerType: limits.triggerTypes, acquireMode: limits.acquireModes }[item.id];
+/** Takes away the choices that this scope or the protocol does not have. */
+function within(item: ReturnType<typeof find>, p: ScopeParams, limits: ScopeLimits) {
+  const known = {
+    triggerType: limits.triggerTypes,
+    acquireMode: limits.acquireModes,
+    serialEvent: BUS_EVENTS[p.decodeProtocol],
+  }[item.id];
   if (!known || item.kind !== 'choice') return item;
   return { ...item, options: item.options.filter(({ value }) => known.includes(String(value))) };
 }
@@ -101,9 +108,20 @@ function menuParams(menu: ParamMenu, p: ScopeParams): string[] {
       if (type === 'pattern') {
         const inputs = CHANNELS.flatMap((key) => [
           `${key}Pattern`,
-          ...(p.channels[key].pattern === 'x' ? [] : [`${key}PatternLevel`]),
+          ...(p.channels[key].pattern === 'x' ? [] : [`${key}LogicLevel`]),
         ]);
         return ['triggerType', ...inputs, 'triggerMode', 'holdoff'];
+      }
+      if (type === 'serial') {
+        return [
+          'triggerType',
+          'decodeProtocol',
+          'serialEvent',
+          ...(readsId(p.serialEvent) ? ['serialId'] : []),
+          ...(readsData(p.serialEvent) ? ['serialData'] : []),
+          'triggerMode',
+          'holdoff',
+        ];
       }
       const timed = !['edge', 'window', 'timeout'].includes(type);
       return [
@@ -117,6 +135,20 @@ function menuParams(menu: ParamMenu, p: ScopeParams): string[] {
         ...(timed && type !== 'runt' ? ['triggerWhen'] : []),
         ...((timed && type !== 'runt') || type === 'timeout' ? ['triggerTime'] : []),
         'holdoff',
+      ];
+    }
+    case 'decode': {
+      const type = p.decodeProtocol;
+      return [
+        'decodeOn',
+        'decodeProtocol',
+        'decodeSource',
+        ...(hasClock(type) ? [] : ['decodeBaud']),
+        ...(type === 'spi' ? ['spiEdge', 'spiBits'] : []),
+        'decodeFormat',
+        ...busChannels(p).map((key) => `${key}LogicLevel`),
+        ...(type === 'uart' ? ['uartBits', 'uartParity'] : []),
+        ...(type === 'can' || type === 'lin' ? ['decodeIdle'] : []),
       ];
     }
     case 'measure':

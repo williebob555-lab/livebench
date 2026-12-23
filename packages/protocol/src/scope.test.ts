@@ -25,6 +25,12 @@ test.each([0, 4])('decodes what the core writes, at offset %i', (offset) => {
   expect(measured?.riseTime).toBeCloseTo(0.4e-3, 8);
   expect(measured?.riseSpan?.to).toBeGreaterThan(measured?.riseSpan?.from ?? Number.NaN);
 
+  // Read as a UART at 16 kbaud, each half of the triangle lasts eight bits.
+  const letters = screen?.symbols.filter(({ kind }) => kind === 'data') ?? [];
+  expect(letters.length).toBeGreaterThan(0);
+  expect(letters[0]).toMatchObject({ value: 0x80, bits: 8, fault: null, remote: false });
+  expect((letters[0]?.to ?? 0) - (letters[0]?.from ?? 0)).toBeCloseTo(10 / 16e3, 9);
+
   const complete = screen?.sweeps.filter((sweep) => sweep.complete) ?? [];
   expect(complete).toHaveLength(2);
   for (const sweep of complete) {

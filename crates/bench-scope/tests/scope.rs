@@ -509,8 +509,8 @@ fn layout_matches_the_file_the_user_interface_is_tested_with() {
     r.settings.sweeps = 2;
     r.channels[0].gain = 4.0;
     r.math = None;
-    // One bit up, one bit down: the letter U, over and over.
-    r.settings.bus = Some(uart(2000.0));
+    // Eight bits down, eight bits up: a start bit, seven zeros and a one.
+    r.settings.bus = Some(uart(16e3));
     let mut bytes = Vec::new();
     ScopeView::new(r).render(&[Some(&triangle), None], 19.5e-3, &mut bytes);
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/protocol/src/scope.golden.bin");
