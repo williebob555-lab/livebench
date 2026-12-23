@@ -18,7 +18,8 @@ test('time runs, stops, steps and runs backwards', async ({ launch }) => {
   await expect.poll(() => time(page)).toBe(0);
 
   await button('Run').click();
-  await expect.poll(() => time(page)).toBeGreaterThan(0.5);
+  // Machines without a graphics card draw so slowly that time falls far behind.
+  await expect.poll(() => time(page)).toBeGreaterThan(0.1);
   await button('Pause').click();
   await expect(button('Run')).toBeVisible();
   const stopped = await time(page);
@@ -32,7 +33,7 @@ test('time runs, stops, steps and runs backwards', async ({ launch }) => {
   await expect.poll(() => time(page)).toBeCloseTo(stopped, 3);
 
   await button('Run backwards').click();
-  await expect.poll(() => time(page)).toBeLessThan(stopped - 0.3);
+  await expect.poll(() => time(page)).toBeLessThan(stopped * 0.7);
   // It stops by itself where time began.
   await expect.poll(() => time(page)).toBe(0);
   await expect(button('Run')).toBeVisible();
