@@ -139,6 +139,25 @@ describe('timeline view', () => {
     expect(view.span).toBeLessThan(1);
   });
 
+  test('stops gliding when it is taken hold of', () => {
+    const view = new TimelineView();
+    settle(view, at(60));
+    view.showAll();
+    view.advance(at(60), 1 / 60);
+    view.stop();
+    const held = [view.start, view.span];
+    for (let i = 0; i < 30; i += 1) view.advance(at(60), 1 / 60, { hold: true });
+    expect([view.start, view.span]).toEqual(held);
+  });
+
+  test('jumps at once for people who want less motion', () => {
+    const view = new TimelineView();
+    settle(view, at(60));
+    view.instant = true;
+    view.showAll();
+    expect(view.end).toBeGreaterThan(60);
+  });
+
   test('never changes its scale while time runs, and scrolls evenly', () => {
     const view = new TimelineView();
     let before = 0;
