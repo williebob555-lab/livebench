@@ -3,10 +3,12 @@ import { LibraryBig } from 'lucide-react';
 import './examples.css';
 import { EXAMPLES_SCREEN, ExamplesHome, ExamplesScreen } from './gallery.tsx';
 
+export { type Showpiece, showpieces } from './showpieces.ts';
+
 export const examplesModule: BenchModule = {
   id: 'examples',
   screens: [{ id: EXAMPLES_SCREEN, title: 'Ready-made circuits', component: ExamplesScreen }],
-  home: [{ id: 'examples.home', isBelowFiles: true, component: ExamplesHome }],
+  home: [{ id: 'examples.home', component: ExamplesHome }],
   commands: [
     {
       id: 'examples.browse',

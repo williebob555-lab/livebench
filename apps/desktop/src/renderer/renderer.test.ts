@@ -1,5 +1,6 @@
 import { catalog } from '@livebench/catalog';
 import { addPart, createDocument } from '@livebench/document';
+import { showpieces } from '@livebench/examples';
 import {
   type BenchContext,
   type CommandContribution,
@@ -12,6 +13,7 @@ import { replaceName } from './circuit-status.ts';
 import { changedParams, withNames } from './circuit-sync.ts';
 import { CommandRegistry } from './commands/registry.ts';
 import { editsText } from './commands/shortcuts.ts';
+import { pickShowpiece } from './menu-circuit.ts';
 import { describeChange } from './shell/timeline-marks.ts';
 import { formatTime, markLabel, rulerScale, tickSpacing } from './shell/timeline-scale.ts';
 import { TimelineView, type TimeState } from './shell/timeline-view.ts';
@@ -260,4 +262,11 @@ test('messages of the core call parts by their names', () => {
   const part = addPart(circuit, definition, { x: 0, y: 0 });
   const error = { code: 'x', message: `'${part.id}' is wrong`, devices: [part.id], nets: [] };
   expect(withNames(error, circuit).message).toBe(`'${part.name}' is wrong`);
+});
+
+test('another circuit runs beside the menu each time', () => {
+  for (const { id } of showpieces) {
+    for (const random of [0, 0.5, 0.999]) expect(pickShowpiece(id, () => random).id).not.toBe(id);
+  }
+  expect(pickShowpiece('gone in a later version', () => 0).id).toBe(showpieces[0]?.id);
 });

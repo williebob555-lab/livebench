@@ -7,6 +7,7 @@ export class StatusWatch {
   readonly status = new Observable<CircuitStatus | null>(null);
 
   readonly #core: CoreClient;
+  readonly #isOpen: () => boolean;
   readonly #notify: (notice: Notice) => void;
   readonly #retract: (title: string) => void;
   readonly #nameOf: (device: string) => string;
@@ -17,12 +18,15 @@ export class StatusWatch {
 
   constructor(
     core: CoreClient,
+    /** Whether what runs is the user's. Nobody has to hear about the circuit of the menu. */
+    isOpen: () => boolean,
     nameOf: (device: string) => string,
     notify: (notice: Notice) => void,
     /** Takes back a notice that is no longer true. */
     retract: (title: string) => void,
   ) {
     this.#core = core;
+    this.#isOpen = isOpen;
     this.#nameOf = nameOf;
     this.#notify = notify;
     this.#retract = retract;
@@ -34,7 +38,7 @@ export class StatusWatch {
 
   #look(): void {
     const frame = this.#core.frame.get();
-    if (!frame) {
+    if (!frame || !this.#isOpen()) {
       this.#revision = -1;
       this.#told = [];
       this.status.set(null);
@@ -51,6 +55,7 @@ export class StatusWatch {
       .request('circuit.status', {})
       .then(
         (status) => {
+          if (!this.#isOpen()) return;
           this.#revision = revision;
           this.#tell(this.status.get(), status);
           this.status.set(status);

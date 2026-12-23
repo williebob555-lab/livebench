@@ -90,7 +90,12 @@ function runningLights(): CircuitDocument {
     g5: { type: 'ground', at: [-18, 9] },
     g6: { type: 'ground', at: [-1, -10] },
   };
-  const joints: NonNullable<Plan['joints']> = { tap: [6, -6], data: [-5, -6], rail: [18, -6], feed: [9, -9] };
+  const joints: NonNullable<Plan['joints']> = {
+    tap: [6, -6],
+    data: [-5, -6],
+    rail: [18, -6],
+    feed: [9, -9],
+  };
   const wires = [
     'chip.gnd g1.gnd',
     'clock.gnd g2.gnd',
