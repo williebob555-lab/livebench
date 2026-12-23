@@ -79,11 +79,11 @@ test('changes what the workbench is made of, as a theme or one by one', async ({
   const look = (attribute: string, value: string) =>
     expect(html).toHaveAttribute(`data-${attribute}`, value);
   await page.keyboard.press('Control+,');
-  await page.getByRole('radio', { name: 'Laboratory' }).check({ force: true });
-  await look('frame', 'enamel');
-  await look('mat', 'blue');
+  await page.getByRole('radio', { name: 'Amplifier' }).check({ force: true });
+  await look('frame', 'vinyl');
+  await look('mat', 'red');
   await page.getByRole('group', { name: 'Mat' }).getByText('Black').click();
-  await look('frame', 'enamel');
+  await look('frame', 'vinyl');
   await look('mat', 'black');
   await expect(page.getByText('This is your own mix.')).toBeVisible();
   // Settings are written shortly after they change.
