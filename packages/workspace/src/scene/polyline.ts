@@ -50,3 +50,22 @@ const towards = (from: Point, to: Point, t: number): Point => ({
   x: from.x + (to.x - from.x) * t,
   y: from.y + (to.y - from.y) * t,
 });
+
+export const lengthOf = (points: readonly Point[]): number =>
+  points.reduce((sum, point, index) => {
+    const before = points[index - 1];
+    return before ? sum + Math.hypot(point.x - before.x, point.y - before.y) : 0;
+  }, 0);
+
+/** Takes a piece off the start of a line. */
+export function shortened(points: readonly Point[], by: number): Point[] {
+  let left = by;
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1] as Point;
+    const to = points[index] as Point;
+    const step = Math.hypot(to.x - from.x, to.y - from.y);
+    if (step > left) return [towards(from, to, left / step), ...points.slice(index)];
+    left -= step;
+  }
+  return [...points];
+}

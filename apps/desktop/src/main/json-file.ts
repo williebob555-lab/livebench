@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+/** How long sync services and virus scanners may keep a file busy before that is a failure. */
+const BUSY_MS = 2000;
 
 /**
  * Replaces a file in one step, so that a crash or power cut leaves either the old content or the
@@ -17,10 +21,25 @@ export async function writeFileAtomic(path: string, text: string): Promise<void>
     } finally {
       await file.close();
     }
-    await rename(temporary, path);
+    await replaceFile(temporary, path);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;
+  }
+}
+
+/** Windows refuses to replace a file that another program is reading at that moment. */
+async function replaceFile(from: string, to: string): Promise<void> {
+  const deadline = Date.now() + BUSY_MS;
+  for (;;) {
+    try {
+      return await rename(from, to);
+    } catch (error) {
+      const { code = '' } = error as NodeJS.ErrnoException;
+      const busy = process.platform === 'win32' && ['EPERM', 'EBUSY', 'EACCES'].includes(code);
+      if (!busy || Date.now() > deadline) throw error;
+      await sleep(50);
+    }
   }
 }
 

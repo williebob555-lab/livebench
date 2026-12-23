@@ -3,6 +3,7 @@ import type { ModelDevice, ParamDefinition, ParamValue, PartDefinition } from '.
 import {
   aspect,
   BLACK,
+  body,
   choice,
   number,
   on,
@@ -721,7 +722,8 @@ export const oscilloscope: PartDefinition = {
   params: scopeParams,
   symbol: { bounds: { x: -9, y: -5, width: 18, height: 10 }, strokes: [] },
   face: {
-    aspect: SCOPE.width / SCOPE.height,
+    aspect: aspect(SCOPE),
+    body: body(SCOPE, 26),
     width: { default: 30, min: 16, max: 80 },
     sockets: {
       ch1: {
@@ -748,6 +750,7 @@ export const oscilloscope: PartDefinition = {
   models: {
     pocket: {
       aspect: aspect(POCKET_SCOPE),
+      body: body(POCKET_SCOPE, 70),
       width: { default: 17, min: 10, max: 50 },
       sockets: {
         ch1: { at: on(POCKET_SCOPE, 1005, 640), lead: 'probe', color: '#f2d21b' },
@@ -756,6 +759,7 @@ export const oscilloscope: PartDefinition = {
     },
     twoChannel: {
       aspect: aspect(TWO_CHANNEL_SCOPE),
+      body: body(TWO_CHANNEL_SCOPE, 30),
       width: { default: 25, min: 14, max: 70 },
       sockets: {
         ch1: { at: on(TWO_CHANNEL_SCOPE, 870, 620), lead: 'probe', color: '#f2d21b' },
@@ -828,7 +832,8 @@ export const powerSupply: PartDefinition = {
   ],
   symbol: { bounds: { x: -4, y: -7, width: 8, height: 12 }, strokes: [] },
   face: {
-    aspect: SUPPLY.width / SUPPLY.height,
+    aspect: aspect(SUPPLY),
+    body: body(SUPPLY, 14),
     width: { default: 12, min: 7, max: 30 },
     sockets: {
       plus: { at: onSupply(425, 1562), lead: 'plug', color: '#d3202c' },
@@ -839,6 +844,7 @@ export const powerSupply: PartDefinition = {
   models: {
     adapter: {
       aspect: aspect(ADAPTER),
+      body: body(ADAPTER, 68, [66, 30, 70, 30]),
       width: { default: 7, min: 4, max: 18 },
       sockets: {
         plus: { at: on(ADAPTER, 230, 742), lead: 'clip', color: RED },
@@ -847,6 +853,7 @@ export const powerSupply: PartDefinition = {
     },
     adjustable: {
       aspect: aspect(ADJUSTABLE_SUPPLY),
+      body: body(ADJUSTABLE_SUPPLY, 34),
       width: { default: 13, min: 7, max: 32 },
       sockets: {
         minus: { at: on(ADJUSTABLE_SUPPLY, 590, 960), lead: 'plug', color: BLACK },
@@ -903,7 +910,8 @@ export const multimeter: PartDefinition = {
   ],
   symbol: { bounds: { x: -3, y: -6, width: 6, height: 12 }, strokes: [] },
   face: {
-    aspect: METER.width / METER.height,
+    aspect: aspect(METER),
+    body: body(METER, 90, [0, 22, 0, 22]),
     width: { default: 8, min: 5, max: 24 },
     sockets: {
       amps: { at: onMeter(180, 1290), lead: 'probe', color: '#e2672a' },
@@ -914,6 +922,7 @@ export const multimeter: PartDefinition = {
   models: {
     bargain: {
       aspect: aspect(BARGAIN_METER),
+      body: body(BARGAIN_METER, 46),
       width: { default: 8, min: 5, max: 24 },
       sockets: {
         amps: { at: on(BARGAIN_METER, 150, 1100), lead: 'probe', color: '#e2672a' },
@@ -923,6 +932,7 @@ export const multimeter: PartDefinition = {
     },
     handheld: {
       aspect: aspect(HANDHELD_METER),
+      body: body(HANDHELD_METER, 115, [0, 26, 0, 26]),
       width: { default: 8, min: 5, max: 24 },
       sockets: {
         amps: { at: on(HANDHELD_METER, 160, 1250), lead: 'probe', color: '#e2672a' },

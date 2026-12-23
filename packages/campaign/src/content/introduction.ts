@@ -303,7 +303,7 @@ export const introduction: Skill[] = [
     gift: 'scope-pocket',
     challenge: {
       brief:
-        'A music player gives a signal that swings around 4.5 V. Headphones want it to swing around 0 V, because a steady voltage only pushes the diaphragm to one side and heats the coil. **Remove the steady part and keep the music, bass included.**',
+        'A music player gives a signal that swings around 4.5 V. The amplifier behind it wants a swing around 0 V, because it would make the steady part bigger too, and push its speaker to one side. **Remove the steady part and keep the music, bass included.**',
       lesson:
         'A capacitor holds a voltage and only passes current while that voltage changes. The steady 4.5 V ends up across the capacitor, and the music rides through on top. Almost every audio device does this at its input and output, and calls it a **coupling capacitor**.\n\nIt is not equally open to all frequencies. The slower the change, the harder it gets. Together with the resistance behind it, the capacitor has a **corner frequency**, f = 1 ÷ (2π × R × C), below which the signal fades. Larger capacitor, deeper bass.\n\nYour first oscilloscope comes with this one. Put one probe on each side of the capacitor.',
       hints: [

@@ -169,3 +169,9 @@ export const aspect = ({ width, height }: Size) => width / height;
 
 export const BLACK = '#1c1d1f';
 export const RED = '#d3202c';
+
+/** The body of a face, for its shadow: its corners and the space on each side, from the top clockwise. */
+export const body = ({ width }: Size, radius: number, inset = [0, 0, 0, 0]) => ({
+  radius: radius / width,
+  inset: inset.map((space) => space / width) as [number, number, number, number],
+});

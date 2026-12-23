@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0
+
+- The mouse wheel over the bench now only zooms. With a touchpad, map the plain wheel to moving the view under Keys and mouse.
+- The bench no longer goes dark for a moment when a value changes.
+- Probes and clips point exactly at the cursor while you move them, and their cables swing less.
+- Pin the display of an instrument to a corner of the bench.
+- Press the knobs of the Korad to choose the digit they change. Instruments no longer have a name floating above them.
+- A notepad that calculates with values such as 4.7 kΩ. Copy a result and paste it into a part.
+- The bench has sounds of its own, for placing, wiring, switching and destroyed parts. Choose a version of each, or turn them off, under Bench sounds in Settings.
+- Challenge circuits save without asking, and the skill tree zooms smoothly.
+- The logic analyzer is in the shop.
+- Wires in a breadboard have stripped metal ends, and nothing on a breadboard is soldered.
+- The inspector shows what a part with real tolerances really measures.
+- Safer files: a circuit from a newer version, a crash or two quick saves can no longer cost you work.
+- Side panels keep their width, and notices no longer cover buttons.
+- New installations start with the Laboratory theme.
+
 ## 0.3.0
 
 - LiveBench now reliably stops the howl when your microphone hears your speakers. Earlier versions missed many of them.

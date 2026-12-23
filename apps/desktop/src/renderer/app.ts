@@ -7,11 +7,13 @@ import {
   type CommandContribution,
   Controls,
   CoreClient,
+  Cues,
   type DeviceLogs,
   type FileRequest,
   fullAccess,
   type Notice,
   type PanelContribution,
+  Pins,
   type SaveFileRequest,
   type ScreenContribution,
   SettingsStore,
@@ -37,6 +39,8 @@ export interface PostedNotice extends Notice {
 /** Shows and arranges panels. Provided by the layout while a circuit is open. */
 export interface PanelHost {
   show(id: string): void;
+  /** Opens a panel, or closes it if it is in view. */
+  toggle(id: string): void;
   reset(): void;
 }
 
@@ -45,6 +49,7 @@ export class App implements BenchContext {
   readonly core = new CoreClient();
   readonly settings: SettingsStore;
   readonly audio: AudioLink;
+  readonly cues = new Cues();
   readonly theme: ThemeController['effective'];
   readonly materials: ThemeController['materials'];
   readonly circuit = new Observable<DocumentStore | null>(null);
@@ -66,6 +71,9 @@ export class App implements BenchContext {
   readonly insights: BenchContext['insights'];
   readonly pictures: BenchContext['pictures'];
   readonly dataSheets: BenchContext['dataSheets'];
+  readonly displays: BenchContext['displays'];
+  readonly pinnable: BenchContext['pinnable'];
+  readonly pins: Pins;
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
@@ -88,6 +96,10 @@ export class App implements BenchContext {
       open: (type, preset) => sheets?.open(this, type, preset),
     };
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
+    this.displays = Object.assign({}, ...modules.map((module) => module.displays));
+    const pinnable = modules.flatMap((module) => module.pins ?? []);
+    this.pinnable = Object.fromEntries(pinnable.map((pin) => [pin.id, pin]));
+    this.pins = new Pins(this.settings, new Map(pinnable.map(({ id, corner }) => [id, corner])));
     this.audio = new AudioLink(this.core, this.settings);
     this.#theme = new ThemeController(this.settings, desktop);
     this.theme = this.#theme.effective;
@@ -276,8 +288,12 @@ export class App implements BenchContext {
       title: `Show ${panel.title}`,
       description: `Opens the ${panel.title} panel, or brings it to the front.`,
       menu: { name: 'View', group: 1 },
-      enabled: () => this.circuit.get() !== null,
-      run: () => this.showPanel(panel.id),
+      ...panel.command,
+      enabled: () => this.circuit.get() !== null && this.screen.get() === null,
+      run: () => {
+        if (panel.placement === 'floating') this.panelHost?.toggle(panel.id);
+        else this.showPanel(panel.id);
+      },
     };
   }
 }

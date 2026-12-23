@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { centredAt, Face, FaceKey } from '../shared/face.tsx';
+import { displayOn } from '../shared/layout.ts';
 import { MenuKnob, NextPageKey, SoftKey } from '../shared/menu.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import { advise } from './advice.ts';
@@ -21,6 +22,10 @@ import {
 } from './controls.tsx';
 import { HANTEK_SIZE, hantekArt } from './hantek-art.tsx';
 import { Lcd } from './lcd.tsx';
+
+/** Centre and size of the screen. */
+const LCD = [451, 360, 770, 430] as const;
+export const HANTEK_DISPLAY = displayOn(HANTEK_SIZE, LCD);
 
 const FUNCTION_KEYS = [
   [911, 211],
@@ -45,7 +50,7 @@ export function Hantek({ instrument }: { instrument: Instrument }) {
       {...HANTEK_SIZE}
       art={hantekArt}
     >
-      <div className="lb-lcd-frame" style={centredAt(451, 360, 770, 430)}>
+      <div className="lb-lcd-frame" style={centredAt(...LCD)}>
         <Lcd
           scope={scope}
           brand="Hantek"

@@ -35,7 +35,17 @@
   left: calc(var(--x) * var(--ws-scale) * 1px);
   width: calc(var(--w) * var(--ws-scale) * 1px);
   height: calc(var(--h) * var(--ws-scale) * 1px);
-  border-radius: calc(0.32px * var(--ws-scale));
+  /* Keeps the shadow behind the face. */
+  isolation: isolate;
+  cursor: move;
+  user-select: none;
+}
+.ws-face::before {
+  content: '';
+  position: absolute;
+  inset: var(--body-inset, 0);
+  z-index: -1;
+  border-radius: var(--body-radius, calc(0.32px * var(--ws-scale)));
   /* Close to the case it is dark and sharp, further away wide and soft. */
   box-shadow:
     calc(0.05px * var(--ws-scale)) calc(0.1px * var(--ws-scale)) calc(0.15px * var(--ws-scale))
@@ -44,22 +54,31 @@
     rgb(0 0 0 / 0.5),
     calc(1.1px * var(--ws-scale)) calc(1.9px * var(--ws-scale)) calc(4px * var(--ws-scale))
     rgb(0 0 0 / 0.35);
-  cursor: move;
-  user-select: none;
 }
 .ws-face[data-selected] {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-.ws-face-name {
+.ws-face-pin {
   position: absolute;
+  right: 0;
   bottom: 100%;
-  left: 0;
-  padding-bottom: calc(0.2px * var(--ws-scale));
-  color: var(--bench-ink);
-  font-weight: 650;
-  font-size: calc(0.62px * var(--ws-scale));
-  line-height: 1;
+  padding-bottom: 4px;
+  opacity: 0;
+}
+.ws-face-pin .lb-button {
+  border: 1px solid rgb(0 0 0 / 0.5);
+  background: var(--frame);
+  color: var(--ink-2);
+  box-shadow: var(--shadow);
+}
+.ws-face-pin .lb-button[aria-pressed='true'] {
+  color: var(--action);
+}
+.ws-face:hover .ws-face-pin,
+.ws-face[data-selected] .ws-face-pin,
+.ws-face-pin:focus-within {
+  opacity: 1;
 }
 .ws-face-missing {
   display: grid;
@@ -67,7 +86,6 @@
   margin: 0;
   place-items: center;
   border: 1px solid var(--block-line);
-  border-radius: inherit;
   background: var(--block);
 }
 .ws-face-resize {
@@ -108,14 +126,10 @@
   cursor: grab;
   pointer-events: auto;
 }
-.ws-tip[data-held] {
-  cursor: grabbing;
-}
 .ws-tip-area {
   fill: transparent;
 }
-.ws-tip:hover .ws-tip-area,
-.ws-tip[data-held] .ws-tip-area {
+.ws-tip:not([data-held]):hover .ws-tip-area {
   fill: var(--accent);
   opacity: 0.18;
 }
@@ -173,8 +187,8 @@
 }
 
 .ws-legend {
-  top: var(--space-3);
-  right: var(--space-3);
+  position: static;
+  flex: none;
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-1);
@@ -222,6 +236,160 @@
     transparent 8.5px,
     transparent 12px
   );
+}
+
+/* Cards that stay where they are on the screen, stacked in the corners. */
+.ws-pin-area {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  container-type: size;
+  /* Cards in the hand are placed in here. */
+  contain: layout;
+  pointer-events: none;
+}
+.ws-pins {
+  position: absolute;
+  inset: var(--space-3);
+  display: flex;
+  flex-flow: column wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+/* A second column is nearer to the middle. */
+.ws-pins[data-side='right'] {
+  flex-wrap: wrap-reverse;
+}
+.ws-pins > * {
+  pointer-events: auto;
+}
+.ws-pins > .ws-pins-middle {
+  margin-bottom: auto;
+  pointer-events: none;
+}
+.ws-pin {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--pin-width);
+  max-width: 70cqw;
+  max-height: calc(100cqh - 2 * var(--space-3));
+  overflow: clip;
+  border: 1px solid rgb(0 0 0 / 0.5);
+  border-radius: var(--radius-lg);
+  background: var(--frame);
+  color: var(--ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    var(--shadow);
+}
+.ws-pin:has(> .ws-pin-body:empty) {
+  display: none;
+}
+.ws-pin[data-lifted] {
+  position: fixed;
+  z-index: 1;
+  opacity: 0.92;
+}
+.ws-pin-gap {
+  flex: none;
+  box-sizing: border-box;
+  border: 2px dashed var(--accent);
+  border-radius: var(--radius-lg);
+}
+.ws-pin-grip {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 1.625rem;
+  padding: 0 2px 0 var(--space-2);
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: var(--text-xs);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ws-pin-grip:active {
+  cursor: grabbing;
+}
+.ws-pin-grip > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-pin-grip .lb-button {
+  width: 1.375rem;
+  height: 1.375rem;
+  color: var(--ink-2);
+}
+.ws-pin-grip .lb-button[aria-pressed='true'] {
+  color: var(--action);
+}
+.ws-pin-body {
+  min-height: 0;
+  overflow: auto;
+}
+.ws-pin-body:has(> .ws-pinned-tool) {
+  overflow: clip;
+}
+.ws-pinned-tool {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: clip;
+  border: 0;
+  background: none;
+  text-align: inherit;
+}
+button.ws-pinned-tool {
+  cursor: pointer;
+}
+.ws-pinned-face {
+  position: absolute;
+}
+.ws-pin-resize {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  opacity: 0;
+  touch-action: none;
+}
+.ws-pin:hover .ws-pin-resize {
+  opacity: 1;
+}
+.ws-pin[data-corner^='top'] .ws-pin-resize {
+  bottom: 0;
+  border-bottom: 3px solid var(--accent);
+}
+.ws-pin[data-corner^='bottom'] .ws-pin-resize {
+  top: 0;
+  border-top: 3px solid var(--accent);
+}
+.ws-pin[data-corner$='left'] .ws-pin-resize {
+  right: 0;
+  border-right: 3px solid var(--accent);
+}
+.ws-pin[data-corner$='right'] .ws-pin-resize {
+  left: 0;
+  border-left: 3px solid var(--accent);
+}
+.ws-pin:is([data-corner='top-left'], [data-corner='bottom-right']) .ws-pin-resize {
+  cursor: nwse-resize;
+}
+.ws-pin:is([data-corner='top-right'], [data-corner='bottom-left']) .ws-pin-resize {
+  cursor: nesw-resize;
+}
+/* Where the toolbar would be in the way, cards end above it. */
+@container (width < 1150px) {
+  .ws-pins {
+    bottom: calc(var(--space-3) + 3rem);
+  }
 }
 
 .ws-start {

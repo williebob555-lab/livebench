@@ -1,5 +1,6 @@
 import { booleanSetting, choiceSetting, type Setting } from '@livebench/module';
 import { type MaterialKind, type Materials, materials } from '@livebench/ui';
+import type { AnchoredBox } from 'dockview-react';
 import type { ThemeChoice } from '../shared/api.ts';
 
 export const themeSetting: Setting<ThemeChoice> = choiceSetting(
@@ -26,6 +27,16 @@ export const partDrawSetting: Setting<number> = {
   key: 'simulation.partDraw',
   default: 1,
   accepts: (value): value is number => Number.isSafeInteger(value) && Number(value) > 0,
+};
+
+/** Where floating panels stood last, so that they open there again. */
+export const floatingSetting: Setting<Readonly<Record<string, AnchoredBox>>> = {
+  key: 'layout.floating',
+  default: {},
+  accepts: (value): value is Record<string, AnchoredBox> =>
+    typeof value === 'object' &&
+    value !== null &&
+    Object.values(value).every((box) => typeof box?.width === 'number'),
 };
 
 export const layoutSetting: Setting<object | null> = {

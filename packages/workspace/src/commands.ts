@@ -1,4 +1,10 @@
-import type { BenchContext, CommandContribution, Setting } from '@livebench/module';
+import type { Part } from '@livebench/document';
+import {
+  type BenchContext,
+  type CommandContribution,
+  type Setting,
+  toolPin,
+} from '@livebench/module';
 import {
   ClipboardPaste,
   Copy,
@@ -7,6 +13,7 @@ import {
   FlipHorizontal2,
   Hash,
   Maximize,
+  Pin,
   Plus,
   RotateCcw,
   RotateCw,
@@ -30,6 +37,13 @@ import {
 const hasSelection = (context: BenchContext) =>
   context.circuit.get() !== null && context.selection.get().size > 0;
 const hasCircuit = (context: BenchContext) => context.circuit.get() !== null;
+
+/** The selected instrument, if it is the only thing selected and has a display. */
+export function displayedPart(context: BenchContext): Part | undefined {
+  const [id, ...others] = context.selection.get();
+  const part = others.length === 0 ? context.circuit.get()?.get().parts[id ?? ''] : undefined;
+  return part && context.displays[part.type]?.(part.model) ? part : undefined;
+}
 
 /** Turning also works on a part that has not been put down yet. */
 const canTurn = (context: BenchContext) =>
@@ -142,11 +156,15 @@ export const commands: CommandContribution[] = [
   {
     id: 'workspace.paste',
     title: 'Paste',
-    description: 'Picks up what was copied, to put it down with a click.',
+    description:
+      'Picks up copied parts, to put them down with a click. A copied value such as 4.7 kΩ goes into the selected part.',
     icon: ClipboardPaste,
     shortcut: 'Mod+V',
     menu: { name: 'Edit', group: 3 },
-    enabled: (context) => hasCircuit(context) && editorFor(context).canPaste.get(),
+    enabled: (context) => {
+      const editor = editorFor(context);
+      return hasCircuit(context) && (editor.canPaste.get() || editor.valued !== undefined);
+    },
     run: act((editor) => editor.paste()),
   },
   {
@@ -267,6 +285,19 @@ export const commands: CommandContribution[] = [
     menu: { name: 'View', group: 2 },
     enabled: hasSelection,
     run: act((editor) => editor.fit(true)),
+  },
+  {
+    id: 'workspace.pinDisplay',
+    title: 'Pin the display',
+    description: 'Keeps the display of an instrument in view while the bench moves, or lets it go.',
+    icon: Pin,
+    keywords: ['screen', 'corner', 'fixed', 'instrument', 'keep', 'unpin'],
+    menu: { name: 'View', group: 2 },
+    enabled: (context) => displayedPart(context) !== undefined,
+    run: (context) => {
+      const part = displayedPart(context);
+      if (part) context.pins.toggle(toolPin(part.id));
+    },
   },
   {
     id: 'workspace.zoomIn',

@@ -1,6 +1,6 @@
 import { Button, IconButton, useObservable } from '@livebench/ui';
 import { FilePlus2, FolderOpen, X } from 'lucide-react';
-import type { RecentFile, RecoveryCopy } from '../../shared/api.ts';
+import type { RecentFile, RecoverableWork } from '../../shared/api.ts';
 import { FolderSection } from './folder-section.tsx';
 import { useApp } from './shell.tsx';
 import { timeAgo } from './time-ago.ts';
@@ -39,7 +39,7 @@ export function StartScreen() {
             <h2 className="lb-section-title">Unsaved work from last time</h2>
             <ul className="file-list">
               {recoverable.map((copy) => (
-                <RecoveryRow key={copy.documentId} copy={copy} />
+                <RecoveryRow key={copy.key} copy={copy} />
               ))}
             </ul>
           </section>
@@ -73,7 +73,7 @@ function RecentRow({ file }: { file: RecentFile }) {
   );
 }
 
-function RecoveryRow({ copy }: { copy: RecoveryCopy }) {
+function RecoveryRow({ copy }: { copy: RecoverableWork }) {
   const { session } = useApp();
   return (
     <li className="recovery-row">

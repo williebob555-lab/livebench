@@ -2,7 +2,7 @@ import { type CommandContribution, useBench, useSetting, useShortcut } from '@li
 import { Kbd, useObservable } from '@livebench/ui';
 import { BookOpenText, Lock } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { commands } from '../commands.ts';
+import { commands, displayedPart } from '../commands.ts';
 import type { Popup } from '../editor.ts';
 import { type Found, nameInList, searchParts } from '../search.ts';
 import { ownedParts } from '../settings.ts';
@@ -208,7 +208,8 @@ const SELECTED = ['rotate', 'mirror', 'tidy', 'cut', 'copy', 'duplicate', 'delet
 function MenuPopup() {
   const context = useBench();
   const editor = useEditor();
-  const names = context.selection.get().size > 0 ? SELECTED : GENERAL;
+  const names = context.selection.get().size > 0 ? [...SELECTED] : [...GENERAL];
+  if (displayedPart(context)) names.push('pinDisplay');
   const items = names.flatMap((name) => {
     const command = commands.find((candidate) => candidate.id === `workspace.${name}`);
     return command ? [command] : [];

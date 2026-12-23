@@ -77,6 +77,70 @@ test('a howl is stopped until the user turns the sound back on', async ({ launch
   await expect(notice).toBeHidden();
 });
 
+test('the bench is heard on the chosen speakers, unless it is off or the microphone is on', async ({
+  launch,
+  folder,
+}) => {
+  const path = join(folder, 'Bench.livebench');
+  await writeFile(path, overload());
+  const { page } = await launch([path]);
+  await listenOnSecondSpeakers(page);
+  const box = await page.locator('.ws-canvas canvas').boundingBox();
+  let column = 0;
+  const placeResistor = async () => {
+    column += 150;
+    await page.mouse.dblclick((box?.x ?? 0) + column, (box?.y ?? 0) + (box?.height ?? 0) - 90);
+    await page.keyboard.type('resistor');
+    await page.keyboard.press('Enter');
+  };
+  expect(await loudest(placeResistor)).toBeGreaterThan(0.01);
+
+  // Four times what the part can take, until it burns out.
+  const run = page.getByRole('button', { name: 'Run', exact: true });
+  const burning = await loudest(async () => {
+    await run.click();
+    await expect(page.getByText(/burn/i).first()).toBeVisible();
+  });
+  expect(burning).toBeGreaterThan(0.01);
+
+  await page.keyboard.press('Control+,');
+  const sounds = page.getByRole('switch', { name: 'Sounds of the bench' });
+  await sounds.click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  expect(await loudest(placeResistor)).toBe(0);
+
+  await page.keyboard.press('Control+,');
+  await sounds.click();
+  await page.getByRole('switch', { name: 'Use my microphone' }).click();
+  await expect(page.getByText(/Silent while the microphone is on/)).toBeVisible();
+  // Listening to one on purpose still works.
+  const listen = page.getByRole('button', { name: 'Listen to: A capacitor bursts' });
+  expect(await loudest(() => listen.click())).toBeGreaterThan(0.01);
+});
+
+/** The highest level on the second speakers while something is done and shortly after, 1 being full. */
+async function loudest(action: () => Promise<void>): Promise<number> {
+  const recorder = spawn('parec', [
+    '--device=second.monitor',
+    '--format=s16le',
+    '--channels=1',
+    '--latency-msec=20',
+  ]);
+  const chunks: Buffer[] = [];
+  recorder.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+  await once(recorder.stdout, 'data');
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  chunks.length = 0;
+  await action();
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await stop(recorder);
+  const sound = Buffer.concat(chunks);
+  let peak = 0;
+  for (let i = 0; i + 1 < sound.length; i += 2)
+    peak = Math.max(peak, Math.abs(sound.readInt16LE(i)));
+  return peak / 32_768;
+}
+
 async function listenOnSecondSpeakers(page: Page): Promise<void> {
   await page.keyboard.press('Control+,');
   await page
@@ -160,4 +224,21 @@ function circuit(source: { type: string; params: object }, output: object = {}):
     },
     notes: {},
   });
+}
+
+/** A small resistor across a battery that is far too strong for it. */
+function overload(): string {
+  const document = JSON.parse(circuit({ type: 'battery', params: {} }));
+  const end = (part: string, terminal: string) => ({ part, terminal });
+  const wire = (id: string, from: object, to: object) => ({ id, from, to, via: [] });
+  const { R1, GND1 } = document.parts;
+  R1.params.resistance = 22;
+  document.parts = {
+    B1: { ...R1, id: 'B1', name: 'B1', type: 'battery', at: { x: 10, y: 4 }, params: {} },
+    R1,
+    GND1,
+  };
+  document.wires.w2 = wire('w2', end('B1', 'plus'), end('R1', 'a'));
+  document.wires.w3 = wire('w3', end('B1', 'minus'), end('GND1', 'gnd'));
+  return JSON.stringify(document);
 }
