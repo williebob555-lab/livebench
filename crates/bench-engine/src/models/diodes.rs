@@ -527,9 +527,17 @@ fn zener(b: &mut Builder) {
     b.fails_short(0, 1, 0.1);
 }
 
-fn led(b: &mut Builder) {
-    let (a, k) = (b.pin(0), b.pin(1));
-    let (vf, i, n, rs) = (b.p("forward_voltage"), b.p("rated_current"), b.p("n"), b.p("rs"));
+/// What sets the colour and brightness of an LED.
+pub(super) struct Glow {
+    pub forward_voltage: f64,
+    pub rated_current: f64,
+    pub n: f64,
+    pub rs: f64,
+}
+
+/// A junction that shines. `name` is the state that tells how brightly.
+pub(super) fn light(b: &mut Builder, glow: Glow, a: Nd, k: Nd, name: &str) {
+    let Glow { forward_voltage: vf, rated_current: i, n, rs } = glow;
     let inner = b.behind(a, rs);
     const VT: f64 = 0.025865;
     let d = Diode {
@@ -544,7 +552,19 @@ fn led(b: &mut Builder) {
         xti: 3.0,
     };
     let u = junction(b, d, inner, k);
-    b.state("brightness", move |v| (v.s.cur[u.cur] / i).max(0.0));
+    b.state(name, move |v| (v.s.cur[u.cur] / i).max(0.0));
+}
+
+fn led(b: &mut Builder) {
+    let (a, k) = (b.pin(0), b.pin(1));
+    let i = b.p("rated_current");
+    let glow = Glow {
+        forward_voltage: b.p("forward_voltage"),
+        rated_current: i,
+        n: b.p("n"),
+        rs: b.p("rs"),
+    };
+    light(b, glow, a, k, "brightness");
     let reverse = b.p("max_reverse");
     b.rating(Cause::ReverseVoltage, reverse * 2.0, move |v| v.v(k, a));
     let index = b.device_index();
