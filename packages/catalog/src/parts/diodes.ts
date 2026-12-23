@@ -127,6 +127,11 @@ const ledSymbol = (preset?: string): SymbolDefinition => {
   };
 };
 
+const ledModel = fromModel('led', {
+  forward_voltage: { label: 'Forward voltage', range: [1, 4] },
+  rated_current: { label: 'Rated current', range: [0.001, 1] },
+});
+
 export const led: PartDefinition = {
   type: 'led',
   name: 'LED',
@@ -134,10 +139,22 @@ export const led: PartDefinition = {
   category: 'semiconductor',
   keywords: ['light', 'indicator', 'lamp', 'diode'],
   terminals,
-  ...fromModel('led', {
-    forward_voltage: { label: 'Forward voltage', range: [1, 4] },
-    rated_current: { label: 'Rated current', range: [0.001, 1] },
-  }),
+  ...ledModel,
+  params: [
+    ...ledModel.params,
+    {
+      kind: 'choice',
+      id: 'size',
+      label: 'Size',
+      help: 'The diameter of the lens. Both sizes behave the same.',
+      default: 5,
+      options: [
+        { value: 3, label: '3 mm' },
+        { value: 5, label: '5 mm' },
+      ],
+      session: true,
+    },
+  ],
   symbol: ledSymbol(),
   symbolFor: (_, preset) => ledSymbol(preset),
   explanation: {
