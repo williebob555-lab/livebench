@@ -241,7 +241,7 @@ export const crystal: PartDefinition = {
   explanation: {
     summary: 'A slice of quartz that swings at one exact frequency. It sets the pace of clocks.',
     howItWorks:
-      'Quartz bends a little when a voltage pushes it, and gives a voltage back when it bends. At one frequency it keeps swinging with hardly any help. An amplifier such as an inverter makes up for the losses: crystal and about 1 MΩ from its output to its input, and a small capacitor from each leg to ground.',
+      'Quartz bends a little when a voltage pushes it, and gives a voltage back when it bends. At one frequency it keeps swinging with hardly any help. An amplifier such as an inverter makes up for the losses: crystal and about 1 MΩ from its output to its input, and about 22 pF from each leg to ground. About 1 kΩ between the output and the crystal helps it start and spares it. A watch crystal needs about 330 kΩ there, and 10 MΩ instead of 1 MΩ.',
     inDepth:
       'To a circuit it looks like a coil, a tiny capacitor and a resistor in series, with the capacitance of its plates across them. It is right to some thousandths of a percent, where a resistor and a capacitor miss by whole percents. Driven too hard it cracks, and a watch crystal takes only a microwatt. Here time runs far slower than in reality while a crystal of some megahertz swings, because every swing is worked out.',
   },

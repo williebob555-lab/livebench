@@ -363,6 +363,10 @@ const BELOW: usize = 7;
 /// Voltage lost in each output.
 const LOST: usize = 8;
 
+/// Time by which an amplifying gate lags behind its input, and the resistance that models it.
+const DELAY: f64 = 8e-9;
+const LATE_OHMS: f64 = 100e3;
+
 /// Drop of the protection diodes of an input, and the resistance behind them.
 const DIODE: f64 = 0.6;
 const DIODE_OHMS: f64 = 50.0;
@@ -409,7 +413,17 @@ fn build(
             if hysteresis < 0.1 && own.iter().any(|&i| b.meets(i, "crystal")) {
                 analog_out |= 1 << k;
                 analog_in |= ((1 << width) - 1) << (k * width);
-                let (first, last) = (b.pin(own[0]), b.pin(own[width - 1]));
+                // It follows its input a little late, which is what lets a crystal start even
+                // without a resistor behind the output.
+                let late = |b: &mut Builder, pin: usize| {
+                    let (input, inside) = (b.pin(pin), b.node());
+                    b.r(inside, gnd, LATE_OHMS);
+                    b.c(inside, gnd, DELAY / LATE_OHMS);
+                    b.gain(gnd, inside, input, gnd, 1.0 / LATE_OHMS);
+                    inside
+                };
+                let first = late(b, own[0]);
+                let last = if width > 1 { late(b, own[width - 1]) } else { first };
                 b.nonlinear(
                     AmplifyingGate { g: g_out, any: kind == Inverting::Nor },
                     1.0,

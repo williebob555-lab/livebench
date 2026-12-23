@@ -54,7 +54,8 @@ Without a voltage at its pins it costs nothing.
 
 Gates switch between two states and cannot amplify. The ones a crystal starts with are the exception:
 an inverting gate (NOT, NAND, NOR, 74HC00, 02 and 04) with an input on a crystal is built as an
-amplifier instead.
+amplifier instead. It lags 8 ns behind its input, as a real gate does. Without that,
+crystals below about 16 MHz start late or never unless there is a resistor behind the output.
 
 ## Adding a part
 
