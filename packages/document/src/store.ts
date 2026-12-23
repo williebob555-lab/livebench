@@ -119,9 +119,15 @@ export class DocumentStore {
     this.#set(applyPatches(this.#current, entry.redo));
   }
 
-  /** Call with the document that was written, which may be older than the current one. */
-  markSaved(document: CircuitDocument): void {
-    this.#saved = document;
+  /**
+   * Call with the document that was written, which may be older than the current one. The title is
+   * the name of the file. It is not an edit, so it cannot be undone.
+   */
+  markSaved(document: CircuitDocument, title = document.title): void {
+    const titled = (one: CircuitDocument) => (one.title === title ? one : { ...one, title });
+    const isCurrent = this.#current === document;
+    this.#saved = freeze(titled(document), true);
+    this.#current = isCurrent ? this.#saved : freeze(titled(this.#current), true);
     this.#emit();
   }
 

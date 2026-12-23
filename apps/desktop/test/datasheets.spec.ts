@@ -44,3 +44,26 @@ test('a data sheet leaves room for the bench, and gives back its width', async (
   await page.getByRole('tab', { name: 'Data sheet' }).getByRole('button').click();
   await expect.poll(() => width('Inspector')).toBe(before);
 });
+
+test('a data sheet in its own column takes its width from the bench only', async ({ launch }) => {
+  const { electron, page } = await launch();
+  await electron.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0]?.setContentSize(1900, 900),
+  );
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  const width = async (tab: string) => {
+    const group = page.locator('.dv-groupview', { has: page.getByRole('tab', { name: tab }) });
+    return Math.round((await group.boundingBox())?.width ?? 0);
+  };
+  await expect.poll(() => width('Bench')).toBeGreaterThan(1100);
+  const widths = async () => [await width('Parts'), await width('Bench'), await width('Inspector')];
+  const before = await widths();
+
+  await page.locator('.ws-canvas').click();
+  await page.keyboard.press('i');
+  await expect.poll(() => width('Data sheet')).toBeGreaterThan(480);
+  expect(await width('Inspector')).toBe(before[2]);
+
+  await page.getByRole('tab', { name: 'Data sheet' }).getByRole('button').click();
+  await expect.poll(widths).toEqual(before);
+});

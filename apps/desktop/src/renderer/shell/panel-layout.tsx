@@ -38,15 +38,25 @@ export function PanelLayout() {
 
   const onReady = ({ api }: DockviewReadyEvent) => {
     if (!restore(app, api)) arrange(app, api);
+    fitToCircuit(app, api);
     keepWide(app, api);
     const adding = api.onDidMovePanel(() => keepWide(app, api));
     const joining = api.onDidAddPanel(() => keepWide(app, api));
+    let sides = sideWidths(app, api);
     const leaving = api.onDidRemovePanel(({ id }) => {
+      // Dockview would share the room of a closed column equally. It goes to the centre instead.
+      const kept = sides;
+      queueMicrotask(() => {
+        for (const [group, width] of kept) {
+          if (api.groups.includes(group)) group.api.setSize({ width });
+        }
+        giveBackWidth(app, api, id);
+      });
       // What is left in the group may be narrower.
       keepWide(app, api);
-      giveBackWidth(app, api, id);
     });
     const saving = api.onDidLayoutChange(() => {
+      sides = sideWidths(app, api);
       const layout = api.toJSON();
       app.settings.set(layoutSetting, withGaps(layout));
       rememberFloating(app, layout);
@@ -84,6 +94,16 @@ export function PanelLayout() {
   );
 }
 
+/** The widths of all docked groups that do not hold the centre. */
+function sideWidths(app: App, api: DockviewApi): [DockviewGroup, number][] {
+  const isCentre = (id: string) =>
+    app.panels.some((panel) => panel.id === id && panel.placement === 'centre');
+  return api.groups
+    .filter((group) => group.api.location.type === 'grid')
+    .filter((group) => !group.panels.some(({ id }) => isCentre(id)))
+    .map((group) => [group, group.api.width]);
+}
+
 /**
  * No panel can be made so narrow that its buttons and fields are cut off. A saved layout that is
  * narrower, from an earlier version, is widened.
@@ -107,6 +127,7 @@ function releaseTab({ detail }: MouseEvent): void {
   if (detail > 0 && focused instanceof HTMLElement && focused.closest('.dv-tab')) focused.blur();
 }
 
+type DockviewGroup = DockviewApi['groups'][number];
 type GridNode = SerializedDockview['grid']['root'];
 
 /**
@@ -127,6 +148,21 @@ function withGaps(layout: SerializedDockview): SerializedDockview {
   return { ...layout, grid: { ...layout.grid, root: widen(layout.grid.root) } };
 }
 
+const suiting = (app: App): PanelContribution[] => {
+  const circuit = app.circuit.get()?.get();
+  return app.panels.filter(({ suits }) => !circuit || !suits || suits(circuit));
+};
+
+/** The saved layout can come from another kind of circuit, which has other panels. */
+function fitToCircuit(app: App, api: DockviewApi): void {
+  const wanted = new Set(suiting(app).map(({ id }) => id));
+  for (const panel of app.panels) {
+    const open = api.getPanel(panel.id);
+    if (!open && panel.suits && wanted.has(panel.id)) addPanel(app, api, panel);
+    if (open && !wanted.has(panel.id) && open.group.panels.length > 1) api.removePanel(open);
+  }
+}
+
 function restore(app: App, api: DockviewApi): boolean {
   const saved = app.settings.get(layoutSetting) as SerializedDockview | null;
   if (!saved) return false;
@@ -145,7 +181,7 @@ function restore(app: App, api: DockviewApi): boolean {
 /** The first layout: centre, then the sides, then below. */
 function arrange(app: App, api: DockviewApi): void {
   for (const placement of ['centre', 'left', 'right', 'below'] as const) {
-    for (const panel of app.panels.filter((panel) => panel.placement === placement)) {
+    for (const panel of suiting(app).filter((panel) => panel.placement === placement)) {
       addPanel(app, api, panel, { inactive: true });
     }
   }

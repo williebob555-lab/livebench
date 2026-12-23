@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- LiveBench rests when nothing changes, which saves a lot of battery.
+- A data sheet opens beside the inspector when there is little room, and closing it gives the bench its room back.
+- A circuit takes the name you save it under at once.
+- Questions such as "Save changes?" are no longer covered by notices.
+- Outside the campaign, the inspector is in front, and the empty Challenge panel is gone.
+
 ## 0.4.0
 
 - Start over: the first key beside the timeline, or Ctrl+Home, brings time back to 0 s with everything discharged, cool and whole. Home only goes back to the oldest recorded moment.

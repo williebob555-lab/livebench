@@ -87,7 +87,7 @@ export class CircuitSession {
         text: serializeDocument(document),
       });
       if (!saved) return false;
-      store.markSaved(document);
+      store.markSaved(document, saved.name);
       this.path.set(saved.path);
       clearTimeout(this.#recoveryTimer);
       if (store.isModified()) this.#scheduleRecovery(store);

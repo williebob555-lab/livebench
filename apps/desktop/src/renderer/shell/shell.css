@@ -660,7 +660,8 @@ body {
   top: 84px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 45;
+  /* Below dialogs, whose question comes first. */
+  z-index: 39;
   display: grid;
   gap: var(--space-2);
   width: 22rem;

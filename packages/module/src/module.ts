@@ -1,3 +1,4 @@
+import type { CircuitDocument } from '@livebench/document';
 import type { ComponentType, FunctionComponent } from 'react';
 import type { BenchContext } from './context.ts';
 import type { Corner } from './pins.ts';
@@ -92,6 +93,8 @@ export interface PanelContribution {
   size?: number;
   /** The narrowest that it can be used, in pixels. */
   minimumWidth?: number;
+  /** Whether the panel has something to say about this circuit. Without it, always. */
+  suits?: (circuit: CircuitDocument) => boolean;
   /** For the command that shows the panel, where 'Show' and its title do not say enough. */
   command?: Partial<Pick<CommandContribution, 'title' | 'description' | 'keywords' | 'shortcut'>>;
 }
