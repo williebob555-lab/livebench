@@ -1,5 +1,6 @@
 //! The oscilloscope: decides which stretches of the waveform are on the screen.
 
+use crate::bus::{Bus, BusSettings, Symbol};
 use crate::front_end::Sampling;
 use crate::source::{Record, Source, segments};
 use crate::sweep::{Columns, columns, points};
@@ -13,6 +14,8 @@ const MAX_EVENTS: usize = 1 << 20;
 const MAX_CHECKPOINTS: usize = 4096;
 /// From this width on, an untriggered screen scrolls instead of redrawing.
 const ROLL_FROM: f64 = 0.5;
+/// Symbols of a bus that are kept.
+const MAX_SYMBOLS: usize = 1 << 18;
 /// Points across the screen of an averaged trace.
 const AVERAGED_POINTS: usize = 4000;
 /// Triggers that the trigger rate is taken from.
@@ -43,6 +46,9 @@ pub struct ScopeSettings {
     /// Which channel feeds the trigger.
     pub trigger_channel: usize,
     pub trigger: TriggerKind,
+    /// The bus to read, for its own sake or to trigger on.
+    #[serde(default)]
+    pub bus: Option<BusSettings>,
     /// Volts the signal must move back before it can trigger again.
     pub hysteresis: f64,
     /// Least time between triggers, in seconds.
@@ -102,8 +108,8 @@ impl ScopeSettings {
     }
 
     /// The settings that decide which triggers are accepted.
-    fn trigger_key(&self) -> (usize, TriggerKind, f64, f64) {
-        (self.trigger_channel, self.trigger, self.hysteresis, self.spacing())
+    fn trigger_key(&self) -> (usize, TriggerKind, Option<BusSettings>, f64, f64) {
+        (self.trigger_channel, self.trigger, self.bus, self.hysteresis, self.spacing())
     }
 }
 
@@ -163,7 +169,10 @@ pub struct Scope {
     /// Every event found, and those left after holdoff and dead time.
     events: VecDeque<f64>,
     accepted: VecDeque<f64>,
-    checkpoints: VecDeque<(f64, Detector)>,
+    /// What the bus said.
+    symbols: VecDeque<Symbol>,
+    bus: Option<Bus>,
+    checkpoints: VecDeque<(f64, Detector, Option<Bus>)>,
     scanned_to: Option<f64>,
     /// The last screen. A finished sweep never changes, so it is not redrawn.
     drawn: Vec<Sweep>,
@@ -175,8 +184,10 @@ impl Scope {
     pub fn new(settings: ScopeSettings) -> Self {
         Self {
             detector: Detector::new(settings.trigger, settings.hysteresis),
+            bus: settings.bus.as_ref().map(Bus::new),
             settings,
             events: VecDeque::new(),
+            symbols: VecDeque::new(),
             accepted: VecDeque::new(),
             checkpoints: VecDeque::new(),
             scanned_to: None,
@@ -220,36 +231,39 @@ impl Scope {
         if self.scanned_to.is_none_or(|scanned| scanned <= t) {
             return;
         }
-        while self.checkpoints.back().is_some_and(|(at, _)| *at > t) {
+        while self.checkpoints.back().is_some_and(|(at, ..)| *at > t) {
             self.checkpoints.pop_back();
         }
-        let (at, detector) = match self.checkpoints.back() {
-            Some(&(at, detector)) => (Some(at), detector),
-            None => (None, Detector::new(self.settings.trigger, self.settings.hysteresis)),
+        let (at, detector, bus) = match self.checkpoints.back() {
+            Some(&(at, detector, bus)) => (Some(at), detector, bus),
+            None => {
+                let fresh = Self::new(self.settings);
+                (None, fresh.detector, fresh.bus)
+            }
         };
-        self.detector = detector;
+        (self.detector, self.bus) = (detector, bus);
         self.scanned_to = at;
         let keep = at.unwrap_or(f64::NEG_INFINITY);
         for list in [&mut self.events, &mut self.accepted] {
             list.truncate(list.partition_point(|&e| e <= keep));
         }
+        self.symbols.truncate(self.symbols.partition_point(|s| s.at <= keep));
     }
 
     /// The screen at simulated time `now`. `channels` are the traces to draw, and
-    /// `trigger` is the waveform to trigger on.
+    /// `trigger` is the waveform to trigger on. `bus` are the waveforms of the lines of the bus.
     pub fn frame(
         &mut self,
         channels: &[Option<&dyn Source>],
         trigger: Option<&dyn Source>,
+        bus: [Option<&dyn Source>; 2],
         now: f64,
     ) -> ScopeFrame {
         let nothing = ScopeFrame { status: Status::Armed, sweeps: Vec::new(), averaged: None };
         if !self.settings.is_valid() || now.is_nan() {
             return nothing;
         }
-        if let Some(source) = trigger {
-            self.scan(source);
-        }
+        self.scan(trigger, bus);
         let ranges = channels.iter().flatten().filter_map(|s| s.range());
         let Some(start) = ranges.map(|r| r.0).reduce(f64::min) else {
             return nothing;
@@ -339,6 +353,12 @@ impl Scope {
         ScopeFrame { status, sweeps: vec![sweep], averaged: Some(Averaged { count, traces }) }
     }
 
+    /// What the bus said from `from` to `to`, as far as it was certain at `now`.
+    pub fn symbols(&self, from: f64, to: f64, now: f64) -> impl Iterator<Item = &Symbol> {
+        let first = self.symbols.partition_point(|s| s.at < from);
+        self.symbols.range(first..).take_while(move |s| s.at <= now && s.from <= to)
+    }
+
     /// Triggers per second just before `now`, as the counter of a real scope shows. It counts at
     /// the input, so it is right even when the samples are too far apart to tell.
     pub fn trigger_rate(&self, now: f64) -> Option<f64> {
@@ -360,33 +380,50 @@ impl Scope {
     }
 
     /// Searches waveform that has not been searched yet.
-    fn scan(&mut self, source: &dyn Source) {
-        let Some((start, end)) = source.range() else {
+    fn scan(&mut self, trigger: Option<&dyn Source>, bus: [Option<&dyn Source>; 2]) {
+        let ranges = trigger.iter().chain(bus.iter().flatten()).map(|s| s.range());
+        let both = |a: (f64, f64), b: (f64, f64)| (a.0.max(b.0), a.1.min(b.1));
+        let Some((start, end)) =
+            ranges.collect::<Option<Vec<_>>>().and_then(|r| r.into_iter().reduce(both))
+        else {
             return;
         };
         let from = self.scanned_to.unwrap_or(start).max(start);
         let spacing = self.settings.spacing();
         if end > from || self.scanned_to.is_none() {
-            let Self { detector, events, accepted, .. } = self;
-            segments(source, from, end, |s| {
-                detector.feed(s, |t| {
-                    if events.back().is_some_and(|&last| t <= last) {
-                        return;
-                    }
-                    events.push_back(t);
-                    if accepted.back().is_none_or(|&last| t >= last + spacing) {
-                        accepted.push_back(t);
+            let Self { settings, detector, events, accepted, symbols, .. } = self;
+            let mut event = |t: f64| {
+                if events.back().is_some_and(|&last| t <= last) {
+                    return;
+                }
+                events.push_back(t);
+                if accepted.back().is_none_or(|&last| t >= last + spacing) {
+                    accepted.push_back(t);
+                }
+            };
+            if let Some(source) = trigger {
+                segments(source, from, end, |s| detector.feed(s, &mut event));
+            }
+            if let Some(reader) = &mut self.bus {
+                reader.read(bus, from, end, |symbol, id| {
+                    symbols.push_back(symbol);
+                    if let TriggerKind::Bus { wanted } = settings.trigger
+                        && wanted.accepts(&symbol, id)
+                    {
+                        event(symbol.at);
                     }
                 });
-            });
+            }
             self.scanned_to = Some(end);
-            self.checkpoints.push_back((end, self.detector));
+            self.checkpoints.push_back((end, self.detector, self.bus));
         }
         for list in [&mut self.events, &mut self.accepted] {
             let old =
                 list.partition_point(|&t| t < start).max(list.len().saturating_sub(MAX_EVENTS));
             list.drain(..old);
         }
+        let old = self.symbols.partition_point(|s| s.at < start);
+        self.symbols.drain(..old.max(self.symbols.len().saturating_sub(MAX_SYMBOLS)));
         if self.checkpoints.len() > MAX_CHECKPOINTS {
             // Thin out evenly, keeping the newest.
             let newest = self.checkpoints.len() - 1;

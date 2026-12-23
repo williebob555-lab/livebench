@@ -11,11 +11,17 @@ import {
 } from './geometry.ts';
 
 const BEND = 3;
-/** Sharing a line with another wire would look like a connection. */
-const OVERLAP = 12;
+/** Sharing a line with another wire would look like a connection. Almost any detour is better. */
+const OVERLAP = 60;
 const CROSSING = 1;
-/** Close to a part's body: allowed, but a little room looks better. */
-const TIGHT = 0.4;
+/** Turning on another wire, or passing its corner, looks like a connection too. */
+const TOUCH = 6;
+/**
+ * What a cell costs, by kind: free, close to a part's body, on the body, and on a terminal or
+ * junction. The last two are only for ends that have no other way out. Running through a terminal
+ * is the worst, because it looks connected.
+ */
+const CELL = [0, 0.4, 100, 1000];
 const MARGIN = 8;
 
 const DIRECTIONS: readonly Point[] = [
@@ -42,6 +48,7 @@ export class Router {
   /** Unit steps already covered by a wire, and the points the wires pass through. */
   readonly #steps = new Set<string>();
   readonly #passed = new Set<string>();
+  readonly #corners = new Set<string>();
   readonly #ends = new Map<string, RouteEnd>();
 
   constructor(
@@ -80,19 +87,18 @@ export class Router {
     }
   }
 
+  /** Whether a path would lie along a wire that is already there. */
+  overlaps(path: readonly Point[]): boolean {
+    return stepsOf(path).some(([from, to]) => this.#steps.has(stepKey(from, to)));
+  }
+
   /** Makes later paths avoid this one. */
   addPath(path: readonly Point[]): void {
-    for (let index = 0; index + 1 < path.length; index += 1) {
-      const a = path[index] as Point;
-      const b = path[index + 1] as Point;
-      const dx = Math.sign(b.x - a.x);
-      const dy = Math.sign(b.y - a.y);
-      this.#passed.add(pointKey(a)).add(pointKey(b));
-      if (dx !== 0 && dy !== 0) continue;
-      for (let { x, y } = a; x !== b.x || y !== b.y; x += dx, y += dy) {
-        this.#steps.add(stepKey(x, y, x + dx, y + dy));
-        this.#passed.add(`${x},${y}`);
-      }
+    for (const point of path) this.#passed.add(pointKey(point));
+    for (const corner of path.slice(1, -1)) this.#corners.add(pointKey(corner));
+    for (const [from, to] of stepsOf(path)) {
+      this.#steps.add(stepKey(from, to));
+      this.#passed.add(pointKey(from));
     }
   }
 
@@ -118,7 +124,7 @@ export class Router {
     const height = Math.abs(start.y - goal.y) + 2 * MARGIN + 1;
     const blocked = this.#blockedCells(left, top, width, height);
     const cell = (x: number, y: number) => (y - top) * width + (x - left);
-    // Both ends are always reachable, even where parts overlap them.
+    // The ends themselves lie on terminals.
     blocked[cell(start.x, start.y)] = 0;
     blocked[cell(goal.x, goal.y)] = 0;
 
@@ -154,13 +160,15 @@ export class Router {
         if (nx < left || ny < top || nx >= left + width || ny >= top + height) continue;
         const target = cell(nx, ny);
         const kind = blocked[target] as number;
-        if (kind === 2) continue;
-        let price = soFar + 1 + kind * TIGHT;
-        if (next !== direction && index !== cell(start.x, start.y)) price += BEND;
-        else if (next !== direction) continue;
-        if (this.#steps.has(stepKey(x, y, nx, ny))) price += OVERLAP;
+        let price = soFar + 1 + (CELL[kind] as number);
+        if (next !== direction && index !== cell(start.x, start.y)) {
+          price += this.#passed.has(pointKey({ x, y })) ? BEND + TOUCH : BEND;
+        } else if (next !== direction) continue;
+        if (this.#steps.has(stepKey({ x, y }, { x: nx, y: ny }))) price += OVERLAP;
         const arrives = nx === goal.x && ny === goal.y;
-        if (!arrives && this.#passed.has(`${nx},${ny}`)) price += CROSSING;
+        const there = pointKey({ x: nx, y: ny });
+        if (!arrives && this.#corners.has(there)) price += TOUCH;
+        else if (!arrives && this.#passed.has(there)) price += CROSSING;
         if (arrives) price += turnCost(to.leaves, { x: -step.x, y: -step.y });
         const nextState = target * 4 + next;
         if (price >= (cost[nextState] as number)) continue;
@@ -172,7 +180,7 @@ export class Router {
     return undefined;
   }
 
-  /** 2 where a wire may not pass, 1 where it would touch a part's outline, 0 elsewhere. */
+  /** The kind of every cell, as an index into `CELL`. */
   #blockedCells(left: number, top: number, width: number, height: number): Uint8Array {
     const cells = new Uint8Array(width * height);
     const mark = (x: number, y: number, value: number) => {
@@ -192,7 +200,7 @@ export class Router {
     }
     for (const post of this.#posts) {
       const [x, y] = post.split(',').map(Number) as [number, number];
-      mark(x, y, 2);
+      mark(x, y, 3);
     }
     return cells;
   }
@@ -221,8 +229,22 @@ function elbow(from: RouteEnd, to: RouteEnd): Point[] {
   return path.length < 2 ? [from.at, to.at] : path;
 }
 
-function stepKey(x1: number, y1: number, x2: number, y2: number): string {
-  return x1 < x2 || y1 < y2 ? `${x1},${y1},${x2},${y2}` : `${x2},${y2},${x1},${y1}`;
+const stepKey = (a: Point, b: Point): string =>
+  a.x < b.x || a.y < b.y ? `${pointKey(a)},${pointKey(b)}` : `${pointKey(b)},${pointKey(a)}`;
+
+/** The pieces of one grid unit that a path is made of. Slanted pieces are left out. */
+function stepsOf(path: readonly Point[]): [from: Point, to: Point][] {
+  return path.slice(1).flatMap((end, index) => {
+    const start = path[index] as Point;
+    const dx = Math.sign(end.x - start.x);
+    const dy = Math.sign(end.y - start.y);
+    if (dx !== 0 && dy !== 0) return [];
+    const length = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
+    return Array.from({ length }, (_, step): [Point, Point] => [
+      { x: start.x + step * dx, y: start.y + step * dy },
+      { x: start.x + (step + 1) * dx, y: start.y + (step + 1) * dy },
+    ]);
+  });
 }
 
 /** Binary heap of numbers ordered by priority. */

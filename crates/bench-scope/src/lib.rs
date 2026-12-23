@@ -16,6 +16,7 @@
 //! * [`scope`]: which sweeps are on the screen at a given moment.
 //! * [`view`]: a complete screen for the user interface, as bytes.
 
+pub mod bus;
 pub mod front_end;
 pub mod measure;
 pub mod scope;
@@ -25,6 +26,9 @@ pub mod sweep;
 pub mod trigger;
 pub mod view;
 
+pub use bus::{
+    Bus, BusLine, BusSettings, Fault, Masked, Parity, Protocol, Symbol, SymbolKind, Wanted,
+};
 pub use front_end::{FrontEnd, Limited, Sampling};
 pub use measure::{Measurements, measure, phase_degrees};
 pub use scope::{Acquisition, Averaged, Mode, Scope, ScopeFrame, ScopeSettings, Status, Sweep};

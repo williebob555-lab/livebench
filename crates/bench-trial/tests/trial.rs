@@ -66,3 +66,19 @@ fn a_contradictory_circuit_is_an_error_and_not_a_crash() {
     }));
     assert_eq!(report["runs"][0]["error"]["code"], "parameter_out_of_range");
 }
+
+#[test]
+fn a_tone_is_measured_without_knowing_its_frequency() {
+    let report = run(json!({
+        "netlist": { "devices": [
+            device("gen", "function_generator", &[1, 0], json!({ "frequency": 440.0 })),
+            device("r", "resistor", &[1, 0], json!({ "resistance": 1000.0 })),
+        ]},
+        "runs": [{ "id": "on", "settle": 0.01, "window": 0.05, "measures": [
+            { "id": "tone", "quantity": "frequency", "signal": voltage(1), "level": 0.0 },
+            { "id": "never", "quantity": "frequency", "signal": voltage(1), "level": 100.0 },
+        ] }],
+    }));
+    assert!((number(&report, 0, "tone") - 440.0).abs() < 0.5, "{report}");
+    assert!(report["runs"][0]["values"]["never"].is_null(), "{report}");
+}

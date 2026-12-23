@@ -445,3 +445,64 @@ describe('slanted wires', () => {
     expect(target).toMatchObject({ kind: 'wire', wire: id, segment: 0, at: { x: 5, y: 2 } });
   });
 });
+
+describe('wires that would lie on each other', () => {
+  /** Unit steps that two wires share. */
+  const shared = (one: string, other: string) => {
+    const steps = (id: string) => {
+      const path = pathOf(id);
+      return path.slice(1).flatMap((end, index) => {
+        const start = path[index] as Point;
+        const length = Math.abs(end.x - start.x) + Math.abs(end.y - start.y);
+        return Array.from({ length }, (_, step) => {
+          const middle = (step + 0.5) / length;
+          return `${start.x + (end.x - start.x) * middle},${start.y + (end.y - start.y) * middle}`;
+        });
+      });
+    };
+    const there = new Set(steps(other));
+    return steps(one).filter((step) => there.has(step));
+  };
+
+  /** A wire along y = 0 from x = 2 to 10, and one of the same width at y = 6. */
+  const twoRows = () => {
+    const [a, b] = [place('resistor', 0, 0), place('resistor', 12, 0)];
+    const [c, d] = [place('resistor', -8, 6), place('resistor', 20, 6)];
+    return {
+      upper: wire(at(a, 'b'), at(b, 'a')),
+      lower: wire(at(c, 'b'), at(d, 'a')),
+      lowerParts: [c, d],
+    };
+  };
+
+  test('slide next to each other when dragged together', () => {
+    const { upper, lower } = twoRows();
+    moveSegment(circuit, catalog, lower, 0, { x: 6, y: 0 });
+    expect(shared(upper, lower)).toEqual([]);
+    expect(isSquare(pathOf(lower))).toBe(true);
+  });
+
+  test('go around when their parts bring them along', () => {
+    const { upper, lower, lowerParts } = twoRows();
+    moveItems(circuit, catalog, new Set(lowerParts), { x: 0, y: -6 });
+    expect(shared(upper, lower)).toEqual([]);
+  });
+
+  test('give up a hand-made shape that no longer fits', () => {
+    const { upper, lower, lowerParts } = twoRows();
+    moveSegment(circuit, catalog, lower, 0, { x: 6, y: 3 });
+    moveItems(circuit, catalog, new Set(lowerParts), { x: 0, y: -3 });
+    expect(shared(upper, lower)).toEqual([]);
+  });
+
+  test('do not turn on each other', () => {
+    const a = place('resistor', 0, 0);
+    const b = place('resistor', 12, 0);
+    wire(at(a, 'b'), at(b, 'a'));
+    const path = new Router(circuit, catalog).route(
+      { at: { x: 5, y: -4 } },
+      { at: { x: 8, y: 4 } },
+    );
+    expect(path.filter(({ y }) => y === 0)).toEqual([]);
+  });
+});
