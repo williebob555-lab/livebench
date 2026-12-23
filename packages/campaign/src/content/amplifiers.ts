@@ -602,7 +602,7 @@ export const amplifiers: Skill[] = [
           'Halve the output capacitor and listen to the bass.',
           'Put a recording from the parts list in place of the phone and listen to your own music.',
         ],
-        real: 'Before you plug in headphones, measure their output with the multimeter: after a few seconds it should show no steady voltage. Start with the volume down, and not with the headphones on your ears.',
+        real: 'It passes without the capacitor at the middle voltage, because this battery is perfect. A real one sags with every loud note, and that capacitor keeps it out of the sound.\n\nBefore you plug in headphones, measure their output with the multimeter: after a few seconds it should show no steady voltage. Start with the volume down, and not with the headphones on your ears.',
       },
       listen: [{ signal: 'headphone.plus', loudest: 2.5 }],
       given: [

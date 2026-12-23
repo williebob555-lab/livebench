@@ -20,6 +20,8 @@
 - Changing the folder in the settings brings all circuits along.
 - The steps of a challenge no longer give their answer away, and every result can be copied, also with values of your own.
 - If a small transistor burns, the challenge says to choose a power transistor.
+- Challenges name every chip without a connected supply pin, "Running lights" tests all eight lights, and the bench supply has to deliver 120 mA and limit its own current.
+- When the timeline is let go, the time no longer jumps back for a moment.
 - "Connect my speakers" puts the speakers close to the circuit.
 - Flipping a switch or moving parts no longer makes the last test out of date.
 

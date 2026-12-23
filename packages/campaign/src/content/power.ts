@@ -1,7 +1,61 @@
-import type { Skill } from '../model/types.ts';
+import type { Skill, Solution } from '../model/types.ts';
 import { ground, resistor, signalSource, supply, voltage } from './bench.ts';
 
 const load = voltage('load.a', 'load.b');
+
+/** One or two capacitors of 470 µF behind the bridge. */
+const benchSupply = (count: 1 | 2): Solution => {
+  const reservoirs = ['c', 'c2'].slice(0, count);
+  return {
+    parts: {
+      d1: { type: 'diode', preset: '1N5408' },
+      d2: { type: 'diode', preset: '1N5408' },
+      d3: { type: 'diode', preset: '1N5408' },
+      d4: { type: 'diode', preset: '1N5408' },
+      ...Object.fromEntries(
+        reservoirs.map((id) => [
+          id,
+          { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4, max_voltage: 35 } },
+        ]),
+      ),
+      q: { type: 'npn', preset: 'TIP41C', params: { case_to_ambient: 5 } },
+      feed: { type: 'resistor', params: { resistance: 1000, power_rating: 0.5 } },
+      judge: { type: 'shunt-reference', preset: 'TL431' },
+      r: { type: 'resistor', params: { resistance: 620 } },
+      sense: { type: 'resistor', params: { resistance: 1.2, power_rating: 1 } },
+      limit: { type: 'npn', preset: '2N3904' },
+    },
+    wires: [
+      ...reservoirs.slice(1).flatMap((id): Solution['wires'] => [
+        [`${id}.plus`, 'c.plus'],
+        [`${id}.minus`, 'c.minus'],
+      ]),
+      ['mains.out', 'd1.anode'],
+      ['d1.cathode', 'c.plus'],
+      ['mains.ref', 'd2.anode'],
+      ['d2.cathode', 'c.plus'],
+      ['c.minus', 'd3.anode'],
+      ['d3.cathode', 'mains.out'],
+      ['c.minus', 'd4.anode'],
+      ['d4.cathode', 'mains.ref'],
+      ['c.minus', 'ground.gnd'],
+      ['c.plus', 'q.collector'],
+      ['c.plus', 'feed.a'],
+      ['feed.b', 'q.base'],
+      ['judge.cathode', 'q.base'],
+      ['judge.anode', 'ground.gnd'],
+      ['q.emitter', 'sense.a'],
+      ['sense.b', 'load.a'],
+      ['limit.base', 'q.emitter'],
+      ['limit.emitter', 'load.a'],
+      ['limit.collector', 'q.base'],
+      ['load.a', 'knob.a'],
+      ['knob.wiper', 'judge.ref'],
+      ['judge.ref', 'r.a'],
+      ['r.b', 'ground.gnd'],
+    ],
+  };
+};
 
 export const power: Skill[] = [
   {
@@ -532,10 +586,11 @@ export const power: Skill[] = [
         'The first half is familiar: transformer, bridge, large capacitor. The second half is a regulator that you build yourself, from three ideas.\n\n**A precise judge.** The **TL431** looks like a Zener diode with a third leg. It lets current through as soon as that leg gets more than 2.5 V, and stops when it gets less. Give it a part of the output through two resistors, and it holds the output at 2.5 V × (1 + R1 ÷ R2). Make R1 a knob, and you can set it.\n\n**A strong hand.** The TL431 can only move a few milliamps, so it controls the base of a **power transistor**. One resistor feeds that base, and the TL431 takes away whatever is too much.\n\n**A limit.** In a short circuit, the transistor would try to hold the voltage until it burns. A small resistor in the output turns current into voltage. At about 0.65 V, a second, small transistor wakes up and takes the base current away. Your Korad does the same, with a knob for the limit.',
       hints: [
         'Bridge and a capacitor of 470 µF, rated for 35 V, first.',
-        'TIP41C: collector to the capacitor, emitter towards the load. 3.3 kΩ from the capacitor to its base. TL431: cathode to that base, anode to ground.',
+        'TIP41C: collector to the capacitor, emitter towards the load. 1 kΩ, rated for ½ W, from the capacitor to its base. TL431: cathode to that base, anode to ground.',
         'The knob goes from the load to the third leg of the TL431, and 620 Ω from there to ground. At most: 2.5 V × (1 + 2500 ÷ 620) = 12.6 V.',
         'The limit: 1.2 Ω between the emitter and the load. A 2N3904 with its base at the emitter of the TIP41C, its emitter at the load and its collector at the base of the TIP41C.',
-        'Shorted, the TIP41C has to get rid of 10 W, so it needs a heat sink: lower its "Heat path, case to air" to 5 K/W, under "Show more" in the inspector.',
+        'For the bonus, put a second 470 µF beside the first one.',
+        'Shorted, the TIP41C has to get rid of 11 W, so it needs a heat sink: lower its "Heat path, case to air" to 5 K/W, under "Show more" in the inspector.',
       ],
       debrief: {
         shown:
@@ -561,7 +616,7 @@ export const power: Skill[] = [
           at: { x: 22, y: -10 },
           params: { resistance: 2500, position: 0.5, power_rating: 0.5 },
         },
-        resistor('load', 'Load', { x: 34, y: 0 }, { resistance: 270, power_rating: 10 }),
+        resistor('load', 'Load', { x: 34, y: 0 }, { resistance: 100, power_rating: 10 }),
         ground({ x: 34, y: 4 }),
       ],
       wired: [['load.b', 'ground.gnd']],
@@ -570,7 +625,7 @@ export const power: Skill[] = [
           id: 'up',
           set: [
             { part: 'knob', param: 'position', value: 1 },
-            { part: 'load', param: 'resistance', value: 270 },
+            { part: 'load', param: 'resistance', value: 100 },
           ],
           settle: 0.5,
           window: 0.1,
@@ -579,7 +634,7 @@ export const power: Skill[] = [
           id: 'down',
           set: [
             { part: 'knob', param: 'position', value: 0 },
-            { part: 'load', param: 'resistance', value: 270 },
+            { part: 'load', param: 'resistance', value: 100 },
           ],
           settle: 0.5,
           window: 0.1,
@@ -597,7 +652,7 @@ export const power: Skill[] = [
       goals: [
         {
           id: 'up',
-          text: 'Knob up: at least 12 V at the load',
+          text: 'Knob up: at least 12 V, with a load of 100 Ω',
           test: 'up',
           measure: { quantity: 'mean', signal: load },
           min: 12,
@@ -622,11 +677,11 @@ export const power: Skill[] = [
         },
         {
           id: 'short',
-          text: 'Shorted: never more than 2.5 A, and nothing burns, however long it lasts',
+          text: 'Shorted: never more than 0.7 A, and nothing burns, however long it lasts',
           test: 'short',
           measure: { quantity: 'max', signal: { kind: 'current', into: 'load.a' } },
           min: 0.01,
-          max: 2.5,
+          max: 0.7,
           unit: 'A',
         },
       ],
@@ -647,48 +702,7 @@ export const power: Skill[] = [
         },
       ],
       reward: 50,
-      solutions: {
-        goals: {
-          parts: {
-            d1: { type: 'diode', preset: '1N5408' },
-            d2: { type: 'diode', preset: '1N5408' },
-            d3: { type: 'diode', preset: '1N5408' },
-            d4: { type: 'diode', preset: '1N5408' },
-            c: { type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4, max_voltage: 35 } },
-            q: { type: 'npn', preset: 'TIP41C', params: { case_to_ambient: 5 } },
-            feed: { type: 'resistor', params: { resistance: 3300 } },
-            judge: { type: 'shunt-reference', preset: 'TL431' },
-            r: { type: 'resistor', params: { resistance: 620 } },
-            sense: { type: 'resistor', params: { resistance: 1.2, power_rating: 1 } },
-            limit: { type: 'npn', preset: '2N3904' },
-          },
-          wires: [
-            ['mains.out', 'd1.anode'],
-            ['d1.cathode', 'c.plus'],
-            ['mains.ref', 'd2.anode'],
-            ['d2.cathode', 'c.plus'],
-            ['c.minus', 'd3.anode'],
-            ['d3.cathode', 'mains.out'],
-            ['c.minus', 'd4.anode'],
-            ['d4.cathode', 'mains.ref'],
-            ['c.minus', 'ground.gnd'],
-            ['c.plus', 'q.collector'],
-            ['c.plus', 'feed.a'],
-            ['feed.b', 'q.base'],
-            ['judge.cathode', 'q.base'],
-            ['judge.anode', 'ground.gnd'],
-            ['q.emitter', 'sense.a'],
-            ['sense.b', 'load.a'],
-            ['limit.base', 'q.emitter'],
-            ['limit.emitter', 'load.a'],
-            ['limit.collector', 'q.base'],
-            ['load.a', 'knob.a'],
-            ['knob.wiper', 'judge.ref'],
-            ['judge.ref', 'r.a'],
-            ['r.b', 'ground.gnd'],
-          ],
-        },
-      },
+      solutions: { goals: benchSupply(1), bonuses: benchSupply(2) },
     },
   },
 ];

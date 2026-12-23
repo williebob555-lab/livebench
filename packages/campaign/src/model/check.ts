@@ -27,6 +27,7 @@ import type {
   GivenPart,
   Goal,
   Listening,
+  Measure,
   Skill,
   Solution,
   TerminalName,
@@ -180,7 +181,15 @@ export function applySolution(document: CircuitDocument, solution: Solution, cat
 export type Obstacle =
   | { kind: 'missing-given'; roles: string[] }
   | { kind: 'locked-parts'; types: string[] }
-  | { kind: 'no-ground' };
+  | { kind: 'no-ground' }
+  | { kind: 'unpowered'; chips: UnpoweredChip[] };
+
+export interface UnpoweredChip {
+  name: string;
+  type: string;
+  /** The names of its supply pins that lead nowhere. */
+  pins: string[];
+}
 
 export interface PreparedCheck {
   trial: Trial;
@@ -218,6 +227,8 @@ export function prepareCheck(
   if (compiled.problems.some((problem) => problem.kind === 'no-ground')) {
     return { kind: 'no-ground' };
   }
+  const chips = unpoweredChips(document, compiled, catalog);
+  if (chips.length > 0) return { kind: 'unpowered', chips };
 
   const measured = (test: string) =>
     [
@@ -238,20 +249,68 @@ export function prepareCheck(
         settle: test.settle,
         window: test.window,
         actions: (test.actions ?? []).map(({ part, ...action }) => ({ ...action, device: part })),
-        measures: measured(test.id).map(({ key, goal }) => ({
-          id: key,
-          ...resolve(goal.measure, compiled, document, catalog),
-        })),
+        measures: measured(test.id).flatMap(({ key, goal }) =>
+          measuresOf(goal).map(({ place, measure }) => ({
+            id: placeKey(key, place),
+            ...resolve(measure, compiled, document, catalog),
+          })),
+        ),
       })),
     },
   };
 }
 
+/**
+ * Chips in use with a supply pin that leads nowhere. They can seem to work, because current finds
+ * its way in through their inputs, but nobody should learn to rely on that.
+ */
+function unpoweredChips(
+  document: CircuitDocument,
+  { netlist, terminalNets }: CompiledCircuit,
+  catalog: Catalog,
+): UnpoweredChip[] {
+  const terminals = Object.values(document.parts).flatMap((part) =>
+    (catalog.get(part.type)?.terminals ?? []).map(({ id, label, role }) => ({
+      part,
+      label,
+      isSupply: role === 'supply' || role === 'ground',
+      net: terminalNets.get(terminalKey(part.id, id)),
+    })),
+  );
+  const count = (nets: (number | undefined)[]) => {
+    const counts = new Map<number | undefined, number>();
+    for (const net of nets) counts.set(net, (counts.get(net) ?? 0) + 1);
+    return counts;
+  };
+  const all = count(netlist.devices.flatMap(({ nets }) => nets));
+  const supplies = count(terminals.filter(({ isSupply }) => isSupply).map(({ net }) => net));
+  const isJoined = (net: number | undefined) => net === 0 || (all.get(net) ?? 0) > 1;
+  // Supply pins that are only joined to each other get nothing either.
+  const isFed = (net: number | undefined) =>
+    net === 0 || (all.get(net) ?? 0) > (supplies.get(net) ?? 0);
+  return Object.values(document.parts).flatMap((part) => {
+    const own = terminals.filter((terminal) => terminal.part === part);
+    if (!own.some(({ net }) => isJoined(net))) return [];
+    const pins = own.filter(({ isSupply, net }) => isSupply && !isFed(net));
+    if (pins.length === 0) return [];
+    return [{ name: part.name, type: part.type, pins: pins.map(({ label }) => label) }];
+  });
+}
+
+/** The places where a goal is measured, or a single one without a name. */
+const measuresOf = ({ measure }: Pick<Goal, 'measure'>): { place?: string; measure: Measure }[] =>
+  'quantity' in measure
+    ? [{ measure: measure as Measure }]
+    : Object.entries(measure).map(([place, measure]) => ({ place, measure }));
+
+const placeKey = (key: string, place: string | undefined): string =>
+  place === undefined ? key : `${key}#${place}`;
+
 export const goalKey = (goal: Pick<Goal, 'id'>, bonus?: string): string =>
   bonus === undefined ? goal.id : `${bonus}/${goal.id}`;
 
 function resolve(
-  measure: SignalQuantity<ChallengeSignal>,
+  measure: Measure,
   compiled: CompiledCircuit,
   document: CircuitDocument,
   catalog: Catalog,
@@ -287,6 +346,8 @@ export interface GoalResult {
   met: boolean;
   /** Null if it could not be measured. */
   value: number | null;
+  /** Where that was, if the goal has several places. It is the first one that misses the goal. */
+  place?: string;
   /** A part broke during this test, so what came after says nothing about the circuit. */
   cutShort: boolean;
 }
@@ -326,8 +387,13 @@ export function gradeReport(
     const cutShort = report.runs.some(
       ({ id, failures }) => id === goal.test && failures.length > 0,
     );
-    const value = cutShort ? null : (values[goalKey(goal, bonus)] ?? null);
-    return { value, met: value !== null && isWithin(value, goal), cutShort };
+    const results = measuresOf(goal).map(({ place }) => {
+      const value = cutShort ? null : (values[placeKey(goalKey(goal, bonus), place)] ?? null);
+      return { value, met: value !== null && isWithin(value, goal), place };
+    });
+    const missed = results.find(({ met }) => !met);
+    const { value, place } = missed ?? (results[0] as (typeof results)[number]);
+    return { value, met: !missed, cutShort, ...(missed && place !== undefined && { place }) };
   };
 
   const given = new Set(challenge.given.map((g) => g.id));

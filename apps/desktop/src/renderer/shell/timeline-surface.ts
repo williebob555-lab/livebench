@@ -291,9 +291,8 @@ export class TimelineSurface {
       this.onTime(null);
       return;
     }
-    // Under the hand, time follows at once, even if working it out takes a moment.
-    const heading = this.#drag?.kind === 'time' ? this.#app.transport.heading : null;
-    const time = heading ?? frame.time;
+    // Time follows the hand at once, even if working it out takes a moment.
+    const time = this.#app.transport.heading ?? frame.time;
     this.onTime(time);
     this.#drawRuler();
     this.#drawBar(time, frame.historyStart, frame.historyEnd);

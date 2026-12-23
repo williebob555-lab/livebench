@@ -52,10 +52,11 @@ export class Transport {
   readonly #notify: (notice: Notice) => void;
   readonly #mark: Readable<number>;
   readonly #restart: () => Promise<void>;
-  /** Where the last seek goes, which can take a moment. */
+  /** Where the last seek goes, until a frame shows that moment. */
   #heading: number | null = null;
   #seekTarget: number | null = null;
   #seeking = false;
+  #held = false;
   /** How time runs, or will run once the core has carried out what was asked last. */
   #motion: Direction | null = null;
   #asked = 0;
@@ -90,6 +91,7 @@ export class Transport {
     };
     requestAnimationFrame(refresh);
     this.#core.frame.subscribe(() => {
+      if (!this.#seeking && !this.#held) this.#heading = null;
       // Frames made before the latest request do not know about it yet.
       if (this.#asked > 0) return;
       const frame = this.#core.frame.get();
@@ -157,6 +159,7 @@ export class Transport {
 
   /** Time stands still while the timeline is held, and goes on afterwards as it did before. */
   grab(): void {
+    this.#held = true;
     this.#heldMotion = this.#motion;
     if (this.#heldMotion) this.pause();
   }
@@ -164,7 +167,7 @@ export class Transport {
   letGo(): void {
     const motion = this.#heldMotion;
     this.#heldMotion = null;
-    this.#heading = null;
+    this.#held = false;
     if (motion) this.play(motion);
   }
 

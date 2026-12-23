@@ -311,7 +311,7 @@ export const logic: Record<string, TheoryStep[]> = {
           f_beat: [80, 'Hz', 'the beat in the test'],
           N: [8, '', 'number of steps'],
         },
-        measuredBy: { goal: 'light1', within: 0.01 },
+        measuredBy: { goal: 'each', within: 0.01 },
       },
       use: 'On your bench the beat is 4 Hz, so one round takes two seconds, slow enough to follow.',
     },

@@ -104,9 +104,9 @@ test('the timeline zooms finely, can be dragged and takes typed times', async ({
   await page.mouse.down();
   await point(0.5);
   await page.mouse.up();
-  const moved = (await time(page)) - chosen;
-  expect(moved).toBeGreaterThan(0);
-  expect(moved).toBeLessThan(0.01);
+  // The core answers a moment after the pointer has moved.
+  await expect.poll(() => time(page)).toBeGreaterThan(chosen);
+  expect(await time(page)).toBeLessThan(chosen + 0.01);
 
   await page.getByLabel('Time in the circuit').click();
   await page.getByRole('textbox', { name: 'Go to a time' }).fill('150 ms');
