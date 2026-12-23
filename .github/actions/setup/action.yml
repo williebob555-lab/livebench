@@ -24,11 +24,12 @@ runs:
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: rust-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock') }}
+        key: rust-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
         restore-keys: rust-${{ runner.os }}-${{ github.job }}-
     - if: inputs.rust == 'true'
       shell: bash
-      run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      # The version is in rust-toolchain.toml.
+      run: rustup toolchain install
     - if: inputs.node == 'true'
       shell: bash
       run: npm install --global pnpm@10.28.0
