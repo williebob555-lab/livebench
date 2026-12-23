@@ -26,6 +26,7 @@ import {
   showVoltage,
 } from '../settings.ts';
 import { attachTyping } from '../typing.ts';
+import { shareWays } from '../wiring/sharing.ts';
 import { useDocument, useEditor } from './hooks.ts';
 import { HoverCard } from './hover-card.tsx';
 import { WireIcon } from './icons.tsx';
@@ -198,6 +199,8 @@ function run(
     editor.select([]);
     const store = context.circuit.get();
     if (!store) return;
+    // Circuits from elsewhere may have wires of one connection on top of each other.
+    store.prepare((draft) => shareWays(draft, editor.catalog));
     const show = () => {
       if (editor.mode.get().kind !== 'place') editor.clearPreview();
       editor.pruneSelection();

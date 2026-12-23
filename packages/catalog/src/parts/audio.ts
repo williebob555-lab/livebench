@@ -151,6 +151,7 @@ export const lamp: PartDefinition = {
   prefix: 'LA',
   category: 'electromechanical',
   keywords: ['bulb', 'incandescent', 'light', 'filament', 'dim bulb'],
+  isHeater: true,
   terminals: plainEnds,
   ...fromModel('lamp', {
     voltage: { label: 'Rated voltage', range: [1.5, 240] },

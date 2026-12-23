@@ -21,6 +21,7 @@ export const campaign: BenchModule = {
       placement: 'right',
       size: 340,
       minimumWidth: 300,
+      suits: (circuit) => circuit.campaign !== undefined,
     },
   ],
   pins: [{ id: GOALS_PIN, title: 'Goals', component: PinnedGoals, corner: 'top-left' }],

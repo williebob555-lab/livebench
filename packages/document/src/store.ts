@@ -74,6 +74,18 @@ export class DocumentStore {
     this.#set(next);
   }
 
+  /**
+   * Puts a circuit that was just opened in order, without a step to undo and without counting it as
+   * changed. For what looks different but connects the same. Does nothing after the first edit.
+   */
+  prepare(recipe: Recipe): void {
+    if (this.#past.length > 0 || this.#future.length > 0 || this.#gesture) return;
+    const next = freeze(previewEdit(this.#current, recipe), true);
+    if (next === this.#current) return;
+    if (!this.isModified()) this.#saved = next;
+    this.#set(next);
+  }
+
   gesture(label: string): Gesture {
     this.#gesture?.commit();
     const base = this.#current;
@@ -119,9 +131,15 @@ export class DocumentStore {
     this.#set(applyPatches(this.#current, entry.redo));
   }
 
-  /** Call with the document that was written, which may be older than the current one. */
-  markSaved(document: CircuitDocument): void {
-    this.#saved = document;
+  /**
+   * Call with the document that was written, which may be older than the current one. The title is
+   * the name of the file. It is not an edit, so it cannot be undone.
+   */
+  markSaved(document: CircuitDocument, title = document.title): void {
+    const titled = (one: CircuitDocument) => (one.title === title ? one : { ...one, title });
+    const isCurrent = this.#current === document;
+    this.#saved = freeze(titled(document), true);
+    this.#current = isCurrent ? this.#saved : freeze(titled(this.#current), true);
     this.#emit();
   }
 

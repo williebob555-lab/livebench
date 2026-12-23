@@ -44,7 +44,7 @@ const TEXT_PIXELS = 16;
 const TEXT_UNITS = 0.62;
 
 /** In °C. */
-const HOT_FROM = 45;
+const HOT_FROM = 60;
 const HOT_FULL = 150;
 
 export interface Conducting {
@@ -72,6 +72,11 @@ export interface PartCondition {
 }
 
 /** One part on the bench. Made again when the part changes in the document, unless it only moves. */
+/** Light that is too weak to be seen. From there on it fades in. */
+const FAINT = 0.003;
+/** Radius of the red mark, in grid units. */
+const WARNING_SIZE = 0.5;
+
 export class PartView {
   #part: Part;
   /** Where it was when it was drawn. Everything in it is placed around this point. */
@@ -189,7 +194,11 @@ export class PartView {
       );
     }
     if (definition.simulation.kind !== 'ground' && !definition.board) this.#addLabel();
-    this.#temperature = this.#addText('', { x: 0, y: 0 }, { color: palette.caution });
+    this.#temperature = this.#addText(
+      '',
+      { x: 0, y: 0 },
+      { color: palette.caution, edge: 0x1a0d08 },
+    );
     this.setLabelSide(labelSides(part, definition)[0] ?? 'above');
     this.#drawWarning();
     this.setInside(0);
@@ -233,6 +242,19 @@ export class PartView {
 
   get outline(): Box {
     return this.#outline;
+  }
+
+  /** The box for a frame around it, which leaves out the text beside the part. */
+  get frame(): Box {
+    const { x, y, width, height } = this.#seen;
+    const by = { x: this.#part.at.x - this.#origin.x, y: this.#part.at.y - this.#origin.y };
+    return { x: x + by.x, y: y + by.y, width, height };
+  }
+
+  /** Whether this place is on the red mark of a part that has failed. */
+  isOnWarning(at: Point): boolean {
+    const { x, y } = this.#warning.position;
+    return this.#warning.visible && Math.hypot(at.x - x, at.y - y) <= WARNING_SIZE * 1.2;
   }
 
   get conductors(): readonly Conducting[] {
@@ -303,9 +325,8 @@ export class PartView {
       }
     });
     const heat = this.#temperature;
-    if (side === 'right') put(heat, 1, x - 0.4, y + height / 2);
-    else if (side === 'left') put(heat, 0, x + width + 0.4, y + height / 2);
-    else put(heat, 0.5, x + width / 2, side.endsWith('below') ? y - 0.55 : y + height + 0.55);
+    // On the part itself, because beside it there may be a neighbour's text.
+    put(heat, 0.5, x + width / 2, y + height / 2);
   }
 
   /** Shows 1 or 0 at every leg of a digital part. */
@@ -469,7 +490,7 @@ export class PartView {
   #addText(
     text: string,
     at: Point,
-    options: { color: number; weight?: string; anchor?: Point },
+    options: { color: number; weight?: string; anchor?: Point; edge?: number },
   ): Text {
     const view = new Text({
       text,
@@ -478,6 +499,9 @@ export class PartView {
         fontSize: TEXT_PIXELS,
         fontWeight: (options.weight ?? '550') as '400',
         fill: options.color,
+        ...(options.edge !== undefined && {
+          stroke: { color: options.edge, width: 5, join: 'round' as const },
+        }),
       },
       anchor: options.anchor ?? { x: 0.5, y: 0.5 },
     });
@@ -492,7 +516,7 @@ export class PartView {
     const { outline } = this;
     const palette = this.#palette;
     this.#warning
-      .circle(0, 0, 0.5 * DETAIL)
+      .circle(0, 0, WARNING_SIZE * DETAIL)
       .fill(palette.danger)
       .moveTo(-0.18 * DETAIL, -0.18 * DETAIL)
       .lineTo(0.18 * DETAIL, 0.18 * DETAIL)
@@ -589,8 +613,9 @@ export class PartView {
     this.condition = condition;
     const temperature = condition?.temperature ?? 0;
     const heat = Math.min(1, Math.max(0, (temperature - HOT_FROM) / (HOT_FULL - HOT_FROM)));
-    this.#glow.visible = showHeat && heat > 0;
-    this.#glow.alpha = 0.25 + 0.65 * heat;
+    // A lamp is meant to be this hot, and shows it with its light.
+    this.#glow.visible = showHeat && heat > 0 && !this.definition.isHeater;
+    this.#glow.alpha = 0.9 * heat ** 0.7;
     this.#glow.tint = heat < 0.5 ? this.#palette.danger : this.#palette.caution;
     const shown = this.#glow.visible ? `${Math.round(temperature)}\u202f°C` : '';
     if (this.#temperature.text !== shown) this.#temperature.text = shown;
@@ -603,9 +628,9 @@ export class PartView {
 
     this.#shines.forEach((shine, index) => {
       const light = Math.min(1, condition?.lights[index] ?? 0);
-      shine.visible = light > 0.003;
+      shine.visible = light > FAINT;
       // Eyes respond roughly to the cube root of light, so a dim LED is clearly visible.
-      shine.alpha = Math.cbrt(light);
+      shine.alpha = (Math.cbrt(light) - Math.cbrt(FAINT)) / (1 - Math.cbrt(FAINT));
     });
   }
 

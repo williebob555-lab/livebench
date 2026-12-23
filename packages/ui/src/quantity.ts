@@ -26,8 +26,10 @@ export function formatQuantity(value: number, unit: string, digits = 3): string 
   const rounded = Number(size.toPrecision(digits));
   // A ratio reads better as 0.25 than as 250 m.
   if (!unit && rounded >= 1e-3 && rounded < 1e6) return `${sign}${rounded}`;
+  // Capacitors are printed and sold in µF, also from 1000 µF on.
+  const usual = unit === 'F' ? PREFIXES.filter(([, exponent]) => exponent <= -6) : PREFIXES;
   const prefix =
-    PREFIXES.find(([, exponent]) => rounded >= 10 ** exponent * (1 - 1e-12)) ??
+    usual.find(([, exponent]) => rounded >= 10 ** exponent * (1 - 1e-12)) ??
     (PREFIXES.at(-1) as [string, number]);
   const scaled = Number((rounded / 10 ** prefix[1]).toPrecision(digits));
   const suffix = prefix[0] + unit;

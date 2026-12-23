@@ -1,10 +1,11 @@
-import type { Catalog } from '@livebench/catalog';
+import type { Catalog, Point } from '@livebench/catalog';
 import {
   addWire,
   type CircuitDocument,
   type Endpoint,
   type Part,
   packageOf,
+  partToBench,
 } from '@livebench/document';
 import { boxContains, partBox, placedTerminals, pointKey } from './geometry.ts';
 
@@ -91,6 +92,43 @@ export function plugIn(draft: CircuitDocument, catalog: Catalog, ids: ReadonlySe
       if (wire) wire.plugged = true;
     }
   }
+}
+
+/** Rows of holes from the middle of a board to the edge of its halves. */
+const HALF = 6;
+
+/**
+ * How far a chip on a breadboard has to move so that it stands across the groove. Anywhere else its
+ * legs would hang over the groove or be joined with each other. No way at all is no movement.
+ */
+export function towardsGroove(draft: CircuitDocument, catalog: Catalog, id: string): Point {
+  const stay = { x: 0, y: 0 };
+  const part = draft.parts[id];
+  const definition = part && catalog.get(part.type);
+  if (!part || !definition || definition.board) return stay;
+  fitToBoard(draft, catalog, part);
+  const legs = packageOf(part, definition)?.legs?.map((leg) => partToBench(part, leg)) ?? [];
+  const board = boardsOf(draft, catalog).find((other) => {
+    const its = catalog.get(other.type);
+    return its !== undefined && boxContains(partBox(other, its), part.at);
+  });
+  const its = board && catalog.get(board.type);
+  if (legs.length === 0 || !board || !its?.board) return stay;
+  const strips = new Map(
+    its.board.holes.map(({ at, strip }) => [pointKey(partToBench(board, at)), strip]),
+  );
+  const stands = ({ x, y }: Point) => {
+    const under = legs.map((leg) => strips.get(pointKey({ x: leg.x + x, y: leg.y + y })));
+    return !under.includes(undefined) && new Set(under).size === legs.length;
+  };
+  const isUpright = board.rotation % 180 === 0;
+  for (let distance = 0; distance <= HALF; distance += 1) {
+    for (const step of distance === 0 ? [0] : [-distance, distance]) {
+      const by = isUpright ? { x: 0, y: step } : { x: step, y: 0 };
+      if (stands(by)) return by;
+    }
+  }
+  return stay;
 }
 
 /** Which strip of a board a hole belongs to, with all holes of it. */

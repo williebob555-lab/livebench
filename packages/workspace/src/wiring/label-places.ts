@@ -178,6 +178,10 @@ export function placeLabels(
   return places;
 }
 
+/** Where all texts beside parts are. */
+export const labelBoxes = (document: CircuitDocument, catalog: Catalog): Box[] =>
+  [...placeLabels(document, catalog).values()].flatMap(({ boxes }) => boxes);
+
 /** Text comes at most this much closer to a slim part than its box allows. */
 const SLIM = 0.4;
 

@@ -18,7 +18,11 @@ export function serializeDocument(document: CircuitDocument): string {
   return `${JSON.stringify(document, null, 2)}\n`;
 }
 
-export function parseDocument(text: string): CircuitDocument {
+/**
+ * Reads a circuit file. Wires that lead nowhere are left out rather than costing the whole circuit,
+ * and `onLost` is told how many.
+ */
+export function parseDocument(text: string, onLost?: (wires: number) => void): CircuitDocument {
   let file: unknown;
   try {
     file = JSON.parse(text);
@@ -39,6 +43,7 @@ export function parseDocument(text: string): CircuitDocument {
     if (!migrate) throw new FileError(`Circuit file version ${version} is not supported.`);
     current = migrate(current);
   }
+  current = withoutLostWires(current, onLost);
   validate(current);
   return current as unknown as CircuitDocument;
 }
@@ -55,6 +60,38 @@ const isFreePoint = (value: unknown): boolean =>
 
 const isParam = (value: unknown): boolean =>
   typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value);
+
+function withoutLostWires(
+  file: Record<string, unknown>,
+  onLost?: (wires: number) => void,
+): Record<string, unknown> {
+  const { parts, junctions, wires } = file;
+  // What else is wrong with the file is for `validate` to say.
+  if (!isRecord(parts) || !isRecord(junctions) || !isRecord(wires)) return file;
+  const isLost = (end: unknown): boolean =>
+    isRecord(end) &&
+    ((typeof end.junction === 'string' && !Object.hasOwn(junctions, end.junction)) ||
+      (typeof end.part === 'string' && !Object.hasOwn(parts, end.part)));
+  const kept = Object.entries(wires).filter(
+    ([, wire]) => !(isRecord(wire) && (isLost(wire.from) || isLost(wire.to))),
+  );
+  const lost = Object.keys(wires).length - kept.length;
+  if (lost > 0) onLost?.(lost);
+  const ids = new Set(kept.map(([id]) => id));
+  // The tip of a lead on a wire that is not there stays where it is, on nothing.
+  const letGo = (lead: unknown): unknown => {
+    if (!isRecord(lead) || !isRecord(lead.on)) return lead;
+    const { on, ...free } = lead;
+    const isGone = typeof lead.on.wire === 'string' && !ids.has(lead.on.wire);
+    return isGone || isLost(on) ? free : lead;
+  };
+  const released = Object.entries(parts).map(([id, part]) => {
+    if (!isRecord(part) || !isRecord(part.leads)) return [id, part];
+    const leads = Object.entries(part.leads).map(([name, lead]) => [name, letGo(lead)]);
+    return [id, { ...part, leads: Object.fromEntries(leads) }];
+  });
+  return { ...file, parts: Object.fromEntries(released), wires: Object.fromEntries(kept) };
+}
 
 function validate(file: Record<string, unknown>): void {
   const damaged = (what: string): never => {

@@ -11,7 +11,7 @@ import {
 } from '@livebench/document';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { hitTest } from '../hit.ts';
-import { bridgedParts, plugIn, riders } from './boards.ts';
+import { bridgedParts, plugIn, riders, towardsGroove } from './boards.ts';
 import { wireShares } from './currents.ts';
 import { copyItems, mirrorItems, moveItems, pasteFragment, rotateItems } from './edits.ts';
 import { placedTerminals, wirePath } from './geometry.ts';
@@ -214,4 +214,23 @@ test('the pointer finds pins before holes, and the board between them', () => {
   });
   expect(at(5, 0.5)).toEqual({ kind: 'part', id: board.id });
   expect(wirePath(circuit, catalog, Object.values(circuit.wires)[0] as never)).toHaveLength(2);
+});
+
+describe('a chip dropped on a board', () => {
+  test.each([-4, -2, 0, 1, 2, 5])('%i rows from the groove goes across it', (y) => {
+    const chip = put('timer-555', { x: 1, y });
+    const by = towardsGroove(circuit, catalog, chip.id);
+    moveItems(circuit, catalog, new Set([chip.id]), by);
+    const holes = Object.values(holesOf(chip));
+    expect(holes.filter((hole) => /^e\d+$/.test(hole))).toHaveLength(4);
+    expect(holes.filter((hole) => /^f\d+$/.test(hole))).toHaveLength(4);
+  });
+
+  test('stays where it is off the board, and other parts always do', () => {
+    const chip = put('timer-555', { x: 60, y: 3 });
+    const resistor = put('resistor', { x: 0, y: 3 });
+    for (const { id } of [chip, resistor]) {
+      expect(towardsGroove(circuit, catalog, id)).toEqual({ x: 0, y: 0 });
+    }
+  });
 });
