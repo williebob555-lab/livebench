@@ -1,8 +1,9 @@
 import { type FaceDefinition, faceOf } from '@livebench/catalog';
 import type { Part } from '@livebench/document';
 import { faceSize } from '@livebench/document';
-import { type FaceComponent, useBench } from '@livebench/module';
-import { useObservable } from '@livebench/ui';
+import { type FaceComponent, toolPin, useBench } from '@livebench/module';
+import { IconButton, useObservable } from '@livebench/ui';
+import { Pin } from 'lucide-react';
 import { type CSSProperties, memo, type Ref, useEffect } from 'react';
 import type { Editor } from '../editor.ts';
 import { HANDLE, type PlacedLead, placedLeads } from '../wiring/leads.ts';
@@ -67,6 +68,7 @@ function Instrument({
   component: FaceComponent | undefined;
   selected: boolean;
 }) {
+  const { displays } = useBench();
   const definition = editor.catalog.get(part.type);
   const face = definition && faceOf(definition, part.model);
   if (!face) return null;
@@ -91,7 +93,7 @@ function Instrument({
       ) : (
         <p className="ws-face-missing">{definition.name}</p>
       )}
-      <span className="ws-face-name">{part.name}</span>
+      {displays[part.type]?.(part.model) && <PinButton part={part} />}
       <span className="ws-face-resize" data-resize="" title="Drag to resize" />
     </section>
   );
@@ -101,6 +103,25 @@ const bodyStyle = ({ radius, inset }: NonNullable<FaceDefinition['body']>, width
   const length = (share: number) => `calc(${share * width}px * var(--ws-scale))`;
   return { '--body-radius': length(radius), '--body-inset': inset.map(length).join(' ') };
 };
+
+/** Keeps the display in view, wherever the bench is moved. */
+function PinButton({ part }: { part: Part }) {
+  const { pins } = useBench();
+  const id = toolPin(part.id);
+  const isPinned = useObservable(pins.isPinned(id));
+  return (
+    <span className="ws-face-pin">
+      <IconButton
+        title={isPinned ? 'Unpin the display' : 'Pin the display'}
+        description="Keeps it in a corner of the screen while the bench moves and zooms."
+        aria-pressed={isPinned}
+        onClick={() => pins.toggle(id)}
+      >
+        <Pin />
+      </IconButton>
+    </span>
+  );
+}
 
 /** Moving an instrument must not make its whole front panel render again. */
 const Face = memo(
