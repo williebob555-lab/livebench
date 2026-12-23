@@ -59,10 +59,47 @@ const KIT: Record<string, true | string[]> = {
   multimeter: true,
 };
 
+/** The logic chips of the kit, all of the 74HC family. */
+const LOGIC = [
+  '00',
+  '02',
+  '04',
+  '05',
+  '08',
+  '10',
+  '14',
+  '21',
+  '30',
+  '32',
+  '132',
+  '74',
+  '174',
+  '273',
+  '373',
+  '374',
+  '573',
+  '574',
+  '163',
+  '393',
+  '164',
+  '165',
+  '595',
+  '138',
+  '139',
+  '157',
+  '125',
+  '126',
+  '244',
+  '245',
+];
+
 /** Written the same way everywhere: 'npn/2N3904', or 'resistor' for a part without real parts. */
 export const partKey = (type: string, preset?: string): string =>
   preset === undefined ? type : `${type}/${preset}`;
 
-export const kitParts: readonly string[] = Object.entries(KIT).flatMap(([type, presets]) =>
-  presets === true ? [type] : presets.map((preset) => partKey(type, preset)),
-);
+export const kitParts: readonly string[] = [
+  ...Object.entries(KIT).flatMap(([type, presets]) =>
+    presets === true ? [type] : presets.map((preset) => partKey(type, preset)),
+  ),
+  ...LOGIC.map((code) => `74HC${code}`),
+];

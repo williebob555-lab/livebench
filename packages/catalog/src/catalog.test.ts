@@ -54,6 +54,21 @@ describe.each(catalog.all())('$type', (definition) => {
     if (definition.control) expect(params).toContain(definition.control.param);
   });
 
+  test('has a truth table that fits its terminals', () => {
+    const { truth, terminals } = definition;
+    if (!truth) return;
+    const known = terminals.map((terminal) => terminal.id);
+    for (const { inputs } of truth.units) {
+      expect(inputs.length).toBe(truth.inputs.length);
+      expect(known).toEqual(expect.arrayContaining(inputs));
+    }
+    for (const { inputs, results } of truth.rows) {
+      expect(inputs.length).toBe(truth.inputs.length);
+      expect(results.length).toBe(truth.results.length);
+      expect(inputs.every((cell) => ['H', 'L', 'X', '↑', '↓'].includes(cell))).toBe(true);
+    }
+  });
+
   test('starts every conductor at its terminal', () => {
     for (const { d, from } of definition.symbol.conductors ?? []) {
       const at = definition.terminals.find((terminal) => terminal.id === from)?.at;

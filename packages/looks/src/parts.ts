@@ -1708,6 +1708,9 @@ export function lookOf(
     case 'pentode':
       return tube(definition, preset ?? 'EL34', true);
     default:
-      return undefined;
+      // Every logic chip has legs in two rows. Single gates only exist as symbols.
+      return definition.category === 'logic' && definition.packageFor
+        ? pinoutBoard(definition, '#46306b', definition.type, params, preset)
+        : undefined;
   }
 }

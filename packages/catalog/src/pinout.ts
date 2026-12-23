@@ -55,7 +55,7 @@ const inverts = (kind: GateKind) =>
 
 /** The name of a leg without the slash that marks an input that works while low. */
 export const legName = (terminal: string): string =>
-  terminal.replace('/', '').replace('-', '−').toUpperCase();
+  terminal.replace(/^\//, '').replace('-', '−').toUpperCase();
 
 /**
  * A chip drawn like the connection diagram in its data sheet: every leg where it really is, seen
@@ -108,7 +108,7 @@ export function pinout(
     const width = name.length * 0.34;
     const x = round(out * (CASE - 0.2 - width / 2));
     marks.push({ text: name, at: { x, y: leg.y } });
-    if (id.includes('/')) {
+    if (id.startsWith('/')) {
       const from = round(x - width / 2);
       strokes.push({ d: `M${from} ${leg.y - 0.42}H${round(from + width)}`, weight: 'fine' });
     }
