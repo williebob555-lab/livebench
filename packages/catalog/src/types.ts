@@ -220,6 +220,8 @@ export interface PartDefinition {
   defaultPreset?: string;
   control?: PartControl;
   face?: FaceDefinition;
+  /** Other front panels, for the simpler models of an instrument. Read them with `faceOf`. */
+  models?: Record<string, FaceDefinition>;
   /** Groups of terminals that are one piece of metal inside the part. */
   joined?: string[][];
   /** For a breadboard. Its holes are its terminals, and other parts are plugged into them. */
@@ -229,8 +231,6 @@ export interface PartDefinition {
    * A part changes to it while it is on a breadboard. Undefined if it does not fit on one.
    */
   packageFor?(params: Record<string, ParamValue>, preset?: string): PackageDefinition | undefined;
-  /** Other front panels, for the simpler models of an instrument. Read them with `faceOf`. */
-  models?: Record<string, FaceDefinition>;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.

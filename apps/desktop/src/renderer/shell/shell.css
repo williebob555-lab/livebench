@@ -688,3 +688,88 @@ body {
     display: none;
   }
 }
+
+/* Keys and mouse */
+.controls-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+}
+.controls-dialog .settings-header h2 {
+  flex: 1;
+}
+.controls-hint {
+  padding: var(--space-3) var(--space-6);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.controls-dialog .command-input {
+  height: 2.75rem;
+  padding: 0 var(--space-6);
+  border-top: 1px solid var(--line);
+}
+.controls-list {
+  padding: 0;
+  list-style: none;
+}
+.controls-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  padding: var(--space-2) 0;
+}
+.controls-action {
+  flex: 1;
+  min-width: 16rem;
+}
+.controls-action span {
+  font-weight: 600;
+}
+.controls-action p {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.controls-keys {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.controls-key {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+.controls-key button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink-3);
+}
+.controls-key button:hover {
+  background: var(--control);
+  color: var(--ink);
+}
+.controls-key svg {
+  width: 12px;
+  height: 12px;
+}
+.controls-recorder {
+  padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  touch-action: none;
+}
+.controls-taken {
+  display: flex;
+  flex-basis: 100%;
+  gap: var(--space-2);
+  align-items: center;
+}
+.controls-taken p {
+  flex: 1;
+}

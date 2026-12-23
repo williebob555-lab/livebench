@@ -1,55 +1,35 @@
-import type { BenchContext, CommandContribution } from '@livebench/module';
+import {
+  type BenchContext,
+  type CommandContribution,
+  Controls,
+  SettingsStore,
+} from '@livebench/module';
 import type { Netlist } from '@livebench/protocol';
 import { describe, expect, test } from 'vitest';
 import { changedParams } from './circuit-sync.ts';
 import { CommandRegistry } from './commands/registry.ts';
-import { editsText, formatShortcut, matchesShortcut } from './commands/shortcuts.ts';
+import { editsText } from './commands/shortcuts.ts';
 import { formatTime, tickSpacing } from './shell/timeline-scale.ts';
 
-const press = (key: string, modifiers: Partial<Record<'ctrl' | 'shift' | 'alt', true>> = {}) => ({
-  key,
-  ctrlKey: modifiers.ctrl ?? false,
-  shiftKey: modifiers.shift ?? false,
-  altKey: modifiers.alt ?? false,
-  metaKey: false,
-});
-
 describe('shortcuts', () => {
-  test('match exactly the modifiers they name', () => {
-    expect(matchesShortcut('Mod+Z', press('z', { ctrl: true }))).toBe(true);
-    expect(matchesShortcut('Mod+Z', press('Z', { ctrl: true, shift: true }))).toBe(false);
-    expect(matchesShortcut('Mod+Shift+Z', press('Z', { ctrl: true, shift: true }))).toBe(true);
-    expect(matchesShortcut('Z', press('z', { ctrl: true }))).toBe(false);
-    expect(matchesShortcut('Space', press(' '))).toBe(true);
-    expect(matchesShortcut('Space', press(' ', { shift: true }))).toBe(false);
-  });
-
-  test('accept symbols with or without Shift, since keyboards differ', () => {
-    expect(matchesShortcut('Mod+Plus', press('+', { ctrl: true, shift: true }))).toBe(true);
-    expect(matchesShortcut('Mod+Plus', press('+', { ctrl: true }))).toBe(true);
-  });
-
   test('leave text fields the keys they need', () => {
     for (const shortcut of ['Mod+C', 'Mod+V', 'Mod+A', 'Mod+Z', 'Mod+Shift+Z']) {
       expect(editsText(shortcut)).toBe(true);
     }
     expect(editsText('Mod+S')).toBe(false);
   });
-
-  test('are written for people', () => {
-    expect(formatShortcut('Mod+Shift+S')).toBe('Ctrl Shift S');
-    expect(formatShortcut('Mod+Plus')).toBe('Ctrl +');
-  });
 });
 
 describe('command search', () => {
   const command = (id: string, title: string, description: string, keywords: string[] = []) =>
     ({ id, title, description, keywords, run: () => {} }) satisfies CommandContribution;
-  const registry = new CommandRegistry({} as BenchContext, [
+  const controls = new Controls(new SettingsStore({}, () => {}), []);
+  const commands = [
     command('a', 'Run backwards', 'Plays back what happened.', ['rewind']),
     command('b', 'Save', 'Writes the circuit to its file.'),
     command('c', 'Save as…', 'Writes the circuit to a new file.'),
-  ]);
+  ];
+  const registry = new CommandRegistry({} as BenchContext, commands, controls);
   const ids = (query: string) => registry.search(query).map(({ id }) => id);
 
   test('finds by title, related word and description, best first', () => {

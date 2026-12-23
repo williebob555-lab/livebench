@@ -1,6 +1,8 @@
+import { catalog } from '@livebench/catalog';
+import { addPart, createDocument } from '@livebench/document';
 import { describe, expect, test, vi } from 'vitest';
 import { equipment, paths, skillById, skills } from './content/index.ts';
-import { campaignAccess } from './model/access.ts';
+import { campaignAccess, upgradeInstruments } from './model/access.ts';
 import {
   type CampaignEvent,
   type Progress,
@@ -9,6 +11,8 @@ import {
   skillState,
   summarize,
 } from './model/progress.ts';
+import type { Skill } from './model/types.ts';
+import { CENTRE, NAME_SIZE, namePlace, pictureSize, wayTo, wires } from './ui/map/layout.ts';
 
 const nothing = summarize([], 0);
 const having = (changes: Partial<Progress>): Progress => ({ ...nothing, ...changes });
@@ -123,6 +127,91 @@ describe('challenges', () => {
   });
 });
 
+describe('the challenges', () => {
+  /** Parts that everyone has when a skill opens, whichever way they came. */
+  const available = (id: string): Set<string> => {
+    const skill = skillById.get(id);
+    const [first = new Set<string>(), ...rest] = (skill?.after ?? []).map(available);
+    const shared = [...first].filter((part) => rest.every((way) => way.has(part)));
+    return new Set([...shared, ...(skill?.parts ?? [])]);
+  };
+
+  test('can be solved with the parts that everyone has by then', () => {
+    for (const { id, challenge } of skills) {
+      if (!challenge) continue;
+      const { goals, bonuses } = challenge.solutions;
+      for (const { type } of [goals, bonuses].flatMap((s) => Object.values(s?.parts ?? {}))) {
+        expect(available(id), `${type} in ${id}`).toContain(type);
+      }
+    }
+  });
+});
+
+describe('the map', () => {
+  test('leaves room around every skill', () => {
+    for (const a of skills) {
+      for (const b of skills) {
+        if (a === b) continue;
+        const [dx, dy] = [Math.abs(a.at.x - b.at.x), Math.abs(a.at.y - b.at.y)];
+        expect(dx >= 3.5 || dy >= 3, `${a.id} and ${b.id}`).toBe(true);
+      }
+    }
+  });
+
+  test('keeps pictures and names clear of each other', () => {
+    const boxes = skills.flatMap((skill) => {
+      const { x, y } = skill.at;
+      const half = pictureSize(skill);
+      const name = namePlace(skill);
+      const width = (skill.title.length + 2) * NAME_SIZE * 0.54;
+      const left =
+        name.align === 'left' ? name.x : name.align === 'right' ? name.x - width : -width / 2;
+      return [
+        { of: skill.id, x: x - half.x, y: y - half.y, right: x + half.x, bottom: y + half.y },
+        {
+          of: `${skill.id} (name)`,
+          x: x + left,
+          y: y + name.y - NAME_SIZE / 2,
+          right: x + left + width,
+          bottom: y + name.y + NAME_SIZE / 2,
+        },
+      ];
+    });
+    boxes.push({ of: 'centre', x: -2.4, y: -1.8, right: 2.4, bottom: 1.8 });
+    for (const { id, sign, title, promise } of paths) {
+      const half = Math.max(title.length * 0.6, promise.length * 0.27) / 2;
+      const { x, y } = sign;
+      boxes.push({ of: `${id} (sign)`, x: x - half, y: y - 0.7, right: x + half, bottom: y + 1.4 });
+    }
+    const overlaps = boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter((b) => a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom)
+        .map((b) => `${a.of} / ${b.of}`),
+    );
+    expect(overlaps).toEqual([]);
+  });
+
+  test('lays a wire from every skill to what it opens', () => {
+    for (const { points, to } of wires) {
+      const end = to?.at ?? CENTRE;
+      expect(points.at(-1)?.x).toBeCloseTo(end.x);
+      expect(points.at(-1)?.y).toBeCloseTo(end.y);
+    }
+    expect(wires).toHaveLength(1 + skills.reduce((sum, { after }) => sum + after.length, 0));
+  });
+
+  test('sends light from the centre to a passed skill', () => {
+    const passed = new Set(['let-the-music-through', 'clip-the-tops', 'bend-it-softly']);
+    const way = wayTo(skillById.get('build-overdrive') as Skill, passed);
+    expect(way.map(({ to }) => to?.id)).toEqual([
+      'clip-the-tops',
+      'bend-it-softly',
+      'build-overdrive',
+    ]);
+  });
+});
+
 describe('access', () => {
   const show = vi.fn();
   const world = { skills, paths, equipment, show };
@@ -156,5 +245,22 @@ describe('the shop', () => {
     for (const { gift } of skills) {
       if (gift) expect(equipment.some(({ id }) => id === gift)).toBe(true);
     }
+  });
+
+  test('puts a better instrument in the place of a simpler one, and only then', () => {
+    const meters = equipment.filter(({ instrument }) => instrument === 'multimeter');
+    const definition = catalog.get('multimeter');
+    if (!definition) throw new Error('No multimeter');
+    const document = createDocument('Test');
+    const part = addPart(document, definition, { x: 0, y: 0 });
+    part.model = 'bargain';
+    part.width = 9;
+    upgradeInstruments(document, meters.slice(0, 1));
+    expect(part).toMatchObject({ model: 'bargain', width: 9 });
+    upgradeInstruments(document, meters.slice(0, 2));
+    expect(part.model).toBe('handheld');
+    expect(part.width).toBeUndefined();
+    upgradeInstruments(document, meters);
+    expect(part.model).toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@ import type { CommandContribution } from '@livebench/module';
 import {
   FilePlus2,
   FolderOpen,
+  Keyboard,
   Maximize,
   Redo2,
   Save,
@@ -78,6 +79,16 @@ export function appCommands(app: App): CommandContribution[] {
       shortcut: 'Mod+,',
       menu: { name: 'File', group: 4 },
       run: () => app.overlay.set('settings'),
+    },
+    {
+      id: 'app.controls',
+      title: 'Keys and mouse',
+      description: 'Shows what every key and mouse action does, and lets you change it.',
+      icon: Keyboard,
+      keywords: ['shortcuts', 'controls', 'mapping', 'hotkeys', 'bindings', 'keyboard'],
+      shortcut: 'Mod+/',
+      menu: { name: 'Help', group: 1 },
+      run: () => app.overlay.set('controls'),
     },
     {
       id: 'app.quit',

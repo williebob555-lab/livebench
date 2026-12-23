@@ -1,7 +1,27 @@
-import type { Skill } from '../model/types.ts';
+import type { Skill, Solution } from '../model/types.ts';
+import { ground, resistor, signalSource, voltage } from './bench.ts';
 
-const output = { kind: 'voltage', plus: 'input.a', minus: 'input.b' } as const;
-const source = { kind: 'voltage', plus: 'player.out', minus: 'player.ref' } as const;
+const output = voltage('input.a', 'input.b');
+const source = voltage('player.out', 'player.ref');
+
+const resonator = (series: number): Solution => ({
+  parts: {
+    r: { type: 'resistor', params: { resistance: series } },
+    l: { type: 'inductor', params: { inductance: 0.01, resistance: 1 } },
+    c1: { type: 'capacitor', params: { capacitance: 2.2e-6 } },
+    c2: { type: 'capacitor', params: { capacitance: 3.3e-7 } },
+  },
+  wires: [
+    ['player.out', 'r.a'],
+    ['r.b', 'input.a'],
+    ['l.a', 'input.a'],
+    ['l.b', 'ground.gnd'],
+    ['c1.a', 'input.a'],
+    ['c1.b', 'ground.gnd'],
+    ['c2.a', 'input.a'],
+    ['c2.b', 'ground.gnd'],
+  ],
+});
 
 export const tone: Skill[] = [
   {
@@ -10,8 +30,8 @@ export const tone: Skill[] = [
     title: 'Take the edge off',
     summary: 'A resistor and a capacitor let the low notes pass and hold the high ones back.',
     after: ['let-the-music-through'],
-    at: { x: 0, y: 0 },
-    glyph: 'M3 7h8c4 0 5 5 7 11M3 20h18M3 20V4',
+    at: { x: -7.5, y: -3.2 },
+    picture: [{ type: 'capacitor', params: { capacitance: 2.2e-8 } }],
     parts: [],
     challenge: {
       brief:
@@ -134,9 +154,115 @@ export const tone: Skill[] = [
     title: 'Clear the mud',
     summary: 'Swap the two parts, and the filter holds back the low notes instead.',
     after: ['let-the-music-through'],
-    at: { x: 0, y: 1 },
-    glyph: 'M3 18c2-6 3-11 7-11h11M3 20h18M3 20V4',
+    at: { x: -7.5, y: -9 },
+    picture: [
+      { type: 'capacitor', params: { capacitance: 4.7e-7 } },
+      { type: 'resistor', params: { resistance: 1000 } },
+    ],
     parts: [],
+    challenge: {
+      brief:
+        'Someone bumped the microphone stand, and a low rumble covers the voice. **Turn 50 Hz down to 15 %, and leave 1 kHz alone.**',
+      lesson:
+        'It is the same pair of parts as in the low-pass filter, only swapped. The capacitor is now in line, and the resistor goes to ground. A slow change gives the capacitor time to charge up and block. A fast one passes before it notices. That is a **high-pass filter**.\n\nThe corner frequency is the same formula, f = 1 ÷ (2π × R × C). You have built one before without calling it that: a coupling capacitor and the input after it.\n\nBelow the corner, half the frequency leaves half the signal. Two filters in a row make it a quarter. Every mixing desk has a "low cut" button that does exactly this.',
+      hints: [
+        'Capacitor in line, resistor from its far end to ground.',
+        'The recorder already has 10 kΩ to ground. It is part of your filter whether you like it or not.',
+        'Aim for a corner near 350 Hz. With 1 kΩ to ground, that is about 0.5 µF.',
+        'For the bonus, let the second capacitor use the 10 kΩ of the recorder as its resistor.',
+      ],
+      given: [
+        signalSource(
+          'player',
+          'Microphone',
+          { x: 0, y: 0 },
+          { frequency: 1000, amplitude: 1, output_resistance: 50 },
+        ),
+        resistor('input', 'Recorder', { x: 22, y: 0 }, { resistance: 10_000 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['player.ref', 'ground.gnd'],
+        ['input.b', 'player.ref'],
+      ],
+      tests: [
+        {
+          id: 'rumble',
+          set: [{ part: 'player', param: 'frequency', value: 50 }],
+          settle: 0.2,
+          window: 0.1,
+        },
+        {
+          id: 'voice',
+          set: [{ part: 'player', param: 'frequency', value: 1000 }],
+          settle: 0.1,
+          window: 0.01,
+        },
+      ],
+      goals: [
+        {
+          id: 'rumble',
+          text: 'At 50 Hz, at most 15 % is left',
+          test: 'rumble',
+          measure: { quantity: 'gain', input: source, output, frequency: 50 },
+          max: 0.15,
+          unit: '%',
+        },
+        {
+          id: 'voice',
+          text: 'At 1 kHz, at least 85 % is left',
+          test: 'voice',
+          measure: { quantity: 'gain', input: source, output, frequency: 1000 },
+          min: 0.85,
+          unit: '%',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'steep',
+          text: 'Leave at most 3 % at 50 Hz',
+          reward: 10,
+          goals: [
+            {
+              id: 'rumble',
+              test: 'rumble',
+              measure: { quantity: 'gain', input: source, output, frequency: 50 },
+              max: 0.03,
+              unit: '%',
+            },
+          ],
+        },
+      ],
+      reward: 25,
+      solutions: {
+        goals: {
+          parts: {
+            c: { type: 'capacitor', params: { capacitance: 4.7e-7 } },
+            r: { type: 'resistor', params: { resistance: 1000 } },
+          },
+          wires: [
+            ['player.out', 'c.a'],
+            ['c.b', 'input.a'],
+            ['r.a', 'input.a'],
+            ['r.b', 'ground.gnd'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            c1: { type: 'capacitor', params: { capacitance: 4.7e-7 } },
+            r: { type: 'resistor', params: { resistance: 1000 } },
+            c2: { type: 'capacitor', params: { capacitance: 4.7e-8 } },
+          },
+          wires: [
+            ['player.out', 'c1.a'],
+            ['c1.b', 'r.a'],
+            ['r.b', 'ground.gnd'],
+            ['c1.b', 'c2.a'],
+            ['c2.b', 'input.a'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'find-the-note',
@@ -144,9 +270,118 @@ export const tone: Skill[] = [
     title: 'Find the note',
     summary: 'A coil and a capacitor pass energy back and forth, and favour one frequency.',
     after: ['take-the-edge-off', 'clear-the-mud'],
-    at: { x: 1, y: 1 },
-    glyph: 'M3 18c6 0 7-1 9-13 2 12 3 13 9 13M3 20h18',
+    at: { x: -14, y: -11.5 },
+    picture: [{ type: 'inductor' }],
     parts: ['inductor'],
+    challenge: {
+      brief:
+        'A flute plays 1 kHz between a humming motor and a hissing fan. **Pick out the flute: keep 1 kHz, and turn 250 Hz and 4 kHz down to a quarter.**',
+      lesson:
+        "A **coil** is the opposite of a capacitor. It lets slow changes through and resists fast ones, because it stores energy in a magnetic field and doesn't want it to change.\n\nConnect the two side by side, and at one frequency they are equally strong and pull in opposite directions. The energy swings back and forth between them and hardly takes anything from outside. This is **resonance**, at f = 1 ÷ (2π × √(L × C)). A swing works the same way.\n\nHow sharply it chooses is called **Q**. A larger resistor in front disturbs the swinging less, so Q rises. Wah pedals, graphic equalizers and radios are all built on this.",
+      hints: [
+        'A resistor in line, then a coil and a capacitor side by side to ground.',
+        'With a coil of 10 mH, resonance at 1 kHz needs about 2.5 µF.',
+        'Standard values add up side by side: 2.2 µF and 0.33 µF.',
+        'For the bonus, try a larger resistor in front.',
+      ],
+      given: [
+        signalSource(
+          'player',
+          'Recording',
+          { x: 0, y: 0 },
+          { frequency: 1000, amplitude: 1, output_resistance: 50 },
+        ),
+        resistor('input', 'Amplifier input', { x: 22, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['player.ref', 'ground.gnd'],
+        ['input.b', 'player.ref'],
+      ],
+      tests: [
+        {
+          id: 'note',
+          set: [{ part: 'player', param: 'frequency', value: 1000 }],
+          settle: 0.1,
+          window: 0.01,
+        },
+        {
+          id: 'motor',
+          set: [{ part: 'player', param: 'frequency', value: 250 }],
+          settle: 0.1,
+          window: 0.04,
+        },
+        {
+          id: 'fan',
+          set: [{ part: 'player', param: 'frequency', value: 4000 }],
+          settle: 0.1,
+          window: 0.01,
+        },
+        {
+          id: 'below',
+          set: [{ part: 'player', param: 'frequency', value: 800 }],
+          settle: 0.1,
+          window: 0.05,
+        },
+        {
+          id: 'above',
+          set: [{ part: 'player', param: 'frequency', value: 1250 }],
+          settle: 0.1,
+          window: 0.04,
+        },
+      ],
+      goals: [
+        {
+          id: 'note',
+          text: 'At 1 kHz, at least 70 % is left',
+          test: 'note',
+          measure: { quantity: 'gain', input: source, output, frequency: 1000 },
+          min: 0.7,
+          unit: '%',
+        },
+        {
+          id: 'motor',
+          text: 'At 250 Hz, at most 25 %',
+          test: 'motor',
+          measure: { quantity: 'gain', input: source, output, frequency: 250 },
+          max: 0.25,
+          unit: '%',
+        },
+        {
+          id: 'fan',
+          text: 'At 4 kHz, at most 25 %',
+          test: 'fan',
+          measure: { quantity: 'gain', input: source, output, frequency: 4000 },
+          max: 0.25,
+          unit: '%',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'sharp',
+          text: 'Be picky: at most 25 % at 800 Hz and at 1250 Hz',
+          reward: 10,
+          goals: [
+            {
+              id: 'below',
+              test: 'below',
+              measure: { quantity: 'gain', input: source, output, frequency: 800 },
+              max: 0.25,
+              unit: '%',
+            },
+            {
+              id: 'above',
+              test: 'above',
+              measure: { quantity: 'gain', input: source, output, frequency: 1250 },
+              max: 0.25,
+              unit: '%',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: { goals: resonator(100), bonuses: resonator(1000) },
+    },
   },
   {
     id: 'turn-it-to-taste',
@@ -154,9 +389,170 @@ export const tone: Skill[] = [
     title: 'Turn it to taste',
     summary: 'A potentiometer blends between two filters.',
     after: ['take-the-edge-off', 'clear-the-mud'],
-    at: { x: 1, y: 0 },
-    glyph: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14M12 12l4-5M4 20l1-1M20 20l-1-1',
+    at: { x: -14.5, y: -5 },
+    picture: [{ type: 'potentiometer', params: { position: 0.8 } }],
     parts: [],
+    challenge: {
+      brief:
+        'The guitar has one knob for its sound. **Turned down, it takes the edge off. Turned up, everything gets through.** The low notes stay the same either way.',
+      lesson:
+        'A **potentiometer** is a resistor with a sliding contact, the **wiper**. Used as two terminals, it is a resistor you can turn. With all three it is a divider, and whatever is at its two ends gets blended.\n\nThe tone knob in an electric guitar uses two terminals: the knob decides how strongly a capacitor to ground may pull on the treble. It works, but most of the change happens in the last bit of the turn.\n\nWith three terminals it can do better. Give one end the original signal and the other end a filtered copy. Halfway is then really halfway.',
+      hints: [
+        'Start with the low-pass filter from "Take the edge off".',
+        'Simple version: put the knob between the capacitor and ground. The less resistance, the stronger the filter.',
+        'Mind the direction: position 0 is at end A.',
+        'For the bonus, connect end A to the filtered signal, end B to the guitar, and the wiper to the amplifier.',
+      ],
+      given: [
+        signalSource(
+          'player',
+          'Guitar',
+          { x: 0, y: 0 },
+          { frequency: 1000, amplitude: 1, output_resistance: 50 },
+        ),
+        {
+          id: 'tone',
+          type: 'potentiometer',
+          role: 'Tone',
+          at: { x: 14, y: -8 },
+          params: { resistance: 100_000, position: 0.5 },
+        },
+        resistor('input', 'Amplifier input', { x: 24, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['player.ref', 'ground.gnd'],
+        ['input.b', 'player.ref'],
+      ],
+      tests: [
+        {
+          id: 'bright',
+          set: [
+            { part: 'player', param: 'frequency', value: 5000 },
+            { part: 'tone', param: 'position', value: 1 },
+          ],
+          settle: 0.05,
+          window: 0.004,
+        },
+        {
+          id: 'dark',
+          set: [
+            { part: 'player', param: 'frequency', value: 5000 },
+            { part: 'tone', param: 'position', value: 0 },
+          ],
+          settle: 0.05,
+          window: 0.004,
+        },
+        {
+          id: 'low-bright',
+          set: [
+            { part: 'player', param: 'frequency', value: 100 },
+            { part: 'tone', param: 'position', value: 1 },
+          ],
+          settle: 0.05,
+          window: 0.05,
+        },
+        {
+          id: 'low-dark',
+          set: [
+            { part: 'player', param: 'frequency', value: 100 },
+            { part: 'tone', param: 'position', value: 0 },
+          ],
+          settle: 0.05,
+          window: 0.05,
+        },
+        {
+          id: 'half',
+          set: [
+            { part: 'player', param: 'frequency', value: 5000 },
+            { part: 'tone', param: 'position', value: 0.5 },
+          ],
+          settle: 0.05,
+          window: 0.004,
+        },
+      ],
+      goals: [
+        {
+          id: 'bright',
+          text: 'Knob up: at 5 kHz, at least 85 % is left',
+          test: 'bright',
+          measure: { quantity: 'gain', input: source, output, frequency: 5000 },
+          min: 0.85,
+          unit: '%',
+        },
+        {
+          id: 'dark',
+          text: 'Knob down: at 5 kHz, at most 20 %',
+          test: 'dark',
+          measure: { quantity: 'gain', input: source, output, frequency: 5000 },
+          max: 0.2,
+          unit: '%',
+        },
+        {
+          id: 'low-bright',
+          text: 'Knob up: at 100 Hz, at least 85 %',
+          test: 'low-bright',
+          measure: { quantity: 'gain', input: source, output, frequency: 100 },
+          min: 0.85,
+          unit: '%',
+        },
+        {
+          id: 'low-dark',
+          text: 'Knob down: at 100 Hz, at least 85 %',
+          test: 'low-dark',
+          measure: { quantity: 'gain', input: source, output, frequency: 100 },
+          min: 0.85,
+          unit: '%',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'half',
+          text: 'Make halfway really halfway: 40 to 60 % at 5 kHz',
+          reward: 10,
+          goals: [
+            {
+              id: 'half',
+              test: 'half',
+              measure: { quantity: 'gain', input: source, output, frequency: 5000 },
+              min: 0.4,
+              max: 0.6,
+              unit: '%',
+            },
+          ],
+        },
+      ],
+      reward: 30,
+      solutions: {
+        goals: {
+          parts: {
+            r: { type: 'resistor', params: { resistance: 10_000 } },
+            c: { type: 'capacitor', params: { capacitance: 2.2e-8 } },
+          },
+          wires: [
+            ['player.out', 'r.a'],
+            ['r.b', 'input.a'],
+            ['c.a', 'input.a'],
+            ['c.b', 'tone.wiper'],
+            ['tone.a', 'ground.gnd'],
+          ],
+        },
+        bonuses: {
+          parts: {
+            r: { type: 'resistor', params: { resistance: 4700 } },
+            c: { type: 'capacitor', params: { capacitance: 6.8e-8 } },
+          },
+          wires: [
+            ['player.out', 'r.a'],
+            ['r.b', 'tone.a'],
+            ['c.a', 'tone.a'],
+            ['c.b', 'ground.gnd'],
+            ['player.out', 'tone.b'],
+            ['tone.wiper', 'input.a'],
+          ],
+        },
+      },
+    },
   },
   {
     id: 'build-tone-stack',
@@ -164,8 +560,205 @@ export const tone: Skill[] = [
     title: 'Build: tone stack',
     summary: 'Bass, middle and treble, as in a classic guitar amplifier.',
     after: ['find-the-note', 'turn-it-to-taste'],
-    at: { x: 2, y: 0.5 },
-    glyph: 'M6 4v16M12 4v16M18 4v16M4 9h4M10 14h4M16 7h4',
+    at: { x: -21, y: -8.5 },
+    picture: 'tone-stack',
     parts: [],
+    challenge: {
+      brief:
+        "The heart of a guitar amplifier's sound: three knobs, no transistors, one afternoon with a soldering iron. **Build a tone stack where Bass and Treble each do their own job.**",
+      lesson:
+        'The classic circuit from the 1950s needs only three capacitors, one resistor and the three knobs. Everything shares the same signal, so the knobs influence each other a little. Guitarists consider that a feature.\n\n**Treble** gets its signal through a tiny capacitor that only passes high notes, and blends it with what comes from below. **Bass** sits behind a large capacitor, after a resistor that thins out the treble, and sets how much of the low end adds up. **Middle** lifts the whole lower part off the ground.\n\nWith all knobs in the middle, the mids are scooped out. That is the famous clean sound of American amplifiers. A passive circuit can only take away, so an amplifier stage always follows to make up the loss.',
+      hints: [
+        'Treble: 250 pF from the preamp to end B, and the wiper is the output.',
+        '100 kΩ from the preamp to a common point. From there, 100 nF to end A of Treble and 47 nF to the lower end of Bass.',
+        'Bass lies between end A of Treble and Middle. Connect its wiper to its end B, so that turning it up adds resistance.',
+        'Middle lies between Bass and ground: end A to ground, the wiper to the lower end of Bass.',
+      ],
+      given: [
+        signalSource(
+          'player',
+          'Preamp',
+          { x: 0, y: 0 },
+          { frequency: 1000, amplitude: 1, output_resistance: 1000 },
+        ),
+        {
+          id: 'treble',
+          type: 'potentiometer',
+          role: 'Treble',
+          at: { x: 14, y: -10 },
+          params: { resistance: 250_000, position: 0.5 },
+        },
+        {
+          id: 'bass',
+          type: 'potentiometer',
+          role: 'Bass',
+          at: { x: 22, y: -10 },
+          params: { resistance: 250_000, position: 0.5 },
+        },
+        {
+          id: 'middle',
+          type: 'potentiometer',
+          role: 'Middle',
+          at: { x: 30, y: -10 },
+          params: { resistance: 10_000, position: 0.5 },
+        },
+        resistor('input', 'Next stage', { x: 38, y: 0 }, { resistance: 1e6 }),
+        ground({ x: 0, y: 4 }),
+      ],
+      wired: [
+        ['player.ref', 'ground.gnd'],
+        ['input.b', 'player.ref'],
+      ],
+      tests: [
+        {
+          id: 'treble-up',
+          set: [
+            { part: 'player', param: 'frequency', value: 5000 },
+            { part: 'bass', param: 'position', value: 0.5 },
+            { part: 'middle', param: 'position', value: 0.5 },
+            { part: 'treble', param: 'position', value: 1 },
+          ],
+          settle: 0.1,
+          window: 0.004,
+        },
+        {
+          id: 'treble-down',
+          set: [
+            { part: 'player', param: 'frequency', value: 5000 },
+            { part: 'bass', param: 'position', value: 0.5 },
+            { part: 'middle', param: 'position', value: 0.5 },
+            { part: 'treble', param: 'position', value: 0 },
+          ],
+          settle: 0.1,
+          window: 0.004,
+        },
+        {
+          id: 'bass-up',
+          set: [
+            { part: 'player', param: 'frequency', value: 80 },
+            { part: 'bass', param: 'position', value: 1 },
+            { part: 'middle', param: 'position', value: 0.5 },
+            { part: 'treble', param: 'position', value: 0.5 },
+          ],
+          settle: 0.3,
+          window: 0.05,
+        },
+        {
+          id: 'bass-down',
+          set: [
+            { part: 'player', param: 'frequency', value: 80 },
+            { part: 'bass', param: 'position', value: 0 },
+            { part: 'middle', param: 'position', value: 0.5 },
+            { part: 'treble', param: 'position', value: 0.5 },
+          ],
+          settle: 0.3,
+          window: 0.05,
+        },
+        {
+          id: 'middle-up',
+          set: [
+            { part: 'player', param: 'frequency', value: 500 },
+            { part: 'bass', param: 'position', value: 0.5 },
+            { part: 'middle', param: 'position', value: 1 },
+            { part: 'treble', param: 'position', value: 0.5 },
+          ],
+          settle: 0.2,
+          window: 0.01,
+        },
+        {
+          id: 'middle-down',
+          set: [
+            { part: 'player', param: 'frequency', value: 500 },
+            { part: 'bass', param: 'position', value: 0.5 },
+            { part: 'middle', param: 'position', value: 0 },
+            { part: 'treble', param: 'position', value: 0.5 },
+          ],
+          settle: 0.2,
+          window: 0.01,
+        },
+      ],
+      goals: [
+        {
+          id: 'treble-up',
+          text: 'Treble up: at 5 kHz, at least 60 % is left',
+          test: 'treble-up',
+          measure: { quantity: 'gain', input: source, output, frequency: 5000 },
+          min: 0.6,
+          unit: '%',
+        },
+        {
+          id: 'treble-down',
+          text: 'Treble down: at 5 kHz, at most 10 %',
+          test: 'treble-down',
+          measure: { quantity: 'gain', input: source, output, frequency: 5000 },
+          max: 0.1,
+          unit: '%',
+        },
+        {
+          id: 'bass-up',
+          text: 'Bass up: at 80 Hz, at least 25 %',
+          test: 'bass-up',
+          measure: { quantity: 'gain', input: source, output, frequency: 80 },
+          min: 0.25,
+          unit: '%',
+        },
+        {
+          id: 'bass-down',
+          text: 'Bass down: at 80 Hz, at most 10 %',
+          test: 'bass-down',
+          measure: { quantity: 'gain', input: source, output, frequency: 80 },
+          max: 0.1,
+          unit: '%',
+        },
+      ],
+      bonuses: [
+        {
+          id: 'middle',
+          text: 'Make Middle work too: at 500 Hz, at least 9 % up and at most 5 % down',
+          reward: 15,
+          goals: [
+            {
+              id: 'up',
+              test: 'middle-up',
+              measure: { quantity: 'gain', input: source, output, frequency: 500 },
+              min: 0.09,
+              unit: '%',
+            },
+            {
+              id: 'down',
+              test: 'middle-down',
+              measure: { quantity: 'gain', input: source, output, frequency: 500 },
+              max: 0.05,
+              unit: '%',
+            },
+          ],
+        },
+      ],
+      reward: 50,
+      solutions: {
+        goals: {
+          parts: {
+            slope: { type: 'resistor', params: { resistance: 100_000 } },
+            c1: { type: 'capacitor', params: { capacitance: 2.5e-10 } },
+            c2: { type: 'capacitor', params: { capacitance: 1e-7 } },
+            c3: { type: 'capacitor', params: { capacitance: 4.7e-8 } },
+          },
+          wires: [
+            ['player.out', 'c1.a'],
+            ['c1.b', 'treble.b'],
+            ['treble.wiper', 'input.a'],
+            ['player.out', 'slope.a'],
+            ['slope.b', 'c2.a'],
+            ['c2.b', 'treble.a'],
+            ['slope.b', 'c3.a'],
+            ['c3.b', 'bass.b'],
+            ['treble.a', 'bass.a'],
+            ['bass.wiper', 'bass.b'],
+            ['bass.b', 'middle.wiper'],
+            ['middle.a', 'ground.gnd'],
+          ],
+        },
+      },
+    },
   },
 ];

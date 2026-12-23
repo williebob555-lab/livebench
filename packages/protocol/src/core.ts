@@ -86,6 +86,11 @@ export interface CoreCommands extends AudioCommands {
   };
   /** Puts in a fresh part for a broken one. */
   'circuit.repair': { args: { device: string }; result: null };
+  /**
+   * Builds this and every later circuit from parts that stray from their printed values, as real
+   * ones do. Every number is another draw of parts, and null stands for exact ones.
+   */
+  'circuit.setSpread': { args: { draw: number | null }; result: null };
   /** Ask again whenever a frame's `statusRevision` changes. */
   'circuit.status': { args: Record<string, never>; result: CircuitStatus };
   'transport.play': { args: { direction: Direction; speed: number }; result: null };

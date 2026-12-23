@@ -170,6 +170,7 @@ const scopeParams: ParamDefinition[] = [
       window: 'Window',
       interval: 'Interval',
       runt: 'Under Amp',
+      pattern: 'Pattern',
     }),
   }),
   choice({
@@ -229,6 +230,28 @@ const scopeParams: ParamDefinition[] = [
     min: 8e-9,
     max: 10,
     scale: 'log',
+  }),
+  ...(['ch1', 'ch2'] as const).flatMap((id) => {
+    const name = id.toUpperCase();
+    return [
+      choice({
+        id: `${id}Pattern`,
+        label: `Pattern ${name}`,
+        help: `For the pattern trigger: whether ${name} has to be above its level (H), below it (L), or does not matter (X).`,
+        default: 'x',
+        options: options({ high: 'H', low: 'L', x: 'X' }),
+      }),
+      number({
+        id: `${id}PatternLevel`,
+        label: `Pattern ${name} level`,
+        help: `For the pattern trigger: the voltage that ${name} is compared with.`,
+        unit: 'V',
+        default: 0,
+        min: -1e5,
+        max: 1e5,
+        scale: 'linear',
+      }),
+    ];
   }),
   choice({
     id: 'triggerMode',

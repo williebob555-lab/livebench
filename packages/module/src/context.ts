@@ -4,6 +4,7 @@ import type { Observable, Readable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
 import type { BenchAccess } from './access.ts';
 import type { AudioLink } from './audio-link.ts';
+import type { Controls } from './controls.ts';
 import type { CoreClient } from './core-client.ts';
 import type { DeviceLogs } from './device-logs.ts';
 import type { FaceComponent, PictureComponent } from './module.ts';
@@ -53,6 +54,8 @@ export interface BenchContext {
   /** What the open circuit may use. Set by the campaign, read by everything that offers parts. */
   access: Observable<BenchAccess>;
   settings: SettingsStore;
+  /** Which key or mouse gesture does what, as the user has it. */
+  controls: Controls;
   /** Small files that modules share between devices through the LiveBench folder. */
   logs: DeviceLogs;
   /** The front panels of all modules, by part type. Shown by the bench. */

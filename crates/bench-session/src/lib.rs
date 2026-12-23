@@ -32,9 +32,10 @@ pub struct Session {
 impl Session {
     pub fn start(audio: Arc<AudioSystem>) -> std::io::Result<Self> {
         let (jobs, inbox) = channel();
-        let thread = std::thread::Builder::new()
-            .name("simulation".into())
-            .spawn(move || run(Bench::new(audio), &inbox))?;
+        let thread = std::thread::Builder::new().name("simulation".into()).spawn(move || {
+            run_before_drawing();
+            run(Bench::new(audio), &inbox);
+        })?;
         Ok(Self { jobs: Some(jobs), thread: Some(thread) })
     }
 
@@ -62,6 +63,22 @@ impl Drop for Session {
         }
     }
 }
+
+/// On a computer that draws without a graphics card, drawing takes every core. Time in the circuit,
+/// and the sound that depends on it, must not wait for that.
+#[cfg(windows)]
+fn run_before_drawing() {
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
+    };
+    // SAFETY: the handle always refers to the calling thread and needs no closing. If the call
+    // fails, the thread keeps its priority.
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
+}
+
+/// Linux only lets the administrator raise priorities.
+#[cfg(not(windows))]
+fn run_before_drawing() {}
 
 fn run(mut bench: Bench, inbox: &Receiver<Job>) {
     loop {

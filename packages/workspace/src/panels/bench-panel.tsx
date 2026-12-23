@@ -1,4 +1,4 @@
-import { useBench, useSetting } from '@livebench/module';
+import { useBench, useSetting, useShortcut } from '@livebench/module';
 import { IconButton, useObservable } from '@livebench/ui';
 import {
   CircuitBoard,
@@ -11,7 +11,7 @@ import {
   Plus,
   Waves,
 } from 'lucide-react';
-import { type ComponentType, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type ComponentType, useEffect, useRef, useState } from 'react';
 import { attachPointer } from '../pointer.ts';
 import { BenchView } from '../scene/bench-view.ts';
 import { DEFAULT_SCALE } from '../scene/camera.ts';
@@ -87,26 +87,22 @@ export function BenchPanel() {
       )}
       <ModeHint />
       <div className="ws-bar" role="toolbar" aria-label="Bench">
-        <IconButton
+        <CommandButton
+          command="workspace.wire"
           title="Draw a wire"
           description="Or just drag from a terminal, or from the middle of a wire."
-          shortcut="W"
-          side="top"
           aria-pressed={mode.kind === 'wire' || mode.kind === 'wire-start'}
-          onClick={() => context.runCommand('workspace.wire')}
         >
           <WireIcon />
-        </IconButton>
-        <IconButton
+        </CommandButton>
+        <CommandButton
+          command="workspace.rightAngles"
           title="Right angles only"
           description="Off, wires go straight from point to point. On, slanted wires are redrawn too."
-          shortcut="Shift W"
-          side="top"
           aria-pressed={square}
-          onClick={() => context.runCommand('workspace.rightAngles')}
         >
           <CornerDownRight />
-        </IconButton>
+        </CommandButton>
         <span className="ws-divider" />
         <LayerButton id="showVoltage" setting={showVoltage} icon={Palette} />
         <LayerButton id="showCurrent" setting={showCurrent} icon={Waves} />
@@ -233,6 +229,18 @@ function run(
   };
 }
 
+/** A button of the bench's toolbar. Its tooltip has the key that the command has at present. */
+function CommandButton({
+  command,
+  ...props
+}: { command: string } & Omit<ComponentProps<typeof IconButton>, 'shortcut'>) {
+  const { runCommand } = useBench();
+  const shortcut = useShortcut(command);
+  return (
+    <IconButton shortcut={shortcut} side="top" onClick={() => runCommand(command)} {...props} />
+  );
+}
+
 function LayerButton({
   id,
   setting,
@@ -242,82 +250,59 @@ function LayerButton({
   setting: typeof showVoltage;
   icon: ComponentType;
 }) {
-  const { settings, runCommand } = useBench();
+  const { settings } = useBench();
   const [on] = useSetting(settings, setting);
   const command = layerTexts[id];
   if (!command) return null;
   return (
-    <IconButton
+    <CommandButton
+      command={`workspace.${id}`}
       title={command.title}
       description={command.description}
-      shortcut={command.shortcut}
-      side="top"
       aria-pressed={on}
-      onClick={() => runCommand(`workspace.${id}`)}
     >
       <Icon />
-    </IconButton>
+    </CommandButton>
   );
 }
 
-const layerTexts: Record<string, { title: string; description: string; shortcut: string }> = {
+const layerTexts: Record<string, { title: string; description: string }> = {
   showVoltage: {
     title: 'Colour by voltage',
     description: 'Every wire takes the colour of its voltage.',
-    shortcut: '1',
   },
   showCurrent: {
     title: 'Moving current',
     description: 'Marks move along the wires. Faster means more current.',
-    shortcut: '2',
   },
   showHeat: {
     title: 'Heat',
     description: 'Parts that get warm glow, with their temperature.',
-    shortcut: '3',
   },
   showValues: {
     title: 'Voltage values',
     description: 'Writes the voltage on every connection.',
-    shortcut: '4',
   },
   showSymbols: {
     title: 'Schematic symbols',
     description: 'Symbols instead of the parts themselves. Point at a part to see its symbol.',
-    shortcut: '5',
   },
 };
 
 function Zoom() {
-  const { runCommand } = useBench();
   const zoom = useObservable(useEditor().zoom);
   return (
     <>
-      <IconButton
-        title="Zoom out"
-        shortcut="-"
-        side="top"
-        onClick={() => runCommand('workspace.zoomOut')}
-      >
+      <CommandButton command="workspace.zoomOut" title="Zoom out">
         <Minus />
-      </IconButton>
+      </CommandButton>
       <span className="ws-zoom lb-reading">{Math.round(zoom * 100)}%</span>
-      <IconButton
-        title="Zoom in"
-        shortcut="+"
-        side="top"
-        onClick={() => runCommand('workspace.zoomIn')}
-      >
+      <CommandButton command="workspace.zoomIn" title="Zoom in">
         <Plus />
-      </IconButton>
-      <IconButton
-        title="Show the whole circuit"
-        shortcut="F"
-        side="top"
-        onClick={() => runCommand('workspace.fit')}
-      >
+      </CommandButton>
+      <CommandButton command="workspace.fit" title="Show the whole circuit">
         <Maximize />
-      </IconButton>
+      </CommandButton>
     </>
   );
 }

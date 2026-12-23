@@ -31,4 +31,4 @@ pub use scope::{Acquisition, Averaged, Mode, Scope, ScopeFrame, ScopeSettings, S
 pub use source::{MathOp, Record, Source};
 pub use spectrum::{Spectrum, SpectrumSettings, Window, spectrum};
 pub use trigger::{Condition, Detector, Polarity, Slope, TriggerKind};
-pub use view::{ChannelInput, FrequencyRequest, MathInput, ScopeRequest, ScopeView};
+pub use view::{ChannelInput, FrequencyRequest, MathInput, PatternInput, ScopeRequest, ScopeView};

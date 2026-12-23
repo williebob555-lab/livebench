@@ -29,6 +29,7 @@
   font-size: var(--text-lg);
 }
 .campaign-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
@@ -39,150 +40,80 @@
   user-select: text;
 }
 
-/* The tree */
-.tree-frame {
-  display: grid;
+/* The map. Everything visible on it is painted on the canvas. */
+.map {
+  position: relative;
   flex: 1;
   min-width: 0;
-  overflow: auto;
-  background-color: var(--bench);
-  background-image: radial-gradient(circle, var(--bench-grid) 1.25px, transparent 1.75px);
-  background-size: 24px 24px;
-  place-items: safe center;
+  overflow: hidden;
+  cursor: grab;
+  background: #14171c;
+  touch-action: none;
+  user-select: none;
 }
-.tree-area {
-  position: relative;
+.map:active {
+  cursor: grabbing;
 }
-.tree {
+.map > canvas {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.map-places {
+  position: absolute;
+  top: 0;
+  left: 0;
   transform-origin: 0 0;
 }
-.tree > svg {
+.map-places button {
   position: absolute;
-}
-.tree-trace {
-  fill: none;
-  stroke: var(--line-strong);
-  stroke-width: 2.5;
-}
-.tree-trace[data-live] {
-  stroke: color-mix(in oklab, var(--voltage-positive) 55%, var(--bench));
-}
-.tree-current {
-  fill: none;
-  stroke: var(--wire-core);
-  stroke-dasharray: 0 18;
-  stroke-linecap: round;
-  stroke-width: 4;
-  animation: tree-flow 1.1s linear infinite;
-}
-@keyframes tree-flow {
-  to {
-    stroke-dashoffset: -18;
-  }
-}
-.tree-label {
-  position: absolute;
-  color: var(--ink-2);
-  font-size: var(--text-md);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.tree-node {
-  position: absolute;
-  display: grid;
-  justify-items: center;
-  width: max-content;
   padding: 0;
   border: 0;
   background: none;
-  translate: -50% -23px;
+  cursor: pointer;
 }
-.tree-node:focus-visible {
+.map-places button:focus-visible {
   outline: none;
 }
-.tree-chip {
-  position: relative;
-  display: grid;
-  width: 46px;
-  height: 46px;
-  border: 1.5px solid var(--block-line);
-  border-radius: var(--radius-lg);
-  background: var(--block);
-  color: var(--ink-3);
-  place-items: center;
-  transition:
-    border-color var(--quick),
-    box-shadow var(--quick);
-}
-.tree-node[data-build] .tree-chip {
-  border-width: 3px;
-}
-.tree-chip > svg:first-child {
-  width: 28px;
-  height: 28px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
-}
-.tree-title {
-  margin-top: 3px;
-  padding: 0 4px;
-  border-radius: var(--radius-sm);
-  background: var(--bench);
-  color: var(--ink-3);
-  font-size: var(--text-sm);
-  line-height: 1.2;
-}
-.tree-node[data-state='open'] .tree-chip {
-  border-color: var(--accent);
-  color: var(--ink);
-}
-.tree-node[data-state='open'] .tree-title,
-.tree-node[data-state='passed'] .tree-title {
-  color: var(--ink);
-}
-.tree-node[data-state='passed'] .tree-chip {
-  border-color: var(--voltage-positive);
-  color: var(--voltage-positive);
-}
-.tree-node:hover .tree-chip {
-  background: var(--control-hover);
-}
-.tree-node[aria-pressed='true'] .tree-chip,
-.tree-node:focus-visible .tree-chip {
-  box-shadow:
-    0 0 0 3px var(--bench),
-    0 0 0 5px var(--accent);
-}
-.tree-badge {
+.map-tools {
   position: absolute;
-  right: -7px;
-  bottom: -7px;
-  width: 17px;
-  height: 17px;
-  padding: 3px;
-  border-radius: 50%;
-  background: var(--bench);
-  color: var(--ink-3);
-  stroke-width: 2.5;
-}
-.tree-node[data-state='passed'] .tree-badge {
-  background: var(--voltage-positive);
-  color: var(--bench);
-  stroke-width: 3.5;
+  bottom: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  cursor: default;
 }
 
-/* The selected skill */
+/* The selected skill: a printed data sheet that lies on the map, in both themes. */
 .skill {
+  --panel: #f3eee1;
+  --block: #e8e1cf;
+  --ink: #1d1c19;
+  --ink-2: #45423a;
+  --ink-3: #6b665a;
+  --line: #cbc2ab;
+  --line-strong: #a99f86;
+  --good: #1d7a3c;
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
   display: flex;
-  flex: none;
   flex-direction: column;
   width: 340px;
-  border-left: 1px solid var(--line);
+  max-height: calc(100% - 2 * var(--space-4));
+  border-top: 6px solid var(--path, #c4cad3);
+  border-radius: 2px;
   background: var(--panel);
+  box-shadow:
+    0 1px 0 #fff inset,
+    0 2px 4px rgb(0 0 0 / 0.4),
+    0 18px 40px rgb(0 0 0 / 0.55);
+  color: var(--ink);
 }
 .skill-scroll,
 .challenge-scroll {
@@ -397,18 +328,28 @@
 .shop-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
+  gap: var(--space-8);
 }
 .offer {
   display: flex;
   flex-direction: column;
-  padding: var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
 }
-.offer[data-in-use] {
-  border-color: var(--accent);
+/* Pictures fill the width that they get and keep their shape. All stand on one line. */
+.offer-picture {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 16rem;
+  margin-bottom: var(--space-3);
+}
+.offer-picture > * {
+  width: 100%;
+}
+.offer-picture[data-instrument='multimeter'] > * {
+  width: 7.75rem;
+}
+.offer-picture[data-instrument='korad-u202'] > * {
+  width: 8.75rem;
 }
 .offer h3 {
   font-size: var(--text-lg);
@@ -448,6 +389,9 @@
 .offer-missing,
 .offer-state {
   color: var(--ink-2);
+}
+.offer[data-in-use] .offer-state {
+  color: var(--good);
 }
 
 /* On the start screen */
