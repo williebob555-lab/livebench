@@ -2,6 +2,7 @@ import type { CommandContribution } from '@livebench/module';
 import {
   FilePlus2,
   FolderOpen,
+  FolderSync,
   House,
   Keyboard,
   Maximize,
@@ -36,6 +37,14 @@ export function appCommands(app: App): CommandContribution[] {
       shortcut: 'Mod+O',
       menu: { name: 'File', group: 1 },
       run: () => app.session.open(),
+    },
+    {
+      id: 'file.folder',
+      title: 'Choose LiveBench folder…',
+      description: 'Where your circuits and campaign progress are kept. Everything comes along.',
+      icon: FolderSync,
+      keywords: ['move', 'sync', 'location', 'missing', 'find'],
+      run: () => app.session.chooseFolder(),
     },
     {
       id: 'file.save',

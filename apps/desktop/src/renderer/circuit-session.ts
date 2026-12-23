@@ -75,10 +75,19 @@ export class CircuitSession {
     await this.#load(() => this.#desktop.files.openPath(path), path);
   }
 
-  /** `path` is relative to the LiveBench folder. */
-  async openOrCreate(path: string, create: () => CircuitDocument): Promise<boolean> {
-    if (!(await this.leave())) return false;
-    return this.#load(() => this.#desktop.files.openOrCreate(path, serializeDocument(create())));
+  /** `path` is relative to the LiveBench folder. Null if the user cancelled or it failed. */
+  async openOrCreate(
+    path: string,
+    create: () => CircuitDocument,
+  ): Promise<'opened' | 'created' | null> {
+    if (!(await this.leave())) return null;
+    let created = false;
+    const isOpen = await this.#load(async () => {
+      const file = await this.#desktop.files.openOrCreate(path, serializeDocument(create()));
+      created = file.created ?? false;
+      return file;
+    });
+    return isOpen ? (created ? 'created' : 'opened') : null;
   }
 
   /** Returns false if the user cancelled or the file could not be written. */
@@ -167,7 +176,20 @@ export class CircuitSession {
   async chooseFolder(): Promise<void> {
     try {
       const state = await this.#desktop.folder.choose();
-      if (state) this.folder.set(state);
+      if (state) await this.#takeFolder(state);
+    } catch (error) {
+      this.#notify({
+        tone: 'problem',
+        title: 'This folder cannot be used',
+        detail: explainFileError(error),
+      });
+    }
+  }
+
+  /** Goes on with the folder that was found in another place. */
+  async useFoundFolder(): Promise<void> {
+    try {
+      await this.#takeFolder(await this.#desktop.folder.useFound());
     } catch (error) {
       this.#notify({
         tone: 'problem',
@@ -196,7 +218,44 @@ export class CircuitSession {
   }
 
   async #refreshFolder(): Promise<void> {
-    this.folder.set(await this.#desktop.folder.state());
+    await this.#takeFolder(await this.#desktop.folder.state());
+  }
+
+  async #takeFolder(state: FolderState): Promise<void> {
+    const before = this.folder.get();
+    this.folder.set(state);
+    if (state.moved) {
+      const { from, to, byItself } = state.moved;
+      const now = (path: string | null) =>
+        path && /^[\\/]/.test(path.slice(from.length)) && path.startsWith(from)
+          ? to + path.slice(from.length)
+          : path;
+      this.path.set(now(this.path.get()));
+      this.recoverable.set(
+        this.recoverable.get().map((copy) => ({ ...copy, path: now(copy.path) })),
+      );
+      this.recent.set(await this.#desktop.files.recent());
+      if (byItself) {
+        this.#notify({
+          tone: 'info',
+          title: 'Your LiveBench folder has moved, and was found again',
+          detail: `It is ${to} now. Your circuits and your campaign go on from there.`,
+        });
+      }
+    }
+    // When the app starts, the start screen says it.
+    if (state.missing && before && !before.missing) {
+      this.#notify({
+        tone: 'problem',
+        title: 'Your LiveBench folder is gone',
+        detail: state.found
+          ? `It was ${state.path}. It may be ${state.found} now.`
+          : `It was ${state.path}. If you have moved it, show LiveBench where it is now. Nothing in it is changed until then.`,
+        action: state.found
+          ? { label: 'Use this one', run: () => this.useFoundFolder() }
+          : { label: 'Find it…', run: () => this.chooseFolder() },
+      });
+    }
   }
 
   /** The open file was replaced, usually because another device has saved it. */
@@ -284,9 +343,8 @@ export class CircuitSession {
     clearTimeout(this.#recoveryTimer);
     this.#recoveryTimer = setTimeout(async () => {
       // Challenges have a fixed place, so their file itself is kept up to date.
-      if (store.isModified() && store.get().campaign && this.path.get() && (await this.save())) {
-        return;
-      }
+      const hasPlace = store.get().campaign && this.path.get() && !this.folder.get()?.missing;
+      if (store.isModified() && hasPlace && (await this.save())) return;
       if (this.#circuit.get() !== store) return;
       const document = store.get();
       const keeping = store.isModified()

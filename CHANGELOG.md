@@ -16,6 +16,8 @@
 - Notices appear in the corner and no longer cover the circuit.
 - The name LiveBench at the top left leads back to the main menu.
 - Challenges save themselves while you work, and stay out of the lists of recent and unsaved circuits.
+- The LiveBench folder can be moved: LiveBench looks for it and goes on with your circuits and your campaign, also in the middle of a challenge. If it cannot be found, LiveBench asks where it is instead of starting an empty one.
+- Changing the folder in the settings brings all circuits along.
 
 ## 0.4.0
 

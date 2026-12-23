@@ -16,6 +16,7 @@ import type { BenchFolder } from './bench-folder.ts';
 import { type CircuitFiles, isCircuitPath, withCircuitExtension } from './circuit-files.ts';
 import type { CoreHost } from './core-host.ts';
 import type { DeviceLogFiles } from './device-logs.ts';
+import type { FolderKeeper } from './folder-keeper.ts';
 import type { MusicLibrary } from './music.ts';
 import type { Settings } from './settings.ts';
 import type { Updates } from './updates.ts';
@@ -30,6 +31,7 @@ interface Services {
   logs: DeviceLogFiles;
   music: MusicLibrary;
   folder: BenchFolder;
+  keeper: FolderKeeper;
   /** The file that the app was started with, once. */
   takeOpenRequest(): string | null;
 }
@@ -49,7 +51,7 @@ const asFileName = (name: string, otherwise: string) =>
 
 /** The main process side of src/shared/api.ts. */
 export function registerApi(services: Services): void {
-  const { window, settings, files, updates, core, logs, folder, music } = services;
+  const { window, settings, files, updates, core, logs, folder, keeper, music } = services;
   const contents = window.webContents;
 
   ipcMain.on('app:initial-settings', (event) => {
@@ -110,8 +112,11 @@ export function registerApi(services: Services): void {
     await writeFile(complete, request.content, { flag: complete === filePath ? 'w' : 'wx' });
     return complete;
   });
-  ipcMain.handle('files:open-path', (_event, path: string) => files.open(path));
+  ipcMain.handle('files:open-path', async (_event, path: string) =>
+    files.open(await keeper.present(path)),
+  );
   ipcMain.handle('files:open-or-create', async (_event, relative: string, text: string) => {
+    await keeper.mustBeThere();
     const path = resolve(folder.root, relative);
     if (!folder.contains(path) || !isCircuitPath(path)) {
       throw new Error('This is not a circuit in the LiveBench folder.');
@@ -121,7 +126,7 @@ export function registerApi(services: Services): void {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       await files.save(path, text);
-      return files.open(path);
+      return { ...(await files.open(path)), created: true };
     }
   });
   ipcMain.handle('files:save', async (_event, request: SaveRequest) => {
@@ -138,15 +143,21 @@ export function registerApi(services: Services): void {
       path = withCircuitExtension(filePath);
       // The dialog has only asked about a file with exactly the name that was entered.
       replace = path === filePath;
-    }
+    } else path = await keeper.present(path);
     return files.save(path, request.text, replace);
   });
-  ipcMain.handle('files:recent', () => files.recent());
+  ipcMain.handle('files:recent', async () => {
+    await keeper.check();
+    return files.recent();
+  });
   ipcMain.handle('files:forget-recent', (_event, path: string) => files.forget(path));
   ipcMain.handle('files:keep-recovery', (_event, copy: RecoveryCopy) => files.keepRecovery(copy));
   ipcMain.handle('files:discard-recovery', (_event, id: string) => files.discardRecovery(id));
   ipcMain.handle('files:accept', (_event, path: string) => files.accept(path));
-  ipcMain.handle('files:recoverable', () => files.recoverable());
+  ipcMain.handle('files:recoverable', async () => {
+    await keeper.check();
+    return files.recoverable();
+  });
   ipcMain.handle('files:claim-recovery', (_event, work: RecoverableWork) =>
     files.claimRecovery(work),
   );
@@ -156,7 +167,11 @@ export function registerApi(services: Services): void {
     if (path) contents.send('files:open-request', path);
   });
 
-  ipcMain.handle('folder:state', () => folder.state());
+  ipcMain.handle('folder:state', () => keeper.state());
+  ipcMain.handle('folder:use-found', async () => {
+    await keeper.useFound();
+    return keeper.state();
+  });
   ipcMain.handle('folder:choose', async () => {
     const { filePaths } = await dialog.showOpenDialog(window, {
       title: `Choose where to keep the ${PRODUCT_NAME} folder`,
@@ -166,12 +181,11 @@ export function registerApi(services: Services): void {
     });
     const [picked] = filePaths;
     if (!picked) return null;
-    await logs.settled();
-    const root = await folder.choose(picked);
-    settings.set('folder.path', root);
-    logs.setRoot(root);
-    return folder.state();
+    await keeper.use(picked);
+    return keeper.state();
   });
+  // Folders are moved in another window.
+  window.on('focus', () => keeper.check());
   ipcMain.handle('folder:set-aside', (_event, path: string) => folder.setAside(path));
   ipcMain.handle('folder:rename', (_event, from: string, to: string) => folder.rename(from, to));
   ipcMain.on('folder:reveal', () => shell.openPath(folder.root));
@@ -189,8 +203,13 @@ export function registerApi(services: Services): void {
     updates.install();
   });
 
-  ipcMain.handle('logs:read', (_event, kind: string) => logs.read(kind));
-  ipcMain.handle('logs:write', (_event, kind: string, text: string) => logs.write(kind, text));
+  ipcMain.handle('logs:read', async (_event, kind: string) =>
+    (await keeper.check()) ? logs.read(kind) : null,
+  );
+  ipcMain.handle('logs:write', async (_event, kind: string, text: string) => {
+    await keeper.mustBeThere();
+    return logs.write(kind, text);
+  });
 
   ipcMain.handle('music:list', () => music.list());
   ipcMain.on('music:reveal', async () => {

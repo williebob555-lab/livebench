@@ -26,10 +26,20 @@ export function FolderSection() {
       {folder.missing && (
         <div className="folder-invitation">
           <p>
-            {folder.path} cannot be reached. Connect its drive or start your sync app, or choose
-            another folder.
+            {folder.path} is not there. If you have moved it, show LiveBench where it is now.
+            Otherwise connect its drive or start your sync app.
           </p>
-          <Button onClick={() => session.chooseFolder()}>Choose another…</Button>
+          <Button onClick={() => session.chooseFolder()}>Find it…</Button>
+        </div>
+      )}
+      {folder.found && (
+        <div className="folder-invitation">
+          <p>
+            {folder.missing
+              ? `It may be ${folder.found} now.`
+              : `There is another folder with your campaign progress: ${folder.found}. If you have moved yours there, go on with it.`}
+          </p>
+          <Button onClick={() => session.useFoundFolder()}>Use this one</Button>
         </div>
       )}
       {folder.path !== null && !folder.missing && folder.circuits.length === 0 && (

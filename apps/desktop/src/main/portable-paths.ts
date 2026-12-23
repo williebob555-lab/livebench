@@ -25,6 +25,15 @@ export function fromStored(text: string, circuitPath: string): string {
   );
 }
 
+/** Points at the files of a folder that has moved, for a circuit that knows them by full paths. */
+export const withMovedFiles = (text: string, from: string, to: string): string =>
+  mapFiles(text, (path) => afterMove(path, from, to));
+
+/** Where a file is now that the folder `from` is at `to`. */
+export function afterMove(path: string, from: string, to: string): string {
+  return path.startsWith(from + sep) ? to + path.slice(from.length) : path;
+}
+
 function mapFiles(text: string, change: (path: string) => string): string {
   let document: ReturnType<typeof parseDocument>;
   try {

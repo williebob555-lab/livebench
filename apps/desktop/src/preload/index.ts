@@ -43,6 +43,7 @@ const api: DesktopApi = {
   folder: {
     state: () => ipcRenderer.invoke('folder:state'),
     choose: () => ipcRenderer.invoke('folder:choose'),
+    useFound: () => ipcRenderer.invoke('folder:use-found'),
     setAside: (path) => ipcRenderer.invoke('folder:set-aside', path),
     rename: (from, to) => ipcRenderer.invoke('folder:rename', from, to),
     reveal: () => ipcRenderer.send('folder:reveal'),

@@ -1,8 +1,8 @@
 import { type FSWatcher, watch } from 'node:fs';
-import { copyFile, mkdir, readdir, readFile, rename, stat } from 'node:fs/promises';
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { copyFile, mkdir, readdir, readFile, rename, stat, utimes } from 'node:fs/promises';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { FILE_EXTENSION, PRODUCT_NAME } from '@livebench/protocol';
-import type { FolderCircuit, FolderState } from '../shared/api.ts';
+import type { FolderCircuit } from '../shared/api.ts';
 import { MUSIC } from './music.ts';
 
 const CIRCUITS = 'Circuits';
@@ -11,6 +11,12 @@ const SET_ASIDE = 'Older versions';
 const SUFFIX = `.${FILE_EXTENSION}`;
 const CHANGE_DELAY_MS = 400;
 const DEEPEST = 6;
+
+interface Contents {
+  path: string | null;
+  missing: boolean;
+  circuits: FolderCircuit[];
+}
 
 /**
  * The folder that holds circuits and campaign progress. The user can choose one that a sync
@@ -41,7 +47,29 @@ export class BenchFolder {
   }
 
   contains(path: string): boolean {
-    return path.startsWith(this.root + sep);
+    return isInside(path, this.root);
+  }
+
+  /** False if the user has moved or deleted the folder, or its drive is not connected. */
+  async exists(): Promise<boolean> {
+    if (!this.#chosen) return true;
+    const info = await stat(this.#chosen).catch(() => null);
+    return info?.isDirectory() ?? false;
+  }
+
+  /**
+   * True if it holds nothing that a user has put there. Up to version 0.4.0, the app made such a
+   * folder in the old place of one that had been moved.
+   */
+  async isShell(): Promise<boolean> {
+    if (!this.#chosen) return false;
+    const names = await readdir(this.#chosen).catch(() => null);
+    return names?.every((name) => name === CAMPAIGN) ?? false;
+  }
+
+  /** Call when the folder is back after it was gone. */
+  watchAgain(): void {
+    this.#watch();
   }
 
   isChallenge(path: string): boolean {
@@ -58,10 +86,15 @@ export class BenchFolder {
     const isOurs =
       basename(picked) === PRODUCT_NAME || names.includes(CIRCUITS) || names.includes(CAMPAIGN);
     const root = isOurs ? picked : join(picked, PRODUCT_NAME);
+    if (isInside(root, before)) {
+      throw new Error('This is inside your present LiveBench folder. Choose a place outside it.');
+    }
     await mkdir(join(root, CIRCUITS), { recursive: true });
     if (before !== root) {
-      await copyWithoutReplacing(join(before, CAMPAIGN), join(root, CAMPAIGN));
-      await copyWithoutReplacing(join(before, MUSIC), join(root, MUSIC));
+      const older = join(root, SET_ASIDE);
+      await bringAlong(join(before, CAMPAIGN), join(root, CAMPAIGN), older, true);
+      await bringAlong(join(before, CIRCUITS), join(root, CIRCUITS), older, false);
+      await bringAlong(join(before, MUSIC), join(root, MUSIC), older, false);
     }
     this.#chosen = root;
     this.#watch();
@@ -69,7 +102,7 @@ export class BenchFolder {
     return root;
   }
 
-  async state(): Promise<FolderState> {
+  async state(): Promise<Contents> {
     if (!this.#chosen) return { path: null, missing: false, circuits: [] };
     const files = await this.#list(this.#chosen, 0).catch(() => null);
     // A drive that is not connected, or a sync service that is not running.
@@ -201,15 +234,54 @@ export async function freePath(path: string): Promise<string> {
   }
 }
 
-async function copyWithoutReplacing(from: string, to: string): Promise<void> {
+/** `path` is somewhere below `folder`. */
+export function isInside(path: string, folder: string): boolean {
+  const way = relative(folder, path);
+  return way !== '' && way.split(sep)[0] !== '..' && !isAbsolute(way);
+}
+
+/**
+ * Copies a folder into one that may have files already, and loses none of either. Of two versions
+ * of one circuit the newer stays, and the other goes to `older`. In the campaign the name says
+ * which circuit it is, so what is in the chosen folder stays if they were begun separately.
+ */
+async function bringAlong(from: string, to: string, older: string, isCampaign: boolean) {
   const entries = await readdir(from, { withFileTypes: true }).catch(() => []);
   if (entries.length === 0) return;
   await mkdir(to, { recursive: true });
   for (const entry of entries) {
     const source = join(from, entry.name);
     const target = join(to, entry.name);
-    if (entry.isDirectory()) await copyWithoutReplacing(source, target);
-    // Both files are kept. Campaign progress is read from all of them.
-    else if (entry.isFile()) await copyFile(source, await freePath(target));
+    if (entry.isDirectory()) await bringAlong(source, target, older, isCampaign);
+    if (!entry.isFile()) continue;
+    const there = await stat(target).catch(() => null);
+    if (!there) await copyWithDate(source, target);
+    else if (await sameContent(source, target)) continue;
+    else if (extname(target) !== SUFFIX) await copyWithDate(source, await freePath(target));
+    else {
+      const isSame = await sameCircuit(source, target);
+      if (!isSame && !isCampaign) {
+        await copyWithDate(source, await freePath(target));
+        continue;
+      }
+      await mkdir(older, { recursive: true });
+      const aside = await freePath(join(older, entry.name));
+      if (isSame && (await stat(source)).mtimeMs > there.mtimeMs) {
+        await copyWithDate(target, aside);
+        await copyWithDate(source, target);
+      } else await copyWithDate(source, aside);
+    }
   }
+}
+
+/** Keeps the date, because it tells which of two versions is newer. */
+async function copyWithDate(from: string, to: string): Promise<void> {
+  const { atime, mtime } = await stat(from);
+  await copyFile(from, to);
+  await utimes(to, atime, mtime);
+}
+
+async function sameContent(a: string, b: string): Promise<boolean> {
+  const [one, other] = await Promise.all([stat(a), stat(b)]);
+  return one.size === other.size && (await readFile(a)).equals(await readFile(b));
 }

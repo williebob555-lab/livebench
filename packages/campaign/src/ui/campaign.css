@@ -433,6 +433,14 @@
 }
 
 /* On the start screen */
+.campaign-lost {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line-strong);
+}
+
 .campaign-home {
   display: flex;
   gap: var(--space-6);

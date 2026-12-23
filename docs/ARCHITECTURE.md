@@ -317,6 +317,11 @@ LiveBench/
   new version is shown, unless there are unsaved changes here. In that case saving writes both, and
   the other one is called "… (other version date time)". The start screen puts versions together,
   including those that sync services make themselves, and lets the user choose.
+- **The folder can move** (`main/folder-keeper.ts`). Before the app reads or writes in it, it makes
+  sure that the folder is there, and never makes a new one in the place of a lost one. It looks
+  nearby for a folder that holds this device's own campaign log. If there is exactly one, the app
+  goes on there, and the paths of the open circuit, recent files and recovery copies follow. In all
+  other cases it asks. Meanwhile, `DeviceLogs.read` gives null.
 - **Paths to recordings are relative** in circuits whose recordings are in the folder too. Only the
   main process knows this (`main/portable-paths.ts`). Everyone else sees full paths.
 
