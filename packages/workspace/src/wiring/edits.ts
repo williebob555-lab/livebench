@@ -9,8 +9,10 @@ import {
   newId,
   nextName,
   type Part,
+  placedLeads,
   type Rotation,
   rotatePoint,
+  sameEndpoint,
   splitWire,
   tidyJunctions,
   type Wire,
@@ -26,11 +28,12 @@ import {
   partBox,
   placedTerminals,
   samePoint,
+  simplifyPath,
   snap,
   wirePath,
   withoutLoops,
 } from './geometry.ts';
-import { Router } from './routing.ts';
+import { Router, stepsOf } from './routing.ts';
 
 /** Grid units around a corner that still count as on it. */
 const CORNER_REACH = 0.7;
@@ -353,10 +356,114 @@ export function rerouteWires(
     if (!wire.direct) {
       const kept = wire.shaped && stretch(from.at, wire.via, to.at);
       const fits = kept && router.isClear([from.at, ...kept, to.at]);
+      if (!fits && branchElsewhere(draft, catalog, router, wire, ids)) continue;
       wire.via = fits ? kept : router.route(from, to);
     }
     router.addPath([from.at, ...wire.via, to.at]);
   }
+}
+
+/** Grid units that a wire has to save before it branches off at another place. */
+const STAY = 2;
+
+/** Two wires that run on from each other at a junction where a third one branches off. */
+interface Trunk {
+  junction: string;
+  /** Both start at the junction. */
+  arms: [Arm, Arm];
+}
+
+interface Arm {
+  wire: Wire;
+  path: Point[];
+}
+
+function trunkAt(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  end: Endpoint,
+  branch: Wire,
+): Trunk | undefined {
+  if (!('junction' in end)) return undefined;
+  const { junction } = end;
+  const isClipped = placedLeads(draft).some(
+    ({ lead: { on } }) => on && 'junction' in on && on.junction === junction,
+  );
+  if (isClipped) return undefined;
+  const arms = Object.values(draft.wires).flatMap((wire): Arm[] => {
+    if (wire === branch) return [];
+    const starts = sameEndpoint(wire.from, end);
+    if (!starts && !sameEndpoint(wire.to, end)) return [];
+    const path = wirePath(draft, catalog, wire) ?? [];
+    return [{ wire, path: starts ? path : path.reverse() }];
+  });
+  const [a, b, ...more] = arms;
+  if (!a || !b || more.length > 0) return undefined;
+  if (arms.some(({ wire, path }) => wire.direct || wire.plugged || path.length < 2)) {
+    return undefined;
+  }
+  return { junction, arms: [a, b] };
+}
+
+/** Moves a junction along the two wires that run through it. Their course stays as it is. */
+function moveBranch(draft: CircuitDocument, { junction, arms }: Trunk, to: Point): void {
+  const [a, b] = arms;
+  const whole = simplifyPath([...[...a.path].reverse(), ...b.path]);
+  const hit = nearestOnPath(whole, to);
+  const item = draft.junctions[junction];
+  if (!hit || !item) return;
+  item.at = { ...to };
+  const end: Endpoint = { junction };
+  // Both are given from the junction outwards.
+  const setVia = (wire: Wire, path: Point[]) => {
+    const via = simplifyPath(path).slice(1, -1);
+    wire.via = sameEndpoint(wire.from, end) ? via : via.reverse();
+  };
+  setVia(a.wire, [to, ...whole.slice(0, hit.segment + 1).reverse()]);
+  setVia(b.wire, [to, ...whole.slice(hit.segment + 1)]);
+}
+
+/** The grid points of a path between its two ends. */
+function pointsInside(path: readonly Point[]): Point[] {
+  return stepsOf(path)
+    .slice(1)
+    .map(([at]) => at);
+}
+
+/**
+ * Lets a wire that branches off two others do so at a better place, if that is worth it. Without
+ * this it would wind around the junction when its part has moved to the other side.
+ */
+function branchElsewhere(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  router: Router,
+  wire: Wire,
+  moving: ReadonlySet<string>,
+): boolean {
+  for (const [near, far] of [
+    [wire.from, wire.to],
+    [wire.to, wire.from],
+  ] as const) {
+    const trunk = trunkAt(draft, catalog, near, wire);
+    const start = router.end(far);
+    if (!trunk || !start || trunk.arms.some((arm) => moving.has(arm.wire.id))) continue;
+    const [a, b] = trunk.arms;
+    const here = a.path[0] as Point;
+    const goals = pointsInside([...[...a.path].reverse(), ...b.path]).map((at) =>
+      samePoint(at, here) ? { at } : { at, extra: STAY },
+    );
+    const path = router.routeToAny(start, goals);
+    const at = path?.at(-1);
+    if (!path || !at || samePoint(at, here)) continue;
+    moveBranch(draft, trunk, at);
+    const via = path.slice(1, -1);
+    wire.via = near === wire.to ? via : via.reverse();
+    delete wire.shaped;
+    router.addPath(path);
+    return true;
+  }
+  return false;
 }
 
 /** Keeps the hand-made corners and lets the first and last piece follow the moved ends. */
@@ -382,12 +489,10 @@ function stretch(from: Point, via: readonly Point[], to: Point): Point[] {
 const cornerBetween = (a: Point, b: Point): Point[] =>
   a.x === b.x || a.y === b.y ? [] : [{ x: b.x, y: a.y }];
 
-/** How far a wire moves aside to not lie on another one. */
-const ASIDE = [0, 1, -1, 2, -2, 3, -3];
-
 /**
- * Slides one straight piece of a wire sideways. The ends stay where they are connected. Where
- * another wire lies already, it goes next to that one.
+ * Slides one straight piece of a wire sideways. An end at a branch slides along with it, and other
+ * ends stay where they are connected. Where a part or another wire is in the way, the piece goes
+ * to the last free place before it.
  */
 export function moveSegment(
   draft: CircuitDocument,
@@ -403,24 +508,53 @@ export function moveSegment(
   if (!wire || !path || !a || !b) return;
   const horizontal = a.y === b.y;
   const router = new Router(draft, catalog, new Set([wireId]));
-  const paths = ASIDE.map((aside) => {
+  const starts = segment === 0 ? trunkAt(draft, catalog, wire.from, wire) : undefined;
+  const ends = segment + 2 === path.length ? trunkAt(draft, catalog, wire.to, wire) : undefined;
+  const line = horizontal ? a.y : a.x;
+  const wanted = horizontal ? to.y : to.x;
+
+  const slideTo = (place: number) => {
     const shifted = (point: Point): Point =>
-      horizontal ? { x: point.x, y: to.y + aside } : { x: to.x + aside, y: point.y };
-    const corners = [
-      ...path.slice(0, segment + 1),
-      shifted(a),
-      shifted(b),
-      ...path.slice(segment + 1),
-    ];
-    // The old corners are only needed where the piece was attached to an end.
-    if (segment + 2 < path.length) corners.splice(segment + 3, 1);
-    if (segment > 0) corners.splice(segment, 1);
-    return withoutLoops(corners);
-  });
-  const chosen = paths.find((candidate) => !router.overlaps(candidate)) ?? paths[0];
+      horizontal ? { x: point.x, y: place } : { x: place, y: point.y };
+    const start = shifted(a);
+    const end = shifted(b);
+    const startsAlong = starts !== undefined && isAlong(starts, a, start);
+    const endsAlong = ends !== undefined && isAlong(ends, b, end);
+    // The old corners are only needed where the piece is attached to an end that stays.
+    const before = path.slice(0, segment > 0 ? segment : startsAlong ? 0 : 1);
+    const after = path.slice(segment + 2 < path.length || endsAlong ? segment + 2 : segment + 1);
+    return {
+      path: withoutLoops([...before, start, end, ...after]),
+      starts: startsAlong ? start : undefined,
+      ends: endsAlong ? end : undefined,
+    };
+  };
+
+  const places = Array.from(
+    { length: Math.abs(wanted - line) + 1 },
+    (_, index) => wanted + index * Math.sign(line - wanted),
+  );
+  const slides = places.map(slideTo);
+  const chosen =
+    slides.find((slide) => router.isClear(slide.path)) ??
+    slides.find((slide) => !router.overlaps(slide.path));
   if (!chosen) return;
-  wire.via = chosen.slice(1, -1);
+  if (starts && chosen.starts) moveBranch(draft, starts, chosen.starts);
+  // Looked up again, because both ends may be on the same wire.
+  const last = chosen.ends && trunkAt(draft, catalog, wire.to, wire);
+  if (last && chosen.ends) moveBranch(draft, last, chosen.ends);
+  wire.via = chosen.path.slice(1, -1);
   wire.shaped = true;
+}
+
+/** Whether a junction can move this far without leaving the straight line of its two wires. */
+function isAlong({ arms }: Trunk, from: Point, to: Point): boolean {
+  if (samePoint(from, to)) return true;
+  return arms.some(({ path }) => {
+    const [start, next] = path as [Point, Point];
+    const hit = nearestOnPath([start, next], to);
+    return hit !== undefined && hit.distance < 1e-9 && !samePoint(next, to);
+  });
 }
 
 /** Pulls a corner of a slanted wire to another place, or makes one where the wire was grabbed. */
