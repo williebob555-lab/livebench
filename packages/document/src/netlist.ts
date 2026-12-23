@@ -43,6 +43,13 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     wired.add(from).add(to);
   }
 
+  for (const part of Object.values(document.parts)) {
+    for (const [first, ...rest] of catalog.get(part.type)?.joined ?? []) {
+      if (first === undefined) continue;
+      for (const id of rest) nets.join(terminalKey(part.id, first), terminalKey(part.id, id));
+    }
+  }
+
   const GROUND = 'ground';
   const parts = Object.values(document.parts);
   for (const part of parts) {
@@ -75,6 +82,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
 
   const terminalNets = new Map<string, number>();
   const devices: NetlistDevice[] = [];
+  const boards: Part[] = [];
   for (const part of parts) {
     const definition = catalog.get(part.type);
     if (!definition) {
@@ -83,6 +91,10 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
         part: part.id,
         message: `${part.name} is a part this version does not know, so it is left out.`,
       });
+      continue;
+    }
+    if (definition.board) {
+      boards.push(part);
       continue;
     }
     const partNets = definition.terminals.map((terminal) => {
@@ -121,6 +133,15 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
         params: engineParams(part, definition),
         sound: simulation.sound?.({ ...defaultParams(definition), ...part.params }),
       });
+    }
+  }
+
+  // Most holes are empty. Only those that lead somewhere have a voltage.
+  for (const board of boards) {
+    for (const { id } of catalog.get(board.type)?.terminals ?? []) {
+      const key = terminalKey(board.id, id);
+      const net = numbers.get(nets.find(key));
+      if (net !== undefined) terminalNets.set(key, net);
     }
   }
 

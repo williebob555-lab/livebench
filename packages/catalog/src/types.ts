@@ -109,6 +109,32 @@ export interface SymbolDefinition {
   light?: { at: Point; radius: number; reading: string; color: string };
 }
 
+/** The real part seen from above, for use on a breadboard. */
+export interface PackageDefinition {
+  outline: 'TO-92' | 'TO-220' | 'DIP' | 'slide-switch';
+  /** Pin positions, relative to the part's origin, by terminal. Every terminal has one. */
+  terminals: Record<string, Point>;
+  /** All legs of a chip in pin order, those the model does not use included. */
+  legs?: Point[];
+  symbol: SymbolDefinition;
+}
+
+export interface BoardHole {
+  /** The terminal of the board that this hole is. */
+  id: string;
+  at: Point;
+  /** Index into `joined`: the strip of metal under it. */
+  strip: number;
+}
+
+/** What is printed on a breadboard, in grid units. */
+export interface BoardDefinition {
+  holes: BoardHole[];
+  labels: { text: string; at: Point }[];
+  rails: { sign: 'plus' | 'minus'; from: Point; to: Point }[];
+  channel: { x: number; y: number; width: number; height: number };
+}
+
 /** How a part is operated directly on the bench. */
 export type PartControl =
   | { kind: 'toggle'; param: string }
@@ -196,6 +222,15 @@ export interface PartDefinition {
   face?: FaceDefinition;
   /** Other front panels, for the simpler models of an instrument. Read them with `faceOf`. */
   models?: Record<string, FaceDefinition>;
+  /** Groups of terminals that are one piece of metal inside the part. */
+  joined?: string[][];
+  /** For a breadboard. Its holes are its terminals, and other parts are plugged into them. */
+  board?: BoardDefinition;
+  /**
+   * The real part, if its pins are not where the symbol has them. Pins can differ between presets.
+   * A part changes to it while it is on a breadboard. Undefined if it does not fit on one.
+   */
+  packageFor?(params: Record<string, ParamValue>, preset?: string): PackageDefinition | undefined;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.

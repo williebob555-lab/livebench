@@ -23,6 +23,7 @@ import type { BenchView, Overlay } from './scene/bench-view.ts';
 import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
+import { plugIn, stripsOf } from './wiring/boards.ts';
 import {
   addJunction,
   boxCentre,
@@ -182,8 +183,7 @@ export class Editor {
   previewMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
     const moved = this.preview((draft) => moveItems(draft, this.catalog, ids, by));
     if (!moved) return;
-    const landings = joins && (by.x !== 0 || by.y !== 0) ? this.#landings(moved, ids) : [];
-    this.view?.setOverlay({ landings });
+    this.#showLandings(moved, ids, joins && (by.x !== 0 || by.y !== 0));
   }
 
   commitMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
@@ -192,6 +192,14 @@ export class Editor {
     this.store?.edit(`Move ${this.describe(ids)}`, (draft) => {
       moveItems(draft, this.catalog, ids, by);
       if (joins) connectLandings(draft, this.catalog, this.#landings(draft, ids));
+    });
+  }
+
+  /** Shows what would be connected here, on the circuit and on breadboards. */
+  #showLandings(document: CircuitDocument, ids: ReadonlySet<string>, joins: boolean): void {
+    this.view?.setOverlay({
+      landings: joins ? this.#landings(document, ids) : [],
+      strips: stripsOf(document, this.catalog, ids),
     });
   }
 
@@ -235,7 +243,7 @@ export class Editor {
     const placed = this.preview((draft) => {
       ids = this.#put(draft, mode.cargo, pointer);
     });
-    if (placed) this.view?.setOverlay({ landings: this.#landings(placed, ids) });
+    if (placed) this.#showLandings(placed, ids, true);
   }
 
   /** Puts the cargo down. With `again`, another one follows. */
@@ -260,7 +268,9 @@ export class Editor {
       const { definition, rotation, mirrored, preset } = cargo;
       const at = originFor(definition, pointer);
       const options = { rotation, mirrored, ...(preset === undefined ? {} : { preset }) };
-      return new Set([addPart(draft, definition, at, options).id]);
+      const ids = new Set([addPart(draft, definition, at, options).id]);
+      plugIn(draft, this.catalog, ids);
+      return ids;
     }
     const box = fragmentBox(cargo.fragment, this.catalog);
     const middle = box ? boxCentre(box) : { x: 0, y: 0 };
@@ -289,6 +299,7 @@ export class Editor {
     let id = '';
     this.store?.edit(`Add ${inSentence(definition.name)}`, (draft) => {
       id = addPart(draft, definition, at, preset === undefined ? {} : { preset }).id;
+      plugIn(draft, this.catalog, new Set([id]));
       connectLandings(draft, this.catalog, this.#landings(draft, new Set([id])));
     });
     this.select([id]);
@@ -473,7 +484,12 @@ export class Editor {
   remove(): void {
     const ids = this.selection;
     if (ids.size === 0) return;
-    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => removeItems(draft, ids));
+    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => {
+      removeItems(draft, ids);
+      // Parts whose board is gone turn back into symbols.
+      const stranded = Object.values(draft.parts).filter((part) => part.onBoard);
+      plugIn(draft, this.catalog, new Set(stranded.map((part) => part.id)));
+    });
     this.select([]);
   }
 
@@ -595,6 +611,21 @@ export class Editor {
   }
 
   // Parts
+
+  /** Makes it a certain real part, or a generic one. */
+  setPreset(id: string, preset: string | undefined): void {
+    const name = this.document?.parts[id]?.name ?? '';
+    this.store?.edit(`Change ${name} type`, (draft) => {
+      const target = draft.parts[id];
+      if (!target) return;
+      // A real part brings its own values, so the old ones must not stay on top.
+      target.params = {};
+      if (preset === undefined) delete target.preset;
+      else target.preset = preset;
+      // Its pins may be in another order.
+      if (target.onBoard) plugIn(draft, this.catalog, new Set([id]));
+    });
+  }
 
   /** Puts a fresh part in the place of a broken one. */
   repair(part: string): void {

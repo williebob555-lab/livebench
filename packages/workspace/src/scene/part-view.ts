@@ -1,10 +1,11 @@
-import type { PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
-import { type Part, partToBench } from '@livebench/document';
+import type { BoardDefinition, PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
+import { type Part, packageOf, partToBench } from '@livebench/document';
 import { type Look, partLook, turnedExtent } from '@livebench/looks';
 import type { CanvasPalette } from '@livebench/ui';
 import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text } from 'pixi.js';
 import { labelLines } from '../labels.ts';
 import { type Box, labelLayout, partBox, symbolOf } from '../wiring/geometry.ts';
+import { drawBreadboard } from './breadboard.ts';
 import { type PartTextures, partTextures, type Shared } from './part-textures.ts';
 import { DETAIL, flattenPath, roundCorners } from './polyline.ts';
 import type { Ribbon } from './ribbons.ts';
@@ -80,7 +81,10 @@ export class PartView {
     this.#palette = palette;
     this.box = partBox(part, definition);
     const symbol = symbolOf(definition, part);
-    this.look = partLook(definition, part.params, part.preset);
+    // Its painted look has the pins of the symbol, not those of the real package.
+    this.look = packageOf(part, definition)
+      ? undefined
+      : partLook(definition, part.params, part.preset);
     this.outline = this.box;
     if (this.look) {
       const { x, y, width, height } = turnedExtent(this.look.extent, part);
@@ -100,7 +104,8 @@ export class PartView {
         covered: this.look && coveredPart(points, this.look.extent),
       };
     });
-    this.#drawBody(symbol);
+    if (definition.board) this.#drawBoard(definition.board);
+    else this.#drawBody(symbol);
     this.#drawHeat();
     this.#drawLight(symbol);
 
@@ -109,7 +114,7 @@ export class PartView {
         this.#addText(mark.text, partToBench(part, mark.at), { color: palette['bench-ink'] }),
       );
     }
-    if (definition.simulation.kind !== 'ground') this.#addLabel();
+    if (definition.simulation.kind !== 'ground' && !definition.board) this.#addLabel();
     this.#temperature = this.#addText(
       '',
       // On the side where its name is not.
@@ -128,10 +133,31 @@ export class PartView {
     this.setInside(0);
   }
 
+  #drawBoard(board: BoardDefinition): void {
+    const { at, rotation } = this.part;
+    const view = drawBreadboard(board, this.definition.symbol.bounds, this.#palette, rotation);
+    view.position.set(at.x, at.y);
+    view.angle = rotation;
+    this.body.addChild(view);
+  }
+
   #drawBody(symbol: SymbolDefinition): void {
     const { at, rotation, mirrored } = this.part;
     const graphics = new Graphics();
     const palette = this.#palette;
+    const real = packageOf(this.part, this.definition);
+    for (const pin of real ? (real.legs ?? Object.values(real.terminals)) : []) {
+      graphics
+        .roundRect(
+          (pin.x - 0.16) * DETAIL,
+          (pin.y - 0.24) * DETAIL,
+          0.32 * DETAIL,
+          0.48 * DETAIL,
+          3,
+        )
+        .fill(0xb9bfc8)
+        .stroke({ width: 0.04 * DETAIL, color: 0x5a6069 });
+    }
     for (const stroke of symbol.strokes ?? []) {
       const path = new GraphicsPath(stroke.d).transform(new Matrix().scale(DETAIL, DETAIL));
       graphics.path(path);
