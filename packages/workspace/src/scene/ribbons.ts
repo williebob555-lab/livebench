@@ -81,9 +81,10 @@ void main() {
   float reach = uHalfWidth * ${REACH.toFixed(1)};
   vLayer = int(aLift.z + 0.5);
   bool isShadow = uShadow > 0.5 || vLayer == 1;
-  // Higher up it is closer to the eye, and its shadow falls further away.
-  vec2 shift = isShadow ? vec2(${SHADOW.x}, ${SHADOW.y}) + aLift.x * vec2(0.48, 0.66) : vec2(0.0);
-  float swell = isShadow ? 1.0 : 1.0 + 0.65 * aLift.x;
+  // An arch is seen a little from the front, so that it can be told from a joint at a glance.
+  // The higher it is, the further away its shadow falls.
+  vec2 shift = isShadow ? vec2(${SHADOW.x}, ${SHADOW.y}) + aLift.x * vec2(0.48, 0.66) : aLift.x * vec2(0.0, -0.5);
+  float swell = isShadow ? 1.0 : 1.0 + 0.15 * aLift.x;
   vec2 position = aPosition + shift + aNormal * aSide * reach * swell;
   mat3 matrix = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
   gl_Position = vec4((matrix * vec3(position, 1.0)).xy, 0.0, 1.0);
@@ -162,7 +163,7 @@ void main() {
   float side = clamp(vAcross / uHalfWidth, -1.0, 1.0);
   vec2 ahead = normalize(vec2(vNormal.y, -vNormal.x));
   float up = sqrt(1.0 - min(0.98, side * side));
-  vec3 facing = normalize(vec3(normalize(vNormal) * side - ahead * vLift.y * 0.55 * up, up));
+  vec3 facing = normalize(vec3(normalize(vNormal) * side - ahead * vLift.y * 0.35 * up, up));
   float light = max(0.0, dot(facing, vec3(-0.37, -0.51, 0.776)));
   float shine = pow(max(0.0, 2.0 * light * facing.z - 0.776), 26.0);
 
@@ -177,7 +178,8 @@ void main() {
   color = mix(uEdge, color, body);
   body = edge;
 
-  float halo = b.y * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
+  // The arch lies on a line that has its outline already.
+  float halo = (vLayer == 2 ? 0.0 : b.y) * (1.0 - smoothstep(uHalfWidth * 2.4, uHalfWidth * 2.4 + pixel * 1.5, across));
   vec4 d = texelFetch(uState, ivec2(3, vRow), 0); // covered from, to, how much shows
   float inside = step(d.x, vAlong.x) * step(vAlong.x, d.y);
   float shown = mix(1.0, d.z, inside);
