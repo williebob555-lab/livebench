@@ -9,6 +9,7 @@
 use crate::circuit::{Circuit, GMIN, Thermal, View};
 use crate::devices::{CommitCtx, EvalCtx, KELVIN};
 use crate::lu::{FactorError, Plan};
+use crate::noise::{self, Place};
 use crate::state::State;
 use crate::wave::{InputPort, Wave};
 use std::sync::Arc;
@@ -21,6 +22,9 @@ const LTE: f64 = 0.040_440_114_519_880_9;
 
 /// Smallest step is `dt / 2^MAX_LEVEL`.
 const MAX_LEVEL: u32 = 24;
+/// Multiple of the tolerance beyond which a step that may not shrink any more is
+/// repeated with a sturdier method.
+const HOPELESS: f64 = 30.0;
 const MAX_ITERATIONS: usize = 40;
 /// Latched parts are resolved to a grid interval divided by 2 to this power.
 const LATCH_LEVEL: u32 = 7;
@@ -44,9 +48,9 @@ pub struct Tolerances {
 
 impl Tolerances {
     /// For instruments and study: steps shrink wherever the signal needs it.
-    pub const PRECISE: Tolerances = Tolerances { relative: 2e-4, max_level: 20, newton: 1e-5 };
+    pub const PRECISE: Tolerances = Tolerances { relative: 2e-4, max_level: 20, newton: 5e-5 };
     /// For live sound: a steady step whose spacing sets the accuracy.
-    pub const LIVE: Tolerances = Tolerances { relative: 3e-3, max_level: 2, newton: 5e-5 };
+    pub const LIVE: Tolerances = Tolerances { relative: 3e-3, max_level: 2, newton: 4e-4 };
 }
 
 /// Factorised linear part for one step size.
@@ -356,6 +360,19 @@ fn linear_rhs(ws: &mut Workspace, s: &State, st: &Stage) {
         b[pos[i.a as usize] as usize] -= v;
         b[pos[i.b as usize] as usize] += v;
     }
+    if s.noise {
+        let phase = noise::phase(s, st.grid_offset);
+        for (i, source) in c.noise.iter().enumerate() {
+            let v = noise::at(s, i, phase);
+            match source.place {
+                Place::Between(m, n) => {
+                    b[pos[m as usize] as usize] -= v;
+                    b[pos[n as usize] as usize] += v;
+                }
+                Place::Branch(k) => b[pos[k as usize] as usize] += v,
+            }
+        }
+    }
 }
 
 /// Newton iteration from the guess in `ws.x`, leaving the solution there.
@@ -488,6 +505,39 @@ fn commit(ws: &mut Workspace, s: &State, a: f64, h: Option<f64>) {
             e[v.device] += h * v.r * x[v.branch as usize].powi(2);
         }
     }
+}
+
+/// Takes a step as two backward Euler stages. Less accurate than [`attempt`],
+/// but it cannot overshoot: when a part suddenly disconnects, a higher-order
+/// method can carry a junction's charge past zero and invent huge voltages.
+fn attempt_firmly(
+    ws: &mut Workspace,
+    s: &mut State,
+    tol: &Tolerances,
+    ports: &[(String, InputPort)],
+    h: f64,
+) -> Result<(), Trouble> {
+    let offset = s.fraction * s.dt;
+    ws.lim.copy_from_slice(&s.lim);
+    ws.x.copy_from_slice(&s.x);
+    ws.hist.copy_from_slice(&s.q);
+    for (part, end) in [(D, D), (1.0 - D, 1.0)] {
+        let a = 1.0 / (part * h);
+        let stage = Stage {
+            a,
+            t: s.time() + end * h,
+            grid_offset: offset + end * h,
+            ports,
+            source_scale: 1.0,
+            gmin: 0.0,
+        };
+        solve_stage(ws, s, tol, &stage)?;
+        commit(ws, s, a, Some(h));
+        if end < 1.0 {
+            ws.hist.copy_from_slice(&ws.q1);
+        }
+    }
+    Ok(())
 }
 
 /// Maximum of two numbers that are not NaN, in a single instruction.
@@ -627,6 +677,12 @@ pub(crate) fn step(
             level += if error > 60.0 { 2 } else { 1 };
             continue;
         }
+        let firm = error > HOPELESS;
+        if firm && let Err(e) = attempt_firmly(ws, s, tol, ports, h) {
+            last_trouble = Some(e);
+            level += 1;
+            continue;
+        }
         // Let latched parts react, close to the moment they really would.
         ws.aux.copy_from_slice(&s.aux);
         let mut switched = false;
@@ -640,8 +696,11 @@ pub(crate) fn step(
 
         // Accept.
         for u in 0..=c.n {
-            s.slope[u] =
-                if s.restart { 0.0 } else { (ws.x[u] - ws.hist_x[u]) / ((1.0 - GAMMA) * h) };
+            s.slope[u] = if s.restart || firm {
+                0.0
+            } else {
+                (ws.x[u] - ws.hist_x[u]) / ((1.0 - GAMMA) * h)
+            };
         }
         s.x.copy_from_slice(&ws.x);
         s.q.copy_from_slice(&ws.q1);
@@ -655,7 +714,7 @@ pub(crate) fn step(
         }
         s.step += 1;
         s.fraction = end;
-        s.restart = switched || at_corner;
+        s.restart = switched || at_corner || firm;
         s.level = level;
         if error < 0.08 && level > 0 {
             let coarse = f64::from(1u32 << (level - 1));
@@ -692,6 +751,7 @@ fn finish_grid(s: &mut State, c: &Circuit) {
     }
     s.grid_index += 1;
     s.fraction = 0.0;
+    noise::advance(s, &c.noise);
     const GLIDE: f64 = 4e-3;
     let k = lag(dt, GLIDE);
     for &i in &c.smooth {
@@ -708,6 +768,7 @@ fn finish_grid(s: &mut State, c: &Circuit) {
     }
     let dt = dt * every;
     warm(s, c, dt);
+    noise::measure(s, c);
     for d in 0..c.devices.len() {
         if c.failed[d] {
             s.stress[d] = 0.0;

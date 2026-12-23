@@ -36,6 +36,7 @@ mod lanes;
 mod lu;
 mod models;
 mod netlist;
+mod noise;
 mod resample;
 mod sim;
 mod solver;

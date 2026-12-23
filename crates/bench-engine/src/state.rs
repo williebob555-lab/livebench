@@ -47,6 +47,9 @@ pub struct State {
     /// Room temperature in °C, and whether parts warm up above it.
     pub(crate) ambient: f64,
     pub(crate) heating: bool,
+    /// Whether parts make noise, and the number of the last noise value drawn.
+    pub(crate) noise: bool,
+    pub(crate) knot: u64,
     /// How many recorded changes this state already includes.
     pub(crate) changes: usize,
 
@@ -63,6 +66,12 @@ pub struct State {
     pub(crate) target: Vec<f64>,
     pub(crate) aux: Vec<f64>,
     pub(crate) par: Vec<f64>,
+    /// Per noise source: root of its power density, and the values it moves
+    /// between. Then the slow components of all sources with 1/f noise.
+    pub(crate) hiss_level: Vec<f64>,
+    pub(crate) hiss_from: Vec<f64>,
+    pub(crate) hiss_to: Vec<f64>,
+    pub(crate) flicker: Vec<f64>,
 
     /// Per device: heat gathered over the grid interval, its running average,
     /// inner and body temperature in °C, temperature the equations were last
@@ -82,7 +91,7 @@ macro_rules! each_vector {
     ($do:ident) => {
         $do!(
             x, slope, q, iq, lim, cur, src, g, ctl, target, aux, par, energy, heat, tj, tc,
-            derived_at, stress, damage
+            derived_at, stress, damage, hiss_level, hiss_from, hiss_to, flicker
         )
     };
 }
@@ -130,6 +139,8 @@ impl State {
         self.fragile = o.fragile;
         self.ambient = o.ambient;
         self.heating = o.heating;
+        self.noise = o.noise;
+        self.knot = o.knot;
         self.changes = o.changes;
     }
 
@@ -146,6 +157,7 @@ impl State {
             && self.time().to_bits() == o.time().to_bits()
             && self.level == o.level
             && self.restart == o.restart
+            && self.knot == o.knot
             && self.failures == o.failures
     }
 
@@ -169,6 +181,8 @@ impl State {
             fragile: config.fragile,
             ambient: config.ambient,
             heating: config.heating,
+            noise: config.noise,
+            knot: 0,
             changes: 0,
             x: vec![0.0; c.n + 1],
             slope: vec![0.0; c.n + 1],
@@ -182,6 +196,10 @@ impl State {
             target: c.defaults.clone(),
             aux: vec![0.0; c.naux],
             par: vec![0.0; c.npar],
+            hiss_level: vec![0.0; c.noise.len()],
+            hiss_from: vec![0.0; c.noise.len()],
+            hiss_to: vec![0.0; c.noise.len()],
+            flicker: vec![0.0; c.nflicker],
             energy: vec![0.0; devices],
             heat: vec![0.0; devices],
             tj: vec![config.ambient; devices],
@@ -235,6 +253,10 @@ impl State {
             target: new.defaults.clone(),
             aux: vec![0.0; new.naux],
             par: vec![0.0; new.npar],
+            hiss_level: vec![0.0; new.noise.len()],
+            hiss_from: vec![0.0; new.noise.len()],
+            hiss_to: vec![0.0; new.noise.len()],
+            flicker: vec![0.0; new.nflicker],
             energy: vec![0.0; new.devices.len()],
             heat: vec![0.0; new.devices.len()],
             tj: vec![self.ambient; new.devices.len()],
@@ -288,6 +310,14 @@ impl State {
             }
             if fits(info.cur, was.cur) {
                 s.cur[info.cur.0..info.cur.1].copy_from_slice(&self.cur[was.cur.0..was.cur.1]);
+            }
+            if fits(info.noise, was.noise) && fits(info.flicker, was.flicker) {
+                let (to, from) = (info.noise.0..info.noise.1, was.noise.0..was.noise.1);
+                s.hiss_level[to.clone()].copy_from_slice(&self.hiss_level[from.clone()]);
+                s.hiss_from[to.clone()].copy_from_slice(&self.hiss_from[from.clone()]);
+                s.hiss_to[to].copy_from_slice(&self.hiss_to[from]);
+                s.flicker[info.flicker.0..info.flicker.1]
+                    .copy_from_slice(&self.flicker[was.flicker.0..was.flicker.1]);
             }
             if fits(info.q, was.q) {
                 for (a, b) in (info.q.0..info.q.1).zip(was.q.0..was.q.1) {

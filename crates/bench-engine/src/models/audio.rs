@@ -2,6 +2,7 @@
 
 use crate::circuit::{Builder, Cause, Nd};
 use crate::devices::semiconductors::{Graded, Jfet};
+use crate::noise::thermal;
 use crate::spec::*;
 use crate::wave::Wave;
 use std::f64::consts::TAU;
@@ -250,7 +251,7 @@ fn speaker(b: &mut Builder) {
     let d = b.device_index();
     let copper = 3.9e-3;
     b.g_var(x, motion, move |v| 1.0 / (re * (1.0 + copper * (v.s.tj[d] - 25.0)).max(0.5)));
-    b.unheated(|b| b.r(motion, m, bl * bl / friction));
+    b.abstracted(|b| b.r(motion, m, bl * bl / friction));
     let mass = b.capacitance(motion, m, mms / (bl * bl));
     let spring = b.l(motion, m, compliance * bl * bl, 0.0);
     b.state("displacement", move |v| v.s.q[spring.q] / bl);
@@ -287,12 +288,19 @@ fn electret(b: &mut Builder) {
     let wave = port(b, scale);
     b.v(gate, gnd, 1e6, wave);
     b.nonlinear(
-        jfet,
+        jfet.clone(),
         1.0,
         [(gate, gnd), (gate, out)],
         [(out, gnd), (gate, gnd), (gate, out)],
         [true; 3],
     );
+    // A capsule's own noise, about 60 dB below a loud voice, is mostly that of
+    // the resistor that biases its gate. Seen at the output it is `gm` times it.
+    let d = b.device_index();
+    b.noise(out, gnd, 100.0, move |v| {
+        let gm = jfet.conductance(v.v(gate, gnd), v.v(gate, out)).0;
+        thermal(1e6, v.s.tc[d]) * gm * gm
+    });
     let max = b.p("max_voltage");
     b.rating(Cause::OverVoltage, max, move |v| v.v(out, gnd));
     b.rating(Cause::ReverseVoltage, 1.0, move |v| v.v(gnd, out));

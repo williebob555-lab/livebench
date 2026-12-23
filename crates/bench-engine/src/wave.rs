@@ -1,5 +1,6 @@
 //! Time functions that drive sources.
 
+use crate::noise::hash;
 use std::f64::consts::TAU;
 
 /// What a source's value follows. Indices refer to the live parameter array.
@@ -207,15 +208,6 @@ impl Wave {
             _ => f64::INFINITY,
         }
     }
-}
-
-fn hash(seed: u64, n: u64) -> u64 {
-    let mut z = n
-        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        .wrapping_add(seed.wrapping_mul(0xD1B5_4A32_D192_ED03));
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
 }
 
 /// Unit-variance, nearly Gaussian value number `n` of a noise sequence.

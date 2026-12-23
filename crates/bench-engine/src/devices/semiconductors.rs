@@ -353,6 +353,29 @@ pub struct Jfet {
     pub gd: Graded,
 }
 
+/// Thermal noise of a transistor channel as an equivalent conductance.
+/// `on` is the conductance at zero drain voltage, `drop` the drain voltage as a
+/// fraction of where it saturates.
+fn channel_noise(on: f64, drop: f64) -> f64 {
+    let e = (1.0 - drop).max(0.0);
+    on * (2.0 / 3.0) * (1.0 + e + e * e) / (1.0 + e)
+}
+
+impl Jfet {
+    /// Transconductance, and the conductance that makes as much thermal noise as
+    /// the channel does.
+    pub fn conductance(&self, vgs: f64, vgd: f64) -> (f64, f64) {
+        let vds = (vgs - vgd).abs();
+        let vov = vgs.max(vgd) - self.vto;
+        if vov <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let on = 2.0 * self.beta * vov;
+        let drop = (vds / vov).min(1.0);
+        (on * drop * (1.0 + self.lambda * vds), channel_noise(on, drop))
+    }
+}
+
 impl Equations<2, 3> for Jfet {
     // vt, is, critical
     const DERIVED: usize = 3;
@@ -406,6 +429,14 @@ pub struct Mosfet {
     pub cgd_a: f64,
     /// Threshold drift in volts per kelvin.
     pub vto_tc: f64,
+}
+
+impl Mosfet {
+    /// The conductance that makes as much thermal noise as the channel does.
+    pub fn noise_conductance(&self, vgs: f64, vds: f64) -> f64 {
+        let vov = vgs.max(vgs - vds) - self.vto;
+        if vov <= 0.0 { 0.0 } else { channel_noise(self.kp * vov, (vds.abs() / vov).min(1.0)) }
+    }
 }
 
 impl Equations<2, 3> for Mosfet {

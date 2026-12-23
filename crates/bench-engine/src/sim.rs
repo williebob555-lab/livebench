@@ -33,6 +33,8 @@ pub struct Config {
     pub ambient: f64,
     /// Whether parts warm up, which shifts their behaviour and can destroy them.
     pub heating: bool,
+    /// Whether parts hiss, as real ones do.
+    pub noise: bool,
     /// Sample rate of audio inputs.
     pub input_rate: f64,
     /// Memory for recorded signals. The oldest history goes first.
@@ -48,6 +50,7 @@ impl Default for Config {
             fragile: true,
             ambient: 25.0,
             heating: true,
+            noise: true,
             input_rate: 48_000.0,
             history_bytes: 512 << 20,
         }
@@ -74,6 +77,7 @@ enum Edit {
     MaxStep(f64),
     Tolerances(Tolerances),
     Fragile(bool),
+    Noise(bool),
 }
 
 #[derive(Clone)]
@@ -197,6 +201,11 @@ fn apply(s: &mut State, change: &Edit) -> Result<(), EngineError> {
             *s = next;
         }
         Edit::MaxStep(dt) => {
+            // The noise goes on from where it is, towards the same next value.
+            let phase = crate::noise::phase(s, s.fraction * s.dt);
+            for i in 0..s.hiss_from.len() {
+                s.hiss_from[i] = crate::noise::at(s, i, phase);
+            }
             s.grid_start = s.time();
             s.grid_index = 0;
             s.fraction = 0.0;
@@ -205,6 +214,12 @@ fn apply(s: &mut State, change: &Edit) -> Result<(), EngineError> {
         }
         Edit::Tolerances(t) => s.tolerances = *t,
         Edit::Fragile(f) => s.fragile = *f,
+        Edit::Noise(on) => {
+            s.noise = *on;
+            for v in [&mut s.hiss_level, &mut s.hiss_from, &mut s.hiss_to] {
+                v.fill(0.0);
+            }
+        }
     }
     s.changes += 1;
     Ok(())
@@ -684,6 +699,11 @@ impl Simulation {
     /// Turns the destruction of abused parts on or off.
     pub fn set_fragile(&mut self, fragile: bool) -> Result<(), EngineError> {
         self.change(Edit::Fragile(fragile))
+    }
+
+    /// Turns the noise that parts make on or off.
+    pub fn set_noise(&mut self, on: bool) -> Result<(), EngineError> {
+        self.change(Edit::Noise(on))
     }
 
     // --- Audio ---

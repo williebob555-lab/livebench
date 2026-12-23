@@ -2,6 +2,7 @@
 
 use crate::circuit::{Builder, Cause, Nd, Unit};
 use crate::devices::semiconductors::{Diode, Graded};
+use crate::noise::shot;
 use crate::spec::*;
 
 const POS: (f64, f64) = (0.0, 1e12);
@@ -269,7 +270,9 @@ pub const MODELS: &[ModelSpec] = &[
 ];
 
 fn junction(b: &mut Builder, d: Diode, a: Nd, k: Nd) -> Unit {
-    b.nonlinear(d, 1.0, [(a, k)], [(a, k)], [true])
+    let u = b.nonlinear(d, 1.0, [(a, k)], [(a, k)], [true]);
+    b.noise(a, k, 0.0, move |v| shot(v.s.cur[u.cur]));
+    u
 }
 
 fn diode(b: &mut Builder) {

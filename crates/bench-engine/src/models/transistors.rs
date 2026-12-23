@@ -2,6 +2,7 @@
 
 use crate::circuit::{Builder, Cause, Nd};
 use crate::devices::semiconductors::{Bjt, Diode, Graded, Jfet, Mosfet};
+use crate::noise::thermal;
 use crate::spec::*;
 
 const POS: (f64, f64) = (0.0, 1e12);
@@ -72,6 +73,13 @@ const BJT_PARAMS: &[Param] = &[
     fixed("max_vce", "V", 40.0, POS, "Rated collector-emitter voltage. 0 for unlimited."),
     fixed("max_vbe_reverse", "V", 6.0, POS, "Rated reverse base-emitter voltage. 0 for unlimited."),
     fixed("max_current", "A", 0.2, POS, "Rated collector current. 0 for unlimited."),
+    fixed(
+        "noise_corner",
+        "Hz",
+        1e3,
+        (0.0, 1e7),
+        "Below this frequency the noise of its base current rises as 1/f.",
+    ),
     P_RJC,
     P_RCA,
     P_TMAX,
@@ -96,6 +104,7 @@ const JFET_PARAMS: &[Param] = &[
     fixed("rd", "Ω", 10.0, POS, "Drain resistance."),
     fixed("rs", "Ω", 10.0, POS, "Source resistance."),
     fixed("max_vds", "V", 25.0, POS, "Rated drain-source voltage. 0 for unlimited."),
+    fixed("noise_corner", "Hz", 100.0, (0.0, 1e7), "Below this frequency its noise rises as 1/f."),
     P_RJC,
     P_RCA,
     P_TMAX,
@@ -124,6 +133,7 @@ const MOS_PARAMS: &[Param] = &[
         "Rated gate voltage. Beyond it the gate oxide is punctured. 0 for unlimited.",
     ),
     fixed("max_current", "A", 0.3, POS, "Rated drain current. 0 for unlimited."),
+    fixed("noise_corner", "Hz", 2e4, (0.0, 1e7), "Below this frequency its noise rises as 1/f."),
     P_RJC,
     P_RCA,
     P_TMAX,
@@ -216,6 +226,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("tr", 0.0),
                     ("max_vce", 45.0),
                     ("max_current", 0.1),
+                    ("noise_corner", 100.0),
                 ],
             ),
             preset(
@@ -406,6 +417,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("max_vce", 45.0),
                     ("max_vbe_reverse", 5.0),
                     ("max_current", 0.1),
+                    ("noise_corner", 100.0),
                 ],
             ),
             preset(
@@ -508,6 +520,7 @@ pub const MODELS: &[ModelSpec] = &[
                     ("junction_to_case", 40.0),
                     ("case_to_ambient", 250.0),
                     ("max_temperature", 90.0),
+                    ("noise_corner", 1e4),
                 ],
             ),
         ],
@@ -799,7 +812,9 @@ fn bjt(b: &mut Builder, sign: f64) {
         xti: b.p("xti"),
         xtb: b.p("xtb"),
     };
-    b.transistor(q, sign, ci, bi, ei);
+    let u = b.transistor(q, sign, ci, bi, ei);
+    let corner = b.p("noise_corner");
+    b.transistor_noise(u, ci, bi, ei, corner);
     let d = b.device_index();
     b.state("region", move |v| {
         let ic = (sign * v.terminal_current(d, 0)).abs();
@@ -856,7 +871,11 @@ fn jfet(b: &mut Builder, sign: f64) {
         gs: Graded::new(b.p("cgs"), b.p("pb"), 0.5),
         gd: Graded::new(b.p("cgd"), b.p("pb"), 0.5),
     };
+    let (corner, noisy, index) = (b.p("noise_corner"), j.clone(), b.device_index());
     b.nonlinear(j, sign, [(g, si), (g, di)], [(di, si), (g, si), (g, di)], [true; 3]);
+    b.noise(di, si, corner, move |v| {
+        thermal(noisy.conductance(sign * v.v(g, si), sign * v.v(g, di)).1, v.s.tj[index])
+    });
     b.state("region", move |v| channel_region(sign * v.v(g, si) - vto, sign * v.v(di, si)));
     let max = b.p("max_vds");
     b.rating(Cause::OverVoltage, max, move |v| (v.v(d, s)).abs());
@@ -887,6 +906,7 @@ fn mosfet(b: &mut Builder, sign: f64) {
         cgd_a: 1.0,
         vto_tc: -4e-3,
     };
+    let noisy = m.clone();
     b.nonlinear(
         m,
         sign,
@@ -894,6 +914,10 @@ fn mosfet(b: &mut Builder, sign: f64) {
         [(di, si), (gi, si), (gi, di)],
         [true, false, false],
     );
+    let (corner, index) = (b.p("noise_corner"), b.device_index());
+    b.noise(di, si, corner, move |v| {
+        thermal(noisy.noise_conductance(sign * v.v(gi, si), sign * v.v(di, si)), v.s.tj[index])
+    });
     let body = Diode {
         is: b.p("body_is"),
         n: 1.0,
