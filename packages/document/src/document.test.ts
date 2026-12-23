@@ -292,9 +292,22 @@ describe('file', () => {
     expect(() => parseDocument(text)).toThrow(message);
   });
 
-  test('refuses a wire that leads nowhere', () => {
+  test('leaves out a wire that leads nowhere, and says so', () => {
+    const [a, b] = [place('resistor'), place('ground', 0, 4)];
+    const good = connect(a, 'a', b, 'gnd');
     const document = structuredClone(store.get()) as CircuitDocument;
-    document.wires.w = { id: 'w', from: { junction: 'x' }, to: { junction: 'y' }, via: [] };
-    expect(() => parseDocument(serializeDocument(document))).toThrow('missing part');
+    document.wires.w = {
+      id: 'w',
+      from: { junction: 'x' },
+      to: { part: a, terminal: 'b' },
+      via: [],
+    };
+    const part = document.parts[a];
+    if (part) part.leads = { tip: { at: { x: 1, y: 2 }, on: { wire: 'w' } } } as typeof part.leads;
+    let lost = 0;
+    const read = parseDocument(serializeDocument(document), (count) => (lost = count));
+    expect(lost).toBe(1);
+    expect(Object.keys(read.wires)).toEqual([good]);
+    expect(read.parts[a]?.leads).toEqual({ tip: { at: { x: 1, y: 2 } } });
   });
 });

@@ -6,8 +6,9 @@ import { expect, test } from './app.ts';
 const UNIT = 24;
 
 /** Opens an empty circuit and works on its bench in grid units, measured from the middle. */
-async function openBench(page: Page) {
+async function openBench(page: Page, { withParts = true } = {}) {
   await page.getByRole('button', { name: 'New circuit' }).click();
+  if (!withParts) await page.getByRole('tab', { name: 'Parts' }).getByRole('button').click();
   const canvas = page.locator('.ws-canvas canvas');
   await expect(canvas).toBeVisible();
   const box = await canvas.boundingBox();
@@ -106,7 +107,8 @@ test('parts plugged into one column of a breadboard are connected', async ({ lau
 
 test('the component tester names the pins of what is plugged into it', async ({ launch }) => {
   const { page } = await launch();
-  const bench = await openBench(page);
+  // The tester is wider than the bench of a small window.
+  const bench = await openBench(page, { withParts: false });
   const inspector = page.locator('.ws-inspector');
   await bench.add('LCR-T4', 0, 0);
   await bench.add('2N3904', -9, 7);

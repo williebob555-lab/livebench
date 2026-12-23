@@ -33,7 +33,7 @@
 - The logic analyzer is in the shop.
 - Wires in a breadboard have stripped metal ends, and nothing on a breadboard is soldered.
 - The inspector shows what a part with real tolerances really measures.
-- Safer files: a circuit from a newer version, a crash or two quick saves can no longer cost you work.
+- Safer files: a circuit from a newer version, a crash or two quick saves can no longer cost you work, and a circuit with a broken wire still opens.
 - Side panels keep their width, and notices no longer cover buttons.
 - New installations start with the Laboratory theme.
 
