@@ -1,4 +1,5 @@
 import {
+  KNOB,
   type Light,
   legName,
   type PackageDefinition,
@@ -1205,11 +1206,65 @@ function knob(
     { color: '#cfd1d2', metal: 1, rough: 0.3, grain: 0.08 },
     { top: z + 0.06, edge: 0.04 },
   );
-  const angle = ((-240 + 300 * turn) * Math.PI) / 180;
+  const angle = ((KNOB.from + KNOB.sweep * turn) * Math.PI) / 180;
   const pointer = new Path2D();
   pointer.moveTo(at.x + 0.2 * radius * Math.cos(angle), at.y + 0.2 * radius * Math.sin(angle));
   pointer.lineTo(at.x + 0.94 * radius * Math.cos(angle), at.y + 0.94 * radius * Math.sin(angle));
   model.line(pointer, '#e8671c', radius * 0.13);
+}
+
+/** Two digits and the number of zeros after them: 103 is 10 kΩ. */
+function digitCode(value: number): string {
+  if (!(value >= 10)) return String(value);
+  const zeros = Math.floor(Math.log10(value)) - 1;
+  const digits = Math.round(value / 10 ** zeros);
+  return digits === 100 ? `10${zeros + 1}` : `${digits}${zeros}`;
+}
+
+function trimmer(params: Params): Look {
+  const middle = { x: 0, y: -0.2 };
+  return {
+    extent: box(-2.1, -2.1, 4.2, 3.2),
+    height: 1,
+    hasLegs: true,
+    build(model) {
+      for (const side of [-1, 1]) leg(model, [side * 0.9, 0, 0.3], { x: side * 2, y: 0 });
+      leg(model, [0, -1.1, 0.3], { x: 0, y: -2 });
+      const body = box(middle.x - 1.05, middle.y - 1.05, 2.1, 2.1);
+      model.slab(
+        rounded(body, 0.1),
+        body,
+        { color: '#1f5fae', rough: 0.4, grain: 0.12 },
+        { top: 0.8, edge: 0.08 },
+      );
+      const screw = { x: middle.x, y: middle.y - 0.2 };
+      model.disc(
+        screw,
+        0.66,
+        { color: '#e9e6dc', rough: 0.45, grain: 0.08 },
+        { top: 0.92, edge: 0.07 },
+      );
+      const angle = ((KNOB.from + KNOB.sweep * num(params, 'position')) * Math.PI) / 180;
+      const [x, y] = [Math.cos(angle), Math.sin(angle)];
+      const slot = new Path2D();
+      slot.moveTo(screw.x - 0.42 * x, screw.y - 0.42 * y);
+      slot.lineTo(screw.x + 0.5 * x, screw.y + 0.5 * y);
+      model.line(slot, '#55524a', 0.15);
+      // The arrow shows which end of the slot points at the wiper.
+      const tip = new Path2D();
+      tip.moveTo(screw.x + 0.6 * x, screw.y + 0.6 * y);
+      tip.lineTo(screw.x + 0.36 * x - 0.2 * y, screw.y + 0.36 * y + 0.2 * x);
+      tip.lineTo(screw.x + 0.36 * x + 0.2 * y, screw.y + 0.36 * y - 0.2 * x);
+      tip.closePath();
+      model.ink(tip, '#55524a');
+      model.print(
+        digitCode(num(params, 'resistance')),
+        { x: middle.x, y: middle.y + 0.76 },
+        0.36,
+        PRINT,
+      );
+    },
+  };
 }
 
 function potentiometer(params: Params): Look {
@@ -1999,6 +2054,8 @@ export function lookOf(
     case 'CD4047':
     case 'UC3842':
       return pinoutBoard(definition, '#702036', definition.type, params, preset);
+    case 'trimmer':
+      return trimmer(params);
     case 'potentiometer':
       return potentiometer(params);
     case 'switch':

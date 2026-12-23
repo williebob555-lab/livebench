@@ -9,6 +9,7 @@ const KIT: Record<string, true | string[]> = {
   inductor: true,
   photoresistor: ['GL5506', 'GL5516', 'GL5528', 'GL5537', 'GL5539', 'GL5549'],
   potentiometer: true,
+  trimmer: true,
   diode: ['1N4148', '1N4007', '1N5399', '1N5408', 'FR107', 'FR207'],
   schottky: ['1N5819', '1N5822'],
   zener: [

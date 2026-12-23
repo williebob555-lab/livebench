@@ -4,7 +4,14 @@ import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from '.
 import { audioFile, audioInput, audioOutput } from './audio-io.ts';
 import { breadboard } from './breadboard.ts';
 import { comparator, dualComparator } from './comparators.ts';
-import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
+import {
+  changeoverSwitch,
+  potentiometer,
+  pushButton,
+  relay,
+  toggleSwitch,
+  trimmer,
+} from './controls.ts';
 import {
   dipSwitch4,
   dipSwitch8,
@@ -97,6 +104,7 @@ export const catalog = new Catalog([
   ...logicGateChips,
   ...logicBlockChips,
   potentiometer,
+  trimmer,
   toggleSwitch,
   changeoverSwitch,
   pushButton,
