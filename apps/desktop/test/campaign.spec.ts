@@ -82,3 +82,65 @@ test('progress made on another device appears by itself', async ({ launch, folde
     .click();
   await expect(page.getByText('$0', { exact: true })).toBeVisible();
 });
+
+test('a burnt part is replaced by passing, and the circuit is saved without asking', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  await writeFile(join(progress, 'laptop.json'), log('close-the-loop'));
+  const first = await launch();
+  await first.page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await first.page.getByRole('button', { name: 'Go to the bench' }).click();
+  await expect(first.page.getByRole('heading', { name: 'Goals' })).toBeVisible();
+  await first.electron.close();
+
+  // Far too little resistance, in the middle of the circuit and therefore of the view.
+  const path = join(folder, FOLDER, 'Set the current.livebench');
+  const circuit = JSON.parse(await readFile(path, 'utf8'));
+  circuit.parts.r = {
+    id: 'r',
+    type: 'resistor',
+    name: 'R1',
+    at: { x: 8, y: 1 },
+    rotation: 0,
+    mirrored: false,
+    params: { resistance: 10 },
+  };
+  const wire = (id: string, from: string[], to: string[]) => {
+    const [a, b] = [from, to].map(([part, terminal]) => ({ part, terminal }));
+    circuit.wires[id] = { id, from: a, to: b, via: [] };
+  };
+  wire('w1', ['battery', 'plus'], ['r', 'a']);
+  wire('w2', ['r', 'b'], ['led', 'anode']);
+  await writeFile(path, JSON.stringify(circuit));
+
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByText('LED burned out.')).toBeVisible();
+  await page.getByRole('button', { name: 'Test my circuit' }).click();
+  await expect(page.getByLabel('Not met').first()).toBeVisible();
+
+  await page.locator('.ws-canvas canvas').click();
+  await page.getByText('Inspector', { exact: true }).click();
+  const resistance = page.getByRole('textbox', { name: 'Resistance' });
+  await resistance.fill('680');
+  await resistance.press('Enter');
+  await page.getByText('Challenge', { exact: true }).click();
+  await page.getByRole('button', { name: 'Test my circuit' }).click();
+  const passed = page.getByRole('dialog', { name: 'Passed: Set the current' });
+  await expect(passed).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('have been replaced')).toBeVisible();
+
+  // The next challenge opens at once, and the changed circuit is in its file.
+  await page.getByRole('button', { name: 'Skill tree' }).click();
+  await page.getByRole('button', { name: 'Split the voltage, open' }).click();
+  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await expect(page.getByRole('heading', { name: 'Split the voltage' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(JSON.parse(await readFile(path, 'utf8')).parts.r.params.resistance).toBe(680);
+});

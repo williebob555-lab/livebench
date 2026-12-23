@@ -581,10 +581,12 @@ body {
 }
 
 /* Notices */
+/* Over the top of the bench, where no panel has its buttons. */
 .notices {
   position: fixed;
-  right: var(--space-4);
-  bottom: 92px;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 45;
   display: grid;
   gap: var(--space-2);

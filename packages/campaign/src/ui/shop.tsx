@@ -1,15 +1,19 @@
-import { limitsOf } from '@livebench/catalog';
+import { isLimited, limitsOf } from '@livebench/catalog';
 import { useBench } from '@livebench/module';
 import { Button, useObservable } from '@livebench/ui';
 import { equipment, skills } from '../content/index.ts';
 import { bestGrade } from '../model/access.ts';
 import { ownedEquipment } from '../model/progress.ts';
-import type { Equipment } from '../model/types.ts';
+import type { Equipment, InstrumentType } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { formatMoney } from './money.tsx';
 import { instrumentName } from './text.tsx';
 
 const instruments = [...new Set(equipment.map((item) => item.instrument))];
+
+/** Empty for an instrument that comes in one kind only. */
+const bestModel = (instrument: InstrumentType): string =>
+  isLimited(instrument) ? limitsOf(instrument).model : '';
 
 /** Better instruments for money. Parts are never sold, because they are earned by learning. */
 export function Shop() {
@@ -60,7 +64,7 @@ interface OfferProps {
 function Offer({ item, owned, inUse, outclassed, money }: OfferProps) {
   const campaign = useCampaign();
   const Picture = useBench().pictures[item.instrument];
-  const { model } = item.limits ?? limitsOf(item.instrument);
+  const model = item.limits?.model ?? bestModel(item.instrument);
   const missing = item.price - money;
   return (
     <article className="offer" data-in-use={inUse || undefined}>

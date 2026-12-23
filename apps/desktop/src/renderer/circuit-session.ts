@@ -111,10 +111,14 @@ export class CircuitSession {
     if (await this.leave()) this.#show(null, null);
   }
 
-  /** Asks about unsaved changes. Returns true if the open circuit may be replaced. */
+  /**
+   * Asks about unsaved changes. Returns true if the open circuit may be replaced. The circuits of
+   * challenges have a fixed place, so they are saved without asking.
+   */
   async leave(): Promise<boolean> {
     const store = this.#circuit.get();
     if (!store?.isModified()) return true;
+    if (store.get().campaign && this.path.get() && (await this.save())) return true;
     // Asked again, for example by closing the window twice: the earlier question is void.
     this.question.get()?.answer('cancel');
     const choice = await new Promise<LeaveAnswer>((resolve) => {

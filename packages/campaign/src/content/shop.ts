@@ -5,7 +5,8 @@ const item = <T extends InstrumentType>(equipment: Equipment<T>): Equipment =>
   equipment as unknown as Equipment;
 
 /**
- * Three grades per instrument. The last one is as good as the real thing. No challenge needs a
+ * Three grades per instrument, of which the last is as good as the real thing, and a logic analyzer
+ * that comes in one kind only. No challenge needs a
  * better grade than its skill gives, so nobody can get stuck without money.
  */
 export const equipment: Equipment[] = [
@@ -127,6 +128,19 @@ export const equipment: Equipment[] = [
       ['Channels', '2'],
       ['Bandwidth', '150 MHz'],
       ['Extras', 'Spectrum, math, generator'],
+    ],
+  }),
+  item<'logic-analyzer'>({
+    id: 'logic-analyzer',
+    instrument: 'logic-analyzer',
+    grade: 1,
+    name: 'Logic analyzer',
+    summary: 'Eight signals above each other, as high and low. Made for counters and sequencers.',
+    price: 90,
+    limits: null,
+    specs: [
+      ['Inputs', '8'],
+      ['Shows', 'High and low, not volts'],
     ],
   }),
 ];
