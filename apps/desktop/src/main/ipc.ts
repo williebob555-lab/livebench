@@ -1,9 +1,11 @@
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, extname, join, resolve } from 'node:path';
 import { FILE_EXTENSION, PRODUCT_NAME, REPOSITORY_URL } from '@livebench/protocol';
-import { type BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, type BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import type {
   ChooseRequest,
+  ExportRequest,
   ExternalLink,
   RecoveryCopy,
   SaveRequest,
@@ -35,6 +37,12 @@ const LINKS: Record<ExternalLink, string> = {
 };
 
 const FILTERS = [{ name: `${PRODUCT_NAME} circuit`, extensions: [FILE_EXTENSION] }];
+
+/** More than any table of a waveform needs. */
+const LARGEST_TEXT = 20e6;
+
+const asFileName = (name: string, otherwise: string) =>
+  name.replace(/[\\/:*?"<>|]/g, ' ').trim() || otherwise;
 
 /** The main process side of src/shared/api.ts. */
 export function registerApi(services: Services): void {
@@ -68,6 +76,35 @@ export function registerApi(services: Services): void {
     });
     return filePaths[0] ?? null;
   });
+  ipcMain.handle('files:read-text', async (_event, request: ChooseRequest) => {
+    const { filePaths } = await dialog.showOpenDialog(window, {
+      title: request.title,
+      filters: [{ name: request.fileType, extensions: request.extensions }],
+      properties: ['openFile'],
+    });
+    const path = filePaths[0];
+    if (!path) return null;
+    const { size } = await stat(path);
+    if (size > LARGEST_TEXT) throw new Error('This file is too large.');
+    return { name: basename(path), text: await readFile(path, 'utf8') };
+  });
+  ipcMain.handle('files:export', async (_event, request: ExportRequest) => {
+    const { extension, fileType } = request;
+    const { filePath, canceled } = await dialog.showSaveDialog(window, {
+      title: request.title,
+      filters: [{ name: fileType, extensions: [extension] }],
+      defaultPath: join(
+        app.getPath('documents'),
+        `${asFileName(request.suggestedName, 'LiveBench')}.${extension}`,
+      ),
+    });
+    if (canceled || !filePath) return null;
+    // Linux dialogs do not add the extension.
+    const complete = extname(filePath) ? filePath : `${filePath}.${extension}`;
+    // The dialog has only asked about a file with exactly the name that was entered.
+    await writeFile(complete, request.content, { flag: complete === filePath ? 'w' : 'wx' });
+    return complete;
+  });
   ipcMain.handle('files:open-path', (_event, path: string) => files.open(path));
   ipcMain.handle('files:open-or-create', async (_event, relative: string, text: string) => {
     const path = resolve(folder.root, relative);
@@ -86,7 +123,7 @@ export function registerApi(services: Services): void {
     let path = request.path;
     let replace = false;
     if (!path) {
-      const name = request.suggestedName.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'Circuit';
+      const name = asFileName(request.suggestedName, 'Circuit');
       const { filePath, canceled } = await dialog.showSaveDialog(window, {
         title: 'Save circuit',
         filters: FILTERS,

@@ -4,6 +4,7 @@ import { formatQuantity, Tooltip } from '@livebench/ui';
 import { type PointerEvent, useEffect, useRef } from 'react';
 import { cycleOf, STARTS, smoothed, startFrom, strokeOn } from './drawing.ts';
 import { CHANNELS, type ChannelKey, channelIndex } from './params.ts';
+import { readTable } from './table.ts';
 import type { Scope } from './use-scope.ts';
 
 /** Size of the pad in pixels of the display. A point of the waveform is five wide. */
@@ -17,7 +18,7 @@ const fromY = (y: number) => (HEIGHT / 2 - y) / (HEIGHT / 2 - EDGE);
 /** Over the traces: one cycle of the generator's Arb waveform, to draw with the pointer. */
 export function DrawingPad({ scope, onClose }: { scope: Scope; onClose(): void }) {
   const { params, screen, change, turn } = scope;
-  const { notify } = useBench();
+  const { notify, readTextFile } = useBench();
   const points = readWave(params.generatorWave);
   const pad = useRef<SVGSVGElement>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -57,6 +58,34 @@ export function DrawingPad({ scope, onClose }: { scope: Scope; onClose(): void }
       generatorFrequency: Number(frequency.toPrecision(5)),
       generatorAmplitude: Number(Math.min(7, Math.max(0.01, height)).toPrecision(3)),
     });
+  };
+
+  const load = async () => {
+    const maxFrequency = scope.limits.generator?.maxFrequency ?? 0;
+    try {
+      const file = await readTextFile({
+        title: 'Load waveform',
+        fileType: 'Tables',
+        extensions: ['csv', 'txt', 'tsv'],
+      });
+      if (!file) return;
+      const cycle = readTable(file.text);
+      if ('problem' in cycle) {
+        notify({ tone: 'info', title: `No waveform in ${file.name}`, detail: cycle.problem });
+        return;
+      }
+      change(`Load waveform from ${file.name}`, {
+        generatorWave: writeWave(cycle.points),
+        ...(cycle.duration && {
+          generatorFrequency: Number(
+            Math.min(maxFrequency, Math.max(0.1, 1 / cycle.duration)).toPrecision(5),
+          ),
+        }),
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      notify({ tone: 'problem', title: 'The waveform was not loaded', detail });
+    }
   };
 
   const line = points.map((value, i) => `${(i * WIDTH) / WAVE_POINTS} ${toY(value)}`);
@@ -139,6 +168,15 @@ export function DrawingPad({ scope, onClose }: { scope: Scope; onClose(): void }
             </button>
           </Tooltip>
         ))}
+        <Tooltip
+          title="Load file"
+          description="Reads a table with one voltage per line, or a time and a voltage. The whole file becomes one cycle."
+          side="top"
+        >
+          <button type="button" onClick={load}>
+            Load file
+          </button>
+        </Tooltip>
       </footer>
     </section>
   );

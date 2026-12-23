@@ -36,7 +36,7 @@ export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps
   const [pointedAt, setPointedAt] = useState<number | null>(null);
   if (!params.power) return <div className="lb-lcd" data-off="" />;
   return (
-    <div className="lb-lcd">
+    <div className="lb-lcd" ref={scope.lcd}>
       <StatusBar scope={scope} brand={brand} />
       <div className="lb-lcd-wave">
         <ScopeScreen

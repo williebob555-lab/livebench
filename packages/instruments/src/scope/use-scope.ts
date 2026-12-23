@@ -5,10 +5,10 @@ import {
   type ParamValue,
   type ScopeLimits,
 } from '@livebench/catalog';
-import { useBench, useSetting } from '@livebench/module';
+import { type SaveFileRequest, useBench, useSetting } from '@livebench/module';
 import type { Frame, ScopeScreen } from '@livebench/protocol';
 import { useObservable } from '@livebench/ui';
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { averagesRequest } from '../shared/averages.ts';
 import type { ActionItem, MenuItem, Menus } from '../shared/menu.tsx';
 import { RUNNING, type RunState, runState } from '../shared/run-state.ts';
@@ -17,6 +17,7 @@ import { type Instrument, useReading } from '../shared/use-instrument.ts';
 import { autoset } from './autoset.ts';
 import { MENU_TITLES, type MenuId, menuItems } from './menus.ts';
 import { CHANNELS, readScope, type ScopeParams, scopeRequest, scopeValues } from './params.ts';
+import { displayPicture } from './picture.ts';
 import {
   type KeptTrace,
   keepSweep,
@@ -25,6 +26,7 @@ import {
   setupsSetting,
   toSetup,
 } from './storage.ts';
+import { tablePoints, timeStamp, writeTable } from './table.ts';
 
 /** Long enough to find the rhythm of anything from 5 Hz up. */
 const AUTOSET_WINDOW = 0.5;
@@ -51,6 +53,10 @@ export interface Scope {
   setDrawing(drawing: boolean): void;
   /** The trace to compare with, while it is shown. */
   kept: KeptTrace | null;
+  /** The display, while it is on. */
+  lcd: RefObject<HTMLDivElement | null>;
+  /** Asks where to save a picture of the display. */
+  savePicture(): Promise<void>;
   runStop(): void;
   single(): void;
   /** Triggers once, now, whatever the signal does. */
@@ -61,7 +67,8 @@ export interface Scope {
 
 /** Everything a scope does, without its looks. */
 export function useScope({ part, set, turn }: Instrument): Scope {
-  const { core, notify, settings } = useBench();
+  const { core, notify, settings, saveFile } = useBench();
+  const lcd = useRef<HTMLDivElement>(null);
   const [setups, setSetups] = useSetting(settings, setupsSetting);
   const [kept, setKept] = useSetting(settings, keptSetting);
   const [slot, setSlot] = useState(1);
@@ -85,6 +92,57 @@ export function useScope({ part, set, turn }: Instrument): Scope {
   const screen = useReading(readScreen);
   const setup = setups[slot];
   const sweep = screen?.sweeps.find(({ complete }) => complete);
+  const now = () => core.frame.get()?.time ?? 0;
+
+  /** Shows a dialog, and says so when saving goes wrong or takes no effect. */
+  const save = async (file: SaveFileRequest) => {
+    try {
+      const path = await saveFile(file);
+      if (path) notify({ tone: 'info', title: `${file.fileType} saved`, detail: path });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      notify({
+        tone: 'problem',
+        title: `The ${file.fileType.toLowerCase()} was not saved`,
+        detail,
+      });
+    }
+  };
+  const savePicture = async () => {
+    if (!lcd.current) return;
+    // Now, not when the user has found a folder for it.
+    const content = await displayPicture(lcd.current, {
+      params,
+      screen: readScreen(core.frame.get()),
+      kept: kept.shown ? kept.trace : null,
+    });
+    await save({
+      title: 'Save picture of the scope',
+      suggestedName: `Scope ${timeStamp()}`,
+      fileType: 'Picture',
+      extension: 'png',
+      content,
+    });
+  };
+  const saveTable = async () => {
+    const points = tablePoints(params, limits);
+    // A running scope would be somewhere else by the time it answers.
+    const still = { ...run, stoppedAt: run.stoppedAt ?? now() };
+    const request = scopeRequest(part.id, params, limits, still, points);
+    const answer = await feed.once(`${key}:table`, { ...request, spectrum: null });
+    const table = answer && writeTable(answer, params);
+    if (!table) {
+      notify({ tone: 'info', title: 'There is no complete trace to save yet' });
+      return;
+    }
+    await save({
+      title: 'Save the trace as a table',
+      suggestedName: `Scope ${timeStamp()}`,
+      fileType: 'Table',
+      extension: 'csv',
+      content: table,
+    });
+  };
   const storage: ActionItem[] = [
     {
       id: 'slot',
@@ -128,6 +186,20 @@ export function useScope({ part, set, turn }: Instrument): Scope {
       text: kept.trace ? (kept.shown ? 'On' : 'Off') : null,
       run: () => kept.trace && setKept({ ...kept, shown: !kept.shown }),
     },
+    {
+      id: 'savePicture',
+      label: 'Picture',
+      help: 'Saves what is on the screen as a PNG picture on your computer. The Save to USB key does the same.',
+      text: 'Save',
+      run: savePicture,
+    },
+    {
+      id: 'saveTable',
+      label: 'Table',
+      help: 'Saves the trace as a CSV file with the time and voltage of every sample, for a spreadsheet. The Arb waveform can load it too.',
+      text: sweep ? 'Save' : null,
+      run: saveTable,
+    },
   ];
   const draw: ActionItem = {
     id: 'draw',
@@ -136,9 +208,10 @@ export function useScope({ part, set, turn }: Instrument): Scope {
     text: drawing ? 'Done' : 'Edit',
     run: () => setDrawing(!drawing),
   };
-  const now = () => core.frame.get()?.time ?? 0;
 
   return {
+    lcd,
+    savePicture,
     params,
     limits,
     values,

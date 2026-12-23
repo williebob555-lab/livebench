@@ -32,7 +32,6 @@ const FUNCTION_KEYS = [
 
 const UNUSED_KEYS: Pick<FaceKeyProps, 'at' | 'name' | 'look' | 'children'>[] = [
   { at: [1178, 148, 63, 43], name: 'Utility', look: 'dark', children: 'UTILITY' },
-  { at: [1281, 217, 42, 42], name: 'Save to USB', look: 'round' },
 ];
 
 /** A working model of the Hantek DSO2D15's front panel. */
@@ -144,6 +143,13 @@ export function Hantek({ instrument }: { instrument: Instrument }) {
       />
       <ForceKey panel={panel} at={[1529, 389, 63, 43]} look="dark" />
 
+      <FaceKey
+        at={[1281, 217, 42, 42]}
+        look="round"
+        name="Save to USB"
+        help="Saves a picture of the screen on your computer. The Save/Recall menu can save the trace as a table, too."
+        onPress={live(scope.savePicture)}
+      />
       {UNUSED_KEYS.map(({ name, ...key }) => (
         <FaceKey key={name} name={name} help="Not simulated yet." onPress={() => {}} {...key} />
       ))}
