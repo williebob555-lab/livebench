@@ -2,6 +2,7 @@ import type { Skill } from '../model/types.ts';
 import { amplifiers } from './amplifiers.ts';
 import { distortion } from './distortion.ts';
 import { introduction } from './introduction.ts';
+import { logic } from './logic.ts';
 import { power } from './power.ts';
 import { speakers } from './speakers.ts';
 import { tone } from './tone.ts';
@@ -17,6 +18,7 @@ export const skills: Skill[] = [
   ...amplifiers,
   ...distortion,
   ...speakers,
+  ...logic,
 ];
 
 export const skillById: ReadonlyMap<string, Skill> = new Map(

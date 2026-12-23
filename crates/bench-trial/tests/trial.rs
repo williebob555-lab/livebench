@@ -82,3 +82,25 @@ fn a_tone_is_measured_without_knowing_its_frequency() {
     assert!((number(&report, 0, "tone") - 440.0).abs() < 0.5, "{report}");
     assert!(report["runs"][0]["values"]["never"].is_null(), "{report}");
 }
+
+#[test]
+fn switches_are_flipped_during_a_run() {
+    let flip = |at: f64, value: bool| json!({ "at": at, "device": "s", "param": "closed", "value": value });
+    let run_with = |settle: f64, window: f64| {
+        run(json!({
+            "netlist": { "devices": [
+                device("v", "voltage_source", &[1, 0], json!({ "voltage": 5.0 })),
+                device("s", "switch_spst", &[1, 2], json!({ "closed": false })),
+                device("r", "resistor", &[2, 0], json!({ "resistance": 1000.0 })),
+            ]},
+            // Out of order on purpose.
+            "runs": [{ "id": "on", "settle": settle, "window": window,
+                "actions": [flip(0.02, false), flip(0.01, true)],
+                "measures": [{ "id": "v", "quantity": "mean", "signal": voltage(2) }] }],
+        }))
+    };
+    assert!(number(&run_with(0.005, 0.004), 0, "v") < 0.01);
+    assert!((number(&run_with(0.012, 0.004), 0, "v") - 5.0).abs() < 0.01);
+    assert!((number(&run_with(0.005, 0.01), 0, "v") - 2.5).abs() < 0.05);
+    assert!(number(&run_with(0.025, 0.004), 0, "v") < 0.01);
+}

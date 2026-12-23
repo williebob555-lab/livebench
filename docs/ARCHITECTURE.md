@@ -276,7 +276,8 @@ campaign if its document has `campaign`. All others are free of rules.
 - **The map** is painted on canvases (`ui/map`). A skill only states its place on a grid, with the
   centre at 0, 0, and the part that stands for it, which `packages/looks` draws. Wires, the places
   of names and the size of the map follow from that. Only devices that get built have drawings of
-  their own (`ui/map/builds.ts`). A test keeps pictures and names from overlapping. Transparent
+  their own (`ui/map/builds.ts`). A test keeps pictures, names and wires
+  out of each other's way. Transparent
   buttons above the canvas serve the pointer, keyboard and screen readers.
 - **Locking** goes through `BenchContext.access`, which the campaign sets for the open circuit.
   Whatever offers parts asks `access.part(type)`, and instruments ask `access.limits(type)`. Parts
@@ -284,7 +285,8 @@ campaign if its document has `campaign`. All others are free of rules.
 - **Checking** never looks at how a circuit is built, only at what it does. `trial.run` simulates it
   in `bench-trial`, on another thread and with simulations of its own, and measures at the parts
   that the challenge put on the bench. Given parts are tested with the challenge's values, so their
-  knobs are free to explore.
+  knobs are free to explore. A test can also press buttons and flip switches while it runs
+  (`actions`), which is how a circuit that counts or remembers is checked.
 - **Every challenge carries a solution** that `pnpm test:engine` runs through the real engine, so a
   change to a model or a goal cannot make one impossible.
 - **Progress is a log per device** (`BenchContext.logs`), read together and never written by another

@@ -1,9 +1,10 @@
 import type { ParamValue } from '@livebench/catalog';
-import type { Frame, ScopeScreen as Screen } from '@livebench/protocol';
+import type { Frame, ScopeMask, ScopeScreen as Screen } from '@livebench/protocol';
 import { type CanvasPalette, formatQuantity, readCanvasPalette } from '@livebench/ui';
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Marker } from '../shared/marker.tsx';
 import { useFrames } from '../shared/use-instrument.ts';
-import { drawAnnotations, drawGraticule, TRACE_TOKENS, traceScales } from './overlay.ts';
+import { drawAnnotations, drawGraticule, TRACE_TOKENS } from './overlay.ts';
 import {
   CHANNELS,
   type ChannelKey,
@@ -13,8 +14,9 @@ import {
   screenWidth,
   triggerLevels,
 } from './params.ts';
-import { fitTrace, type KeptTrace } from './storage.ts';
-import { type Trace, TraceRenderer } from './trace-renderer.ts';
+import type { KeptTrace } from './storage.ts';
+import { TraceRenderer } from './trace-renderer.ts';
+import { keptTraces, toTraces } from './traces.ts';
 
 interface ScopeScreenProps {
   params: ScopeParams;
@@ -23,6 +25,8 @@ interface ScopeScreenProps {
   pixels?: number | undefined;
   /** An earlier trace to compare with. */
   kept?: KeptTrace | null;
+  /** Limits that the trace is tested against. */
+  mask?: ScopeMask | null;
   /** The measurement to point out on the trace. */
   highlight: ScopeParams['measurements'][number] | null;
   /** Reports how many columns of pixels there are to fill. */
@@ -38,6 +42,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
     readScreen,
     pixels,
     kept = null,
+    mask = null,
     highlight,
     onColumns,
     onTurn,
@@ -93,7 +98,7 @@ export function ScopeScreen(props: ScopeScreenProps) {
     ];
     renderer.draw(shown, columns / 770);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    drawAnnotations({ context, width, height, palette }, params, screen, highlight);
+    drawAnnotations({ context, width, height, palette }, params, screen, highlight, mask);
   };
   useFrames((frame) => redraw.current(frame));
 
@@ -215,117 +220,6 @@ export function ScopeScreen(props: ScopeScreenProps) {
       )}
     </div>
   );
-}
-
-interface MarkerProps {
-  kind: 'ground' | 'level' | 'time' | 'cursor-time' | 'cursor-voltage';
-  label: string;
-  tint?: string | undefined;
-  x: number;
-  y: number;
-  /** New position within the plot, in pixels. */
-  onMove(x: number, y: number): void;
-  children: ReactNode;
-}
-
-function Marker({ kind, label, tint, x, y, onMove, children }: MarkerProps) {
-  const grip = useRef<{ x: number; y: number } | null>(null);
-  const start = (event: PointerEvent<HTMLButtonElement>) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    grip.current = { x: event.clientX - x, y: event.clientY - y };
-  };
-  const move = (event: PointerEvent) => {
-    if (grip.current) onMove(event.clientX - grip.current.x, event.clientY - grip.current.y);
-  };
-  const end = () => {
-    grip.current = null;
-  };
-  return (
-    <button
-      type="button"
-      className="lb-scope-marker"
-      data-kind={kind}
-      data-tint={tint}
-      title={label}
-      aria-label={label}
-      style={{ translate: `${x}px ${y}px` }}
-      onPointerDown={start}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onKeyDown={(event) => {
-        const step = {
-          ArrowUp: [0, -2],
-          ArrowDown: [0, 2],
-          ArrowLeft: [-2, 0],
-          ArrowRight: [2, 0],
-        }[event.key];
-        if (!step) return;
-        event.preventDefault();
-        onMove(x + (step[0] ?? 0), y + (step[1] ?? 0));
-      }}
-    >
-      <span>{children}</span>
-    </button>
-  );
-}
-
-function toTraces(
-  params: ScopeParams,
-  screen: Screen | null,
-  palette: CanvasPalette,
-  height: number,
-): Trace[] {
-  const row = height / ROWS;
-  const sweeps = screen?.sweeps ?? [];
-  // Oldest first is not needed: where traces overlap, the brightest is seen.
-  return sweeps.flatMap((sweep, age) =>
-    traceScales(params).flatMap(({ voltsPerDiv, position }, index): Trace[] => {
-      const columns = sweep.channels[index];
-      const token = TRACE_TOKENS[index];
-      if (!columns || !token) return [];
-      const color = palette[token];
-      return [
-        {
-          columns,
-          scale: row / voltsPerDiv,
-          zero: height / 2 - position * row,
-          color: [(color >> 16) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255],
-          brightness: age <= 1 ? 1 - 0.35 * age : 0.65 * (1 - age / (sweeps.length + 1)) ** 1.5,
-        },
-      ];
-    }),
-  );
-}
-
-/** Paler than the live traces, so that the two cannot be confused. */
-function keptTraces(
-  params: ScopeParams,
-  kept: KeptTrace | null,
-  palette: CanvasPalette,
-  height: number,
-  columns: number,
-): Trace[] {
-  if (!kept) return [];
-  const row = height / ROWS;
-  const middle = params.timeOffset;
-  const reach = screenWidth(params) / 2;
-  return CHANNELS.flatMap((key, index): Trace[] => {
-    const { on, voltsPerDiv, position } = params.channels[key];
-    const fitted = on ? fitTrace(kept, index, middle - reach, middle + reach, columns) : null;
-    if (!fitted) return [];
-    const color = palette[TRACE_TOKENS[index === 0 ? 0 : 1]];
-    const pale = (shift: number) => 0.45 * (((color >> shift) & 255) / 255) + 0.55;
-    return [
-      {
-        columns: fitted,
-        scale: row / voltsPerDiv,
-        zero: height / 2 - position * row,
-        color: [pale(16), pale(8), pale(0)],
-        brightness: 0.5,
-      },
-    ];
-  });
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));

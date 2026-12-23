@@ -258,6 +258,11 @@
 .ws-hover strong {
   font-weight: 600;
 }
+.ws-hover p {
+  max-width: 15rem;
+  margin: 0;
+  color: var(--ink-2);
+}
 .ws-hover-row {
   display: flex;
   justify-content: space-between;
@@ -429,7 +434,27 @@
   height: 100%;
   background: var(--panel-sunken);
 }
+.ws-parts-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding-right: var(--space-2);
+}
+.ws-own {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.ws-own input {
+  margin: 0;
+  accent-color: var(--accent);
+}
 .ws-search {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -709,6 +734,44 @@
 .ws-readings tbody tr {
   border-top: 1px solid var(--line);
 }
+.ws-truth {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.ws-truth th {
+  padding: 3px 2px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.ws-truth td {
+  padding: 2px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.ws-truth td[data-level='H'] {
+  font-weight: 700;
+}
+.ws-truth td[data-level='L'],
+.ws-truth td[data-level='X'] {
+  color: var(--ink-3);
+}
+.ws-truth .ws-truth-result {
+  border-left: 1px solid var(--line);
+}
+.ws-truth tr[aria-current] td {
+  background: color-mix(in oklab, var(--accent) 24%, transparent);
+  color: var(--ink);
+}
+.ws-low {
+  text-decoration: overline;
+}
+.ws-truth-key {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
 .ws-facts {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -743,6 +806,13 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--panel-sunken);
+}
+.ws-wave {
+  width: 8rem;
+  height: 2.5rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
 }
 .ws-number {
   display: flex;

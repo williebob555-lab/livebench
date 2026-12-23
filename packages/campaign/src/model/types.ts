@@ -1,7 +1,7 @@
 import type { InstrumentLimits, ParamValue, Point } from '@livebench/catalog';
 import type { SignalQuantity } from '@livebench/protocol';
 
-export type PathId = 'power' | 'tone' | 'amplifiers' | 'distortion' | 'speakers';
+export type PathId = 'power' | 'tone' | 'amplifiers' | 'distortion' | 'speakers' | 'logic';
 
 export interface Path {
   id: PathId;
@@ -30,7 +30,7 @@ export interface PartPicture {
 
 /** The devices at the end of the paths. They are drawn in ui/map/builds.ts. */
 export type Build =
-  'bench-supply' | 'tone-stack' | 'headphone-amp' | 'overdrive' | 'powered-speaker';
+  'bench-supply' | 'tone-stack' | 'headphone-amp' | 'overdrive' | 'powered-speaker' | 'sequencer';
 
 /** One stop on the skill tree: an idea, the parts it needs, and a challenge that proves it. */
 export interface Skill {
@@ -99,6 +99,8 @@ export interface ChallengeTest {
   begin?: 'power_on' | 'settled';
   settle: number;
   window: number;
+  /** What happens to given parts meanwhile, in seconds after the power comes on. */
+  actions?: { at: number; part: string; param: string; value: number | boolean }[];
 }
 
 export type ChallengeSignal =

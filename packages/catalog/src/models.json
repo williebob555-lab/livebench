@@ -1630,10 +1630,10 @@
       "name": "function_generator",
       "params": [
         {
-          "about": "0 sine, 1 square, 2 triangle, 3 ramp, 4 pulse, 5 white noise, 6 pink noise, 7 exponential, 8 DC (offset only).",
+          "about": "0 sine, 1 square, 2 triangle, 3 ramp, 4 pulse, 5 white noise, 6 pink noise, 7 exponential, 8 DC (offset only), 9 drawn.",
           "change": "instant",
           "default": 0.0,
-          "max": 8.0,
+          "max": 9.0,
           "min": 0.0,
           "name": "shape",
           "spread": "none",
@@ -1846,6 +1846,326 @@
           "max": 1000000000.0,
           "min": 0.0,
           "name": "burst_trigger",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_00",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_01",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_02",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_03",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_04",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_05",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_06",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_07",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_08",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_09",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_10",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_11",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_12",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_13",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_14",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_15",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_16",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_17",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_18",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_19",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_20",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_21",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_22",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_23",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_24",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_25",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_26",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_27",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_28",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_29",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_30",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Four points of the drawn waveform, each from 0 to 4095, as the digits of a number to base 4096.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 281474976710655.0,
+          "min": 0.0,
+          "name": "wave_31",
           "spread": "none",
           "unit": ""
         }

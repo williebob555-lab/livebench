@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { catalog, commonStates, defaultParams, engineModel } from './index.ts';
+import { catalog, commonStates, defaultParams, engineModel, kitParts, partKey } from './index.ts';
 
 describe.each(catalog.all())('$type', (definition) => {
   test('has unique terminals on whole grid points', () => {
@@ -33,8 +33,8 @@ describe.each(catalog.all())('$type', (definition) => {
       model.terminals.map((terminal) => terminal.name),
     );
     const readings = [...commonStates, ...model.states.map((state) => state.name)];
-    const { light, states } = definition.symbol;
-    if (light) expect(readings).toContain(light.reading);
+    const { lights = [], states } = definition.symbol;
+    for (const light of lights) expect(readings).toContain(light.reading);
     if (states) expect(readings).toContain(states.reading);
   });
 
@@ -51,7 +51,22 @@ describe.each(catalog.all())('$type', (definition) => {
     }
     const params = definition.params.map((param) => param.id);
     for (const id of definition.label ?? []) expect(params).toContain(id);
-    if (definition.control) expect(params).toContain(definition.control.param);
+    for (const { param } of definition.controls ?? []) expect(params).toContain(param);
+  });
+
+  test('has a truth table that fits its terminals', () => {
+    const { truth, terminals } = definition;
+    if (!truth) return;
+    const known = terminals.map((terminal) => terminal.id);
+    for (const { inputs } of truth.units) {
+      expect(inputs.length).toBe(truth.inputs.length);
+      expect(known).toEqual(expect.arrayContaining(inputs));
+    }
+    for (const { inputs, results } of truth.rows) {
+      expect(inputs.length).toBe(truth.inputs.length);
+      expect(results.length).toBe(truth.results.length);
+      expect(inputs.every((cell) => ['H', 'L', 'X', '↑', '↓'].includes(cell))).toBe(true);
+    }
   });
 
   test('starts every conductor at its terminal', () => {
@@ -74,4 +89,11 @@ describe.each(catalog.all())('$type', (definition) => {
       expect(value).not.toBeNaN();
     }
   });
+});
+
+test('the kit has only parts that exist', () => {
+  const keys = catalog
+    .all()
+    .flatMap(({ type, presets = [] }) => [type, ...presets.map(({ id }) => partKey(type, id))]);
+  expect(kitParts.filter((key) => !keys.includes(key))).toEqual([]);
 });

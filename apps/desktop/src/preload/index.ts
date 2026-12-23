@@ -19,6 +19,8 @@ const api: DesktopApi = {
   files: {
     open: () => ipcRenderer.invoke('files:open'),
     choose: (request) => ipcRenderer.invoke('files:choose', request),
+    readText: (request) => ipcRenderer.invoke('files:read-text', request),
+    export: (request) => ipcRenderer.invoke('files:export', request),
     openPath: (path) => ipcRenderer.invoke('files:open-path', path),
     openOrCreate: (path, text) => ipcRenderer.invoke('files:open-or-create', path, text),
     save: (request) => ipcRenderer.invoke('files:save', request),

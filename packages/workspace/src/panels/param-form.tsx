@@ -6,6 +6,7 @@ import {
   type NumberParam,
   type ParamDefinition,
   type PartDefinition,
+  readWave,
 } from '@livebench/catalog';
 import { type Part, setParam } from '@livebench/document';
 import { useBench } from '@livebench/module';
@@ -133,6 +134,14 @@ function ParamEditor({
           </option>
         ))}
       </select>
+    );
+  }
+  if (param.kind === 'wave') {
+    const points = readWave(String(value)).map((y, x) => `${x} ${20 - 18 * y}`);
+    return (
+      <svg className="ws-wave" viewBox="0 0 128 40" role="img" aria-label={param.label}>
+        <path d={`M${points.join('L')}`} />
+      </svg>
     );
   }
   if (param.kind === 'file') {

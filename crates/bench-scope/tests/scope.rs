@@ -383,6 +383,15 @@ fn window_trigger_reports_leaving_the_band_either_way() {
 }
 
 #[test]
+fn held_trigger_ignores_what_is_over_too_soon() {
+    let r = pulses(&[(1.0, 0.1), (2.0, 1.0), (4.0, 0.4), (5.0, 0.6)], 6.0);
+    let found = events(&r, TriggerKind::Held { level: 2.5, time: 0.5 }, 0.1);
+    assert_eq!(found.len(), 2, "{found:?}");
+    close(found[0], 2.5, 1e-6);
+    close(found[1], 5.5, 1e-6);
+}
+
+#[test]
 fn interval_trigger_finds_the_missing_pulse() {
     let r = pulses(&[(1.0, 0.1), (2.0, 0.1), (4.0, 0.1), (5.0, 0.1)], 6.0);
     let time = Condition::LongerThan { time: 1.5 };
@@ -399,6 +408,7 @@ fn request() -> ScopeRequest {
             ChannelInput { on: false, gain: 1.0, front_end: None },
         ],
         pattern: None,
+        mask: None,
         math: Some(MathInput { op: MathOp::Subtract, a: 0, b: 1 }),
         spectrum: None,
     }
@@ -414,12 +424,12 @@ fn view_scales_inputs_and_has_the_documented_layout() {
     let double = |at: usize| f64::from_le_bytes(section[at..at + 8].try_into().unwrap());
     let (channels, columns, sweeps, fields) = (int(8), int(12), int(16), int(28));
     assert_eq!((int(0), channels, columns), (section.len(), 3, 500));
-    let body = 104 + channels * fields * 8 + sweeps * 32;
+    let body = 120 + channels * fields * 8 + sweeps * 32;
     assert_eq!(section.len(), body + sweeps * channels * columns * 8);
     // Channel 1 reads 1 V through its x10 factor; channel 2 is off; maths is 1 - 0.5.
-    close(double(104 + 8), 1.0, 1e-3);
-    assert!(double(104 + fields * 8).is_nan());
-    close(double(104 + 2 * fields * 8 + 8), 0.5, 1e-3);
+    close(double(120 + 8), 1.0, 1e-3);
+    assert!(double(120 + fields * 8).is_nan());
+    close(double(120 + 2 * fields * 8 + 8), 0.5, 1e-3);
 }
 
 #[test]
@@ -698,17 +708,29 @@ fn a_forced_trigger_does_not_disturb_a_running_sweep() {
     assert_eq!(triggers(s, &wave, 20.3e-3), undisturbed);
 }
 
-/// Trigger times of a pattern on two inputs, for one that starts at each `true`.
+/// Trigger times of a pattern on two inputs, newest first.
 fn pattern(pattern: [Option<PatternInput>; 2], a: &Record, b: &Record, now: f64) -> Vec<f64> {
+    let trigger = TriggerKind::Edge { slope: Slope::Rising, level: 0.0 };
+    pattern_on(&pattern, trigger, &[a, b], now)
+}
+
+fn pattern_on(
+    pattern: &[Option<PatternInput>],
+    trigger: TriggerKind,
+    inputs: &[&Record],
+    now: f64,
+) -> Vec<f64> {
     let mut r = request();
-    r.channels = vec![ChannelInput { on: true, gain: 1.0, front_end: None }; 2];
+    r.channels = vec![ChannelInput { on: true, gain: 1.0, front_end: None }; inputs.len()];
     (r.math, r.pattern) = (None, Some(pattern.to_vec()));
     r.settings.mode = Mode::Normal;
-    r.settings.time_per_div = 0.1e-3;
+    r.settings.trigger = trigger;
+    r.settings.time_per_div = 0.09e-3;
     let mut bytes = Vec::new();
-    ScopeView::new(r).render(&[Some(a), Some(b)], now, &mut bytes);
+    let inputs: Vec<_> = inputs.iter().map(|&r| Some(r as &dyn Source)).collect();
+    ScopeView::new(r).render(&inputs, now, &mut bytes);
     let int = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
-    let ranges = 104 + int(8) * int(28) * 8;
+    let ranges = 120 + int(8) * int(28) * 8;
     let trigger = |i: usize| ranges + i * 32 + 16;
     (0..int(16))
         .map(|i| f64::from_le_bytes(bytes[trigger(i)..trigger(i) + 8].try_into().unwrap()))
@@ -748,6 +770,27 @@ fn pattern_trigger_finds_a_moment_between_two_samples() {
     let found = pattern([above(0.4), above(0.4)], &ramp(0.0, 1.0), &ramp(1.0, 0.0), 9.9e-3);
     assert_eq!(found.len(), 1);
     close(found[0], 4e-3, 1e-8);
+}
+
+#[test]
+fn pattern_trigger_finds_a_number_on_many_lines() {
+    // A four-bit counter that counts every millisecond.
+    let bit = |n: i32| {
+        let half = 1e-3 * f64::from(1 << n);
+        let ones: Vec<_> = (0..16 >> n).map(|i| (half * f64::from(2 * i + 1), half)).collect();
+        pulses(&ones, 32e-3)
+    };
+    let bits = [bit(0), bit(1), bit(2), bit(3)];
+    let wanted: Vec<_> = [true, false, true, true]
+        .map(|high| Some(PatternInput { high, level: 2.5, volts_per_div: 1.0 }))
+        .to_vec();
+    // Several bits change at once, and for a moment the lines show numbers that are not there.
+    let held = TriggerKind::Held { level: 0.0, time: 1e-6 };
+    let found = pattern_on(&wanted, held, &bits.each_ref(), 31.5e-3);
+    // Binary 1101 is 13, and 16 later it comes again.
+    assert_eq!(found.len(), 2, "{found:?}");
+    close(found[0], 29.001e-3, 1e-6);
+    close(found[1], 13.001e-3, 1e-6);
 }
 
 #[test]
@@ -870,5 +913,152 @@ fn a_bus_shows_the_same_when_rewound_and_after_the_past_changes() {
         let now = f64::from(i) * 1e-3;
         let fresh = render(&mut ScopeView::new(r.clone()), &changed, now);
         assert!(render(&mut view, &changed, now) == fresh, "differs at {now}");
+    }
+}
+
+/// Between 0.8 and 1.2 times a sine of 1 V, wherever it is above 0.5 V.
+fn sine_mask() -> MaskTest {
+    let shape = |i: usize| (TAU * (i as f64 + 0.5) / 100.0).sin();
+    let limit = |factor: f64| {
+        (0..100).map(|i| Some((shape(i) * factor) as f32).filter(|v| *v > 0.5)).collect()
+    };
+    MaskTest {
+        channel: 0,
+        since: 0.0,
+        from: 0.0,
+        to: 1e-3,
+        low: limit(0.8),
+        high: limit(1.2),
+        stop_on_fail: false,
+    }
+}
+
+/// A sine of 1 kHz that is too high from 10 ms to 11 ms.
+fn sine_with_a_bump() -> Record {
+    Record::sampled(0.0, 20e-3, 5e-6, |t| {
+        let height = if (10e-3..11e-3).contains(&t) { 0.15 } else { 0.1 };
+        height * (TAU * 1000.0 * t).sin()
+    })
+}
+
+fn tally_at(view: &mut ScopeView, input: &Record, now: f64) -> (u32, u32, u8) {
+    let mut bytes = Vec::new();
+    view.render(&[Some(input), None], now, &mut bytes);
+    let double = |at: usize| f64::from_le_bytes(bytes[at..at + 8].try_into().unwrap()) as u32;
+    (double(104), double(112), bytes[4])
+}
+
+fn mask_request(mask: MaskTest) -> ScopeRequest {
+    let mut r = request();
+    r.math = None;
+    r.settings.time_per_div = 0.09e-3;
+    r.settings.trigger_position = 0.0;
+    r.mask = Some(mask);
+    r
+}
+
+#[test]
+fn mask_test_counts_sweeps_that_leave_the_limits() {
+    let input = sine_with_a_bump();
+    let mut view = ScopeView::new(mask_request(sine_mask()));
+    let (tested, failed, _) = tally_at(&mut view, &input, 9.9e-3);
+    assert!((8..=10).contains(&tested), "{tested}");
+    assert_eq!(failed, 0);
+    let (later, failed, _) = tally_at(&mut view, &input, 20e-3);
+    assert!(later > tested + 8 && failed == 1, "{later} {failed}");
+    // Going back shows the earlier count, and so does coming back again.
+    assert_eq!(tally_at(&mut view, &input, 9.9e-3).0, tested);
+    assert_eq!(tally_at(&mut view, &input, 20e-3).0, later);
+    // A different future is tested afresh.
+    view.discard_after(9.9e-3);
+    let clean = sine(1000.0, 0.1, 20e-3);
+    let (again, failed, _) = tally_at(&mut view, &clean, 20e-3);
+    assert_eq!((again, failed), (later, 0));
+}
+
+#[test]
+fn mask_test_can_stop_the_scope_and_start_later() {
+    let input = sine_with_a_bump();
+    let mask = MaskTest { stop_on_fail: true, ..sine_mask() };
+    let mut view = ScopeView::new(mask_request(mask.clone()));
+    assert_eq!(tally_at(&mut view, &input, 9.9e-3).2, 1);
+    let stopped = tally_at(&mut view, &input, 15e-3);
+    assert_eq!((stopped.1, stopped.2), (1, 4));
+    assert_eq!(tally_at(&mut view, &input, 20e-3), stopped);
+    view.set_request(mask_request(MaskTest { since: 12e-3, ..mask }));
+    let (tested, failed, status) = tally_at(&mut view, &input, 20e-3);
+    assert!((6..=8).contains(&tested), "{tested}");
+    assert_eq!((failed, status), (0, 1));
+}
+
+/// Two pictures of composite video, 0 V in the sync pulses and 0.3 V or more elsewhere. Returns the
+/// start of the first field's vertical sync in the second picture too.
+fn video(standard: VideoStandard) -> (Record, f64, f64) {
+    let (lines, line) = match standard {
+        VideoStandard::Ntsc => (525, 1.001 / 15_750.0),
+        VideoStandard::Pal => (625, 64e-6),
+    };
+    // Half lines before, in and after the vertical sync.
+    let part = if standard == VideoStandard::Ntsc { 6 } else { 5 };
+    let mut r = Record::new();
+    r.push(0.0, 0.3);
+    // Counted from the vertical sync of the first field, which starts 100 lines after the start.
+    let origin = 100.0 * line;
+    for half in -200i32..4 * lines - 200 {
+        let t = origin + f64::from(half) * line / 2.0;
+        // One field is an odd number of half lines.
+        let place = (half.rem_euclid(2 * lines)).rem_euclid(lines);
+        let width = if place < part {
+            line / 2.0 - 4.7e-6
+        } else if place < 2 * part || place >= lines - part {
+            2.35e-6
+        } else if half.rem_euclid(2) == 0 {
+            4.7e-6
+        } else {
+            continue;
+        };
+        r.push(t + 1e-6, 0.3);
+        r.push(t + 1.1e-6, 0.0);
+        r.push(t + 1.1e-6 + width, 0.0);
+        r.push(t + 1.2e-6 + width, 0.3);
+        if width == 4.7e-6 {
+            r.push(t + 20e-6, 0.8);
+            r.push(t + 50e-6, 0.4);
+        }
+    }
+    (r, origin + 1e-6, line)
+}
+
+#[test]
+fn video_trigger_finds_lines_and_fields() {
+    use VideoPoint::*;
+    for (standard, lines, first) in
+        [(VideoStandard::Ntsc, 525.0, 4), (VideoStandard::Pal, 625.0, 1)]
+    {
+        let (signal, sync, line) = video(standard);
+        let found = |point| {
+            let polarity = Polarity::Positive;
+            events(&signal, TriggerKind::Video { standard, polarity, level: 0.15, point }, 0.02)
+        };
+        let any = found(AnyLine);
+        assert!(any.windows(2).all(|w| (w[1] - w[0] - line).abs() < 1e-7), "{standard:?}");
+        assert!(any.len() as f64 >= 2.0 * lines - 1.0, "{}", any.len());
+
+        let odd = found(FirstField);
+        assert_eq!(odd.len(), 2);
+        close(odd[0], sync + 12e-6, 1e-6);
+        close(odd[1] - odd[0], lines * line, 1e-7);
+        let even = found(SecondField);
+        close(even[0] - odd[0], lines / 2.0 * line, 1e-7);
+        assert_eq!(found(AnyField).len(), odd.len() + even.len());
+
+        // Line 100 of the first field, and one of the second, which starts after 262.5 or 312.5.
+        for number in [100u16, 400] {
+            let at = found(Line { number });
+            close(at[0] - sync, f64::from(number - first) * line, 1e-6);
+            close(at[1] - at[0], lines * line, 1e-7);
+        }
+        // Even the line with which the vertical sync starts, once the pictures have been counted.
+        close(found(Line { number: first })[0], sync + lines * line, 1e-6);
     }
 }

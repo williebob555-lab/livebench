@@ -123,6 +123,7 @@ function screenOf({ settings, channels }: ScopeRequest, signals: Signal[]): Scop
     averaged: 0,
     triggerRate: Number.NaN,
     symbols: [],
+    mask: { tested: 0, failed: 0 },
     spectrum: null,
   };
 }
