@@ -10,6 +10,8 @@ interface NativeCore {
   request(command: string, args: string): { ok: boolean; json: string };
   /** The newest frame, in the layout described in packages/protocol/src/frame.ts. */
   frame(): ArrayBuffer | null;
+  /** Tests a part on a worker thread. Takes and returns JSON like `request`. */
+  runTester(args: string): Promise<{ ok: boolean; json: string }>;
 }
 
 interface NativeLibrary {
@@ -44,6 +46,9 @@ function answer(message: ToCore): FromCore | Promise<FromCore> {
   const args = JSON.stringify(message.args);
   if (message.command === 'trial.run') {
     return library.runTrial(args).then((reply) => toMessage(message.id, reply));
+  }
+  if (message.command === 'tester.run') {
+    return core.runTester(args).then((reply) => toMessage(message.id, reply));
   }
   return toMessage(message.id, core.request(message.command, args));
 }

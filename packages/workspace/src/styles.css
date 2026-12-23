@@ -350,6 +350,11 @@
 button.ws-pinned-tool {
   cursor: pointer;
 }
+.ws-pinned-tool canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 .ws-pinned-face {
   position: absolute;
 }

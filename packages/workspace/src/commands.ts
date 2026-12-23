@@ -50,7 +50,9 @@ const hasCircuit = (context: BenchContext) => context.circuit.get() !== null;
 export function displayedPart(context: BenchContext): Part | undefined {
   const [id, ...others] = context.selection.get();
   const part = others.length === 0 ? context.circuit.get()?.get().parts[id ?? ''] : undefined;
-  return part && context.displays[part.type]?.(part.model) ? part : undefined;
+  const isShown =
+    part && (context.displays[part.type]?.(part.model) || context.devices[part.type]?.picture);
+  return isShown ? part : undefined;
 }
 
 /** Turning also works on a part that has not been put down yet. */

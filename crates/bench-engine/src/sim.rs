@@ -298,12 +298,38 @@ fn current_netlist(s: &State) -> Netlist {
     n
 }
 
+/// What the parts of a running circuit are really like, apart from their stated
+/// values: which are broken, and how far each strays.
+#[derive(Clone, Default)]
+pub struct Condition {
+    broken: HashMap<String, Failed>,
+    spread: Option<u64>,
+}
+impl Condition {
+    /// Nothing is broken.
+    pub fn intact(spread: Option<u64>) -> Self {
+        Self { broken: HashMap::new(), spread }
+    }
+}
+
 impl Simulation {
     pub fn new(netlist: &Netlist, config: Config) -> Result<Self, EngineError> {
+        let condition = Condition::intact(config.spread);
+        Self::with_condition(netlist, config, &condition)
+    }
+
+    /// A new simulation in which parts are as they were found in another one.
+    /// The condition's spread replaces the one of `config`.
+    pub fn with_condition(
+        netlist: &Netlist,
+        mut config: Config,
+        condition: &Condition,
+    ) -> Result<Self, EngineError> {
+        config.spread = condition.spread;
         check_step(config.max_step)?;
         let mut ports = Vec::new();
         let mut index = |id: &str| register(&mut ports, id, config.input_rate, 0.0);
-        let circuit = Circuit::compile(netlist, &HashMap::new(), &mut index, config.spread)?;
+        let circuit = Circuit::compile(netlist, &condition.broken, &mut index, config.spread)?;
         let circuit = Arc::new(circuit);
         let mut now =
             State::at_rest(Arc::clone(&circuit), &config).map_err(|e| factor_error(&circuit, e))?;
@@ -699,6 +725,13 @@ impl Simulation {
     }
     pub fn spread(&self) -> Option<u64> {
         self.now.circuit.spread
+    }
+
+    /// What the parts are like now, to test them in a simulation of their own.
+    pub fn condition(&self) -> Condition {
+        let c = &self.now.circuit;
+        let broken = remains(c, |id| c.failed[c.index[id]]);
+        Condition { broken: still_broken_shorts(&self.now, broken), spread: c.spread }
     }
 
     /// What a parameter really is on this part, tolerance included. A knob in

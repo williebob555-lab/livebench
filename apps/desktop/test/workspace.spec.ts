@@ -104,6 +104,19 @@ test('parts plugged into one column of a breadboard are connected', async ({ lau
   await expect(inspector).toContainText('R1 has two pins in one strip');
 });
 
+test('the component tester names the pins of what is plugged into it', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  await bench.add('LCR-T4', 0, 0);
+  await bench.add('2N3904', -9, 7);
+  await page.keyboard.press('Escape');
+  // Its button.
+  await bench.click(11, 8);
+  await expect(inspector).toContainText('NPN transistor');
+  await expect(inspector).toContainText('Emitter at contact 1, base at 2, collector at 3');
+});
+
 test('tabs along the parts list lead to each kind of part', async ({ launch }) => {
   const { page } = await launch();
   await openBench(page);

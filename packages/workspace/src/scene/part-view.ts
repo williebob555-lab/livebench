@@ -7,8 +7,19 @@ import type {
 } from '@livebench/catalog';
 import { type Part, packageOf, partToBench } from '@livebench/document';
 import { type Look, packageLook, partLook, turnedExtent } from '@livebench/looks';
+import type { LivePicture } from '@livebench/module';
 import type { CanvasPalette } from '@livebench/ui';
-import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text } from 'pixi.js';
+import {
+  Container,
+  FillGradient,
+  Graphics,
+  GraphicsPath,
+  ImageSource,
+  Matrix,
+  Sprite,
+  Text,
+  Texture,
+} from 'pixi.js';
 import { labelLines } from '../labels.ts';
 import type { Level } from '../live/logic.ts';
 import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
@@ -101,6 +112,7 @@ export class PartView {
   readonly #temperature: Text;
   readonly #palette: CanvasPalette;
   #label: Text[] = [];
+  #dropScreen = () => {};
   readonly #levels = new Map<string, { level: Level; view: Container }>();
   #labelSide: LabelSide | null = null;
   /** What can be seen of it, where it was at first. */
@@ -154,8 +166,9 @@ export class PartView {
           : this.look && coveredPart(points, this.look.extent),
       };
     });
-    // In the light theme boards are white, drawn in the colours of the theme.
-    const board = definition.board && isDark(palette.board) && partLook(definition);
+    // In the light theme breadboards are white, drawn in the colours of the theme.
+    const isPainted = definition.board?.hasOwnLook || isDark(palette.board);
+    const board = definition.board && isPainted && partLook(definition);
     if (board) {
       const painted = new Container();
       painted.addChild(this.#art);
@@ -183,6 +196,34 @@ export class PartView {
     this.setLabelSide(labelSides(this.box)[0] ?? 'above');
     this.#drawWarning();
     this.setInside(0);
+  }
+
+  /** Shows this on the part's screen from now on. */
+  setScreen({ canvas, subscribe }: LivePicture): void {
+    const { screen } = this.definition;
+    if (!screen) return;
+    const source = new ImageSource({
+      resource: canvas,
+      scaleMode: 'linear',
+      autoGenerateMipmaps: true,
+    });
+    const sprite = new Sprite(new Texture({ source }));
+    sprite.position.set(screen.x, screen.y);
+    sprite.setSize(screen.width, screen.height);
+    const { at, rotation } = this.#part;
+    const view = new Container();
+    view.addChild(sprite);
+    view.position.set(at.x, at.y);
+    view.angle = rotation;
+    this.body.addChild(view);
+    const unsubscribe = subscribe(() => {
+      source.update();
+      this.onRepaint();
+    });
+    this.#dropScreen = () => {
+      unsubscribe();
+      sprite.texture.destroy(true);
+    };
   }
 
   get part(): Part {
@@ -591,6 +632,7 @@ export class PartView {
     this.shadow.destroy({ children: true });
     this.cover.destroy({ children: true });
     this.#leave?.();
+    this.#dropScreen();
     this.body.destroy({ children: true });
     this.heat.destroy({ children: true });
     this.light.destroy({ children: true });

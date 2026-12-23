@@ -55,6 +55,7 @@ crates/
   bench-scope/      triggering, measurements, FFT on full-resolution samples.
   bench-session/    runs the engine against the clock; time control; taps; joins engine and audio.
   bench-trial/      tests a circuit apart from the live bench and measures it.
+  bench-tester/     finds out what is plugged into the component tester, also apart from the bench.
   bench-node/       N-API binding. Translation only, no logic.
 packages/
   protocol/         message and frame types shared by UI and core. No behaviour.
@@ -78,6 +79,7 @@ apps/desktop ─► workspace, instruments, audio, campaign, notepad ─► modu
 workspace, campaign, audio ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
+bench-node ─► bench-tester ─► bench-engine
 ```
 
 `workspace`, `instruments`, `audio`, `campaign` and `notepad` never import each other. They meet
@@ -245,6 +247,7 @@ interface BenchModule {
   commands?: CommandContribution[]; // menus, shortcuts and the command palette
   settings?: SettingsContribution[]; // a section on the settings page
   status?: StatusContribution[]; // items in the status bar
+  devices?: Record<string, DeviceContribution>; // screens and buttons of parts the bench draws
   pins?: PinContribution[]; // cards that can be pinned over the bench
 }
 ```
