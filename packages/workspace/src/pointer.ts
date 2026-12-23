@@ -3,10 +3,19 @@ import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/docume
 import { gestureOf } from '@livebench/module';
 import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
-import { type Hit, hitTest, noteBox, slideValue } from './hit.ts';
+import { type Hit, handleValue, hitTest, noteBox } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
+import { Wheel } from './wheel.ts';
 import { isBoard } from './wiring/boards.ts';
-import { bendWire, moveSegment, targetAt, targetOnWire, type WireTarget } from './wiring/edits.ts';
+import { isOwnWire } from './wiring/drawing.ts';
+import {
+  bendWire,
+  moveSegment,
+  nearestTerminal,
+  targetAt,
+  targetOnWire,
+  type WireTarget,
+} from './wiring/edits.ts';
 import {
   type Box,
   boxesOverlap,
@@ -27,6 +36,14 @@ interface Drag {
   move(at: Point, event: PointerEvent): void;
   end(at: Point, event: PointerEvent): void;
   cancel(): void;
+  /** It moves the camera itself. */
+  isPan?: boolean;
+}
+
+export interface PointerInput {
+  /** Has what is in the hand stay at the pointer when the bench moves below it. */
+  cameraChanged(): void;
+  detach(): void;
 }
 
 /**
@@ -35,11 +52,12 @@ interface Drag {
  * There are no tools to switch between: pressing a terminal starts a wire, pressing a part moves
  * it, pressing the mat selects. The modes that exist (placing, wiring) end by themselves.
  */
-export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElement): () => void {
+export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElement): PointerInput {
   const { canvas, camera } = view;
   const controller = new AbortController();
   const { signal } = controller;
   let drag: Drag | null = null;
+  let latest: PointerEvent | null = null;
   let pressed: { screen: Point; hit: Hit | undefined; event: PointerEvent } | null = null;
 
   const screenOf = (event: MouseEvent): Point => {
@@ -68,6 +86,14 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
 
   /** What a wire would connect to here. */
   const wireTarget = (at: Point): WireTarget | undefined => {
+    const target = targetNear(at);
+    const mode = editor.mode.get();
+    // The loose wire that is being drawn on is not something to end on.
+    const isOwn = target && mode.kind === 'wire' && isOwnWire(editor.document, mode, target);
+    return isOwn ? undefined : target;
+  };
+
+  const targetNear = (at: Point): WireTarget | undefined => {
     const document = editor.document;
     const hit = hitAt(at);
     if (!document) return undefined;
@@ -75,14 +101,30 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     if (hit.kind === 'terminal') return { kind: 'end', end: hit.end, at: hit.at };
     if (hit.kind === 'junction') return { kind: 'end', end: { junction: hit.id }, at: hit.at };
     if (hit.kind === 'wire') return targetOnWire(document, editor.catalog, hit.id, at);
-    return targetAt(document, editor.catalog, snap(at));
+    const exact = targetAt(document, editor.catalog, snap(at));
+    if (exact || (hit.kind !== 'part' && hit.kind !== 'control')) return exact;
+    // On a part, its nearest terminal is meant.
+    const mode = editor.mode.get();
+    const isFrom =
+      mode.kind === 'wire' &&
+      mode.from.kind === 'end' &&
+      'part' in mode.from.end &&
+      mode.from.end.part === hit.id;
+    return isFrom ? undefined : nearestTerminal(document, editor.catalog, hit.id, at);
+  };
+
+  /** Whether a wire that is let go here would end under a part or an instrument. */
+  const isCovered = (at: Point): boolean => {
+    const hit = hitAt(at);
+    return (hit?.kind === 'part' || hit?.kind === 'control') && !onBoard(hit);
   };
 
   const setHover = (hit: Hit | undefined, screen: Point) => {
     const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
     const end =
       hit?.kind === 'terminal' ? hit.end : hit?.kind === 'junction' ? { junction: hit.id } : null;
-    view.setHover(id ?? null, end);
+    const isOnKnob = hit?.kind === 'control' && hit.control.kind === 'turn';
+    view.setHover(id ?? null, end, isOnKnob);
     editor.hover.set(hit ? { hit, screen } : null);
   };
 
@@ -103,9 +145,13 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       end: (at, event) => {
         const target = wireTarget(at);
         // Released where it began: the user clicks from point to point instead of dragging.
-        if (target && samePoint(target.at, from.at)) return;
+        if (samePoint(target?.at ?? snap(at), from.at)) return;
         if (target) {
           editor.finishWire(target);
+          return;
+        }
+        if (isCovered(at)) {
+          editor.cancel();
           return;
         }
         // Released in the open: the end stays there, and the next part can go right onto it.
@@ -138,17 +184,16 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     };
   };
 
-  const moveLead = (id: string, terminal: string, grabbed: Point): Drag => {
+  /**
+   * The tip goes to the pointer wherever the handle was taken, and stands in for the cursor, so
+   * that it points exactly at what it will touch.
+   */
+  const moveLead = (id: string, terminal: string): Drag => {
     const hold = editor.holdLead(id, terminal);
-    const tip = (at: Point) => ({ x: at.x - grabbed.x, y: at.y - grabbed.y });
-    const tell = (event: PointerEvent) =>
-      editor.hover.set({ hit: { kind: 'lead', id, terminal }, screen: screenOf(event) });
+    surface.style.cursor = 'none';
     return {
-      move: (at, event) => {
-        hold.move(tip(at), reach());
-        tell(event);
-      },
-      end: (at) => hold.end(tip(at), reach()),
+      move: (at) => hold.move(at, reach()),
+      end: (at) => hold.end(at, reach()),
       cancel: hold.cancel,
     };
   };
@@ -191,12 +236,16 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   const slideControl = (id: string, control: PartControl): Drag | null => {
     const part = editor.document?.parts[id];
     const definition = part && editor.catalog.get(part.type);
-    if (!part || !definition || control.kind !== 'slide') return null;
+    if (!part || !definition || (control.kind !== 'slide' && control.kind !== 'turn')) {
+      return null;
+    }
     // The simulation follows while the handle moves, and undo takes it back in one step.
     const gesture = editor.store?.gesture(`Turn ${part.name}`);
+    let params = part.params;
     const turn = (at: Point) => {
-      const value = slideValue(part, definition, at);
+      const value = handleValue({ ...part, params }, definition, at);
       if (value !== undefined) {
+        params = { ...params, [control.param]: value };
         gesture?.update((draft) => setParam(draft, id, control.param, value));
       }
     };
@@ -264,6 +313,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     surface.style.cursor = 'grabbing';
     view.stopFlight();
     return {
+      isPan: true,
       move: (_, event) => {
         const screen = screenOf(event);
         camera.panBy(screen.x - last.x, screen.y - last.y);
@@ -294,9 +344,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       return resizeFace(hit.id, start);
     }
     if (hit.kind === 'lead') {
-      const tip = editor.leadTip(hit.id, hit.terminal);
-      if (!tip) return null;
-      return moveLead(hit.id, hit.terminal, { x: start.x - tip.x, y: start.y - tip.y });
+      return moveLead(hit.id, hit.terminal);
     }
     if (hit.kind === 'control') {
       const sliding = slideControl(hit.id, hit.control);
@@ -320,7 +368,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       const target = wireTarget(at);
       if (target && samePoint(target.at, mode.from.at)) editor.cancel();
       else if (target) editor.finishWire(target);
-      else {
+      else if (!isCovered(at)) {
         editor.addCorner(snap(at));
         editor.previewWire(snap(at));
       }
@@ -345,6 +393,10 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const part = editor.document?.parts[id];
     const definition = part && editor.catalog.get(part.type);
     if (hit?.kind !== 'control' || !definition) return;
+    if (hit.control.kind === 'press') {
+      editor.context.devices[definition.type]?.press?.(editor.context, id);
+      return;
+    }
     const { kind, param } = hit.control;
     // The file may leave out what is at its default.
     const now = effectiveParams(definition, part)[param];
@@ -389,6 +441,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   };
 
   const move = (event: PointerEvent) => {
+    latest = event;
     const screen = screenOf(event);
     const at = camera.toBench(screen);
     editor.pointer = at;
@@ -431,6 +484,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   };
 
   const abandon = () => {
+    if (drag) surface.style.cursor = 'default';
     drag?.cancel();
     drag = null;
     pressed = null;
@@ -470,25 +524,15 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
   };
 
-  const wheel = (event: WheelEvent) => {
+  const wheel = new Wheel(does);
+  const turnWheel = (event: WheelEvent) => {
     if (event.defaultPrevented) return;
     event.preventDefault();
     view.stopFlight();
-    // Touchpads report small steps in both directions; pinching arrives as Ctrl and wheel.
-    const isTouchpad = event.deltaMode === 0 && (event.deltaX !== 0 || Math.abs(event.deltaY) < 40);
-    const pixels = event.deltaMode === 1 ? 33 : 1;
-    // With Shift, some systems already turn the wheel sideways.
-    const turn = (event.deltaY || event.deltaX) * pixels;
-    if (isTouchpad && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-      camera.panBy(-event.deltaX, -event.deltaY);
-    } else if (does('workspace.scrollAcross', event)) {
-      camera.panBy(-turn, 0);
-    } else if (does('workspace.scrollUp', event)) {
-      camera.panBy(0, -turn);
-    } else if (does('workspace.zoom', event) || (isTouchpad && event.ctrlKey)) {
-      const speed = event.ctrlKey && isTouchpad ? 0.012 : 0.0016;
-      camera.zoomBy(Math.exp(-turn * speed), screenOf(event));
-    }
+    const step = wheel.turn(event);
+    if (step.kind === 'nothing') return;
+    if (step.kind === 'zoom') camera.zoomBy(step.factor, screenOf(event));
+    else camera.panBy(step.x, step.y);
     view.cameraChanged();
     editor.hover.set(null);
   };
@@ -499,7 +543,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   surface.addEventListener('pointercancel', abandon, { signal });
   surface.addEventListener('dblclick', doubleClick, { signal });
   surface.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
-  surface.addEventListener('wheel', wheel, { signal, passive: false });
+  surface.addEventListener('wheel', turnWheel, { signal, passive: false });
   surface.addEventListener(
     'pointerleave',
     () => {
@@ -520,9 +564,14 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     },
     { signal, capture: true },
   );
-  return () => {
-    abandon();
-    controller.abort();
+  return {
+    cameraChanged() {
+      if (latest && drag && !drag.isPan) drag.move(camera.toBench(screenOf(latest)), latest);
+    },
+    detach() {
+      abandon();
+      controller.abort();
+    },
   };
 }
 

@@ -12,6 +12,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { type ComponentProps, type ComponentType, useEffect, useRef, useState } from 'react';
+import { PinArea } from '../pins/pin-area.tsx';
 import { attachPointer } from '../pointer.ts';
 import { BenchView } from '../scene/bench-view.ts';
 import { DEFAULT_SCALE } from '../scene/camera.ts';
@@ -113,7 +114,7 @@ export function BenchPanel() {
         <span className="ws-divider" />
         <Zoom />
       </div>
-      <Legend />
+      <PinArea legend={<Legend />} />
       <HoverCard />
       <Popups />
     </div>
@@ -140,6 +141,7 @@ function run(
   };
 
   editor.view = view;
+  const pointer = attachPointer(editor, view, surface);
   view.canvas.tabIndex = 0;
   view.canvas.setAttribute('aria-label', 'Bench');
   view.onScales = (scales) => editor.scales.set(scales);
@@ -148,7 +150,10 @@ function run(
     layer.style.transform = `translate(${origin.x}px, ${origin.y}px)`;
     layer.style.setProperty('--ws-scale', String(camera.scale));
     editor.cables.cameraChanged();
+    pointer.cameraChanged();
   };
+
+  view.pictureFor = ({ type, id }) => context.devices[type]?.picture?.(context, id);
 
   // Instruments glide like the parts, in the layer above them.
   view.onStir = (offsetOf) => {
@@ -213,7 +218,7 @@ function run(
   const observer = new ResizeObserver(() => view.resize(host.clientWidth, host.clientHeight));
   observer.observe(host);
   cleanups.push(() => observer.disconnect());
-  cleanups.push(attachPointer(editor, view, surface), attachTyping(editor));
+  cleanups.push(pointer.detach, attachTyping(editor));
 
   let last = performance.now();
   let sincePulse = 0;

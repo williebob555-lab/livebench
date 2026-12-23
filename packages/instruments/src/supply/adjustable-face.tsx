@@ -2,13 +2,15 @@ import { powerSupply } from '@livebench/catalog';
 import { formatQuantity, Tooltip } from '@livebench/ui';
 import { centredAt, Face, FaceKey } from '../shared/face.tsx';
 import { Knob } from '../shared/knob.tsx';
-import { socketOn } from '../shared/layout.ts';
+import { displayOn, socketOn } from '../shared/layout.ts';
 import { BindingPost } from '../shared/sockets.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
 import { explain } from './reading.ts';
 import { turnCurrentLimit, turnVoltage, useSupply } from './use-supply.ts';
 
 const SIZE = { width: 1000, height: 1120 };
+/** Both needle instruments with their frames. */
+export const ADJUSTABLE_DISPLAY = displayOn(SIZE, [500, 230, 920, 340]);
 const at = (terminal: string) => socketOn(powerSupply, SIZE, terminal, 'adjustable');
 
 /** Knobs turn from here to there, in degrees from the top. */

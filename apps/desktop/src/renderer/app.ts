@@ -7,11 +7,13 @@ import {
   type CommandContribution,
   Controls,
   CoreClient,
+  Cues,
   type DeviceLogs,
   type FileRequest,
   fullAccess,
   type Notice,
   type PanelContribution,
+  Pins,
   type SaveFileRequest,
   type ScreenContribution,
   SettingsStore,
@@ -25,6 +27,9 @@ import { appCommands } from './commands/app-commands.ts';
 import { CommandRegistry, commandControl } from './commands/registry.ts';
 import { transportCommands } from './commands/transport-commands.ts';
 import { partDrawSetting, realPartsSetting } from './settings.ts';
+import { TimelineMarks } from './shell/timeline-marks.ts';
+import { timelineGestures } from './shell/timeline-surface.ts';
+import { TimelineView } from './shell/timeline-view.ts';
 import { ThemeController } from './theme.ts';
 import { Transport } from './transport.ts';
 
@@ -37,6 +42,8 @@ export interface PostedNotice extends Notice {
 /** Shows and arranges panels. Provided by the layout while a circuit is open. */
 export interface PanelHost {
   show(id: string): void;
+  /** Opens a panel, or closes it if it is in view. */
+  toggle(id: string): void;
   reset(): void;
 }
 
@@ -45,6 +52,7 @@ export class App implements BenchContext {
   readonly core = new CoreClient();
   readonly settings: SettingsStore;
   readonly audio: AudioLink;
+  readonly cues = new Cues();
   readonly theme: ThemeController['effective'];
   readonly materials: ThemeController['materials'];
   readonly circuit = new Observable<DocumentStore | null>(null);
@@ -57,6 +65,9 @@ export class App implements BenchContext {
   readonly commands: CommandRegistry;
   readonly session: CircuitSession;
   readonly transport: Transport;
+  /** The stretch of time that the timeline shows, and what happened in it. */
+  readonly timeline = new TimelineView();
+  readonly marks: TimelineMarks;
   readonly overlay = new Observable<Overlay>('none');
   readonly notices = new Observable<PostedNotice[]>([]);
   readonly update = new Observable<UpdateState>({ kind: 'idle', checkedAt: null });
@@ -65,6 +76,11 @@ export class App implements BenchContext {
   readonly faces: BenchContext['faces'];
   readonly insights: BenchContext['insights'];
   readonly pictures: BenchContext['pictures'];
+  readonly dataSheets: BenchContext['dataSheets'];
+  readonly displays: BenchContext['displays'];
+  readonly devices: BenchContext['devices'];
+  readonly pinnable: BenchContext['pinnable'];
+  readonly pins: Pins;
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
@@ -81,7 +97,17 @@ export class App implements BenchContext {
     this.faces = Object.assign({}, ...modules.map((module) => module.faces));
     this.insights = Object.assign({}, ...modules.map((module) => module.insights));
     this.pictures = Object.assign({}, ...modules.map((module) => module.pictures));
+    const sheets = modules.find((module) => module.dataSheets)?.dataSheets;
+    this.dataSheets = {
+      has: (type, preset) => sheets?.has(type, preset) ?? false,
+      open: (type, preset) => sheets?.open(this, type, preset),
+    };
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
+    this.displays = Object.assign({}, ...modules.map((module) => module.displays));
+    this.devices = Object.assign({}, ...modules.map((module) => module.devices));
+    const pinnable = modules.flatMap((module) => module.pins ?? []);
+    this.pinnable = Object.fromEntries(pinnable.map((pin) => [pin.id, pin]));
+    this.pins = new Pins(this.settings, new Map(pinnable.map(({ id, corner }) => [id, corner])));
     this.audio = new AudioLink(this.core, this.settings);
     this.#theme = new ThemeController(this.settings, desktop);
     this.theme = this.#theme.effective;
@@ -92,11 +118,22 @@ export class App implements BenchContext {
       this.core,
       (device) => this.#partName(device),
       (notice) => this.notify(notice),
+      (title) => this.notices.set(this.notices.get().filter((notice) => notice.title !== title)),
     );
-    this.transport = new Transport(this.core, this.live, (notice) => this.notify(notice));
+    this.transport = new Transport({
+      core: this.core,
+      live: this.live,
+      mark: this.timeline.step,
+      restart: async () => {
+        await this.#sync.restart();
+        this.timeline.home();
+      },
+      notify: (notice) => this.notify(notice),
+    });
+    this.marks = new TimelineMarks(this.core, this.live, this.status);
     const commands: CommandContribution[] = [
       ...appCommands(this),
-      ...transportCommands(this.transport),
+      ...transportCommands(this.transport, this.timeline),
       {
         id: 'simulation.realParts',
         title: 'Use real or exact parts',
@@ -131,6 +168,7 @@ export class App implements BenchContext {
     const gestures = modules.flatMap((module) => module.gestures ?? []);
     this.controls = new Controls(this.settings, [
       ...gestures.map((gesture) => ({ ...gesture, group: 'Mouse', kind: 'mouse' as const })),
+      ...timelineGestures,
       ...commands.map(commandControl),
     ]);
     this.commands = new CommandRegistry(this, commands, this.controls);
@@ -156,6 +194,8 @@ export class App implements BenchContext {
     this.#chooseParts();
     this.#sync.start();
     this.#status.start();
+    this.marks.start();
+    this.transport.speed.subscribe(() => this.timeline.setSpeed(this.transport.speed.get()));
     this.transport.start();
     this.session.start();
     // Opening or closing a circuit always leads to it, or to the start screen.
@@ -270,8 +310,12 @@ export class App implements BenchContext {
       title: `Show ${panel.title}`,
       description: `Opens the ${panel.title} panel, or brings it to the front.`,
       menu: { name: 'View', group: 1 },
-      enabled: () => this.circuit.get() !== null,
-      run: () => this.showPanel(panel.id),
+      ...panel.command,
+      enabled: () => this.circuit.get() !== null && this.screen.get() === null,
+      run: () => {
+        if (panel.placement === 'floating') this.panelHost?.toggle(panel.id);
+        else this.showPanel(panel.id);
+      },
     };
   }
 }

@@ -1,8 +1,8 @@
 import { type CommandContribution, useBench, useSetting, useShortcut } from '@livebench/module';
 import { Kbd, useObservable } from '@livebench/ui';
-import { Lock } from 'lucide-react';
+import { BookOpenText, Lock } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { commands } from '../commands.ts';
+import { commands, displayedPart } from '../commands.ts';
 import type { Popup } from '../editor.ts';
 import { type Found, nameInList, searchParts } from '../search.ts';
 import { ownedParts } from '../settings.ts';
@@ -208,11 +208,20 @@ const SELECTED = ['rotate', 'mirror', 'tidy', 'cut', 'copy', 'duplicate', 'delet
 function MenuPopup() {
   const context = useBench();
   const editor = useEditor();
-  const names = context.selection.get().size > 0 ? SELECTED : GENERAL;
+  const names = context.selection.get().size > 0 ? [...SELECTED] : [...GENERAL];
+  if (displayedPart(context)) names.push('pinDisplay');
   const items = names.flatMap((name) => {
     const command = commands.find((candidate) => candidate.id === `workspace.${name}`);
     return command ? [command] : [];
   });
+  const sheetKey = useShortcut('datasheets.open');
+  const [part, ...others] = [...context.selection.get()].flatMap(
+    (id) => editor.document?.parts[id] ?? [],
+  );
+  const hasSheet =
+    part !== undefined &&
+    others.length === 0 &&
+    context.dataSheets.has(part.type, part.preset ?? editor.catalog.get(part.type)?.defaultPreset);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => list.current?.querySelector('button')?.focus(), []);
   return (
@@ -247,6 +256,22 @@ function MenuPopup() {
           <Shortcut command={command} />
         </button>
       ))}
+      {hasSheet && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            editor.popup.set(null);
+            context.runCommand('datasheets.open');
+          }}
+        >
+          <span className="ws-menu-icon">
+            <BookOpenText />
+          </span>
+          Data sheet
+          {sheetKey && <Kbd>{sheetKey}</Kbd>}
+        </button>
+      )}
     </div>
   );
 }

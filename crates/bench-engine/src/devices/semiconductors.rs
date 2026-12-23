@@ -138,8 +138,14 @@ impl Equations<1, 1> for Diode {
         let p = env.par;
         let mut i = ((v * p[4]).exp() - 1.0) * p[0];
         let forward = i;
-        if self.bv.is_finite() && v.v < -0.5 * self.bv {
-            i = i - ((-v - self.bv) * (1.0 / p[3])).exp() * self.ibv;
+        // The current of the breakdown begins from zero, where it is far too small to matter or at
+        // 0 V. A soft knee already conducts noticeably at half its voltage, so a step there would
+        // leave some currents without a solution.
+        let from = (self.bv - 40.0 * p[3]).max(0.0);
+        if v.v < -from {
+            let soft = 1.0 / p[3];
+            let before = ((from - self.bv) * soft).exp();
+            i = i - (((-v - self.bv) * soft).exp() - before) * self.ibv;
         }
         out[0].i = i;
         out[0].q = self.junction.at(v) + forward * self.tt;

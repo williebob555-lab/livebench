@@ -129,7 +129,8 @@ fn a_part_without_a_supply_makes_no_voltage() {
             for &net in &nets {
                 let v = sim.voltage(net).unwrap();
                 // The law of a regulator still lets a few microamperes back through it.
-                let allowed = if spec.name.starts_with("regulator") { 0.8 } else { 0.2 };
+                let has_regulator = spec.name.starts_with("regulator") || spec.name == "UC3842";
+                let allowed = if has_regulator { 0.8 } else { 0.2 };
                 assert!(v.abs() < allowed, "{} {preset:?}: {v} V at {net}", spec.name);
             }
             assert!(sim.failures().is_empty());

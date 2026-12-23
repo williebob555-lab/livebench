@@ -1,6 +1,6 @@
 import { oscilloscope } from '@livebench/catalog';
 import { centredAt, Face, FaceKey } from '../shared/face.tsx';
-import { socketOn } from '../shared/layout.ts';
+import { displayOn, socketOn } from '../shared/layout.ts';
 import { MenuKnob, NextPageKey, SoftKey } from '../shared/menu.tsx';
 import { Bnc } from '../shared/sockets.tsx';
 import type { Instrument } from '../shared/use-instrument.ts';
@@ -22,6 +22,9 @@ import {
 import { Lcd } from './lcd.tsx';
 
 const SIZE = { width: 1300, height: 720 };
+/** Centre and size of the screen. */
+const LCD = [372, 292, 640, 384] as const;
+export const TWO_CHANNEL_DISPLAY = displayOn(SIZE, LCD);
 const at = (terminal: string) => socketOn(oscilloscope, SIZE, terminal, 'twoChannel');
 const CALIBRATOR = at('calibrator');
 /** Channel 1, channel 2, horizontal, trigger. */
@@ -146,7 +149,7 @@ export function TwoChannelScope({ instrument }: { instrument: Instrument }) {
   const advice = advise(scope.params, scope.limits, scope.run, scope.screen);
   return (
     <Face label="Two-channel oscilloscope" className="lb-scope lb-two" {...SIZE} art={art}>
-      <div className="lb-lcd-frame" style={centredAt(372, 292, 640, 384)}>
+      <div className="lb-lcd-frame" style={centredAt(...LCD)}>
         <Lcd
           scope={scope}
           advice={advice.tone !== 'fine' ? advice : null}

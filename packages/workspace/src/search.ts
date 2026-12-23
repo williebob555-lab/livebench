@@ -71,7 +71,13 @@ export function ownParts(catalog: Catalog, owned: ReadonlySet<string>): Found[] 
       .map(({ id, description }) => ({ definition, preset: id, description }));
     // A row of zeners from 2.7 to 33 V is one drawer, not a page of pictures.
     if (own.length > 0 && own.length <= MANY) return own;
-    const isOwn = own.length > 0 || owned.has(type) || simulation.kind === 'ground';
+    // Ground and connectors are always at hand: nothing about them is a matter of the kit.
+    const isOwn =
+      own.length > 0 ||
+      owned.has(type) ||
+      simulation.kind === 'ground' ||
+      type.startsWith('screw-terminal') ||
+      type.startsWith('pin-header');
     return isOwn ? [{ definition, description: explanation.summary }] : [];
   });
 }

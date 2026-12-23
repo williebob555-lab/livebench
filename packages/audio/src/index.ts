@@ -1,7 +1,10 @@
 import './audio.css';
-import type { BenchModule } from '@livebench/module';
+import type { BenchContext, BenchModule } from '@livebench/module';
 import { SILENT_DB } from '@livebench/protocol';
-import { AudioLines, Mic, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { AudioLines, Bell, Mic, Volume1, Volume2, VolumeX } from 'lucide-react';
+import { BenchSection } from './bench/bench-section.tsx';
+import { startBenchSounds } from './bench/bench-sounds.ts';
+import { benchSoundsOn } from './bench/settings.ts';
 import { MicrophoneFace } from './microphone-face.tsx';
 import { PlayerFace } from './player-face.tsx';
 import { SoundSettings } from './sound-settings.tsx';
@@ -17,7 +20,10 @@ export const audioModule: BenchModule = {
     'audio-file': PlayerFace,
     'audio-output': SpeakerFace,
   },
-  settings: [{ id: 'audio', title: 'Sound', component: SoundSettings }],
+  settings: [
+    { id: 'audio', title: 'Sound', component: SoundSettings },
+    { id: 'audio.bench', title: 'Bench sounds', component: BenchSection },
+  ],
   status: [{ id: 'audio', side: 'right', component: SoundStatus }],
   commands: [
     {
@@ -53,6 +59,14 @@ export const audioModule: BenchModule = {
         }),
     },
     {
+      id: 'audio.benchSounds',
+      title: 'Turn the sounds of the bench on or off',
+      description: 'Sounds for placing, wiring and switching. The circuit stays audible.',
+      icon: Bell,
+      keywords: ['effects', 'clicks', 'interface', 'silence'],
+      run: ({ settings }) => settings.set(benchSoundsOn, !settings.get(benchSoundsOn)),
+    },
+    {
       id: 'audio.microphone',
       title: 'Turn the microphone on or off',
       description: 'Lets circuits hear your microphone or line input.',
@@ -69,23 +83,30 @@ export const audioModule: BenchModule = {
       run: ({ audio }) => audio.playTestSound(),
     },
   ],
-  start: ({ audio, notify }) =>
-    // The speaker can be out of view when sound stops for safety, so say it in any case.
-    audio.status.subscribe(() => {
-      const hold = audio.status.get()?.hold ?? null;
-      if (hold === announced) return;
-      announced = hold;
-      if (!hold) return;
-      notify({
-        tone: 'problem',
-        title: hold === 'feedback' ? 'Stopped a howl' : 'Sound moved to other speakers',
-        detail:
-          hold === 'feedback'
-            ? 'The microphone heard the speakers. Lower the volume or use headphones.'
-            : 'The microphone is on and can hear them, so the sound is off for now.',
-        action: { label: 'Turn sound back on', run: audio.resume },
-      });
-    }),
+  start: (bench) => {
+    const stops = [startBenchSounds(bench), announceHolds(bench)];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  },
 };
 
 let announced: string | null = null;
+
+const announceHolds = ({ audio, notify }: BenchContext) =>
+  // The speaker can be out of view when sound stops for safety, so say it in any case.
+  audio.status.subscribe(() => {
+    const hold = audio.status.get()?.hold ?? null;
+    if (hold === announced) return;
+    announced = hold;
+    if (!hold) return;
+    notify({
+      tone: 'problem',
+      title: hold === 'feedback' ? 'Stopped a howl' : 'Sound moved to other speakers',
+      detail:
+        hold === 'feedback'
+          ? 'The microphone heard the speakers. Lower the volume or use headphones.'
+          : 'The microphone is on and can hear them, so the sound is off for now.',
+      action: { label: 'Turn sound back on', run: audio.resume },
+    });
+  });

@@ -1,9 +1,11 @@
 import { logicAnalyzer, multimeter, oscilloscope, powerSupply } from '@livebench/catalog';
 import type { BenchModule } from '@livebench/module';
 import './instruments.css';
-import { LogicAnalyzerFace, MeterFace, ScopeFace, SupplyFace } from './models.tsx';
+import { displays, LogicAnalyzerFace, MeterFace, ScopeFace, SupplyFace } from './models.tsx';
 import { pictureOf } from './picture.tsx';
 import { SupplyInsight } from './supply/insight.tsx';
+import { TesterInsight } from './tester/insight.tsx';
+import { TESTER, testerOf } from './tester/tester.ts';
 
 /** A bass note with overtones, and what a clipping amplifier makes of it. */
 const note = (t: number) => {
@@ -23,8 +25,16 @@ export const instruments: BenchModule = {
     [multimeter.type]: MeterFace,
     [logicAnalyzer.type]: LogicAnalyzerFace,
   },
+  displays,
   insights: {
     [powerSupply.type]: SupplyInsight,
+    [TESTER]: TesterInsight,
+  },
+  devices: {
+    [TESTER]: {
+      picture: testerOf,
+      press: (context, partId) => void testerOf(context, partId).press(),
+    },
   },
   pictures: {
     [oscilloscope.type]: pictureOf(oscilloscope, ScopeFace, {

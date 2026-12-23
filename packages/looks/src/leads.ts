@@ -275,7 +275,7 @@ function clip(brush: Brush, color: string, unit: number): void {
 /** An oscilloscope probe: spring hook, finger guard, slide switch and channel ring. */
 function hookProbe(brush: Brush, lead: LeadLook, unit: number): void {
   const { pen } = brush;
-  const hook = new Path2D('M.07 -.13A.08 .08 0 1 1 -.06 -.11L-.02 -.42');
+  const hook = new Path2D('M.075 -.09A.08 .08 0 1 1 -.055 -.07L-.02 -.42');
   const sleeve = turned([
     [0.3, 0.075],
     [0.55, 0.11],

@@ -27,8 +27,15 @@ const GLYPHS: Record<string, string> = {
   ' ': '',
 };
 
+interface SevenSegmentProps {
+  text: string;
+  cells: number;
+  /** The cell of the digit that is being set, from the left. */
+  blinking?: number | null;
+}
+
 /** Digits as an LED display shows them, with the unlit segments faintly visible. */
-export function SevenSegment({ text, cells }: { text: string; cells: number }) {
+export function SevenSegment({ text, cells, blinking }: SevenSegmentProps) {
   // A decimal point shares the cell of the digit before it.
   const glyphs = [...text.matchAll(/([^.])(\.?)/g)].map(([, glyph = ' ', point]) => ({
     glyph,
@@ -45,7 +52,11 @@ export function SevenSegment({ text, cells }: { text: string; cells: number }) {
     <svg className="lb-seven" viewBox={`-1 0 ${cells * 13} 18`} role="img" aria-label={text.trim()}>
       <g transform="skewX(-6) translate(1 0)">
         {padded.map(({ glyph, point }, cell) => (
-          <g key={cell} transform={`translate(${cell * 13} 0)`}>
+          <g
+            key={cell}
+            transform={`translate(${cell * 13} 0)`}
+            data-blinks={cell === blinking || undefined}
+          >
             {SEGMENTS.map((path, index) => (
               <path
                 key={path}

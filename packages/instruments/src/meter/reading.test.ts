@@ -1,26 +1,29 @@
 import type { MeterLimits } from '@livebench/catalog';
 import { expect, test } from 'vitest';
-import { meterReading } from './reading.ts';
+import { type MeterUnit, meterReading } from './reading.ts';
 
 const limits: MeterLimits = { model: 'bench', digits: 4, accuracy: 0, modes: [] };
-const show = (value: number, l = limits) => {
-  const { digits, prefix } = meterReading(value, l, 'part');
+const show = (value: number, l = limits, unit: MeterUnit = 'V') => {
+  const { digits, prefix } = meterReading(value, l, 'part', unit);
   return digits + prefix;
 };
 
 test('shows the digits the meter has, in a fitting range', () => {
-  expect([9, 12.3456, 230.04, -0.05, 4.2e-6, 0].map((v) => show(v))).toEqual([
+  expect([9, 12.3456, 230.04, -0.05, 0].map((v) => show(v))).toEqual([
     '9.000',
     '12.35',
     '230.0',
     '\u221250.00m',
-    '4.200µ',
     '0.000',
   ]);
 });
 
-test('does not show rounding of the simulation, or a negative zero', () => {
-  expect(show(-3e-12)).toBe('0.000');
+test('stops at the smallest step of its lowest range', () => {
+  expect(show(-0.5e-6)).toBe('0.000');
+  expect(show(0.00123456)).toBe('1.23m');
+  expect(show(4.2e-6, limits, 'A')).toBe('4.2µ');
+  expect(show(-3e-12, limits, 'A')).toBe('0.000');
+  expect(show(0.00123456, { ...limits, digits: 3 })).toBe('1.2m');
 });
 
 test('a less accurate meter is off by a fixed amount within its limit', () => {

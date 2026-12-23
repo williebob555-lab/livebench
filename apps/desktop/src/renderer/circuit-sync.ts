@@ -1,8 +1,9 @@
 import { catalog } from '@livebench/catalog';
-import { compileNetlist, type DocumentStore } from '@livebench/document';
+import { type CircuitDocument, compileNetlist, type DocumentStore } from '@livebench/document';
 import { type CoreClient, CoreCommandError, type LiveCircuit } from '@livebench/module';
 import type { CoreError, Netlist, NetlistDevice } from '@livebench/protocol';
 import { Observable, type Readable } from '@livebench/ui';
+import { replaceName } from './circuit-status.ts';
 
 /** Keeps the core simulating the newest version of the open circuit that can be simulated. */
 export class CircuitSync {
@@ -13,8 +14,9 @@ export class CircuitSync {
   readonly #circuit: Readable<DocumentStore | null>;
   #store: DocumentStore | null = null;
   #stopWatching: () => void = () => {};
-  #busy = false;
+  #updating: Promise<void> | null = null;
   #stale = false;
+  #restart = false;
   /** The circuit in the core belongs to `#store`, so its state is worth keeping. */
   #sameCircuit = false;
 
@@ -32,6 +34,15 @@ export class CircuitSync {
     this.#watch();
   }
 
+  /**
+   * Begins again at time 0 with the circuit as it is now: nothing charged, nothing warm, nothing
+   * broken. Resolves when that has happened.
+   */
+  restart(): Promise<void> {
+    this.#restart = true;
+    return this.#update();
+  }
+
   #watch(): void {
     this.#stopWatching();
     this.#store = this.#circuit.get();
@@ -46,28 +57,32 @@ export class CircuitSync {
   }
 
   /** One update runs at a time. Edits made meanwhile are combined into the next one. */
-  async #update(): Promise<void> {
-    if (this.#busy) {
-      this.#stale = true;
-      return;
-    }
-    this.#busy = true;
+  #update(): Promise<void> {
+    this.#stale = true;
+    this.#updating ??= this.#run();
+    return this.#updating;
+  }
+
+  async #run(): Promise<void> {
     try {
-      do {
+      while (this.#stale) {
         this.#stale = false;
         await this.#send();
-      } while (this.#stale);
+      }
     } finally {
-      this.#busy = false;
+      this.#updating = null;
     }
   }
 
   async #send(): Promise<void> {
+    const restart = this.#restart;
+    this.#restart = false;
     if (this.#core.status.get() !== 'ready') return;
     const store = this.#store;
     const document = store?.get();
     const live = this.live.get();
-    if (document && live?.document === document) return;
+    if (document && live?.document === document && !restart) return;
+    if (restart) this.#sameCircuit = false;
     try {
       const compiled = document && compileNetlist(document, catalog);
       if (!document || !compiled || compiled.netlist.devices.length === 0) {
@@ -96,9 +111,19 @@ export class CircuitSync {
       this.live.set({ document, compiled, readings });
     } catch (error) {
       if (!(error instanceof CoreCommandError)) throw error;
-      if (store === this.#store) this.error.set(error.info);
+      if (store === this.#store) this.error.set(withNames(error.info, document));
     }
   }
+}
+
+/** The core calls parts by their ids. People know them by name. */
+export function withNames(error: CoreError, document: CircuitDocument | undefined): CoreError {
+  let { message } = error;
+  for (const device of error.devices) {
+    const name = document?.parts[device.split(':')[0] ?? device]?.name;
+    if (name) message = replaceName(message, device, name);
+  }
+  return { ...error, message };
 }
 
 export interface ParamChange {

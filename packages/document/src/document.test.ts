@@ -209,6 +209,25 @@ describe('geometry', () => {
 });
 
 describe('netlist', () => {
+  test('a clamp joins its wires, and the one beside it stays apart', () => {
+    const [battery, block, r] = [place('battery'), place('screw-terminal-2'), place('resistor')];
+    connect(battery, 'plus', block, '1');
+    connect(r, 'a', block, '1');
+    connect(r, 'b', block, '2');
+    const { terminalNets, netlist } = compileNetlist(store.get(), catalog);
+    const net = (part: string, terminal: string) => terminalNets.get(terminalKey(part, terminal));
+    expect(net(r, 'a')).toBe(net(battery, 'plus'));
+    expect(net(r, 'b')).not.toBe(net(r, 'a'));
+    expect(netlist.devices.map(({ id }) => id)).toEqual([battery, r]);
+  });
+
+  test('the size of an LED is no business of the engine', () => {
+    const led = place('led');
+    store.edit('Size', (draft) => setParam(draft, led, 'size', 3));
+    const [device] = compileNetlist(store.get(), catalog).netlist.devices;
+    expect(device?.params).not.toHaveProperty('size');
+  });
+
   test('puts everything joined to any ground on net 0', () => {
     const r = place('resistor');
     const c = place('capacitor', 6);
@@ -232,6 +251,17 @@ describe('netlist', () => {
     });
     expect(wireNets.get(toGround)).toBe(0);
     expect(problems).toEqual([]);
+  });
+
+  test('a part in the component tester needs no ground', () => {
+    const tester = place('lcr-t4');
+    const resistor = place('resistor');
+    connect(resistor, 'a', tester, '1-11');
+    connect(resistor, 'b', tester, '2-12');
+    const problems = () => compileNetlist(store.get(), catalog).problems;
+    expect(problems()).toEqual([]);
+    place('battery');
+    expect(problems().map(({ kind }) => kind)).toContain('no-ground');
   });
 
   test('reports a missing ground and loose terminals', () => {

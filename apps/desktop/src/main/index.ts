@@ -1,6 +1,7 @@
 import { join } from 'node:path';
+import { sourceUrls } from '@livebench/datasheets/sheets';
 import { APP_ID, PRODUCT_NAME } from '@livebench/protocol';
-import { app, Menu, session } from 'electron';
+import { app, Menu, session, shell } from 'electron';
 import { BenchFolder } from './bench-folder.ts';
 import { CircuitFiles, isCircuitPath } from './circuit-files.ts';
 import { CoreHost } from './core-host.ts';
@@ -97,7 +98,11 @@ if (app.requestSingleInstanceLock()) {
   app.on('web-contents-created', (_event, contents) => {
     // The window only ever shows the app itself.
     contents.on('will-navigate', (event) => event.preventDefault());
-    contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    contents.setWindowOpenHandler(({ url }) => {
+      // The only links to the web are the originals of the data sheets.
+      if (sourceUrls.has(url)) shell.openExternal(url);
+      return { action: 'deny' };
+    });
   });
   app
     .whenReady()

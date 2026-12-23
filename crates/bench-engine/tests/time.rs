@@ -107,6 +107,24 @@ fn seeking_lands_exactly_and_readings_are_continuous_between_steps() {
 }
 
 #[test]
+fn seeking_far_ahead_arrives_in_the_same_state_as_playing_there() {
+    let mut sim = Simulation::new(&busy(), Config::default()).unwrap();
+    sim.push_input("M1", &sound(2000)).unwrap();
+    sim.advance(15e-3).unwrap();
+    sim.set_param("P1", "position", 0.8).unwrap();
+    sim.advance(15e-3).unwrap();
+    for time in [4e-3, 14.9e-3, 15.3e-3, 28e-3, 30e-3] {
+        sim.seek(2e-3).unwrap();
+        sim.advance_until(time, u64::MAX).unwrap();
+        let (step, played) = (sim.step_index(), sim.raw_state().clone());
+        sim.seek(2e-3).unwrap();
+        sim.seek(time).unwrap();
+        assert_eq!((sim.time(), sim.step_index()), (time, step));
+        assert!(sim.raw_state().identical(&played), "at {time}");
+    }
+}
+
+#[test]
 fn changing_the_past_discards_the_future() {
     let mut sim = Simulation::new(&busy(), Config::default()).unwrap();
     let probe = sim.record_signal(Signal::Voltage { plus: 5, minus: 0 }).unwrap();

@@ -10,6 +10,11 @@ export interface ControlAction {
   /** The heading it is listed under. */
   group: string;
   kind: 'key' | 'mouse';
+  /**
+   * Where a mouse action works. The same one can do something else in another place, so only
+   * actions with the same area compete for it.
+   */
+  area?: string;
   defaults: string[];
 }
 
@@ -76,7 +81,7 @@ export class Controls {
 
   /** The other action that already uses this key or gesture. */
   usedBy(binding: string, except: string): ControlAction | undefined {
-    return this.all().find(({ id }) => id !== except && this.of(id).some(sameAs(binding)));
+    return this.#rivals(except).find(({ id }) => this.of(id).some(sameAs(binding)));
   }
 
   /** Adds a key or gesture to an action, and takes it away from whichever had it. */
@@ -84,8 +89,8 @@ export class Controls {
     const changes: Record<string, string[]> = {
       [id]: [...this.of(id).filter((old) => !sameAs(binding)(old)), binding],
     };
-    for (const other of this.all()) {
-      if (other.id === id || !this.of(other.id).some(sameAs(binding))) continue;
+    for (const other of this.#rivals(id)) {
+      if (!this.of(other.id).some(sameAs(binding))) continue;
       changes[other.id] = this.of(other.id).filter((old) => !sameAs(binding)(old));
     }
     this.#store({ ...this.bindings.get(), ...changes });
@@ -105,6 +110,12 @@ export class Controls {
 
   resetAll(): void {
     this.#store({});
+  }
+
+  /** The other actions that work in the same place. */
+  #rivals(id: string): ControlAction[] {
+    const area = this.#actions.get(id)?.area;
+    return this.all().filter((action) => action.id !== id && action.area === area);
   }
 
   #store(bindings: Bindings): void {

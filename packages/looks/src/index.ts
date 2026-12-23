@@ -14,7 +14,7 @@ export {
 } from './light.ts';
 export { type Bend, Model, type Stuff } from './model.ts';
 export { type PaintRequest, paintLater } from './painter.ts';
-export { type Look, lookOf, packageLook, solderLook } from './parts.ts';
+export { type Look, lookOf, packageLook, solderLook, wireEndLook } from './parts.ts';
 export {
   drawPart,
   fit,

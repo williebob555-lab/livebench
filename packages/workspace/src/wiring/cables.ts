@@ -13,6 +13,9 @@ const MARGIN = 8;
 /** What it costs to lie on something, in grid units of detour. */
 const COST = { part: 120, label: 50, wire: 45, face: 1.5, cable: 4 };
 
+/** Enough for the longest cable to come to rest. */
+const ROUNDS = 420;
+
 /** A ground lead that reaches this far just hangs from its probe. A longer one is laid. */
 const LOOSE = 7;
 
@@ -26,12 +29,26 @@ class Ground {
   readonly rows: number;
   readonly cost: Float32Array;
 
-  constructor(area: Box) {
+  constructor(
+    readonly area: Box,
+    cost?: Float32Array,
+  ) {
     this.left = Math.floor(area.x);
     this.top = Math.floor(area.y);
     this.columns = Math.ceil(area.width) + 2;
     this.rows = Math.ceil(area.height) + 2;
-    this.cost = new Float32Array(this.columns * this.rows);
+    this.cost = cost ?? new Float32Array(this.columns * this.rows);
+  }
+
+  copy(): Ground {
+    return new Ground(this.area, this.cost.slice());
+  }
+
+  /** Whether there is room for a cable around this place. */
+  holds({ x, y }: Point): boolean {
+    const room = MARGIN / 2;
+    const { left, top, columns, rows } = this;
+    return x > left + room && y > top + room && x < left + columns - room && y < top + rows - room;
   }
 
   cell(x: number, y: number): number {
@@ -170,30 +187,110 @@ class Queue {
 /** Where the cable enters the handle of its tip. */
 export const cableEnd = (lead: PlacedLead): Point => along(lead.tip, lead.tail, HANDLE[lead.kind]);
 
+interface Laid {
+  lead: PlacedLead;
+  path: Point[];
+}
+
 /**
  * How the cables lie. Each goes around the parts, their text and the wires, keeps clear of the
  * other cables, and sags where there is nothing below it.
+ *
+ * Finding a way takes milliseconds, so a cable keeps the one it has until its ends or the circuit
+ * change.
  */
-export function layCables(
-  document: CircuitDocument,
-  catalog: Catalog,
-  leads: readonly PlacedLead[],
-): Point[][] {
-  if (leads.length === 0) return [];
-  const isLoose = (lead: PlacedLead) => lead.onProbe && distance(lead.from, lead.tip) < LOOSE;
-  const routed = leads.filter((lead) => !lead.parked && !isLoose(lead));
-  const ground = survey(document, catalog, routed);
-  return leads.map((lead) => {
-    const end = cableEnd(lead);
-    if (lead.parked && !lead.onProbe) return resample([lead.from, end]);
-    if (isLoose(lead) || lead.parked) return resample(loop(lead.from, end, lead.tail));
-    const down = { x: lead.from.x, y: lead.from.y + (lead.onProbe ? 0 : 1.6) };
-    const behind = along(end, lead.tail, 1);
-    const path = resample([lead.from, ...ground.route(down, behind), behind, end]);
-    settle(path, ground);
-    ground.add(path, COST.cable);
-    return path;
+export class CableRouter {
+  #laid = new Map<string, Laid>();
+  #ground: Ground | null = null;
+  #circuit: CircuitDocument | null = null;
+  /** Cables were left lying although the circuit has changed. */
+  #isStale = false;
+
+  /**
+   * While something is on the move, only the cables that are pulled along find a new way. The
+   * others make room when it has been put down.
+   */
+  lay(
+    document: CircuitDocument,
+    catalog: Catalog,
+    leads: readonly PlacedLead[],
+    isMoving = false,
+  ): Point[][] {
+    const isLoose = (lead: PlacedLead) => lead.onProbe && distance(lead.from, lead.tip) < LOOSE;
+    const isRouted = (lead: PlacedLead) => !lead.parked && !isLoose(lead);
+    const routed = leads.filter(isRouted);
+    const isSame = this.#circuit !== null && hasSameObstacles(this.#circuit, document);
+    if (!isSame) this.#isStale = true;
+    const ends = routed.flatMap((lead) => [lead.from, lead.tip]);
+    const base = this.#ground;
+    if (routed.length === 0) this.#ground = null;
+    else if (!base || !isSame || !ends.every((end) => base.holds(end))) {
+      this.#ground = survey(document, catalog, routed);
+    }
+    this.#circuit = document;
+
+    const laysAll = this.#isStale && !isMoving;
+    if (laysAll) this.#isStale = false;
+    const before = this.#laid;
+    this.#laid = new Map();
+    const paths = new Map<PlacedLead, Point[]>();
+    for (const lead of leads) {
+      const known = before.get(keyOf(lead));
+      if (!known || (laysAll && isRouted(lead)) || !liesAlike(known.lead, lead)) continue;
+      paths.set(lead, known.path);
+    }
+    const ground = this.#ground?.copy();
+    for (const [lead, path] of paths) if (isRouted(lead)) ground?.add(path, COST.cable);
+    return leads.map((lead) => {
+      const path = paths.get(lead) ?? layCable(lead, isRouted(lead) ? ground : undefined);
+      this.#laid.set(keyOf(lead), { lead, path });
+      return path;
+    });
+  }
+}
+
+const keyOf = ({ part, terminal }: PlacedLead): string => `${part}/${terminal}`;
+
+const isAt = (a: Point, b: Point): boolean => a.x === b.x && a.y === b.y;
+
+const liesAlike = (a: PlacedLead, b: PlacedLead): boolean =>
+  isAt(a.from, b.from) &&
+  isAt(a.tip, b.tip) &&
+  isAt(a.tail, b.tail) &&
+  a.parked === b.parked &&
+  a.onProbe === b.onProbe;
+
+/** Whether two states of a circuit differ only in what a cable does not have to go around. */
+function hasSameObstacles(a: CircuitDocument, b: CircuitDocument): boolean {
+  if (a === b) return true;
+  if (a.wires !== b.wires || a.junctions !== b.junctions) return false;
+  const ids = Object.keys(b.parts);
+  if (ids.length !== Object.keys(a.parts).length) return false;
+  return ids.every((id) => {
+    const before = a.parts[id];
+    const after = b.parts[id];
+    if (before === after) return true;
+    if (!before || !after) return false;
+    // A probe that is put elsewhere and a knob on a front panel are no obstacles.
+    const { leads: _, params, ...rest } = after;
+    const { leads: __, params: paramsBefore, ...restBefore } = before;
+    const isInstrument = after.leads !== undefined || before.leads !== undefined;
+    if (!isInstrument && params !== paramsBefore) return false;
+    return JSON.stringify(rest) === JSON.stringify(restBefore);
   });
+}
+
+/** Without ground it only hangs. */
+function layCable(lead: PlacedLead, ground: Ground | undefined): Point[] {
+  const end = cableEnd(lead);
+  if (lead.parked && !lead.onProbe) return resample([lead.from, end]);
+  if (!ground) return resample(loop(lead.from, end, lead.tail));
+  const down = { x: lead.from.x, y: lead.from.y + (lead.onProbe ? 0 : 1.6) };
+  const behind = along(end, lead.tail, 1);
+  const path = resample([lead.from, ...ground.route(down, behind), behind, end]);
+  settle(path, ground);
+  ground.add(path, COST.cable);
+  return path;
 }
 
 function survey(document: CircuitDocument, catalog: Catalog, leads: PlacedLead[]): Ground {
@@ -252,7 +349,8 @@ function settle(points: Point[], ground: Ground): void {
   const second = points[1] as Point;
   const spacing = Math.hypot(second.x - first.x, second.y - first.y);
   const weight = 0.05 * Math.min(0.32, spacing) ** 2;
-  for (let round = 0; round < 420; round += 1) {
+  for (let round = 0; round < ROUNDS; round += 1) {
+    let furthest = 0;
     for (let index = 2; index < points.length - 2; index += 1) {
       const point = points[index] as Point;
       const a = points[index - 2] as Point;
@@ -267,8 +365,11 @@ function settle(points: Point[], ground: Ground): void {
       const now = ground.at(point);
       const then = ground.at(next);
       // Closer to the circuit is fine where it takes a kink out, but not onto it.
-      if (then <= now || then < 0.45 * COST.wire) points[index] = next;
+      if (then > now && then >= 0.45 * COST.wire) continue;
+      furthest = Math.max(furthest, Math.abs(next.x - point.x), Math.abs(next.y - point.y));
+      points[index] = next;
     }
+    if (furthest < 3e-4) return;
   }
 }
 

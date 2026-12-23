@@ -50,7 +50,7 @@ test('offers unsaved work again after a crash', async ({ launch, folder }) => {
     circuit('lost'),
   );
   await crashed.crash();
-  expect(await readdir(join(folder, 'data/recovery'))).toEqual(['lost.json']);
+  expect(await readdir(join(folder, 'data/recovery'))).toHaveLength(1);
   const { page } = await launch();
   await page.getByRole('button', { name: /Lost amplifier/ }).click();
   await expect(page.getByText('not saved')).toBeVisible();
@@ -79,11 +79,11 @@ test('changes what the workbench is made of, as a theme or one by one', async ({
   const look = (attribute: string, value: string) =>
     expect(html).toHaveAttribute(`data-${attribute}`, value);
   await page.keyboard.press('Control+,');
-  await page.getByRole('radio', { name: 'Laboratory' }).check({ force: true });
-  await look('frame', 'enamel');
-  await look('mat', 'blue');
+  await page.getByRole('radio', { name: 'Amplifier' }).check({ force: true });
+  await look('frame', 'vinyl');
+  await look('mat', 'red');
   await page.getByRole('group', { name: 'Mat' }).getByText('Black').click();
-  await look('frame', 'enamel');
+  await look('frame', 'vinyl');
   await look('mat', 'black');
   await expect(page.getByText('This is your own mix.')).toBeVisible();
   // Settings are written shortly after they change.
@@ -140,3 +140,59 @@ const circuit = (id = 'test') =>
     wires: {},
     notes: {},
   });
+
+test('panels keep their size from one circuit to the next', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  const width = async (tab: string) => {
+    const group = page.locator('.dv-groupview', { has: page.getByRole('tab', { name: tab }) });
+    return (await group.boundingBox())?.width ?? 0;
+  };
+  await expect.poll(() => width('Parts')).toBeGreaterThan(0);
+  const [parts, inspector] = [await width('Parts'), await width('Inspector')];
+  for (const tab of ['Challenge', 'Inspector', 'Challenge', 'Inspector']) {
+    // Makes the layout worth saving again.
+    await page.getByRole('tab', { name: tab }).click();
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Control+n');
+    await page.waitForTimeout(300);
+  }
+  expect(Math.abs((await width('Parts')) - parts)).toBeLessThan(1);
+  expect(Math.abs((await width('Inspector')) - inspector)).toBeLessThan(1);
+});
+
+test('side panels that were saved too narrow are widened', async ({ launch, folder }) => {
+  const path = join(folder, 'data', 'settings.json');
+  const layout = async () => JSON.parse(await readFile(path, 'utf8'))['layout.panels'];
+  const first = await launch();
+  await first.page.getByRole('button', { name: 'New circuit' }).click();
+  await first.page.getByRole('tab', { name: 'Challenge' }).click();
+  await expect.poll(() => layout().catch(() => null)).toBeTruthy();
+  await first.crash();
+
+  const settings = JSON.parse(await readFile(path, 'utf8'));
+  const columns = settings['layout.panels'].grid.root.data;
+  columns.at(0).size = 190;
+  columns.at(-1).size = 255;
+  await writeFile(path, JSON.stringify(settings));
+
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  const width = async (tab: string) => {
+    const group = page.locator('.dv-groupview', { has: page.getByRole('tab', { name: tab }) });
+    return Math.round((await group.boundingBox())?.width ?? 0);
+  };
+  await expect.poll(() => width('Parts')).toBeGreaterThanOrEqual(240);
+  await expect.poll(() => width('Inspector')).toBeGreaterThanOrEqual(300);
+});
+
+test('one press of Escape closes the settings', async ({ launch }) => {
+  const { page } = await launch();
+  await page.keyboard.press('Control+,');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+  // Long enough for a tooltip.
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+});

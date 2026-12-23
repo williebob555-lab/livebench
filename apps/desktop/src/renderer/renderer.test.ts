@@ -1,3 +1,5 @@
+import { catalog } from '@livebench/catalog';
+import { addPart, createDocument } from '@livebench/document';
 import {
   type BenchContext,
   type CommandContribution,
@@ -6,10 +8,14 @@ import {
 } from '@livebench/module';
 import type { Netlist } from '@livebench/protocol';
 import { describe, expect, test } from 'vitest';
-import { changedParams } from './circuit-sync.ts';
+import { replaceName } from './circuit-status.ts';
+import { changedParams, withNames } from './circuit-sync.ts';
 import { CommandRegistry } from './commands/registry.ts';
 import { editsText } from './commands/shortcuts.ts';
-import { formatTime, tickSpacing } from './shell/timeline-scale.ts';
+import { describeChange } from './shell/timeline-marks.ts';
+import { formatTime, markLabel, rulerScale, tickSpacing } from './shell/timeline-scale.ts';
+import { TimelineView, type TimeState } from './shell/timeline-view.ts';
+import { describeSpeed } from './transport.ts';
 
 describe('shortcuts', () => {
   test('leave text fields the keys they need', () => {
@@ -38,6 +44,15 @@ describe('command search', () => {
     expect(ids('new file')).toEqual(['c']);
     expect(ids('')).toEqual(['a', 'b', 'c']);
     expect(ids('save rewind')).toEqual([]);
+  });
+
+  test('puts the exact title first', () => {
+    const similar = [
+      command('long', 'Zoom out on the timeline', '', ['zoom', 'out']),
+      command('exact', 'Zoom out', ''),
+    ];
+    const found = new CommandRegistry({} as BenchContext, similar, controls).search('zoom out');
+    expect(found.map(({ id }) => id)).toEqual(['exact', 'long']);
   });
 });
 
@@ -78,4 +93,152 @@ describe('time ruler', () => {
   ])('writes %s at resolution %s as %s', (time, resolution, text) => {
     expect(formatTime(time, resolution).replace('\u202f', ' ')).toBe(text);
   });
+
+  test('groups long fractions', () => {
+    expect(formatTime(6.103546, 1e-6)).toBe('6.103\u202f546\u202fs');
+  });
+
+  test('has small marks on round numbers', () => {
+    expect(rulerScale(10, 600)).toEqual({ major: 1, divisions: 5, minor: 0.2 });
+    expect(rulerScale(20, 600)).toEqual({ major: 2, divisions: 4, minor: 0.5 });
+  });
+
+  test.each([
+    [6.1035, '6.1035 s'],
+    [6.10352, '+20 µs'],
+    [6.10359, '+90 µs'],
+    [6.1036, '6.1036 s'],
+  ])('close up, writes %s as %s', (moment, text) => {
+    expect(markLabel(moment, 1e-5, 6.104).text.replace('\u202f', ' ')).toBe(text);
+  });
+});
+
+describe('timeline view', () => {
+  const at = (time: number, more: Partial<TimeState> = {}): TimeState => ({
+    time,
+    historyStart: 0,
+    historyEnd: Math.max(time, more.historyEnd ?? 0),
+    playing: false,
+    backward: false,
+    ...more,
+  });
+  /** Long enough for every movement to settle. */
+  const settle = (view: TimelineView, state: TimeState) => {
+    for (let i = 0; i < 60; i += 1) view.advance(state, 1 / 30);
+  };
+
+  test('keeps the moment under the pointer while zooming, also in the middle of a movement', () => {
+    const view = new TimelineView();
+    settle(view, at(5, { historyEnd: 60 }));
+    const moment = view.timeAt(0.3);
+    for (let i = 0; i < 20; i += 1) {
+      view.zoom(0.85, 0.3);
+      view.advance(at(5, { historyEnd: 60 }), 1 / 60);
+      expect(view.timeAt(0.3)).toBeCloseTo(moment, 9);
+    }
+    expect(view.span).toBeLessThan(1);
+  });
+
+  test('never changes its scale while time runs, and scrolls evenly', () => {
+    const view = new TimelineView();
+    let before = 0;
+    for (let i = 0; i <= 60 * 30; i += 1) {
+      view.advance(at(i / 60, { playing: true }), 1 / 60);
+      expect(view.span).toBe(10);
+      if (i > 60 * 20) expect(view.start - before).toBeCloseTo(1 / 60, 6);
+      before = view.start;
+    }
+    expect(view.shareOf(30)).toBeCloseTo(0.8, 3);
+  });
+
+  test('keeps up with the present when zoomed in far', () => {
+    const view = new TimelineView();
+    view.setSpeed(1e-3);
+    settle(view, at(0));
+    expect(view.span).toBeCloseTo(0.01, 9);
+    for (let i = 0; i <= 600; i += 1) view.advance(at(i / 60, { playing: true }), 1 / 60);
+    expect(view.shareOf(10)).toBeCloseTo(0.8, 3);
+  });
+
+  test('leaves the view alone after looking elsewhere, until time is started again', () => {
+    const view = new TimelineView();
+    settle(view, at(50));
+    view.moveTo(5);
+    settle(view, at(50));
+    expect(view.start).toBeCloseTo(5, 6);
+    settle(view, at(50.1, { playing: true }));
+    expect(view.shareOf(50.1)).toBeCloseTo(0.8, 3);
+  });
+
+  test('turns the page when a step leaves it, and returns after a reset', () => {
+    const view = new TimelineView();
+    settle(view, at(9.5));
+    expect(view.start).toBeCloseTo(-0.2, 6);
+    settle(view, at(9.9));
+    expect(view.shareOf(9.9)).toBeCloseTo(0.2, 3);
+    view.zoom(0.1);
+    view.home();
+    settle(view, at(0));
+    expect([view.start, view.span]).toEqual([expect.closeTo(-0.2, 6), expect.closeTo(10, 6)]);
+  });
+
+  test('shows all that is recorded, and steps by its marks', () => {
+    const view = new TimelineView();
+    view.resize(880);
+    settle(view, at(90));
+    view.showAll();
+    settle(view, at(90));
+    expect(view.start).toBeLessThan(0);
+    expect(view.end).toBeGreaterThan(90);
+    // Marks this far apart would take too long to work out in one go.
+    expect(view.step.get()).toBe(0.5);
+    view.zoom(1e-6);
+    expect(view.step.get()).toBeLessThan(1e-5);
+  });
+});
+
+describe('what happened in time', () => {
+  const part = (id: string, resistance = 1, nets = [0, 1]) => ({
+    id,
+    model: 'resistor',
+    preset: null,
+    nets,
+    params: { resistance },
+  });
+  const say = (before: Netlist['devices'], after: Netlist['devices']) =>
+    describeChange({ devices: before }, { devices: after }, (id) => id.toUpperCase());
+
+  test('is described in a few words', () => {
+    expect(say([part('r1')], [part('r1')])).toBeNull();
+    expect(say([part('r1')], [part('r1', 2)])).toBe('R1 changed');
+    expect(say([part('r1')], [part('r1'), part('r2')])).toBe('R2 added');
+    expect(say([part('r1'), part('r2')], [part('r1')])).toBe('R2 removed');
+    expect(say([part('r1')], [part('r1', 1, [1, 0])])).toBe('Wiring changed');
+  });
+});
+
+test.each([
+  [1, 'real time'],
+  [0.2, '5× slower'],
+  [2e-4, '5,000× slower'],
+  [5e-7, '2 million× slower'],
+  [1e-9, '1 billion× slower'],
+])('describes speed %s as %s', (speed, text) => {
+  expect(describeSpeed(speed)).toBe(text);
+});
+
+test('puts names in place of ids, but not inside of words', () => {
+  expect(replaceName('r burned out. Lower the current through r.', 'r', 'R1')).toBe(
+    'R1 burned out. Lower the current through R1.',
+  );
+  expect(replaceName('led:a failed', 'led:a', 'D$&')).toBe('D$& failed');
+});
+
+test('messages of the core call parts by their names', () => {
+  const circuit = createDocument('Test');
+  const definition = catalog.get('resistor');
+  if (!definition) throw new Error('There is no resistor');
+  const part = addPart(circuit, definition, { x: 0, y: 0 });
+  const error = { code: 'x', message: `'${part.id}' is wrong`, devices: [part.id], nets: [] };
+  expect(withNames(error, circuit).message).toBe(`'${part.name}' is wrong`);
 });

@@ -1,8 +1,7 @@
 name: Checks
 
+# The Release workflow runs these for main.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_call:
 

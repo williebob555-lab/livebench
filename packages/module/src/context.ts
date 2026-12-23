@@ -6,8 +6,16 @@ import type { BenchAccess } from './access.ts';
 import type { AudioLink } from './audio-link.ts';
 import type { Controls } from './controls.ts';
 import type { CoreClient } from './core-client.ts';
+import type { Cues } from './cues.ts';
 import type { DeviceLogs } from './device-logs.ts';
-import type { FaceComponent, PictureComponent } from './module.ts';
+import type {
+  DeviceContribution,
+  FaceComponent,
+  PictureComponent,
+  PinContribution,
+  ToolDisplay,
+} from './module.ts';
+import type { Pins } from './pins.ts';
 import type { SettingsStore } from './settings.ts';
 
 export interface Notice {
@@ -47,6 +55,12 @@ export interface LiveCircuit {
   readings: string[][];
 }
 
+export interface DataSheets {
+  has(type: string, preset?: string): boolean;
+  /** Opens the sheet beside the bench. */
+  open(type: string, preset?: string): void;
+}
+
 /** What the shell offers to every feature. */
 export interface BenchContext {
   /** The open circuit, or null on the start screen. Watch it: opening a file replaces it. */
@@ -54,6 +68,8 @@ export interface BenchContext {
   core: CoreClient;
   /** Sound devices, their settings and live levels. */
   audio: AudioLink;
+  /** Tells whoever makes sounds about moments that are not visible in the circuit. */
+  cues: Cues;
   /** What the core has accepted and is simulating. Null while nothing is loaded. */
   live: Readable<LiveCircuit | null>;
   /** Why the newest version of the circuit cannot be simulated, or null if it can. */
@@ -75,6 +91,16 @@ export interface BenchContext {
   insights: Readonly<Record<string, FaceComponent>>;
   /** Still pictures of instruments, by part type. For the shop and other places without a circuit. */
   pictures: Readonly<Record<string, PictureComponent>>;
+  /** Data sheets of real parts, by part type and preset. */
+  dataSheets: DataSheets;
+  /** Where instruments have their displays, by part type. */
+  displays: Readonly<Record<string, (model: string | undefined) => ToolDisplay | undefined>>;
+  /** What brings parts that the bench draws itself to life, by part type. */
+  devices: Readonly<Record<string, DeviceContribution>>;
+  /** What the user has pinned over the bench. */
+  pins: Pins;
+  /** What modules offer to be pinned, by id. */
+  pinnable: Readonly<Record<string, PinContribution>>;
   /** The theme in effect, after resolving 'follow the system'. */
   theme: Readable<'dark' | 'light'>;
   /** What the workbench is made of. A canvas reads its colours again when this or the theme changes. */

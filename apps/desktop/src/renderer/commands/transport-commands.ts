@@ -1,10 +1,40 @@
 import type { CommandContribution } from '@livebench/module';
-import { Pause, Play, Rewind, StepBack, StepForward } from 'lucide-react';
+import {
+  Maximize2,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  Rewind,
+  SkipBack,
+  StepBack,
+  StepForward,
+} from 'lucide-react';
+import type { TimelineView } from '../shell/timeline-view.ts';
 import type { Transport } from '../transport.ts';
 
-export function transportCommands(transport: Transport): CommandContribution[] {
+/** One press is about as much as three notches of the wheel. */
+const ZOOM_STEP = 1.5;
+
+export function transportCommands(
+  transport: Transport,
+  timeline: TimelineView,
+): CommandContribution[] {
   const enabled = transport.available;
   return [
+    {
+      id: 'transport.startOver',
+      title: 'Start over',
+      description:
+        'Resets time to 0 and clears the recording. Everything is discharged and cool again, and broken parts are whole. Your circuit and its settings stay as they are now.',
+      icon: SkipBack,
+      keywords: ['reset', 'restart', 'begin', 'zero', 'repair', 'start', 'time'],
+      // It clears the recording, so it is not on the key that others use to go back.
+      shortcut: 'Mod+Home',
+      menu: { name: 'Simulation', group: 1 },
+      enabled,
+      run: () => transport.startOver(),
+    },
     {
       id: 'transport.toggle',
       title: 'Run or pause',
@@ -60,6 +90,26 @@ export function transportCommands(transport: Transport): CommandContribution[] {
       run: () => transport.stepOnce('backward'),
     },
     {
+      id: 'transport.oldest',
+      title: 'Go to the oldest moment',
+      description: 'Goes back to where the recording of this circuit begins, and keeps all of it.',
+      keywords: ['beginning', 'history', 'first', 'start'],
+      shortcut: 'Home',
+      menu: { name: 'Simulation', group: 2 },
+      enabled,
+      run: () => transport.goToOldest(),
+    },
+    {
+      id: 'transport.newest',
+      title: 'Go to the newest moment',
+      description: 'Returns to the end of the recording, where new time is made.',
+      keywords: ['end', 'history', 'last', 'now'],
+      shortcut: 'End',
+      menu: { name: 'Simulation', group: 2 },
+      enabled,
+      run: () => transport.goToNewest(),
+    },
+    {
       id: 'transport.slower',
       title: 'Slower',
       description: 'Slows time down ten times, to follow fast changes.',
@@ -84,6 +134,39 @@ export function transportCommands(transport: Transport): CommandContribution[] {
       keywords: ['speed', 'normal', '1x'],
       menu: { name: 'Simulation', group: 3 },
       run: () => transport.setSpeed(1),
+    },
+    {
+      id: 'timeline.zoomIn',
+      title: 'Zoom in on the timeline',
+      description: 'Shows a shorter stretch of time, with finer marks to step along.',
+      icon: Plus,
+      keywords: ['time', 'closer', 'scale'],
+      shortcut: 'Alt+Up',
+      menu: { name: 'Simulation', group: 4 },
+      enabled,
+      run: () => timeline.zoom(1 / ZOOM_STEP),
+    },
+    {
+      id: 'timeline.zoomOut',
+      title: 'Zoom out on the timeline',
+      description: 'Shows a longer stretch of time.',
+      icon: Minus,
+      keywords: ['time', 'scale'],
+      shortcut: 'Alt+Down',
+      menu: { name: 'Simulation', group: 4 },
+      enabled,
+      run: () => timeline.zoom(ZOOM_STEP),
+    },
+    {
+      id: 'timeline.showAll',
+      title: 'Show all recorded time',
+      description: 'Fits everything that has happened into the timeline.',
+      icon: Maximize2,
+      keywords: ['time', 'fit', 'zoom', 'history'],
+      shortcut: 'Alt+0',
+      menu: { name: 'Simulation', group: 4 },
+      enabled,
+      run: () => timeline.showAll(),
     },
   ];
 }

@@ -80,6 +80,7 @@ dependencies = [
  "bench-audio",
  "bench-engine",
  "bench-session",
+ "bench-tester",
  "bench-trial",
  "napi",
  "napi-build",
@@ -106,6 +107,15 @@ dependencies = [
  "serde",
  "serde_json",
  "windows-sys",
+]
+
+[[package]]
+name = "bench-tester"
+version = "0.1.0"
+dependencies = [
+ "bench-engine",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

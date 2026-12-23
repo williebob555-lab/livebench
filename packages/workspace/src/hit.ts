@@ -1,4 +1,4 @@
-import type { Catalog, PartControl, Point } from '@livebench/catalog';
+import { type Catalog, KNOB, type PartControl, type Point } from '@livebench/catalog';
 import { type CircuitDocument, type Endpoint, partToBench } from '@livebench/document';
 import {
   boxContains,
@@ -74,6 +74,10 @@ export function hitTest(
   for (const board of boards) {
     const definition = catalog.get(board.type);
     if (!definition || !boxContains(partBox(board, definition), at)) continue;
+    const control = controlsOf(board, definition).find((candidate) =>
+      isOnControl(candidate, board, definition, at, reach),
+    );
+    if (control && !nearest.hit) return { kind: 'control', id: board.id, control };
     for (const { end, at: hole } of placedTerminals(board, definition)) {
       const distance = Math.hypot(hole.x - at.x, hole.y - at.y);
       // Near its middle a hole wins, and between holes the wire that lies there.
@@ -99,8 +103,8 @@ function isOnControl(
   at: Point,
   reach: number,
 ): boolean {
-  if (control.kind === 'slide') {
-    const handle = slideHandle(part, definition);
+  if (control.kind === 'slide' || control.kind === 'turn') {
+    const handle = handlePosition(part, definition);
     return (
       handle !== undefined && Math.hypot(handle.x - at.x, handle.y - at.y) <= Math.max(0.55, reach)
     );
@@ -114,40 +118,68 @@ function isOnControl(
   return isBetween(at.x, a.x, b.x) && isBetween(at.y, a.y, b.y);
 }
 
-const slideOf = (part: PlacedPart, definition: Definition) =>
-  controlsOf(part, definition).find((control) => control.kind === 'slide');
+type Handle = Extract<PartControl, { kind: 'slide' | 'turn' }>;
 
-/** Where the movable part of a control is now, on the bench. */
-export function slideHandle(part: PlacedPart, definition: Definition): Point | undefined {
-  const control = slideOf(part, definition);
+/** The control of a part that is dragged, and the span of the parameter it sets. */
+function handleOf(part: PlacedPart, definition: Definition) {
+  const control = controlsOf(part, definition).find(
+    (candidate): candidate is Handle => candidate.kind === 'slide' || candidate.kind === 'turn',
+  );
   if (!control) return undefined;
-  const param = definition.params.find((candidate) => candidate.id === control.param);
+  const param = definition.params.find(({ id }) => id === control.param);
   if (param?.kind !== 'number') return undefined;
   const [low, high] = param.range ?? [param.min, param.max];
   const value = Number(part.params[control.param] ?? param.default);
-  const t = (value - low) / (high - low);
+  return { control, low, high, t: (value - low) / (high - low) };
+}
+
+/** Where the movable part of a control is now, on the bench. */
+export function handlePosition(part: PlacedPart, definition: Definition): Point | undefined {
+  const handle = handleOf(part, definition);
+  if (!handle) return undefined;
+  const { control, t } = handle;
+  if (control.kind === 'turn') {
+    const angle = ((KNOB.from + KNOB.sweep * t) * Math.PI) / 180;
+    return partToBench(part, {
+      x: control.at.x + control.radius * Math.cos(angle),
+      y: control.at.y + control.radius * Math.sin(angle),
+    });
+  }
   return partToBench(part, {
     x: control.from.x + (control.to.x - control.from.x) * t,
     y: control.from.y + (control.to.y - control.from.y) * t,
   });
 }
 
-/** The parameter value for a handle dragged to a bench position. */
-export function slideValue(
+/** How far along the line from a to b a point is, from 0 to 1 between them. */
+function along(at: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return ((at.x - a.x) * dx + (at.y - a.y) * dy) / (dx * dx + dy * dy);
+}
+
+/** The parameter value for a handle dragged to a bench position, from where the part has it now. */
+export function handleValue(
   part: PlacedPart,
   definition: Definition,
   to: Point,
 ): number | undefined {
-  const control = slideOf(part, definition);
-  if (!control) return undefined;
-  const param = definition.params.find((candidate) => candidate.id === control.param);
-  if (param?.kind !== 'number') return undefined;
-  const a = partToBench(part, control.from);
-  const b = partToBench(part, control.to);
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const t = ((to.x - a.x) * dx + (to.y - a.y) * dy) / (dx * dx + dy * dy);
-  const [low, high] = param.range ?? [param.min, param.max];
+  const handle = handleOf(part, definition);
+  if (!handle) return undefined;
+  const { control, low, high } = handle;
+  let t: number;
+  if (control.kind === 'turn') {
+    const middle = partToBench(part, control.at);
+    const { x, y } = control.at;
+    const right = along(to, middle, partToBench(part, { x: x + 1, y }));
+    const down = along(to, middle, partToBench(part, { x, y: y + 1 }));
+    if (Math.hypot(right, down) < 0.1) return undefined;
+    const angle = (Math.atan2(down, right) * 180) / Math.PI - KNOB.from;
+    // Past an end the knob stays there, and does not jump to the other one.
+    t = handle.t + (((angle / KNOB.sweep - handle.t + 1.8) % 1.2) - 0.6);
+  } else {
+    t = along(to, partToBench(part, control.from), partToBench(part, control.to));
+  }
   const value = low + (high - low) * Math.min(1, Math.max(0, t));
   return Number(value.toPrecision(3));
 }

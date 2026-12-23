@@ -1,10 +1,11 @@
-import { faceOf } from '@livebench/catalog';
+import { type FaceDefinition, faceOf, type Point } from '@livebench/catalog';
 import type { Part } from '@livebench/document';
 import { faceSize } from '@livebench/document';
-import { type FaceComponent, useBench } from '@livebench/module';
-import { useObservable } from '@livebench/ui';
-import { type CSSProperties, memo, type Ref, useEffect } from 'react';
-import type { Editor } from '../editor.ts';
+import { type FaceComponent, toolPin, useBench } from '@livebench/module';
+import { IconButton, useObservable } from '@livebench/ui';
+import { Pin } from 'lucide-react';
+import { type CSSProperties, memo, type Ref, useEffect, useMemo, useRef } from 'react';
+import type { Editor, HeldLead } from '../editor.ts';
 import { HANDLE, type PlacedLead, placedLeads } from '../wiring/leads.ts';
 import { useEditor } from './hooks.ts';
 
@@ -22,13 +23,28 @@ export function Instruments({ ref }: { ref: Ref<HTMLDivElement> }) {
   const parts = Object.values(document?.parts ?? {}).filter(
     (part) => editor.catalog.get(part.type)?.face,
   );
-  const leads = parts.flatMap((part) =>
-    document
-      ? placedLeads(document, editor.catalog, part, held?.part === part.id ? held : null)
-      : [],
+  // Only the leads of the instrument whose probe is in the hand change with every movement.
+  const resting = useMemo(
+    () =>
+      document &&
+      new Map(
+        Object.values(document.parts).map((part) => [
+          part.id,
+          placedLeads(document, editor.catalog, part),
+        ]),
+      ),
+    [document, editor],
   );
+  const heldTail = useRef<Point | undefined>(undefined);
+  const leads = parts.flatMap((part) => {
+    if (!document || held?.part !== part.id) return resting?.get(part.id) ?? [];
+    return placedLeads(document, editor.catalog, part, { ...held, tail: heldTail.current });
+  });
   useEffect(() => {
-    if (document) editor.cables.setLeads(document, editor.catalog, leads);
+    heldTail.current = leads.find((lead) => isHeld(held, lead))?.tail;
+    if (!document) return;
+    const isMoving = held !== null || document !== editor.document;
+    editor.cables.setLeads(document, editor.catalog, leads, isMoving);
   });
   return (
     <div ref={ref} className="ws-layer">
@@ -44,17 +60,16 @@ export function Instruments({ ref }: { ref: Ref<HTMLDivElement> }) {
       <svg className="ws-leads" aria-hidden="true">
         <g className="ws-leads-scale">
           {leads.map((lead) => (
-            <Tip
-              key={`${lead.part}/${lead.terminal}`}
-              lead={lead}
-              held={held?.part === lead.part && held.terminal === lead.terminal}
-            />
+            <Tip key={`${lead.part}/${lead.terminal}`} lead={lead} held={isHeld(held, lead)} />
           ))}
         </g>
       </svg>
     </div>
   );
 }
+
+const isHeld = (held: HeldLead | null, lead: PlacedLead): boolean =>
+  held?.part === lead.part && held.terminal === lead.terminal;
 
 function Instrument({
   part,
@@ -67,6 +82,7 @@ function Instrument({
   component: FaceComponent | undefined;
   selected: boolean;
 }) {
+  const { displays } = useBench();
   const definition = editor.catalog.get(part.type);
   const face = definition && faceOf(definition, part.model);
   if (!face) return null;
@@ -76,6 +92,7 @@ function Instrument({
     '--y': part.at.y,
     '--w': width,
     '--h': height,
+    ...(face.body && bodyStyle(face.body, width)),
   } as CSSProperties;
   return (
     <section
@@ -83,16 +100,40 @@ function Instrument({
       style={place}
       data-part={part.id}
       data-selected={selected ? '' : undefined}
-      aria-label={`${part.name}, ${definition.name}`}
+      aria-label={`${part.name}, ${editor.nameOf(part) ?? definition.name}`}
     >
       {component ? (
         <Face component={component} partId={part.id} />
       ) : (
         <p className="ws-face-missing">{definition.name}</p>
       )}
-      <span className="ws-face-name">{part.name}</span>
+      {displays[part.type]?.(part.model) && <PinButton part={part} />}
       <span className="ws-face-resize" data-resize="" title="Drag to resize" />
     </section>
+  );
+}
+
+const bodyStyle = ({ radius, inset }: NonNullable<FaceDefinition['body']>, width: number) => {
+  const length = (share: number) => `calc(${share * width}px * var(--ws-scale))`;
+  return { '--body-radius': length(radius), '--body-inset': inset.map(length).join(' ') };
+};
+
+/** Keeps the display in view, wherever the bench is moved. */
+function PinButton({ part }: { part: Part }) {
+  const { pins } = useBench();
+  const id = toolPin(part.id);
+  const isPinned = useObservable(pins.isPinned(id));
+  return (
+    <span className="ws-face-pin">
+      <IconButton
+        title={isPinned ? 'Unpin the display' : 'Pin the display'}
+        description="Keeps it in a corner of the screen while the bench moves and zooms."
+        aria-pressed={isPinned}
+        onClick={() => pins.toggle(id)}
+      >
+        <Pin />
+      </IconButton>
+    </span>
   );
 }
 

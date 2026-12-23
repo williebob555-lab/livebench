@@ -135,6 +135,21 @@ export class Trace {
     [this.#points, this.#goals] = pairPaths(simplifyPath(this.#points), target);
   }
 
+  /**
+   * As `retarget`, but a square wire never slants on its way. If its new shape is too different
+   * for that, it takes it at once. For the wire in the hand, which has to be clear at all times.
+   */
+  retargetSquarely(target: readonly Point[]): void {
+    if (samePath(target, this.#target)) return;
+    const isSquare = !target.some((point, index) => directionTo(point, target[index + 1]) === '/');
+    const pair = isSquare ? squarePair(simplifyPath(this.#points), target) : undefined;
+    if (!isSquare) this.retarget(target);
+    else {
+      this.#target = [...target];
+      [this.#points, this.#goals] = pair ?? [this.#target, this.#target];
+    }
+  }
+
   advance(near: number): void {
     if (this.isStill) return;
     let furthest = 0;
@@ -159,12 +174,51 @@ const samePath = (a: readonly Point[], b: readonly Point[]): boolean =>
  * both are kept, so a wire has square corners when it sets off and when it arrives.
  */
 export function pairPaths(from: readonly Point[], to: readonly Point[]): [Point[], Point[]] {
+  const square = squarePair(from, to);
+  if (square) return square;
   if (from.length === to.length) return [[...from], [...to]];
   const a = sharesAlong(from);
   const b = sharesAlong(to);
   const all = [...a, ...b].sort((x, y) => x - y);
   const kept = all.filter((value, index) => index === 0 || value - (all[index - 1] ?? 0) > 1e-5);
   return [kept.map((t) => pointAt(from, a, t)), kept.map((t) => pointAt(to, b, t))];
+}
+
+/** Pairs two square paths so that every piece stays square on the way, if that is possible. */
+function squarePair(from: readonly Point[], to: readonly Point[]): [Point[], Point[]] | undefined {
+  const missing = Math.abs(from.length - to.length);
+  const shorter = from.length < to.length ? from : to;
+  let best: { pair: [Point[], Point[]]; distance: number } | undefined;
+  // New corners grow out of one that is there already.
+  for (let grown = 0; grown < (missing === 0 ? 1 : shorter.length); grown += 1) {
+    const filled = shorter.flatMap((point, index) =>
+      Array.from({ length: index === grown ? missing + 1 : 1 }, () => ({ ...point })),
+    );
+    const pair: [Point[], Point[]] =
+      shorter === from ? [filled, [...to]] : [[...from], missing === 0 ? [...to] : filled];
+    const [a, b] = pair;
+    const staysSquare = a.every((point, index) => {
+      const before = directionTo(point, a[index + 1]);
+      const after = directionTo(b[index] as Point, b[index + 1]);
+      return before !== '/' && after !== '/' && (!before || !after || before === after);
+    });
+    if (!staysSquare) continue;
+    const distance = a.reduce((sum, point, index) => {
+      const goal = b[index] as Point;
+      return sum + Math.hypot(goal.x - point.x, goal.y - point.y);
+    }, 0);
+    if (!best || distance < best.distance) best = { pair, distance };
+  }
+  return best?.pair;
+}
+
+/** Which way a piece of wire runs. Nothing if it has no length. */
+function directionTo(from: Point, to: Point | undefined): '' | '-' | '|' | '/' {
+  if (!to) return '';
+  const isLevel = Math.abs(from.y - to.y) < 1e-6;
+  const isUpright = Math.abs(from.x - to.x) < 1e-6;
+  if (isLevel) return isUpright ? '' : '-';
+  return isUpright ? '|' : '/';
 }
 
 /** How far along the path each point is, from 0 to 1. */

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.4.0
+
+- Start over: the first key beside the timeline, or Ctrl+Home, brings time back to 0 s with everything discharged, cool and whole. Home only goes back to the oldest recorded moment.
+- A new timeline. It keeps its scale while time runs, zooms finely around the pointer, and shows failures and changes as marks that you can click. Click the time to type one.
+- Dragging the timeline holds time, and lets it go on afterwards.
+- One press of Escape closes the settings.
+- If two devices changed the same challenge circuit, both versions are listed under your LiveBench folder.
+- Data sheets for every part of the kit: legs, limits, curves and how to test a real one, with your part's readings next to the maker's limits.
+- Comparators, TL431, small 5 V and 9 V regulators, ULN2003, PC817, UC3842, CD4047 and trimmers are in the parts list. Turn a knob by dragging its pointer around.
+- Screw terminals, a pin header, and LEDs in 3 mm as well as 5 mm.
+- A component tester that tells you which part you put in it.
+- Wires no longer loop back over themselves while you draw them. Voltage colors on wires are clearer, and labels stay out of shadows and off other parts.
+- The numbers in the inspector hold still, and it no longer flashes while you move a slider.
+- The mouse wheel over the bench now only zooms. With a touchpad, map the plain wheel to moving the view under Keys and mouse.
+- The bench no longer goes dark for a moment when a value changes.
+- Probes and clips point exactly at the cursor while you move them, and their cables swing less.
+- Pin the display of an instrument to a corner of the bench.
+- Press the knobs of the Korad to choose the digit they change. Instruments no longer have a name floating above them.
+- A notepad that calculates with values such as 4.7 kΩ. Copy a result and paste it into a part.
+- The bench has sounds of its own, for placing, wiring, switching and destroyed parts. Choose a version of each, or turn them off, under Bench sounds in Settings.
+- Challenge circuits save without asking, and the skill tree zooms smoothly.
+- The logic analyzer is in the shop.
+- Wires in a breadboard have stripped metal ends, and nothing on a breadboard is soldered.
+- The inspector shows what a part with real tolerances really measures.
+- Safer files: a circuit from a newer version, a crash or two quick saves can no longer cost you work.
+- Side panels keep their width, and notices no longer cover buttons.
+- New installations start with the Laboratory theme.
+
 ## 0.3.0
 
 - LiveBench now reliably stops the howl when your microphone hears your speakers. Earlier versions missed many of them.

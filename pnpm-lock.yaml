@@ -35,6 +35,9 @@ importers:
       '@livebench/catalog':
         specifier: workspace:*
         version: link:../../packages/catalog
+      '@livebench/datasheets':
+        specifier: workspace:*
+        version: link:../../packages/datasheets
       '@livebench/document':
         specifier: workspace:*
         version: link:../../packages/document
@@ -44,6 +47,9 @@ importers:
       '@livebench/module':
         specifier: workspace:*
         version: link:../../packages/module
+      '@livebench/notepad':
+        specifier: workspace:*
+        version: link:../../packages/notepad
       '@livebench/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
@@ -167,6 +173,37 @@ importers:
         specifier: workspace:*
         version: link:../protocol
 
+  packages/datasheets:
+    dependencies:
+      '@livebench/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@livebench/document':
+        specifier: workspace:*
+        version: link:../document
+      '@livebench/looks':
+        specifier: workspace:*
+        version: link:../looks
+      '@livebench/module':
+        specifier: workspace:*
+        version: link:../module
+      '@livebench/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@livebench/ui':
+        specifier: workspace:*
+        version: link:../ui
+      lucide-react:
+        specifier: ^1.95.0
+        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+
   packages/document:
     dependencies:
       '@livebench/catalog':
@@ -200,6 +237,9 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1
     devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4
@@ -230,6 +270,25 @@ importers:
       '@livebench/ui':
         specifier: workspace:*
         version: link:../ui
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.4
+        version: 19.3.4
+
+  packages/notepad:
+    dependencies:
+      '@livebench/module':
+        specifier: workspace:*
+        version: link:../module
+      '@livebench/ui':
+        specifier: workspace:*
+        version: link:../ui
+      lucide-react:
+        specifier: ^1.95.0
+        version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
       react:
         specifier: ^19.3.1
         version: 19.3.1

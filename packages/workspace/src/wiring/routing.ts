@@ -2,6 +2,8 @@ import type { Catalog, Point } from '@livebench/catalog';
 import type { CircuitDocument, Endpoint, WireId } from '@livebench/document';
 import {
   type Box,
+  boxAround,
+  boxContains,
   endpointId,
   partBox,
   placedTerminals,
@@ -19,9 +21,13 @@ const TOUCH = 6;
 /**
  * What a cell costs, by kind: free, close to a part's body, on the body, and on a terminal or
  * junction. The last two are only for ends that have no other way out. Running through a terminal
- * is the worst, because it looks connected.
+ * is the worst, because it looks connected. The last kind is the wire's own path so far.
  */
-const CELL = [0, 0.4, 100, 1000];
+const CELL = [0, 0.4, 100, 1000, 300];
+/** The kind of a cell on the path that the same wire already has. */
+const OWN = 4;
+/** Just enough to decide between two equally good ways. */
+const PREFER = 0.5;
 const MARGIN = 8;
 
 const DIRECTIONS: readonly Point[] = [
@@ -35,6 +41,14 @@ export interface RouteEnd {
   at: Point;
   /** Direction in which the wire should leave, if the end is a terminal. */
   leaves?: Point | undefined;
+  /** Direction to set out in if nothing speaks against it. */
+  prefers?: Point | undefined;
+}
+
+/** One of several places where a wire may arrive. */
+export interface Goal extends RouteEnd {
+  /** What it costs to choose this one, in grid units. */
+  extra?: number;
 }
 
 /**
@@ -108,39 +122,70 @@ export class Router {
     );
   }
 
-  /** The corners between two ends, without the ends themselves. */
-  route(from: RouteEnd, to: RouteEnd): Point[] {
-    return (this.#search(from, to) ?? elbow(from, to)).slice(1, -1);
+  /** Whether a path keeps clear of parts, terminals and other wires between its two ends. */
+  isClear(path: readonly Point[]): boolean {
+    if (this.overlaps(path)) return false;
+    return stepsOf(path)
+      .slice(1)
+      .every(
+        ([at]) =>
+          !this.#posts.has(pointKey(at)) && !this.#boxes.some((box) => boxContains(box, at)),
+      );
   }
 
-  #search(from: RouteEnd, to: RouteEnd): Point[] | undefined {
-    const start = from.at;
-    const goal = to.at;
-    if (start.x === goal.x && start.y === goal.y) return [start, goal];
+  /** The corners between two ends, without the ends themselves. */
+  route(
+    from: RouteEnd,
+    to: RouteEnd,
+    /** The path of the same wire up to here. It does not come back over that. */
+    own: readonly Point[] = [],
+  ): Point[] {
+    return (this.#search(from, [to], own) ?? elbow(from, to)).slice(1, -1);
+  }
 
-    const left = Math.min(start.x, goal.x) - MARGIN;
-    const top = Math.min(start.y, goal.y) - MARGIN;
-    const width = Math.abs(start.x - goal.x) + 2 * MARGIN + 1;
-    const height = Math.abs(start.y - goal.y) + 2 * MARGIN + 1;
+  /** The whole path to whichever of these ends is reached best. */
+  routeToAny(from: RouteEnd, goals: readonly Goal[]): Point[] | undefined {
+    return this.#search(from, goals, []);
+  }
+
+  #search(from: RouteEnd, ends: readonly Goal[], own: readonly Point[]): Point[] | undefined {
+    const start = from.at;
+    const goals = new Map(ends.map((end) => [pointKey(end.at), end]));
+    if (goals.has(pointKey(start))) return [start, start];
+    const target = boxAround(ends.map(({ at }) => at));
+    const area = boxAround([start, ...ends.map(({ at }) => at)]);
+    if (!target || !area) return undefined;
+
+    const left = area.x - MARGIN;
+    const top = area.y - MARGIN;
+    const width = area.width + 2 * MARGIN + 1;
+    const height = area.height + 2 * MARGIN + 1;
     const blocked = this.#blockedCells(left, top, width, height);
     const cell = (x: number, y: number) => (y - top) * width + (x - left);
+    for (const [{ x, y }] of stepsOf(own)) {
+      const isInside = x >= left && y >= top && x < left + width && y < top + height;
+      if (isInside) blocked[cell(x, y)] = OWN;
+    }
     // The ends themselves lie on terminals.
     blocked[cell(start.x, start.y)] = 0;
-    blocked[cell(goal.x, goal.y)] = 0;
+    for (const { at } of ends) blocked[cell(at.x, at.y)] = 0;
 
     const states = width * height * 4;
     const cost = new Float64Array(states).fill(Number.POSITIVE_INFINITY);
     const parent = new Int32Array(states).fill(-1);
     const queue = new MinQueue();
     const estimate = (x: number, y: number) => {
-      const dx = Math.abs(goal.x - x);
-      const dy = Math.abs(goal.y - y);
+      const dx = Math.max(target.x - x, 0, x - target.x - target.width);
+      const dy = Math.max(target.y - y, 0, y - target.y - target.height);
       return dx + dy + (dx > 0 && dy > 0 ? BEND : 0);
     };
 
     for (let direction = 0; direction < 4; direction += 1) {
       const state = cell(start.x, start.y) * 4 + direction;
-      cost[state] = turnCost(from.leaves, DIRECTIONS[direction] as Point);
+      const step = DIRECTIONS[direction] as Point;
+      const { prefers } = from;
+      const isPreferred = !prefers || (prefers.x === step.x && prefers.y === step.y);
+      cost[state] = turnCost(from.leaves, step) + (isPreferred ? 0 : PREFER);
       queue.push(state, (cost[state] as number) + estimate(start.x, start.y));
     }
 
@@ -150,7 +195,7 @@ export class Router {
       const x = (index % width) + left;
       const y = Math.floor(index / width) + top;
       const soFar = cost[state] as number;
-      if (x === goal.x && y === goal.y) return this.#trace(state, parent, width, left, top);
+      if (goals.has(pointKey({ x, y }))) return this.#trace(state, parent, width, left, top);
 
       for (let next = 0; next < 4; next += 1) {
         if ((next ^ direction) === 2) continue;
@@ -158,19 +203,21 @@ export class Router {
         const nx = x + step.x;
         const ny = y + step.y;
         if (nx < left || ny < top || nx >= left + width || ny >= top + height) continue;
-        const target = cell(nx, ny);
-        const kind = blocked[target] as number;
+        const nextCell = cell(nx, ny);
+        const kind = blocked[nextCell] as number;
         let price = soFar + 1 + (CELL[kind] as number);
         if (next !== direction && index !== cell(start.x, start.y)) {
           price += this.#passed.has(pointKey({ x, y })) ? BEND + TOUCH : BEND;
         } else if (next !== direction) continue;
         if (this.#steps.has(stepKey({ x, y }, { x: nx, y: ny }))) price += OVERLAP;
-        const arrives = nx === goal.x && ny === goal.y;
         const there = pointKey({ x: nx, y: ny });
+        const arrives = goals.get(there);
         if (!arrives && this.#corners.has(there)) price += TOUCH;
         else if (!arrives && this.#passed.has(there)) price += CROSSING;
-        if (arrives) price += turnCost(to.leaves, { x: -step.x, y: -step.y });
-        const nextState = target * 4 + next;
+        if (arrives) {
+          price += turnCost(arrives.leaves, { x: -step.x, y: -step.y }) + (arrives.extra ?? 0);
+        }
+        const nextState = nextCell * 4 + next;
         if (price >= (cost[nextState] as number)) continue;
         cost[nextState] = price;
         parent[nextState] = state;
@@ -233,7 +280,7 @@ const stepKey = (a: Point, b: Point): string =>
   a.x < b.x || a.y < b.y ? `${pointKey(a)},${pointKey(b)}` : `${pointKey(b)},${pointKey(a)}`;
 
 /** The pieces of one grid unit that a path is made of. Slanted pieces are left out. */
-function stepsOf(path: readonly Point[]): [from: Point, to: Point][] {
+export function stepsOf(path: readonly Point[]): [from: Point, to: Point][] {
   return path.slice(1).flatMap((end, index) => {
     const start = path[index] as Point;
     const dx = Math.sign(end.x - start.x);

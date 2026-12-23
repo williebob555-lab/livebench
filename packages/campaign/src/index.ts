@@ -19,6 +19,7 @@ export const campaign: BenchModule = {
       component: ChallengePanel,
       placement: 'right',
       size: 340,
+      minimumWidth: 300,
     },
   ],
   status: [{ id: 'campaign.money', side: 'right', component: MoneyStatus }],

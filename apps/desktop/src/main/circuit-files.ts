@@ -1,8 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { type FSWatcher, watch } from 'node:fs';
-import { readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { FILE_EXTENSION } from '@livebench/protocol';
-import type { OpenedFile, RecentFile, RecoveryCopy, SavedFile } from '../shared/api.ts';
+import type {
+  OpenedFile,
+  RecentFile,
+  RecoverableWork,
+  RecoveryCopy,
+  SavedFile,
+} from '../shared/api.ts';
 import { freePath } from './bench-folder.ts';
 import { JsonFile, writeFileAtomic } from './json-file.ts';
 import { fromStored, toStored } from './portable-paths.ts';
@@ -43,13 +50,25 @@ export interface FileEvents {
   sharedFolder(): string | null;
 }
 
+interface Version {
+  path: string;
+  stored: string;
+}
+
 /** Circuit files, the list of recent ones, and recovery copies of unsaved work. */
 export class CircuitFiles {
   readonly #recent: JsonFile<RecentFile[]>;
   readonly #recoveryFolder: string;
   readonly #events: FileEvents;
-  /** What the open file contained when this app last read or wrote it. */
-  #open: { path: string; stored: string } | null = null;
+  /** What the open file contained when the window last took it over, or this app last wrote it. */
+  #open: Version | null = null;
+  /** Read, but not yet taken over by the window. */
+  #offered: Version | null = null;
+  /** What is being written now. */
+  #writing: string | null = null;
+  #saving: Promise<unknown> = Promise.resolve();
+  /** Tells the recovery copies of the present window from those of earlier ones. */
+  #run = randomUUID().slice(0, 8);
   #watcher: FSWatcher | null = null;
   #changed: NodeJS.Timeout | undefined;
 
@@ -59,18 +78,36 @@ export class CircuitFiles {
     this.#events = events;
   }
 
+  /** The window has to `accept` the file once it could make sense of it. */
   async open(path: string): Promise<OpenedFile> {
     const stored = await readFile(path, 'utf8');
-    this.#follow(path, stored);
+    this.#offered = { path, stored };
     await this.#remember(path);
     return { path, name: displayName(path), text: fromStored(stored, path) };
+  }
+
+  /**
+   * From now on, saving replaces the version that was opened last. Without this, a version that the
+   * window cannot read, such as one from a newer app, still counts as somebody else's.
+   */
+  accept(path: string): void {
+    if (this.#offered?.path !== path) return;
+    this.#follow(this.#offered);
+    this.#offered = null;
   }
 
   /**
    * If the file was replaced since it was opened, by another device for example, that version is
    * kept beside it. `replace` is for a file that the user has just chosen to replace.
    */
-  async save(path: string, text: string, replace = false): Promise<SavedFile> {
+  save(path: string, text: string, replace = false): Promise<SavedFile> {
+    // One after the other, or the second would take the first for a version from elsewhere.
+    const saved = this.#saving.catch(() => {}).then(() => this.#save(path, text, replace));
+    this.#saving = saved;
+    return saved;
+  }
+
+  async #save(path: string, text: string, replace: boolean): Promise<SavedFile> {
     const stored = toStored(text, path, this.#events.sharedFolder());
     let otherVersion: string | null = null;
     if (!replace) {
@@ -82,9 +119,13 @@ export class CircuitFiles {
         await writeFileAtomic(otherVersion, found);
       }
     }
-    // Before writing, so that the watcher recognises this version as ours.
-    this.#follow(path, stored);
-    await writeFileAtomic(path, stored);
+    this.#writing = stored;
+    try {
+      await writeFileAtomic(path, stored);
+      this.#follow({ path, stored });
+    } finally {
+      this.#writing = null;
+    }
     await this.#remember(path);
     return { path, name: displayName(path), otherVersion };
   }
@@ -96,9 +137,10 @@ export class CircuitFiles {
   }
 
   /** Watches the open file for versions from elsewhere. */
-  #follow(path: string, stored: string): void {
+  #follow(version: Version): void {
+    const { path } = version;
     const isNew = this.#open?.path !== path;
-    this.#open = { path, stored };
+    this.#open = version;
     if (!isNew && this.#watcher) return;
     this.close();
     try {
@@ -116,7 +158,8 @@ export class CircuitFiles {
 
   async #compare(path: string): Promise<void> {
     const found = await readFile(path, 'utf8').catch(() => null);
-    if (found === null || this.#open?.path !== path || this.#open.stored === found) return;
+    if (found === null || this.#open?.path !== path) return;
+    if (found === this.#open.stored || found === this.#writing) return;
     this.#events.replaced(path);
   }
 
@@ -150,18 +193,39 @@ export class CircuitFiles {
     await rm(this.#recoveryPath(documentId), { force: true });
   }
 
-  async recoverable(): Promise<RecoveryCopy[]> {
+  /**
+   * Unsaved work that an earlier window left behind. It stays apart from the copies that are kept
+   * from now on, even those of the same circuit, until it is claimed or dropped.
+   */
+  async recoverable(): Promise<RecoverableWork[]> {
+    this.#run = randomUUID().slice(0, 8);
     const names = await readdir(this.#recoveryFolder).catch(() => []);
     const copies = await Promise.all(
       names
         .filter((name) => name.endsWith('.json'))
-        .map((name) => new JsonFile(join(this.#recoveryFolder, name), isRecovery).read()),
+        .map(async (key) => {
+          const copy = await new JsonFile(join(this.#recoveryFolder, key), isRecovery).read();
+          return copy && { ...copy, key };
+        }),
     );
     return copies.filter((copy) => copy !== null).sort((a, b) => b.savedAt - a.savedAt);
   }
 
+  /** The window goes on with this work, so its copy is replaced and discarded like any other. */
+  async claimRecovery(work: RecoverableWork): Promise<void> {
+    await rename(this.#keptPath(work.key), this.#recoveryPath(work.documentId));
+  }
+
+  async dropRecovery(key: string): Promise<void> {
+    await rm(this.#keptPath(key), { force: true });
+  }
+
   #recoveryPath(documentId: string): string {
     // Ids come from files, so they must not be able to name another folder.
-    return join(this.#recoveryFolder, `${documentId.replace(/[^\w-]/g, '_')}.json`);
+    return join(this.#recoveryFolder, `${documentId.replace(/[^\w-]/g, '_')}.${this.#run}.json`);
+  }
+
+  #keptPath(key: string): string {
+    return join(this.#recoveryFolder, basename(key));
   }
 }
