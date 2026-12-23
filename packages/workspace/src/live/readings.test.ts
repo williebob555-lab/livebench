@@ -1,5 +1,5 @@
 import { catalog } from '@livebench/catalog';
-import { compileNetlist } from '@livebench/document';
+import { type CircuitDocument, compileNetlist } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { expect, test } from 'vitest';
@@ -17,7 +17,16 @@ test('a frame of the circuit before an edit is told apart', () => {
   });
   const circuit = (...ids: string[]): LiveCircuit => {
     const parts = Object.fromEntries(ids.map((id) => [id, resistor(id)]));
-    const document = { id: 'c', title: 'C', parts, junctions: {}, wires: {}, notes: {} };
+    const document: CircuitDocument = {
+      format: 'livebench',
+      version: 1,
+      id: 'c',
+      title: 'C',
+      parts,
+      junctions: {},
+      wires: {},
+      notes: {},
+    };
     const compiled = compileNetlist(document, catalog);
     return { document, compiled, readings: ids.map(() => ['current.0', 'current.1', 'power']) };
   };
