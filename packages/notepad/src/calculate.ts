@@ -1,3 +1,4 @@
+import { plainDigits } from '@livebench/ui/quantity';
 import {
   add,
   CalculationError,
@@ -117,7 +118,9 @@ function tokenize(source: string, names: Names): Token[] {
     rest = rest.slice(length).trimStart();
   };
   while (rest) {
-    const number = readNumber(rest, names);
+    const before = tokens.at(-1);
+    const isExponent = before?.kind === 'symbol' && before.symbol === '^';
+    const number = readNumber(rest, names, isExponent);
     const name = NAME.exec(rest)?.[0];
     if (number) {
       // Two numbers in a row are not a calculation: '2N3904', '100 uF 25 V'.
@@ -145,7 +148,11 @@ function tokenize(source: string, names: Names): Token[] {
   return tokens;
 }
 
-function readNumber(text: string, names: Names): { quantity: Quantity; length: number } | null {
+function readNumber(
+  text: string,
+  names: Names,
+  isExponent: boolean,
+): { quantity: Quantity; length: number } | null {
   // 4k7, 2R2 and 3V3: the letter stands where the decimal point would be.
   const infix = /^(\d+)([TGMkKmµμunpRV])(\d{1,2})(?![\d.])(\p{L}*)/u.exec(text);
   if (infix) {
@@ -153,16 +160,38 @@ function readNumber(text: string, names: Names): { quantity: Quantity; length: n
     const suffix = readSuffix(letter + tail) ?? (letter === 'R' ? readSuffix(tail) : null);
     if (suffix) return { quantity: scaled(`${whole}.${fraction}`, suffix), length: all.length };
   }
-  const plain = /^(\d+(?:[.,]\d+)?\.?|[.,]\d+)(?:[eE]([+-]?\d+))?/.exec(text);
+  const plain =
+    /^([1-9]\d{0,2}(?:,\d{3})+(?!\d)(?:\.\d+)?|\d+(?:[.,]\d+)?\.?|[.,]\d+)(?:[eE]([+-]?\d+))?/.exec(
+      text,
+    );
   if (!plain) return null;
   const [all, digits = '', exponent = '0'] = plain;
-  const number = `${digits.replace(',', '.')}e${exponent}`;
+  const number = `${plainDigits(digits)}e${exponent}`;
   const [spaced = '', word = ''] = /^\s*([\p{L}][\p{L}\d_]*)/u.exec(text.slice(all.length)) ?? [];
   const suffix = word === '' ? null : readSuffix(word);
-  // Next to a number, 'f' and 'T' are more often the user's frequency and period than a prefix.
-  const isOwnName = /^[fT]$/.test(word) && names.has(word);
-  if (!suffix || isOwnName) return { quantity: pure(Number(number)), length: all.length };
+  // An exponent has no unit: 'I^2 R' is I² times R.
+  if (!suffix || isExponent || meansName(word, spaced !== word, names))
+    return { quantity: pure(Number(number)), length: all.length };
   return { quantity: scaled(number, suffix), length: all.length + spaced.length };
+}
+
+/**
+ * Whether the word after a number is a name from a line above, and not a unit. Throws where it
+ * could be either, because a wrong guess would look like a good result.
+ */
+function meansName(word: string, isApart: boolean, names: Names): boolean {
+  if (!names.has(word)) return false;
+  // Rarely meant as a prefix, but the usual names of a frequency and a period.
+  if (word === 'f' || word === 'T') return true;
+  // '47R' is a resistance, and '2 R' two times R.
+  if (word === 'R' && isApart) return true;
+  // '5V' and '20m' are values, whatever else has that name.
+  if (word !== 'R' && !isApart) return false;
+  throw new CalculationError(
+    `${word} is a unit here and also a name from above. Write * before it to multiply${
+      word === 'R' ? ', or Ω for ohms' : ', or no space for the unit'
+    }.`,
+  );
 }
 
 /** Through a decimal string, so that 4.7k is exactly 4700. */
