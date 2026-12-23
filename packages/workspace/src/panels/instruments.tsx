@@ -1,4 +1,4 @@
-import { faceOf } from '@livebench/catalog';
+import { type FaceDefinition, faceOf } from '@livebench/catalog';
 import type { Part } from '@livebench/document';
 import { faceSize } from '@livebench/document';
 import { type FaceComponent, useBench } from '@livebench/module';
@@ -76,6 +76,7 @@ function Instrument({
     '--y': part.at.y,
     '--w': width,
     '--h': height,
+    ...(face.body && bodyStyle(face.body, width)),
   } as CSSProperties;
   return (
     <section
@@ -95,6 +96,11 @@ function Instrument({
     </section>
   );
 }
+
+const bodyStyle = ({ radius, inset }: NonNullable<FaceDefinition['body']>, width: number) => {
+  const length = (share: number) => `calc(${share * width}px * var(--ws-scale))`;
+  return { '--body-radius': length(radius), '--body-inset': inset.map(length).join(' ') };
+};
 
 /** Moving an instrument must not make its whole front panel render again. */
 const Face = memo(

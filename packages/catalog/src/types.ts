@@ -183,6 +183,11 @@ export interface FaceSocket {
 export interface FaceDefinition {
   /** Width divided by height. */
   aspect: number;
+  /**
+   * The body that casts a shadow, where the drawing does not fill its rectangle. The radius of its
+   * corners and the space on each side, from the top clockwise, as fractions of the width.
+   */
+  body?: { radius: number; inset: [number, number, number, number] };
   /** In grid units. The user can resize the part between these. */
   width: { default: number; min: number; max: number };
   /** By terminal id. */
