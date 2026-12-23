@@ -18,6 +18,10 @@
 - Challenges save themselves while you work, and stay out of the lists of recent and unsaved circuits.
 - The LiveBench folder can be moved: LiveBench looks for it and goes on with your circuits and your campaign, also in the middle of a challenge. If it cannot be found, LiveBench asks where it is instead of starting an empty one.
 - Changing the folder in the settings brings all circuits along.
+- The steps of a challenge no longer give their answer away, and every result can be copied, also with values of your own.
+- If a small transistor burns, the challenge says to choose a power transistor.
+- "Connect my speakers" puts the speakers close to the circuit.
+- Flipping a switch or moving parts no longer makes the last test out of date.
 
 ## 0.4.0
 

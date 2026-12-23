@@ -10,6 +10,7 @@ export function HomeSection() {
   const progress = useObservable(campaign.progress);
   const next = campaign.next();
   const started = progress.passed.size > 0;
+  const finished = skills.every(({ id }) => progress.passed.has(id));
   // The start screen says what to do about it.
   if (useObservable(campaign.lost)) return null;
   return (
@@ -17,7 +18,13 @@ export function HomeSection() {
       <h2 className="lb-section-title">Campaign</h2>
       <div className="campaign-home lb-paper">
         <div>
-          <strong>{started ? `Next: ${next.title}` : 'Learn by building'}</strong>
+          <strong>
+            {finished
+              ? 'You have passed every challenge'
+              : started
+                ? `Next: ${next.title}`
+                : 'Learn by building'}
+          </strong>
           <p>
             {started
               ? `${progress.passed.size} of ${skills.length} skills, ${formatMoney(progress.money)} to spend`
@@ -25,7 +32,7 @@ export function HomeSection() {
           </p>
         </div>
         <Button onClick={() => campaign.show('tree')}>
-          <GraduationCap aria-hidden /> {started ? 'Continue' : 'Start'}
+          <GraduationCap aria-hidden /> {finished ? 'Skill tree' : started ? 'Continue' : 'Start'}
         </Button>
       </div>
     </section>

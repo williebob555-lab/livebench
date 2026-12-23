@@ -206,6 +206,8 @@ test('a step of the theory is worked out, remembered and used on the bench', asy
 
   const step = page.getByRole('button', { name: 'The resistor sets the current' });
   await step.click();
+  // The advice for the bench names the answer, so it comes after it.
+  await expect(page.getByRole('heading', { name: 'On your bench' })).toHaveCount(0);
   const answer = page.getByLabel('R, resistance');
   await answer.fill('0.7');
   await answer.press('Enter');
@@ -214,12 +216,13 @@ test('a step of the theory is worked out, remembered and used on the bench', asy
   await answer.press('Enter');
   await expect(page.getByText('That is right.')).toBeVisible();
 
-  // Other values give another result, and the recommendation is only for the challenge's own.
+  // Other values give another result, with a standard value of its own.
+  await expect(page.getByRole('heading', { name: 'On your bench' })).toBeVisible();
   await expect(page.getByText('Nearest standard value: 680')).toBeVisible();
   await page.getByLabel('I, the current that you want').fill('5 mA');
   await page.getByLabel('I, the current that you want').press('Enter');
   await expect(page.getByRole('math').last()).toHaveAccessibleName(/1\.4\skΩ$/);
-  await expect(page.getByText('Nearest standard value')).toHaveCount(0);
+  await expect(page.getByText(/Nearest standard value: 1\.5\skΩ/)).toBeVisible();
   await page.getByRole('button', { name: 'Back to the values of this challenge' }).click();
 
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
