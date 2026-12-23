@@ -3,6 +3,7 @@
 @import '@fontsource/barlow-semi-condensed/600.css';
 @import '@fontsource/barlow-semi-condensed/700.css';
 @import './tokens.css';
+@import './themes.css';
 
 *,
 *::before,
@@ -328,7 +329,7 @@ select {
 :where(input[type='range'])::-webkit-slider-runnable-track {
   height: 5px;
   border-radius: 3px;
-  background: #0c0705;
+  background: color-mix(in srgb, var(--panel-sunken), black 45%);
   box-shadow: var(--recess);
 }
 :where(input[type='range'])::-webkit-slider-thumb {

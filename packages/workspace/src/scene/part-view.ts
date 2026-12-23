@@ -4,7 +4,8 @@ import { type Look, packageLook, partLook, turnedExtent } from '@livebench/looks
 import type { CanvasPalette } from '@livebench/ui';
 import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text } from 'pixi.js';
 import { labelLines } from '../labels.ts';
-import { type Box, labelLayout, partBox, symbolOf } from '../wiring/geometry.ts';
+import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
+import { type LabelSide, labelSides, visibleBox } from '../wiring/label-places.ts';
 import { drawBreadboard } from './breadboard.ts';
 import { LIFT, type Pose } from './motion.ts';
 import { type Appearance, appearanceOf, type PartTextures } from './part-textures.ts';
@@ -29,6 +30,8 @@ export interface Conducting {
   /** From where to where, in length along it, the part's case covers it. */
   covered?: [number, number] | undefined;
 }
+
+const isDark = (color: number): boolean => ((color >> 8) & 255) < 128;
 
 /** How much of the case is left while the inside is shown. */
 const GLASS = 0.13;
@@ -83,6 +86,10 @@ export class PartView {
   readonly #warning = new Graphics();
   readonly #temperature: Text;
   readonly #palette: CanvasPalette;
+  #label: Text[] = [];
+  #labelSide: LabelSide | null = null;
+  /** What can be seen of it, where it was at first. */
+  #seen: Box;
 
   /** For symbols with moving parts: whether they are shown in their second position. */
   readonly isOn: boolean;
@@ -99,13 +106,19 @@ export class PartView {
     this.#box = partBox(part, definition);
     const symbol = symbolOf(definition, part);
     const real = packageOf(part, definition);
-    this.look = real
-      ? packageLook(real, part.params, part.preset)
-      : partLook(definition, part.params, part.preset);
+    // A board lies under the wires, and there is nothing to see inside.
+    this.look = definition.board
+      ? undefined
+      : real
+        ? packageLook(real, part.params, part.preset)
+        : partLook(definition, part.params, part.preset);
     this.#outline = this.box;
+    this.#seen = visibleBox(part, definition);
     if (this.look) {
       const { x, y, width, height } = turnedExtent(this.look.extent, part);
-      this.#outline = union(this.box, { x: part.at.x + x, y: part.at.y + y, width, height });
+      const extent = { x: part.at.x + x, y: part.at.y + y, width, height };
+      this.#outline = union(this.box, extent);
+      this.#seen = union(this.#seen, extent);
       const painted = new Container();
       painted.addChild(this.#art, this.#moving);
       painted.position.set(part.at.x, part.at.y);
@@ -127,7 +140,17 @@ export class PartView {
           : this.look && coveredPart(points, this.look.extent),
       };
     });
-    if (definition.board) this.#drawBoard(definition.board);
+    // In the light theme boards are white, drawn in the colours of the theme.
+    const board = definition.board && isDark(palette.board) && partLook(definition);
+    if (board) {
+      const painted = new Container();
+      painted.addChild(this.#art);
+      painted.position.set(part.at.x, part.at.y);
+      this.body.addChild(painted);
+      this.#appearance = appearanceOf(board, definition, part);
+      this.#leave = this.#appearance.use(() => this.#showPictures());
+      this.#showPictures();
+    } else if (definition.board) this.#drawBoard(definition.board);
     else this.#drawBody(symbol);
     this.#drawHeat();
     this.#drawLight(symbol);
@@ -138,20 +161,8 @@ export class PartView {
       );
     }
     if (definition.simulation.kind !== 'ground' && !definition.board) this.#addLabel();
-    this.#temperature = this.#addText(
-      '',
-      // On the side where its name is not.
-      labelLayout(this.box) === 'beside'
-        ? { x: this.outline.x - 0.4, y: this.outline.y + this.outline.height / 2 }
-        : {
-            x: this.outline.x + this.outline.width / 2,
-            y: this.outline.y + this.outline.height + 0.55,
-          },
-      {
-        color: palette.caution,
-        anchor: { x: labelLayout(this.box) === 'beside' ? 1 : 0.5, y: 0.5 },
-      },
-    );
+    this.#temperature = this.#addText('', { x: 0, y: 0 }, { color: palette.caution });
+    this.setLabelSide(labelSides(this.box)[0] ?? 'above');
     this.#drawWarning();
     this.setInside(0);
   }
@@ -187,6 +198,43 @@ export class PartView {
       ...conductor,
       ribbon: { points: conductor.ribbon.points.map(moved) },
     }));
+  }
+
+  /** Puts its text on this side, and its temperature on the opposite one. */
+  setLabelSide(side: LabelSide): void {
+    if (side === this.#labelSide) return;
+    this.#labelSide = side;
+    // Everything is drawn where the part was at first, and moved from there.
+    const { x, y, width, height } = this.#seen;
+    const left = this.#box.x + this.#origin.x - this.#part.at.x;
+    const middle = { x: left + this.#box.width / 2, y: y + height / 2 };
+    const last = this.#label.length - 1;
+    this.#label.forEach((text, index) => {
+      const row = (index - last / 2) * 0.8;
+      switch (side) {
+        case 'above':
+          put(text, 0.5, middle.x, y - 0.6 - (last - index) * 0.8);
+          break;
+        case 'below':
+          put(text, 0.5, middle.x, y + height + 0.6 + index * 0.8);
+          break;
+        case 'left':
+          put(text, 1, x - 0.3, middle.y + row);
+          break;
+        case 'right':
+          put(text, 0, x + width + 0.3, middle.y + row);
+          break;
+        case 'around-left':
+          put(text, 0, left, index === 0 ? y - 0.6 : y + height + 0.6);
+          break;
+        case 'around-right':
+          put(text, 1, left + this.#box.width, index === 0 ? y - 0.6 : y + height + 0.6);
+      }
+    });
+    const heat = this.#temperature;
+    if (side === 'right') put(heat, 1, x - 0.4, y + height / 2);
+    else if (side === 'left') put(heat, 0, x + width + 0.4, y + height / 2);
+    else put(heat, 0.5, x + width / 2, side === 'below' ? y - 0.55 : y + height + 0.55);
   }
 
   /** Draws it away from its place, turned or lifted. */
@@ -306,30 +354,15 @@ export class PartView {
   }
 
   #addLabel(): void {
-    const { box, outline, part, definition } = this;
-    const lines = labelLines(part, definition);
     const palette = this.#palette;
     const colors = [palette['bench-ink'], palette['ink-2']];
-    const layout = labelLayout(box);
-    const isLarge = layout === 'around';
-    const beside = layout === 'beside';
-    lines.forEach((line, index) => {
-      const middle = box.y + box.height / 2;
-      const at = isLarge
-        ? // Large parts have terminals above and below, near the middle or the right.
-          { x: box.x, y: index === 0 ? outline.y - 0.6 : outline.y + outline.height + 0.6 }
-        : beside
-          ? {
-              x: outline.x + outline.width + 0.5,
-              y: middle + (index - (lines.length - 1) / 2) * 0.8,
-            }
-          : { x: box.x + box.width / 2, y: outline.y - 0.6 - (lines.length - 1 - index) * 0.8 };
-      this.#addText(line, at, {
-        color: colors[index] ?? palette['ink-2'],
-        weight: index === 0 ? '650' : '400',
-        anchor: { x: isLarge || beside ? 0 : 0.5, y: 0.5 },
-      });
-    });
+    this.#label = labelLines(this.part, this.definition).map((line, index) =>
+      this.#addText(
+        line,
+        { x: 0, y: 0 },
+        { color: colors[index] ?? palette['ink-2'], weight: index === 0 ? '650' : '400' },
+      ),
+    );
   }
 
   #addText(
@@ -524,4 +557,10 @@ function coveredPart(points: readonly Point[], extent: Box): [number, number] | 
     length += size;
   });
   return from === undefined ? undefined : [from, to];
+}
+
+/** Places a text. `side` is how much of it lies to the left of that point. */
+function put(text: Text, side: number, x: number, y: number): void {
+  text.anchor.set(side, 0.5);
+  text.position.set(x, y);
 }

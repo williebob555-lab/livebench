@@ -175,7 +175,7 @@ export function LevelKnob({ panel, at }: KnobPlace) {
         label: 'set it to the middle of the signal',
         run: panel.live(() => {
           const changes: Record<string, number> = {};
-          for (const { id, channel } of params.triggerType === 'pattern'
+          for (const { id, channel } of ['pattern', 'serial'].includes(params.triggerType)
             ? levels
             : levels.slice(0, 1)) {
             const m = screen?.measurements[channelIndex(channel)];

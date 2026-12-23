@@ -60,26 +60,6 @@ export function partBox(part: Part, definition: PartDefinition): Box {
   };
 }
 
-/** How the text of a part is laid out: above it, beside it, or for large parts above and below. */
-export function labelLayout(box: Box): 'above' | 'beside' | 'around' {
-  if (box.width >= 4 && box.height >= 4) return 'around';
-  return box.height > box.width ? 'beside' : 'above';
-}
-
-/** Roughly where the part's text is, so that cables can keep clear of it. */
-export function labelBox(part: Part, definition: PartDefinition): Box | undefined {
-  if (definition.simulation.kind === 'ground' || definition.face) return undefined;
-  const { x, y, width, height } = partBox(part, definition);
-  switch (labelLayout({ x, y, width, height })) {
-    case 'above':
-      return { x: x + width / 2 - 1.5, y: y - 1.8, width: 3, height: 1.8 };
-    case 'beside':
-      return { x: x + width + 0.3, y: y + height / 2 - 0.9, width: 2.8, height: 1.8 };
-    case 'around':
-      return { x, y: y - 1, width: 2, height: 1 };
-  }
-}
-
 export const boxContains = (box: Box, point: Point, margin = 0): boolean =>
   point.x >= box.x - margin &&
   point.y >= box.y - margin &&

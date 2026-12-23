@@ -3,6 +3,7 @@ import { useBench } from '@livebench/module';
 import { Tooltip, useObservable } from '@livebench/ui';
 import { Lock, Search } from 'lucide-react';
 import { type CSSProperties, useMemo, useRef, useState } from 'react';
+import { quickPartCommand } from '../quick-parts.ts';
 import { categoryNames, categoryTabs, type Found, searchParts } from '../search.ts';
 import { useDocument, useEditor } from './hooks.ts';
 import { PartPicture } from './part-symbol.tsx';
@@ -113,16 +114,20 @@ export function PartsPanel() {
 
 function PartTiles({ items, disabled }: { items: Found[]; disabled: boolean }) {
   const editor = useEditor();
-  const access = useObservable(useBench().access);
+  const { access: accessible, controls } = useBench();
+  const access = useObservable(accessible);
+  useObservable(controls.bindings);
   return (
     <div className="ws-tiles">
       {items.map(({ definition, preset, description }) => {
         const availability = access.part(definition.type);
+        const command = preset === undefined ? quickPartCommand(definition.type) : undefined;
         return (
           <Tooltip
             key={`${definition.type}/${preset ?? ''}`}
             title={preset ?? definition.name}
             description={availability.available ? description : availability.reason}
+            shortcut={command && controls.shortcut(command)}
             side="right"
           >
             <button

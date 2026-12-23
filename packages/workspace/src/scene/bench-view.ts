@@ -1,3 +1,4 @@
+import { Pace } from './pace.ts';
 import 'pixi.js/unsafe-eval';
 import type { Catalog, Point } from '@livebench/catalog';
 import {
@@ -25,6 +26,7 @@ import {
   symbolOf,
   wirePath,
 } from '../wiring/geometry.ts';
+import { placeLabels } from '../wiring/label-places.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
 import { FOLLOW, Pose, share, Trace, tieEnds, VANISH } from './motion.ts';
@@ -124,6 +126,8 @@ export class BenchView {
   readonly #world = new Container();
   readonly #grid = new GridLayer();
   readonly #ribbons = new RibbonLayer();
+  /** Of the boards alone. All others fall on the boards too. */
+  readonly #boardShadows = new Container();
   readonly #boards = new Container();
   /** Drawn on the boards, under the parts. */
   readonly #strips = new Shapes();
@@ -209,6 +213,7 @@ export class BenchView {
     t: number;
   } | null = null;
   #dirty = true;
+  readonly #pace = new Pace();
   #cameraMoved = true;
 
   /** Called when the view has moved, so that other layers can follow. */
@@ -246,6 +251,7 @@ export class BenchView {
     this.#catalog = catalog;
     this.#palette = readCanvasPalette();
     this.#world.addChild(
+      this.#boardShadows,
       this.#boards,
       this.#strips.graphics,
       this.#footprints.graphics,
@@ -428,6 +434,7 @@ export class BenchView {
       }
       this.#addPart(new PartView(part, definition, this.#palette, this.#switchedOn.has(part.id)));
     }
+    this.#sideLabels(document);
     if (isAnimated) this.#moveJunctions(before, document);
     this.#traceWires(document, isAnimated);
     if (this.#hold === NOBODY) {
@@ -553,7 +560,7 @@ export class BenchView {
     const { id } = view.part;
     view.setInside(this.#insides.get(id) ?? (this.#options.symbols ? 1 : 0));
     this.#parts.set(view.part.id, view);
-    this.#shadows.addChild(view.shadow);
+    (view.definition.board ? this.#boardShadows : this.#shadows).addChild(view.shadow);
     (view.definition.board ? this.#boards : this.#bodies).addChild(view.body);
     this.#covers.addChild(view.cover);
     this.#heat.addChild(view.heat);
@@ -674,7 +681,9 @@ export class BenchView {
       view.setPose(pose);
       const isRaised = ids.has(id) && view.look !== undefined;
       (isRaised ? this.#raised : this.#covers).addChild(view.cover);
-      (isRaised ? this.#raisedShadows : this.#shadows).addChild(view.shadow);
+      if (!view.definition.board) {
+        (isRaised ? this.#raisedShadows : this.#shadows).addChild(view.shadow);
+      }
     }
     for (const part of Object.values(document.parts)) {
       if (!this.#parts.has(part.id)) advance(part.id, this.#poses);
@@ -925,7 +934,7 @@ export class BenchView {
       this.#cameraMoved = false;
     }
     this.#sharpen(seconds);
-    if (!this.#dirty) return false;
+    if (!this.#dirty || !this.#pace.allows(seconds)) return false;
     this.#dirty = false;
     this.#app.render();
     return true;
@@ -1114,7 +1123,16 @@ export class BenchView {
       else this.#switchedOn.add(part.id);
       this.#addPart(new PartView(part, definition, this.#palette, !isOn));
     }
+    this.#sideLabels(this.#document);
     this.#buildRows(this.#document);
+  }
+
+  #sideLabels(document: CircuitDocument): void {
+    const labels = placeLabels(document, this.#catalog);
+    for (const [id, view] of this.#parts) {
+      const place = labels.get(id);
+      if (place) view.setLabelSide(place.side);
+    }
   }
 
   // Voltage tags: one per net, on its longest piece of wire.
