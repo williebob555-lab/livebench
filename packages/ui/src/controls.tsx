@@ -9,12 +9,24 @@ interface TooltipProps {
   description?: string | undefined;
   shortcut?: string | undefined;
   side?: 'top' | 'right' | 'bottom' | 'left';
+  /** Only to close it early. It opens and closes by itself. */
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
   children: ReactNode;
 }
 
-export function Tooltip({ title, description, shortcut, side = 'bottom', children }: TooltipProps) {
+export function Tooltip({
+  title,
+  description,
+  shortcut,
+  side = 'bottom',
+  open,
+  onOpenChange,
+  children,
+}: TooltipProps) {
+  const control = open === undefined ? {} : { open };
   return (
-    <RadixTooltip.Root>
+    <RadixTooltip.Root {...control} {...(onOpenChange && { onOpenChange })}>
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content

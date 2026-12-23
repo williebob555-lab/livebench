@@ -60,6 +60,8 @@ export function advise(
     }
   }
 
+  const quiet = onlyNoise(p, limits, screen);
+  if (quiet) return quiet;
   const missed = tooFewSamples(p, limits, screen);
   if (missed) return missed;
 
@@ -189,6 +191,23 @@ function advisePattern(p: ScopeParams, screen: ScopeScreen): Advice {
     };
   }
   return { tone: 'fine', text: `Waiting for the moment that ${pattern}.` };
+}
+
+/** From the lowest to the highest value that noise reaches on a screen, in multiples of its RMS. */
+const NOISE_SPAN = 10;
+
+/** The scope triggers on its own noise too, but that is not a signal worth explaining. */
+function onlyNoise(p: ScopeParams, limits: ScopeLimits, screen: ScopeScreen): Advice | null {
+  const m = screen.measurements[channelIndex(p.triggerSource)];
+  const { probe } = p.channels[p.triggerSource];
+  if (p.triggerType === 'pattern' || p.triggerType === 'serial') return null;
+  if (!m || screen.status === 'stopped' || !(m.max - m.min < NOISE_SPAN * limits.noise * probe)) {
+    return null;
+  }
+  return {
+    tone: 'hint',
+    text: `${p.triggerSource.toUpperCase()} is steady at ${volts(m.mean)}. The fuzz on the trace is this scope's own noise.`,
+  };
 }
 
 const MEMORY_STEPS = [4e3, 40e3, 400e3, 4e6];
