@@ -67,6 +67,11 @@ export const npn: PartDefinition = {
     BC547B: ['TO-92', CBE],
     BD139: ['TO-220', ECB],
     TIP31C: ['TO-220', BCE],
+    TIP41C: ['TO-220', BCE],
+    // A TO-126, which stands on the board in the same way.
+    D882: ['TO-220', ECB],
+    C945: ['TO-92', ECB],
+    C1815: ['TO-92', ECB],
     '2N3055': null,
   }),
   explanation: {
@@ -94,6 +99,8 @@ export const pnp: PartDefinition = {
     BC557B: ['TO-92', CBE],
     BD140: ['TO-220', ECB],
     TIP32C: ['TO-220', BCE],
+    TIP42C: ['TO-220', BCE],
+    B772: ['TO-220', ECB],
     MJ2955: null,
     AC128: null,
   }),
