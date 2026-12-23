@@ -95,7 +95,7 @@ pub enum Quantity {
         output: Signal,
         frequency: f64,
     },
-    /// Harmonics 2 to 10 together, relative to the fundamental.
+    /// Harmonics 2 to 20 together, relative to the fundamental.
     Distortion {
         signal: Signal,
         frequency: f64,

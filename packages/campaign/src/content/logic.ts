@@ -164,6 +164,12 @@ const ring = (resistors: number[]): Solution => ({
   ],
 });
 
+/** With a capacitor that takes the edges off. */
+const smooth = ({ parts, wires }: Solution): Solution => ({
+  parts: { ...parts, edge: { type: 'capacitor', params: { capacitance: 1e-7 } } },
+  wires: [...wires, ['edge.a', 'input.a'], ['edge.b', 'ground.gnd']],
+});
+
 /** One knob per step pulls at the control pin of a 555 while its step is on. */
 const sequencer = (knobs: number[]): Solution => ({
   parts: {
@@ -811,7 +817,7 @@ export const logic: Skill[] = [
         "The clock goes to SRCLK and RCLK. /OE to ground. QH' goes through an inverter to SER.",
         'Clear at power-on: /SRCLR through 100 kΩ to 5 V, with 100 nF to ground.',
         'Eight resistors of 10 kΩ, one from each output QA to QH, all joined at the amplifier input.',
-        'For the bonus, from QA to QH: 47, 18, 12, 10, 10, 12, 18 and 47 kΩ.',
+        'For the bonus, from QA to QH: 47, 18, 12, 10, 10, 12, 18 and 47 kΩ. That leaves the edges of the sixteen steps, far above the tone, and 100 nF from the output to ground rounds them off.',
       ],
       debrief: {
         shown:
@@ -819,7 +825,7 @@ export const logic: Skill[] = [
         tries: [
           'Compare the triangle with the sine by ear.',
           'Change the clock. The tone follows, and its shape stays the same.',
-          'Put a small capacitor from the output to ground. It rounds off the steps that are left.',
+          'Look at the wave with a small capacitor from the output to ground and without one.',
         ],
       },
       listen: [{ signal: 'input.a', loudest: 2.5 }],
@@ -853,10 +859,10 @@ export const logic: Skill[] = [
         },
         {
           id: 'soft',
-          text: 'With at most 15 % distortion, where a square wave has 43 %',
+          text: 'With at most 18 % distortion, where a square wave has 46 %',
           test: 'on',
           measure: { quantity: 'distortion', signal: output, frequency: 440 },
-          max: 0.15,
+          max: 0.18,
           unit: '%',
         },
         {
@@ -887,7 +893,7 @@ export const logic: Skill[] = [
       reward: 35,
       solutions: {
         goals: ring(Array(8).fill(10_000)),
-        bonuses: ring([47_000, 18_000, 12_000, 10_000, 10_000, 12_000, 18_000, 47_000]),
+        bonuses: smooth(ring([47_000, 18_000, 12_000, 10_000, 10_000, 12_000, 18_000, 47_000])),
       },
     },
   },

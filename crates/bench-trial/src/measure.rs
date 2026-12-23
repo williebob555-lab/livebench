@@ -137,9 +137,9 @@ impl Waveform {
         if amplitude < SILENCE { 0.0 } else { amplitude }
     }
 
-    /// Harmonics 2 to 10 relative to the fundamental.
+    /// Harmonics 2 to 20 relative to the fundamental.
     pub fn distortion(&self, frequency: f64) -> f64 {
-        let harmonics = self.harmonics(frequency, 10);
+        let harmonics = self.harmonics(frequency, 20);
         if harmonics[0] < SILENCE {
             return f64::NAN;
         }
