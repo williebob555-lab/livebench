@@ -1,0 +1,13 @@
+{
+  "name": "@livebench/looks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@livebench/catalog": "workspace:*",
+    "@livebench/ui": "workspace:*"
+  }
+}

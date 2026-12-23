@@ -9,7 +9,7 @@ import { describeReading } from '../live/readings.ts';
 import { bridgedParts } from '../wiring/boards.ts';
 import { useDocument, useEditor, useLive } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
-import { PartSymbol } from './part-symbol.tsx';
+import { PartPicture } from './part-symbol.tsx';
 
 /** Everything about what is selected: readings now, settings, and how it works. */
 export function InspectorPanel() {
@@ -46,7 +46,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
   return (
     <>
       <header className="ws-heading">
-        <PartSymbol definition={definition} params={part.params} />
+        <PartPicture definition={definition} params={part.params} preset={part.preset} />
         <div>
           <NameField part={part} />
           <small>{definition.name}</small>

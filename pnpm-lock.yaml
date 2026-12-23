@@ -198,6 +198,15 @@ importers:
         specifier: ^19.3.4
         version: 19.3.4
 
+  packages/looks:
+    dependencies:
+      '@livebench/catalog':
+        specifier: workspace:*
+        version: link:../catalog
+      '@livebench/ui':
+        specifier: workspace:*
+        version: link:../ui
+
   packages/module:
     dependencies:
       '@livebench/catalog':
@@ -255,6 +264,9 @@ importers:
       '@livebench/document':
         specifier: workspace:*
         version: link:../document
+      '@livebench/looks':
+        specifier: workspace:*
+        version: link:../looks
       '@livebench/module':
         specifier: workspace:*
         version: link:../module
