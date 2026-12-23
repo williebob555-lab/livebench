@@ -24,6 +24,7 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
           </header>
           <div className="settings-body">
             <Appearance />
+            <Folder />
             {app.modules
               .flatMap((module) => module.settings ?? [])
               .map(({ id, title, component: Section }) => (
@@ -68,6 +69,24 @@ function Appearance() {
             { value: 'dark', label: 'Dark' },
           ]}
         />
+      </div>
+    </SettingsSection>
+  );
+}
+
+function Folder() {
+  const { desktop, session } = useApp();
+  const folder = useObservable(session.folder);
+  const path = folder?.path;
+  return (
+    <SettingsSection title="LiveBench folder">
+      <div className="settings-row">
+        <div>
+          <span>{path ?? 'Not chosen yet'}</span>
+          <p>Holds your circuits and campaign progress. It can be one that you sync.</p>
+        </div>
+        {path && <Button onClick={desktop.folder.reveal}>Show</Button>}
+        <Button onClick={() => session.chooseFolder()}>{path ? 'Change…' : 'Choose…'}</Button>
       </div>
     </SettingsSection>
   );

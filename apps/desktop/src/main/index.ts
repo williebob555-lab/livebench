@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { APP_ID, PRODUCT_NAME } from '@livebench/protocol';
 import { app, Menu, session } from 'electron';
+import { BenchFolder } from './bench-folder.ts';
 import { CircuitFiles, isCircuitPath } from './circuit-files.ts';
 import { CoreHost } from './core-host.ts';
 import { DeviceLogFiles, deviceName } from './device-logs.ts';
@@ -29,15 +30,25 @@ async function start(): Promise<void> {
   const dataFolder = app.getPath('userData');
   const settings = new Settings(join(dataFolder, 'settings.json'));
   await settings.load();
-  const files = new CircuitFiles(dataFolder, (path) => app.addRecentDocument(path));
+  const send = (channel: string, ...args: unknown[]) => {
+    if (!window.isDestroyed()) window.webContents.send(channel, ...args);
+  };
+  const chosenFolder = settings.get('folder.path');
+  const folder = new BenchFolder(
+    typeof chosenFolder === 'string' ? chosenFolder : null,
+    join(dataFolder, 'bench'),
+    () => send('folder:change'),
+  );
+  const files = new CircuitFiles(dataFolder, {
+    used: (path) => app.addRecentDocument(path),
+    replaced: (path) => send('files:replaced', path),
+    sharedFolder: () => folder.root,
+  });
   const updates = new Updates(settings);
   const core = new CoreHost();
   const device = deviceName(settings.get('device.name'));
   settings.set('device.name', device);
-  const benchFolder = join(dataFolder, 'bench');
-  const logs = new DeviceLogFiles(benchFolder, device, () => {
-    if (!window.isDestroyed()) window.webContents.send('logs:change');
-  });
+  const logs = new DeviceLogFiles(folder.root, device, () => send('logs:change'));
 
   let openOnReady = circuitArgument(process.argv);
   const window = createMainWindow(settings);
@@ -48,7 +59,7 @@ async function start(): Promise<void> {
     updates,
     core,
     logs,
-    benchFolder: () => benchFolder,
+    folder,
     takeOpenRequest: () => {
       const path = openOnReady;
       openOnReady = null;
@@ -70,6 +81,8 @@ async function start(): Promise<void> {
     if (settled) return;
     event.preventDefault();
     logs.close();
+    folder.close();
+    files.close();
     Promise.all([settings.settled(), logs.settled()]).finally(() => {
       settled = true;
       app.quit();

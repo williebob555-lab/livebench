@@ -28,6 +28,22 @@ export interface DesktopApi {
     recoverable(): Promise<RecoveryCopy[]>;
     /** A file opened from the desktop, including the one that started the app. */
     onOpenRequest(listener: (path: string) => void): () => void;
+    /** Another program, such as a sync service, has replaced the open file. */
+    onReplaced(listener: (path: string) => void): () => void;
+  };
+
+  /** The folder with all circuits and the campaign, which can be synced between devices. */
+  folder: {
+    state(): Promise<FolderState>;
+    /** Asks for a folder. Returns null if the user cancelled. */
+    choose(): Promise<FolderState | null>;
+    /** Moves one version of a circuit to the "Older versions" folder. */
+    setAside(path: string): Promise<void>;
+    /** Moves a circuit within the folder. Fails if there already is a file at `to`. */
+    rename(from: string, to: string): Promise<void>;
+    /** Shows it in the system's file manager. */
+    reveal(): void;
+    onChange(listener: () => void): () => void;
   };
 
   updates: {
@@ -84,6 +100,27 @@ export interface SaveRequest {
 export interface SavedFile {
   path: string;
   name: string;
+  /** Where the version of another device was put, if there was one that this app had not seen. */
+  otherVersion: string | null;
+}
+
+export interface FolderState {
+  /** Null until the user has chosen a folder. */
+  path: string | null;
+  /** The folder was chosen but cannot be read now. */
+  missing: boolean;
+  /** Newest first. */
+  circuits: FolderCircuit[];
+}
+
+export interface FolderCircuit {
+  path: string;
+  name: string;
+  /** Inside the LiveBench folder, or '' at its top. */
+  folder: string;
+  changedAt: number;
+  /** Second versions that a sync conflict has left. */
+  otherVersions: { path: string; changedAt: number }[];
 }
 
 export interface RecentFile {

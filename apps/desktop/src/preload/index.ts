@@ -32,6 +32,16 @@ const api: DesktopApi = {
       ipcRenderer.send('files:ready');
       return stop;
     },
+    onReplaced: (listener) => listen('files:replaced', listener),
+  },
+
+  folder: {
+    state: () => ipcRenderer.invoke('folder:state'),
+    choose: () => ipcRenderer.invoke('folder:choose'),
+    setAside: (path) => ipcRenderer.invoke('folder:set-aside', path),
+    rename: (from, to) => ipcRenderer.invoke('folder:rename', from, to),
+    reveal: () => ipcRenderer.send('folder:reveal'),
+    onChange: (listener) => listen('folder:change', listener),
   },
 
   updates: {
