@@ -57,9 +57,11 @@ export function displayText(settings: SupplySettings, reading: SupplyReading): s
     const last = reading.state === 'off' ? '-OFF' : ' OCP';
     return [settings.voltage.toFixed(2), settings.currentLimit.toFixed(4), last];
   }
-  // Rounding must not show a negative zero.
+  // Rounding must not show a negative zero. The minus sign takes the place of the last digit.
   const show = (value: number, digits: number) =>
-    (Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value).toFixed(digits);
+    Math.abs(value) < 0.5 * 10 ** -digits
+      ? (0).toFixed(digits)
+      : value.toFixed(value < 0 ? digits - 1 : digits);
   const watts = reading.volts * reading.amps;
   return [
     show(reading.volts, 2),

@@ -35,7 +35,18 @@ pub struct Generator {
     pub sweep_stop: usize,
     pub sweep_time: usize,
     pub seed: usize,
-    /// Two states: accumulated phase in cycles, and time into the sweep.
+    pub modulation: usize,
+    pub mod_shape: usize,
+    pub mod_frequency: usize,
+    pub mod_depth: usize,
+    pub deviation: usize,
+    pub burst: usize,
+    pub burst_cycles: usize,
+    pub burst_period: usize,
+    pub burst_trigger: usize,
+    /// The first of [`Generator::STATES`] latched states: phase in cycles, time into the sweep,
+    /// phase of the modulation in cycles, time into the burst, whether a triggered burst has
+    /// started, and one more than the last trigger count seen.
     pub aux: usize,
 }
 
@@ -54,9 +65,59 @@ pub const SHAPES: [&str; 9] = [
 /// Noise is defined at this rate and interpolated between.
 const NOISE_RATE: f64 = 192_000.0;
 
+/// Rounding that is allowed when a moment is compared with a corner, in cycles.
+const ON_CORNER: f64 = 1e-9;
+
+/// The shapes a signal can be modulated with, from -1 to 1. `rise` is the part of a cycle that an
+/// edge takes.
+fn modulator(shape: f64, p: f64, rise: f64) -> f64 {
+    match shape.round() as usize {
+        1 if p < rise => 2.0 * p / rise - 1.0,
+        1 if p < 0.5 => 1.0,
+        1 if p < 0.5 + rise => 1.0 - 2.0 * (p - 0.5) / rise,
+        1 => -1.0,
+        2 => triangle(p),
+        3 if p < 1.0 - rise => 2.0 * p / (1.0 - rise) - 1.0,
+        3 => 1.0 - 2.0 * (p - 1.0 + rise) / rise,
+        _ => (TAU * p).sin(),
+    }
+}
+
+/// Area under [`modulator`] from the start of its cycle, for edges that take no time.
+fn modulator_area(shape: f64, p: f64) -> f64 {
+    match shape.round() as usize {
+        1 => p.min(1.0 - p),
+        2 if p < 0.25 => 2.0 * p * p,
+        2 if p < 0.75 => 0.25 - 2.0 * (0.5 - p) * (0.5 - p),
+        2 => 2.0 * (1.0 - p) * (1.0 - p),
+        3 => p * p - p,
+        _ => (1.0 - (TAU * p).cos()) / TAU,
+    }
+}
+
+fn triangle(p: f64) -> f64 {
+    if p < 0.25 {
+        4.0 * p
+    } else if p < 0.75 {
+        2.0 - 4.0 * p
+    } else {
+        4.0 * p - 4.0
+    }
+}
+
+/// Where a generator is at one moment.
+struct Moment {
+    /// In cycles, `0..1`.
+    phase: f64,
+    /// False between bursts.
+    sounding: bool,
+}
+
 impl Generator {
-    /// Frequency `dt` after the last grid point.
-    pub fn frequency_at(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
+    pub const STATES: usize = 6;
+
+    /// Frequency `dt` after the last grid point, before modulation.
+    fn carrier(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
         let f0 = ctl[self.frequency];
         let mode = ctl[self.sweep];
         if mode < 0.5 {
@@ -71,21 +132,98 @@ impl Generator {
         }
     }
 
-    /// Phase in cycles `dt` after the last grid point, in `0..1`.
-    fn cycle(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
-        // The frequency is taken as constant over a grid interval.
-        let p = aux[self.aux] + self.frequency_at(ctl, aux, 0.0) * dt + ctl[self.phase] / 360.0;
-        p - p.floor()
+    /// Frequency `dt` after the last grid point.
+    pub fn frequency_at(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
+        let f = self.carrier(ctl, aux, dt);
+        let deviation = self.deviation(ctl, f);
+        if deviation == 0.0 {
+            return f;
+        }
+        f + deviation * modulator(ctl[self.mod_shape], self.mod_phase(ctl, aux, dt), ON_CORNER)
     }
 
-    /// Moves the phase on by one grid interval.
+    /// How far frequency modulation moves the frequency. It cannot go below zero.
+    fn deviation(&self, ctl: &[f64], carrier: f64) -> f64 {
+        let on = ctl[self.modulation].round() == 2.0 && !self.is_burst(ctl);
+        if on && ctl[self.mod_frequency] > 0.0 { ctl[self.deviation].min(carrier) } else { 0.0 }
+    }
+
+    fn mod_phase(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
+        (aux[self.aux + 2] + ctl[self.mod_frequency] * dt).rem_euclid(1.0)
+    }
+
+    fn is_burst(&self, ctl: &[f64]) -> bool {
+        ctl[self.burst] >= 0.5
+    }
+
+    /// Cycles since the last grid point.
+    fn progress(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
+        // A sweep's frequency is taken as constant over a grid interval.
+        let f = self.carrier(ctl, aux, 0.0);
+        let deviation = self.deviation(ctl, f);
+        if deviation == 0.0 {
+            return f * dt;
+        }
+        let (shape, rate) = (ctl[self.mod_shape], ctl[self.mod_frequency]);
+        let area = |dt| modulator_area(shape, self.mod_phase(ctl, aux, dt));
+        f * dt + deviation / rate * (area(dt) - area(0.0))
+    }
+
+    /// Cycles in a burst, the length of a burst, and the time from one to the next.
+    fn burst_plan(&self, ctl: &[f64]) -> (f64, f64, f64) {
+        let cycles = ctl[self.burst_cycles].round().max(1.0);
+        let length = cycles / ctl[self.frequency];
+        let period =
+            if ctl[self.burst] < 1.5 { ctl[self.burst_period].max(length) } else { f64::INFINITY };
+        (cycles, length, period)
+    }
+
+    /// Time since the present burst began, `dt` after the last grid point. `None` while a
+    /// triggered burst is still to come.
+    fn burst_time(&self, ctl: &[f64], aux: &[f64], dt: f64) -> Option<f64> {
+        let (_, _, period) = self.burst_plan(ctl);
+        let t = aux[self.aux + 3] + dt;
+        if period.is_infinite() {
+            return (aux[self.aux + 4] > 0.5).then_some(t);
+        }
+        let t = t.rem_euclid(period);
+        Some(if period - t <= ON_CORNER * period { 0.0 } else { t })
+    }
+
+    fn moment(&self, ctl: &[f64], aux: &[f64], dt: f64) -> Moment {
+        let start = ctl[self.phase] / 360.0;
+        let (cycles, sounding) = if self.is_burst(ctl) {
+            let (count, _, _) = self.burst_plan(ctl);
+            let since = self.burst_time(ctl, aux, dt).map(|t| t * ctl[self.frequency]);
+            match since.filter(|c| *c < count - ON_CORNER) {
+                Some(c) => (c, true),
+                // Between bursts it rests where a cycle starts.
+                None => (0.0, false),
+            }
+        } else {
+            (aux[self.aux] + self.progress(ctl, aux, dt), true)
+        };
+        Moment { phase: (cycles + start).rem_euclid(1.0), sounding }
+    }
+
+    /// Moves everything on by one grid interval.
     pub fn advance(&self, ctl: &[f64], aux: &mut [f64], dt: f64) {
-        let p = aux[self.aux] + self.frequency_at(ctl, aux, 0.0) * dt;
+        let p = aux[self.aux] + self.progress(ctl, aux, dt);
         aux[self.aux] = p - p.floor();
+        aux[self.aux + 2] = self.mod_phase(ctl, aux, dt);
         if ctl[self.sweep] >= 0.5 {
             aux[self.aux + 1] = (aux[self.aux + 1] + dt).rem_euclid(ctl[self.sweep_time]);
         } else {
             aux[self.aux + 1] = 0.0;
+        }
+        let trigger = ctl[self.burst_trigger] + 1.0;
+        let seen = std::mem::replace(&mut aux[self.aux + 5], trigger);
+        if !self.is_burst(ctl) {
+            (aux[self.aux + 3], aux[self.aux + 4]) = (0.0, 0.0);
+        } else if ctl[self.burst] >= 1.5 && seen > 0.0 && trigger > seen {
+            (aux[self.aux + 3], aux[self.aux + 4]) = (0.0, 1.0);
+        } else {
+            aux[self.aux + 3] = self.burst_time(ctl, aux, dt).unwrap_or(0.0);
         }
     }
 
@@ -102,11 +240,11 @@ impl Generator {
         }
         let shape = ctl[self.shape].round() as usize;
         let seed = ctl[self.seed] as u64;
+        let Moment { phase: p, sounding } = self.moment(ctl, aux, dt);
         let w = match shape {
-            0 => (TAU * self.cycle(ctl, aux, dt)).sin(),
+            0 => (TAU * p).sin(),
             1 | 4 => {
-                let p = self.cycle(ctl, aux, dt);
-                let (rise, duty) = self.edges(ctl, self.frequency_at(ctl, aux, 0.0));
+                let (rise, duty) = self.edges(ctl, self.carrier(ctl, aux, 0.0));
                 if p < rise {
                     2.0 * p / rise - 1.0
                 } else if p < duty {
@@ -117,27 +255,17 @@ impl Generator {
                     -1.0
                 }
             }
-            2 => {
-                let p = self.cycle(ctl, aux, dt);
-                if p < 0.25 {
-                    4.0 * p
-                } else if p < 0.75 {
-                    2.0 - 4.0 * p
-                } else {
-                    4.0 * p - 4.0
-                }
-            }
+            2 => triangle(p),
             3 => {
-                let p = self.cycle(ctl, aux, dt);
-                let (fall, _) = self.edges(ctl, self.frequency_at(ctl, aux, 0.0));
+                let (fall, _) = self.edges(ctl, self.carrier(ctl, aux, 0.0));
                 let top = 1.0 - fall;
                 if p < top { 2.0 * p / top - 1.0 } else { 1.0 - 2.0 * (p - top) / fall }
             }
+            5 | 6 if !sounding => 0.0,
             5 => 0.33 * noise(seed, t * NOISE_RATE),
             6 => 0.33 * pink(seed, t * NOISE_RATE),
             7 => {
                 // Charges towards the top for `duty`, then discharges.
-                let p = self.cycle(ctl, aux, dt);
                 let duty = ctl[self.duty];
                 const SETTLE: f64 = 5.0;
                 let end = 1.0 - (-SETTLE).exp();
@@ -150,34 +278,91 @@ impl Generator {
             }
             _ => 0.0,
         };
-        ctl[self.offset] + ctl[self.amplitude] * w
+        ctl[self.offset] + ctl[self.amplitude] * w * self.envelope(ctl, aux, dt)
+    }
+
+    /// What amplitude modulation multiplies the signal by. The highest point stays at the set
+    /// amplitude, so without any depth the signal is half as large.
+    fn envelope(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
+        if ctl[self.modulation].round() != 1.0 || self.is_burst(ctl) {
+            return 1.0;
+        }
+        let p = self.mod_phase(ctl, aux, dt);
+        0.5 + 0.5 * ctl[self.mod_depth] * modulator(ctl[self.mod_shape], p, self.mod_rise(ctl))
+    }
+
+    fn mod_rise(&self, ctl: &[f64]) -> f64 {
+        (ctl[self.rise_time] * ctl[self.mod_frequency]).clamp(ON_CORNER, 0.1)
     }
 
     /// Time after `dt` until the waveform next bends sharply.
     fn next_corner(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
-        let f = self.frequency_at(ctl, aux, 0.0);
-        if ctl[self.on] < 0.5 || f <= 0.0 {
+        if ctl[self.on] < 0.5 {
             return f64::INFINITY;
         }
-        let (e, duty) = self.edges(ctl, f);
-        let corners: [f64; 4] = match ctl[self.shape].round() as usize {
-            1 | 4 => [0.0, e, duty, duty + e],
-            2 => [0.25, 0.75, 0.25, 0.75],
-            3 => [0.0, 1.0 - e, 0.0, 1.0 - e],
-            7 => [0.0, ctl[self.duty], 0.0, ctl[self.duty]],
-            _ => return f64::INFINITY,
-        };
-        let p = self.cycle(ctl, aux, dt);
-        corners
-            .iter()
-            .map(|c| {
-                let d = c - p;
-                // A corner we are standing on counts as passed.
-                let d = if d <= 1e-9 { d + 1.0 } else { d };
-                d / f
-            })
-            .fold(f64::INFINITY, f64::min)
+        if self.is_burst(ctl) {
+            return self.next_burst_corner(ctl, aux, dt);
+        }
+        let f = self.frequency_at(ctl, aux, dt);
+        let mut corner = f64::INFINITY;
+        if f > 0.0 {
+            let cycles = self.cycles_to_corner(ctl, aux, self.moment(ctl, aux, dt).phase);
+            corner = cycles / f;
+            if cycles.is_finite() && self.deviation(ctl, self.carrier(ctl, aux, 0.0)) > 0.0 {
+                // The frequency changes on the way there.
+                let from = self.progress(ctl, aux, dt);
+                for _ in 0..4 {
+                    let missing = cycles - (self.progress(ctl, aux, dt + corner) - from);
+                    let slope = self.frequency_at(ctl, aux, dt + corner).max(0.05 * f);
+                    corner = (corner + missing / slope).max(ON_CORNER / f);
+                }
+            }
+        }
+        if ctl[self.modulation] >= 0.5 && ctl[self.mod_frequency] > 0.0 {
+            let rise = self.mod_rise(ctl);
+            let corners: &[f64] = match ctl[self.mod_shape].round() as usize {
+                1 => &[0.0, rise, 0.5, 0.5 + rise],
+                2 => &[0.25, 0.75],
+                3 => &[0.0, 1.0 - rise],
+                _ => &[],
+            };
+            let p = self.mod_phase(ctl, aux, dt);
+            corner = corner.min(cycles_to(corners, p) / ctl[self.mod_frequency]);
+        }
+        corner
     }
+
+    fn next_burst_corner(&self, ctl: &[f64], aux: &[f64], dt: f64) -> f64 {
+        let f = ctl[self.frequency];
+        let Some(t) = self.burst_time(ctl, aux, dt).filter(|_| f > 0.0) else {
+            return f64::INFINITY;
+        };
+        let (cycles, length, period) = self.burst_plan(ctl);
+        let again = period - t;
+        if t * f >= cycles - ON_CORNER {
+            return again;
+        }
+        let within = self.cycles_to_corner(ctl, aux, self.moment(ctl, aux, dt).phase) / f;
+        within.min(length - t).min(again)
+    }
+
+    /// Cycles from phase `p` to the next corner of the shape.
+    fn cycles_to_corner(&self, ctl: &[f64], aux: &[f64], p: f64) -> f64 {
+        let (e, duty) = self.edges(ctl, self.carrier(ctl, aux, 0.0));
+        match ctl[self.shape].round() as usize {
+            1 | 4 => cycles_to(&[0.0, e, duty, duty + e], p),
+            2 => cycles_to(&[0.25, 0.75], p),
+            3 => cycles_to(&[0.0, 1.0 - e], p),
+            7 => cycles_to(&[0.0, ctl[self.duty]], p),
+            _ => f64::INFINITY,
+        }
+    }
+}
+
+/// Cycles from phase `p` to the nearest of `corners` ahead. One we are standing on is passed.
+fn cycles_to(corners: &[f64], p: f64) -> f64 {
+    let ahead = |c: &f64| if c - p <= ON_CORNER { c - p + 1.0 } else { c - p };
+    corners.iter().map(ahead).fold(f64::INFINITY, f64::min)
 }
 
 impl Wave {

@@ -1,4 +1,5 @@
-import type { ParamValue, PartDefinition, TerminalDefinition } from './types.ts';
+import { enforceLimits, isLimited, limitsOf } from './limits.ts';
+import type { FaceDefinition, ParamValue, PartDefinition, TerminalDefinition } from './types.ts';
 
 export class Catalog {
   readonly #parts = new Map<string, PartDefinition>();
@@ -31,14 +32,29 @@ export function defaultParams({ params, simulation }: PartDefinition): Record<st
   return Object.fromEntries(stored.map((param) => [param.id, param.default]));
 }
 
-/** Every value a part works with: its own, then those of the real part it is, then the defaults. */
+/** The front panel of a model of an instrument. A socket it does not have is not there at all. */
+export function faceOf(definition: PartDefinition, model?: string): FaceDefinition | undefined {
+  return (model && definition.models?.[model]) || definition.face;
+}
+
+/**
+ * Every value a part works with: its own, then those of the real part it is, then the defaults,
+ * all within what its model can do.
+ */
 export function effectiveParams(
   definition: PartDefinition,
-  { params, preset }: { params: Record<string, ParamValue>; preset?: string },
+  {
+    params,
+    preset,
+    model,
+  }: { params: Record<string, ParamValue>; preset?: string; model?: string },
 ): Record<string, ParamValue> {
-  return {
+  const values = {
     ...Object.fromEntries(definition.params.map((param) => [param.id, param.default])),
     ...definition.presets?.find((candidate) => candidate.id === preset)?.params,
     ...params,
   };
+  if (!isLimited(definition.type)) return values;
+  const { type } = definition;
+  return { ...values, ...enforceLimits(type, values, limitsOf(type, model)) };
 }

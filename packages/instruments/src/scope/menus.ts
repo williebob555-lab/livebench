@@ -1,4 +1,4 @@
-import type { ChoiceParam, NumberParam, SwitchParam } from '@livebench/catalog';
+import type { ChoiceParam, NumberParam, ScopeLimits, SwitchParam } from '@livebench/catalog';
 import { oscilloscope } from '@livebench/catalog';
 import { type ScopeParams, usesTwoLevels } from './params.ts';
 
@@ -11,6 +11,7 @@ export type MenuId =
   | 'measure'
   | 'cursor'
   | 'display'
+  | 'acquire'
   | 'generator';
 
 const definitions = new Map(oscilloscope.params.map((param) => [param.id, param]));
@@ -31,16 +32,42 @@ export const MENU_TITLES: Record<MenuId, string> = {
   measure: 'Measure',
   cursor: 'Cursor',
   display: 'Display',
+  acquire: 'Acquire',
   generator: 'Wave Gen',
 };
 
 /** Softkeys on one page, as on the real scope. Longer menus continue on the next page. */
 export const SOFTKEYS = 5;
 
-/** The parameters in a menu, leaving out what has no effect with the present settings. */
-export function menuItems(menu: MenuId, p: ScopeParams) {
-  return menuParams(menu, p).map(find);
+/** The parameters in a menu, leaving out what has no effect or what this scope cannot do. */
+export function menuItems(menu: MenuId, p: ScopeParams, limits: ScopeLimits) {
+  return menuParams(menu, p)
+    .filter((id) => offered(id, limits))
+    .map((id) => within(find(id), limits));
 }
+
+function offered(id: string, limits: ScopeLimits): boolean {
+  const slot = /^measure(\d)/.exec(id);
+  if (slot) return Number(slot[1]) <= limits.measurements;
+  if (id === 'triggerType') return limits.triggerTypes.length > 1;
+  if (id === 'triggerSource' || id.endsWith('Source')) return limits.channels > 1;
+  // One memory depth leaves nothing to choose.
+  return id !== 'memoryDepth' || limits.memory > 4000;
+}
+
+/** Takes away the choices that this scope does not have. */
+function within(item: ReturnType<typeof find>, limits: ScopeLimits) {
+  const known = { triggerType: limits.triggerTypes, acquireMode: limits.acquireModes }[item.id];
+  if (!known || item.kind !== 'choice') return item;
+  return { ...item, options: item.options.filter(({ value }) => known.includes(String(value))) };
+}
+
+const MODE_ITEMS: Record<ScopeParams['generatorMode'], string[]> = {
+  continuous: [],
+  am: ['modulationShape', 'modulationFrequency', 'modulationDepth'],
+  fm: ['modulationShape', 'modulationFrequency', 'modulationDeviation'],
+  burst: ['burstCycles', 'burstSource', 'burstPeriod'],
+};
 
 function menuParams(menu: MenuId, p: ScopeParams): string[] {
   switch (menu) {
@@ -77,6 +104,13 @@ function menuParams(menu: MenuId, p: ScopeParams): string[] {
       return ['cursors'];
     case 'display':
       return ['persistence'];
+    case 'acquire':
+      return [
+        'acquireMode',
+        ...(p.acquireMode === 'average' ? ['averages'] : []),
+        // Peak sees everything, however few samples it keeps.
+        ...(p.acquireMode === 'peak' ? [] : ['memoryDepth']),
+      ];
     case 'generator':
       return [
         'generatorShape',
@@ -85,7 +119,8 @@ function menuParams(menu: MenuId, p: ScopeParams): string[] {
           : ['generatorFrequency']),
         ...(p.generatorShape === 'dc' ? [] : ['generatorAmplitude']),
         'generatorOffset',
-        ...(p.generatorShape === 'square' ? ['generatorDuty'] : []),
+        ...(['square', 'exponential'].includes(p.generatorShape) ? ['generatorDuty'] : []),
+        ...(p.generatorShape === 'dc' ? [] : ['generatorMode', ...MODE_ITEMS[p.generatorMode]]),
       ];
   }
 }

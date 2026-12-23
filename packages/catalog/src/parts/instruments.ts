@@ -349,6 +349,38 @@ const scopeParams: ParamDefinition[] = [
     default: '4',
     options: options({ '1': 'Off', '4': 'Short', '16': 'Medium', '64': 'Long' }),
   }),
+  choice({
+    id: 'acquireMode',
+    label: 'Acquisition',
+    help: 'Normal takes one sample at a time and misses what happens in between. Peak keeps the highest and lowest value, so no spike is missed. Average combines many triggered sweeps, which removes noise. High resolution averages neighbouring readings, which removes noise from a signal that happens only once.',
+    default: 'normal',
+    options: options({
+      normal: 'Normal',
+      average: 'Average',
+      peak: 'Peak',
+      highResolution: 'HR',
+    }),
+  }),
+  choice({
+    id: 'averages',
+    label: 'Averages',
+    help: 'Sweeps that are combined. Four times as many halve the noise, but changes take longer to show.',
+    default: '16',
+    options: options({ '4': '4', '8': '8', '16': '16', '32': '32', '64': '64', '128': '128' }),
+  }),
+  choice({
+    id: 'memoryDepth',
+    label: 'Memory depth',
+    help: 'Samples in one sweep. With more of them they are closer together, so a slow time base still shows fast details. 8M needs the other channel off.',
+    default: '4000',
+    options: options({
+      '4000': '4K',
+      '40000': '40K',
+      '400000': '400K',
+      '4000000': '4M',
+      '8000000': '8M',
+    }),
+  }),
   toggle({
     id: 'generatorOn',
     label: 'Generator on',
@@ -365,6 +397,7 @@ const scopeParams: ParamDefinition[] = [
       square: 'Square',
       triangle: 'Triangle',
       ramp: 'Ramp',
+      exponential: 'EXP',
       noise: 'Noise',
       dc: 'DC',
     }),
@@ -402,11 +435,92 @@ const scopeParams: ParamDefinition[] = [
   number({
     id: 'generatorDuty',
     label: 'Generator duty',
-    help: 'The part of each cycle that a square wave is high.',
+    help: 'The part of each cycle that a square wave is high, or that an exponential wave rises.',
     unit: '%',
     default: 50,
     min: 1,
     max: 99,
+    scale: 'linear',
+  }),
+  choice({
+    id: 'generatorMode',
+    label: 'Generator mode',
+    help: 'AM makes the signal louder and softer in step with a second, slower wave: tremolo. FM moves its pitch up and down: vibrato. Burst sends a few cycles and then rests.',
+    default: 'continuous',
+    options: options({ continuous: 'Steady', am: 'AM', fm: 'FM', burst: 'Burst' }),
+  }),
+  choice({
+    id: 'modulationShape',
+    label: 'Modulation waveform',
+    help: 'The shape that the loudness or the pitch follows.',
+    default: 'sine',
+    options: options({ sine: 'Sine', square: 'Square', triangle: 'Triangle', ramp: 'Ramp' }),
+  }),
+  number({
+    id: 'modulationFrequency',
+    label: 'Modulation frequency',
+    help: 'How many times per second the loudness or the pitch goes up and down.',
+    unit: 'Hz',
+    default: 5,
+    min: 0.1,
+    max: 20_000,
+    scale: 'log',
+  }),
+  number({
+    id: 'modulationDepth',
+    label: 'AM depth',
+    help: 'At 100 % the signal fades to nothing. The loudest moment always has the set amplitude.',
+    unit: '%',
+    default: 100,
+    min: 0,
+    max: 100,
+    scale: 'linear',
+  }),
+  number({
+    id: 'modulationDeviation',
+    label: 'FM deviation',
+    help: 'How far the frequency moves up and down from the one that is set.',
+    unit: 'Hz',
+    default: 50,
+    min: 0.1,
+    max: 1e6,
+    scale: 'log',
+  }),
+  number({
+    id: 'burstCycles',
+    label: 'Burst cycles',
+    help: 'Whole cycles in one burst.',
+    unit: '',
+    default: 5,
+    min: 1,
+    max: 100_000,
+    scale: 'log',
+  }),
+  choice({
+    id: 'burstSource',
+    label: 'Burst source',
+    help: 'Internal repeats the burst by itself. Manual sends one each time you press the Burst key.',
+    default: 'internal',
+    options: options({ internal: 'Internal', manual: 'Manual' }),
+  }),
+  number({
+    id: 'burstPeriod',
+    label: 'Burst period',
+    help: 'Time from one burst to the next.',
+    unit: 's',
+    default: 10e-3,
+    min: 1e-6,
+    max: 1000,
+    scale: 'log',
+  }),
+  number({
+    id: 'burstCount',
+    label: 'Bursts sent',
+    help: 'How often the Burst key has sent a burst.',
+    unit: '',
+    default: 0,
+    min: 0,
+    max: 1e9,
     scale: 'linear',
   }),
 ];
@@ -427,6 +541,8 @@ function scopeDevices(params: Record<string, ParamValue>): ModelDevice[] {
   });
   const shape = text(params.generatorShape);
   const flat = shape === 'dc';
+  const mode = text(params.generatorMode);
+  const repeats = text(params.burstSource) === 'internal';
   return [
     input('ch1'),
     input('ch2'),
@@ -435,13 +551,22 @@ function scopeDevices(params: Record<string, ParamValue>): ModelDevice[] {
       model: 'function_generator',
       terminals: ['generator', 'generatorGround'],
       params: {
-        shape: { sine: 0, square: 4, triangle: 2, ramp: 3, noise: 5 }[shape] ?? 0,
+        shape: { sine: 0, square: 4, triangle: 2, ramp: 3, noise: 5, exponential: 7 }[shape] ?? 0,
         frequency: amount(params.generatorFrequency),
         // The panel shows peak to peak, as the Hantek does.
         amplitude: flat ? 0 : amount(params.generatorAmplitude) / 2,
         offset: amount(params.generatorOffset),
         duty: amount(params.generatorDuty) / 100,
         on: params.power === true && params.generatorOn === true,
+        modulation: { am: 1, fm: 2 }[mode] ?? 0,
+        mod_shape: ['sine', 'square', 'triangle', 'ramp'].indexOf(text(params.modulationShape)),
+        mod_frequency: amount(params.modulationFrequency),
+        mod_depth: amount(params.modulationDepth) / 100,
+        deviation: amount(params.modulationDeviation),
+        burst: mode !== 'burst' ? 0 : repeats ? 1 : 2,
+        burst_cycles: Math.round(amount(params.burstCycles)),
+        burst_period: amount(params.burstPeriod),
+        burst_trigger: amount(params.burstCount),
         output_resistance: 50,
       },
     },
@@ -474,6 +599,22 @@ const socket = (
 const SCOPE = { width: 1590, height: 750 };
 const SUPPLY = { width: 950, height: 1680 };
 const METER = { width: 760, height: 1500 };
+
+type Size = { width: number; height: number };
+/** A place on a face, from its position on a drawing of the given size. */
+const on = ({ width, height }: Size, x: number, y: number) => ({ x: x / width, y: y / height });
+
+/** Sizes of the drawings of the simpler models. */
+const POCKET_SCOPE = { width: 1200, height: 760 };
+const TWO_CHANNEL_SCOPE = { width: 1300, height: 720 };
+const ADAPTER = { width: 560, height: 760 };
+const ADJUSTABLE_SUPPLY = { width: 1000, height: 1120 };
+const BARGAIN_METER = { width: 700, height: 1260 };
+const HANDHELD_METER = { width: 720, height: 1440 };
+
+const BLACK = '#1c1d1f';
+const RED = '#d3202c';
+const aspect = ({ width, height }: Size) => width / height;
 
 const onFace = (size: { width: number; height: number }) => (x: number, y: number) => ({
   x: x / size.width,
@@ -530,6 +671,27 @@ export const oscilloscope: PartDefinition = {
       generator: { at: onScope(1387, 660), lead: 'clip', connector: 'bnc', color: '#d3202c' },
       generatorGround: { at: onScope(1387, 660), lead: 'clip', connector: 'bnc', color: '#1c1d1f' },
       calibrator: { at: onScope(1508, 640) },
+    },
+  },
+  models: {
+    pocket: {
+      aspect: aspect(POCKET_SCOPE),
+      width: { default: 17, min: 10, max: 50 },
+      sockets: {
+        ch1: { at: on(POCKET_SCOPE, 1005, 640), lead: 'probe', color: '#f2d21b' },
+        ch1Ground: { at: on(POCKET_SCOPE, 1005, 640), lead: 'clip', color: BLACK },
+      },
+    },
+    twoChannel: {
+      aspect: aspect(TWO_CHANNEL_SCOPE),
+      width: { default: 25, min: 14, max: 70 },
+      sockets: {
+        ch1: { at: on(TWO_CHANNEL_SCOPE, 870, 620), lead: 'probe', color: '#f2d21b' },
+        ch1Ground: { at: on(TWO_CHANNEL_SCOPE, 870, 620), lead: 'clip', color: BLACK },
+        ch2: { at: on(TWO_CHANNEL_SCOPE, 1015, 620), lead: 'probe', color: '#8fd42c' },
+        ch2Ground: { at: on(TWO_CHANNEL_SCOPE, 1015, 620), lead: 'clip', color: BLACK },
+        calibrator: { at: on(TWO_CHANNEL_SCOPE, 1215, 610) },
+      },
     },
   },
   explanation: {
@@ -602,6 +764,24 @@ export const powerSupply: PartDefinition = {
       earth: { at: onSupply(815, 1562), lead: 'plug', color: '#16b96b' },
     },
   },
+  models: {
+    adapter: {
+      aspect: aspect(ADAPTER),
+      width: { default: 7, min: 4, max: 18 },
+      sockets: {
+        plus: { at: on(ADAPTER, 230, 742), lead: 'clip', color: RED },
+        minus: { at: on(ADAPTER, 330, 742), lead: 'clip', color: BLACK },
+      },
+    },
+    adjustable: {
+      aspect: aspect(ADJUSTABLE_SUPPLY),
+      width: { default: 13, min: 7, max: 32 },
+      sockets: {
+        minus: { at: on(ADJUSTABLE_SUPPLY, 590, 960), lead: 'plug', color: BLACK },
+        plus: { at: on(ADJUSTABLE_SUPPLY, 830, 960), lead: 'plug', color: RED },
+      },
+    },
+  },
   explanation: {
     summary: 'Gives a circuit a steady voltage and limits the current it can take.',
     howItWorks:
@@ -657,6 +837,26 @@ export const multimeter: PartDefinition = {
       amps: { at: onMeter(180, 1290), lead: 'probe', color: '#e2672a' },
       common: { at: onMeter(380, 1290), lead: 'probe', color: '#1c1d1f' },
       volts: { at: onMeter(580, 1290), lead: 'probe', color: '#d3202c' },
+    },
+  },
+  models: {
+    bargain: {
+      aspect: aspect(BARGAIN_METER),
+      width: { default: 8, min: 5, max: 24 },
+      sockets: {
+        amps: { at: on(BARGAIN_METER, 150, 1100), lead: 'probe', color: '#e2672a' },
+        common: { at: on(BARGAIN_METER, 350, 1100), lead: 'probe', color: BLACK },
+        volts: { at: on(BARGAIN_METER, 550, 1100), lead: 'probe', color: RED },
+      },
+    },
+    handheld: {
+      aspect: aspect(HANDHELD_METER),
+      width: { default: 8, min: 5, max: 24 },
+      sockets: {
+        amps: { at: on(HANDHELD_METER, 160, 1250), lead: 'probe', color: '#e2672a' },
+        common: { at: on(HANDHELD_METER, 360, 1250), lead: 'probe', color: BLACK },
+        volts: { at: on(HANDHELD_METER, 560, 1250), lead: 'probe', color: RED },
+      },
     },
   },
   explanation: {

@@ -194,6 +194,8 @@ export interface PartDefinition {
   defaultPreset?: string;
   control?: PartControl;
   face?: FaceDefinition;
+  /** Other front panels, for the simpler models of an instrument. Read them with `faceOf`. */
+  models?: Record<string, FaceDefinition>;
   explanation: Explanation;
   /**
    * How the part enters the simulation. 'ground' ties its terminal's net to net 0.

@@ -10,6 +10,12 @@ pub trait Source {
     /// First and last retained time, or `None` when there is nothing yet.
     fn range(&self) -> Option<(f64, f64)>;
 
+    /// Up to when the waveform is decided by what has happened by `t`. Earlier than `t` for a
+    /// sampled waveform, whose next sample is still to come.
+    fn known_until(&self, t: f64) -> f64 {
+        t
+    }
+
     /// Calls `visit` with consecutive runs of `(times, values)` that cover
     /// `from..=to`, in order. The runs include the nearest sample outside each
     /// end, where one exists, so that the ends can be interpolated.

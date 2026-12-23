@@ -1,4 +1,9 @@
-import { type Catalog, defaultParams, type PartDefinition } from '@livebench/catalog';
+import {
+  type Catalog,
+  defaultParams,
+  effectiveParams,
+  type PartDefinition,
+} from '@livebench/catalog';
 import type { Netlist, NetlistDevice } from '@livebench/protocol';
 import type { CircuitDocument, Endpoint, Part, PartId, WireId } from './types.ts';
 
@@ -97,7 +102,7 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
     const { simulation } = definition;
     if (simulation.kind === 'devices') {
       // Parts from older files may lack parameters that were added since.
-      for (const device of simulation.devices({ ...defaultParams(definition), ...part.params })) {
+      for (const device of simulation.devices(effectiveParams(definition, part))) {
         devices.push({
           id: deviceId(part.id, device.id),
           model: device.model,
