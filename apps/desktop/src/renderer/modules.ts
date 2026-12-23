@@ -12,8 +12,8 @@ export const modules: BenchModule[] = [
   workspaceModule,
   instruments,
   audioModule,
-  examplesModule,
   campaign,
+  examplesModule,
   dataSheets,
   notepadModule,
 ];

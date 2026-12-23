@@ -42,6 +42,13 @@ export const widenedSetting: Setting<Readonly<Record<string, { before: number; s
       ),
   };
 
+/** The circuit that ran beside the main menu last time, so that another one comes next. */
+export const menuCircuitSetting: Setting<string> = {
+  key: 'menu.circuit',
+  default: '',
+  accepts: (value): value is string => typeof value === 'string',
+};
+
 /** Where floating panels stood last, so that they open there again. */
 export const floatingSetting: Setting<Readonly<Record<string, AnchoredBox>>> = {
   key: 'layout.floating',

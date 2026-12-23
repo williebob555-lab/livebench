@@ -25,6 +25,22 @@ export class CircuitSync {
     this.#circuit = circuit;
   }
 
+  /** The running circuit, but only while it is the one that `source` has. */
+  liveOf(source: Readable<DocumentStore | null>): Readable<LiveCircuit | null> {
+    return {
+      get: () => {
+        const live = this.live.get();
+        return live && live.document.id === source.get()?.get().id ? live : null;
+      },
+      subscribe: (listener) => {
+        const stops = [this.live.subscribe(listener), source.subscribe(listener)];
+        return () => {
+          for (const stop of stops) stop();
+        };
+      },
+    };
+  }
+
   start(): void {
     this.#circuit.subscribe(() => this.#watch());
     this.#core.status.subscribe(() => {
@@ -47,6 +63,8 @@ export class CircuitSync {
     this.#stopWatching();
     this.#store = this.#circuit.get();
     this.#sameCircuit = false;
+    // What is still shown belongs to the circuit before.
+    this.#core.frame.set(null);
     this.#stopWatching = this.#store?.subscribe(() => this.#update()) ?? (() => {});
     this.#update();
   }
@@ -89,6 +107,7 @@ export class CircuitSync {
         this.#forget();
         this.error.set(null);
         await this.#core.request('circuit.unload', {});
+        this.#core.frame.set(null);
         return;
       }
 

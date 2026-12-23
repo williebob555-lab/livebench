@@ -4,7 +4,7 @@ import { expect, test } from './app.ts';
 
 test('starts on the start screen, connected to the native core', async ({ launch }) => {
   const { page } = await launch();
-  await expect(page.getByRole('heading', { name: 'Your bench is clear.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'LiveBench', exact: true })).toBeVisible();
   await page.keyboard.press('Control+,');
   await expect(page.getByText(/Version \d+\.\d+\.\d+, running/)).toBeVisible();
 });
@@ -60,7 +60,7 @@ test('offers unsaved work again after a crash', async ({ launch, folder }) => {
   await page.keyboard.press('Control+w');
   await expect(page.getByRole('dialog', { name: /Save changes/ })).toBeVisible();
   await page.getByRole('button', { name: 'Do not save' }).click();
-  await expect(page.getByRole('heading', { name: 'Your bench is clear.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'LiveBench', exact: true })).toBeVisible();
   await expect.poll(() => readdir(join(folder, 'data/recovery'))).toEqual([]);
 });
 
