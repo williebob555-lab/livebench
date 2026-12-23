@@ -1,5 +1,11 @@
 import source from './models.json' with { type: 'json' };
-import type { NumberParam, ParamDefinition, PartDefinition, PartPreset } from './types.ts';
+import type {
+  NumberParam,
+  ParamDefinition,
+  PartDefinition,
+  PartPreset,
+  TerminalRole,
+} from './types.ts';
 
 /**
  * What the simulation engine says about its own models. `models.json` is printed by the engine:
@@ -9,7 +15,13 @@ import type { NumberParam, ParamDefinition, PartDefinition, PartPreset } from '.
 export interface EngineModel {
   name: string;
   about: string;
-  terminals: { name: string; about: string }[];
+  terminals: {
+    name: string;
+    about: string;
+    /** The number of the leg of a real chip. */
+    leg?: number;
+    role?: TerminalRole;
+  }[];
   params: EngineParam[];
   states: { name: string; unit: string; about: string }[];
   presets: { name: string; about: string; params: [string, number][] }[];
@@ -46,8 +58,10 @@ type Main =
   | { label: string; help: string; kind: 'choice'; options: string[] };
 
 interface Options {
-  /** Only these presets, for models that serve as more than one part. The first is the default. */
+  /** Only these presets, for models that serve as more than one part. */
   presets?: string[];
+  /** What a new part is. The first preset if left out. */
+  usual?: string;
   /** Parameters that mean nothing for this part. */
   hide?: string[];
 }
@@ -56,7 +70,7 @@ interface Options {
 export function fromModel(
   name: string,
   main: Record<string, Main>,
-  { presets: chosen, hide = [] }: Options = {},
+  { presets: chosen, usual, hide = [] }: Options = {},
 ): Pick<PartDefinition, 'params' | 'presets' | 'defaultPreset' | 'simulation'> {
   const model = engineModel(name);
   const known = new Map(model.params.map((param) => [param.name, param]));
@@ -76,7 +90,7 @@ export function fromModel(
   return {
     params,
     simulation: { kind: 'model', model: name },
-    ...(presets[0] && { presets, defaultPreset: presets[0].id }),
+    ...(presets[0] && { presets, defaultPreset: usual ?? presets[0].id }),
   };
 }
 

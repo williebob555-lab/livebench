@@ -168,10 +168,13 @@ function earthedTerminals(definition: PartDefinition | undefined): string[] {
   return definition.terminals.map((terminal) => terminal.id);
 }
 
-/** Session parameters, such as the file a player reads, mean nothing to the engine. */
+/**
+ * Leaves out session parameters, such as the file a player reads, and those that a part had in an
+ * older version. The engine refuses what it does not know.
+ */
 function engineParams(part: Part, { params }: PartDefinition): Part['params'] {
-  const session = new Set(params.filter((param) => param.session).map((param) => param.id));
-  return Object.fromEntries(Object.entries(part.params).filter(([id]) => !session.has(id)));
+  const known = new Set(params.filter((param) => !param.session).map((param) => param.id));
+  return Object.fromEntries(Object.entries(part.params).filter(([id]) => known.has(id)));
 }
 
 class DisjointSet {

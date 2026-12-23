@@ -36,7 +36,7 @@ export const toggleSwitch: PartDefinition = {
   }),
   symbol: switchSymbol(false),
   symbolFor: ({ closed }) => switchSymbol(closed === true),
-  control: { kind: 'toggle', param: 'closed' },
+  controls: [{ kind: 'toggle', param: 'closed' }],
   explanation: {
     summary: 'Opens or closes a connection. Click it on the bench to switch it.',
     howItWorks:
@@ -72,21 +72,21 @@ export const pushButton: PartDefinition = {
   category: 'electromechanical',
   keywords: ['momentary', 'key', 'press', 'trigger'],
   terminals: plainEnds,
-  ...fromModel('switch_spst', {
-    closed: {
+  ...fromModel('push_button', {
+    pressed: {
       kind: 'switch',
       label: 'Pressed',
       help: 'Pressed connects both sides. On the bench it stays pressed while you hold it.',
     },
   }),
   symbol: buttonSymbol(false),
-  symbolFor: ({ closed }) => buttonSymbol(closed === true),
-  control: { kind: 'push', param: 'closed' },
+  symbolFor: ({ pressed }) => buttonSymbol(pressed === true),
+  controls: [{ kind: 'push', param: 'pressed' }],
   explanation: {
     summary: 'Connects only while it is held down.',
     howItWorks: 'Press and hold it on the bench. It opens again when you let go.',
     inDepth:
-      'Digital inputs see the bouncing of the contacts as several presses. A small capacitor with a resistor, or a short wait in software, hides it.',
+      'Its contacts bounce for a few milliseconds before they rest, as those of every real button do. A counter sees that as several presses. A capacitor with a resistor and a Schmitt trigger such as the 74HC14 hides it.',
   },
 };
 
@@ -120,7 +120,7 @@ export const changeoverSwitch: PartDefinition = {
   }),
   symbol: changeoverSymbol(false),
   symbolFor: ({ position }) => changeoverSymbol(position === true),
-  control: { kind: 'toggle', param: 'position' },
+  controls: [{ kind: 'toggle', param: 'position' }],
   packageFor: ({ position }) => slideSwitch(position === true),
   explanation: {
     summary: 'Connects one side to either of two others.',
@@ -197,12 +197,14 @@ export const potentiometer: PartDefinition = {
   symbol: potentiometerSymbol(0.5),
   symbolFor: ({ position }) => potentiometerSymbol(Number(position ?? 0.5)),
   label: ['resistance'],
-  control: {
-    kind: 'slide',
-    param: 'position',
-    from: { x: -1.2, y: -1.45 },
-    to: { x: 1.2, y: -1.45 },
-  },
+  controls: [
+    {
+      kind: 'slide',
+      param: 'position',
+      from: { x: -1.2, y: -1.45 },
+      to: { x: 1.2, y: -1.45 },
+    },
+  ],
   explanation: {
     summary: 'A resistor with a movable contact. It is what you turn when you turn a volume knob.',
     howItWorks:

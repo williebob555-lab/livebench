@@ -2,6 +2,7 @@ import {
   type Catalog,
   effectiveParams,
   faceOf,
+  type PartControl,
   type PartDefinition,
   type Point,
   type SymbolDefinition,
@@ -44,6 +45,10 @@ export function symbolOf(
     ? { ...symbol, bounds: { ...bounds, y: bounds.y + 0.5, height: 1 } }
     : symbol;
 }
+
+/** What can be operated on the part as it is now. */
+export const controlsOf = (part: Part, definition: PartDefinition): readonly PartControl[] =>
+  packageOf(part, definition)?.controls ?? definition.controls ?? [];
 
 /** The part's selection box on the bench. */
 export function partBox(part: Part, definition: PartDefinition): Box {

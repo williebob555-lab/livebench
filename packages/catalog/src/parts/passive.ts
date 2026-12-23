@@ -172,7 +172,9 @@ export const photoresistor: PartDefinition = {
       },
     ],
   },
-  control: { kind: 'slide', param: 'light', from: { x: -1.2, y: -1.6 }, to: { x: 1.2, y: -1.6 } },
+  controls: [
+    { kind: 'slide', param: 'light', from: { x: -1.2, y: -1.6 }, to: { x: 1.2, y: -1.6 } },
+  ],
   explanation: {
     summary: 'A resistor that light makes more conductive.',
     howItWorks:
