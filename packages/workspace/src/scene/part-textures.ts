@@ -11,6 +11,7 @@ import {
   wireEndLook,
 } from '@livebench/looks';
 import { ImageSource, Texture } from 'pixi.js';
+import { paintedAt } from './scaling.ts';
 
 export interface Placed {
   texture: Texture;
@@ -23,13 +24,14 @@ export interface PartTextures {
   moving?: Placed;
 }
 
-/** Pixels per grid unit that parts are painted at. Between two steps they are only scaled. */
-const STEPS = [12, 18, 27, 40, 60, 90, 135, 200];
+/** Pixels per grid unit that parts are painted at, at least and at most. */
+const COARSEST = 10;
+const FINEST = 200;
 /** Painted at once when nothing else is there yet. Takes a few milliseconds. */
 const QUICK = 18;
 
-export const detailFor = (pixels: number): number =>
-  STEPS.find((step) => step >= pixels) ?? (STEPS.at(-1) as number);
+/** Between two steps parts are only scaled. */
+export const detailFor = (pixels: number): number => paintedAt(pixels, COARSEST, FINEST);
 
 /** Appearances that no part has at the moment are kept for a while, because views are often remade. */
 const SPARE = 60;

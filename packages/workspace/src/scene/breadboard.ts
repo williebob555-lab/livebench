@@ -71,7 +71,6 @@ export function drawBreadboard(
 
   for (const { text, at } of board.labels) {
     const label = new Text({
-      autoGenerateMipmaps: true,
       text,
       style: {
         fontFamily: '"Segoe UI", "Inter Variable", system-ui, sans-serif',
