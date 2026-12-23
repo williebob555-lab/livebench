@@ -527,7 +527,7 @@ export const distortion: Skill[] = [
       hints: [
         'Plate resistor of 100 kΩ to the 250 V, cathode resistor of 1.5 kΩ to ground, 1 MΩ from the grid to ground.',
         'The plate rests at well over 100 V. Only a capacitor may connect it to the next stage.',
-        'A capacitor has a voltage rating, 63 V unless you change it. Choose one for 400 V.',
+        'A capacitor has a voltage rating, 63 V unless you change it. Set its "Rated voltage" to 400 V, in the inspector under "Show more".',
         'For the bonus, put a large capacitor across the cathode resistor.',
       ],
       debrief: {
@@ -536,6 +536,7 @@ export const distortion: Skill[] = [
         tries: [
           'Raise the guitar to 2 V and compare the upper and the lower half of the wave.',
           'Change the cathode resistor to 820 Ω, then to 10 kΩ. The resting point moves, and the wave bends on a different side first.',
+          'Set the "Rated voltage" of the coupling capacitor back to 63 V and run it. That is what a wrong part does in a real amplifier.',
         ],
         real: 'Keep this one on the virtual bench. Tube amplifiers hold a deadly charge in their capacitors even when they are unplugged.',
       },
