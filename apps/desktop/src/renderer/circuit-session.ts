@@ -103,6 +103,11 @@ export class CircuitSession {
       });
       if (!saved) return false;
       store.markSaved(document, saved.name);
+      // Writing takes a moment. By now, another circuit with a place of its own may be open.
+      if (this.#circuit.get() !== store) {
+        if (!store.isModified()) await this.#desktop.files.discardRecovery(document.id);
+        return true;
+      }
       this.path.set(saved.path);
       clearTimeout(this.#recoveryTimer);
       if (store.isModified()) this.#scheduleRecovery(store);
@@ -115,7 +120,9 @@ export class CircuitSession {
         tone: 'problem',
         title: 'The circuit was not saved',
         detail: explainFileError(error),
-        action: { label: 'Save as…', run: () => this.save({ as: true }) },
+        ...(this.#circuit.get() === store && {
+          action: { label: 'Save as…', run: () => this.save({ as: true }) },
+        }),
       });
       return false;
     }
@@ -133,6 +140,7 @@ export class CircuitSession {
   async leave(): Promise<boolean> {
     const store = this.#circuit.get();
     if (!store?.isModified()) return true;
+    clearTimeout(this.#recoveryTimer);
     if (store.get().campaign && this.path.get() && (await this.save())) return true;
     // Asked again, for example by closing the window twice: the earlier question is void.
     this.question.get()?.answer('cancel');
@@ -145,7 +153,10 @@ export class CircuitSession {
         },
       });
     });
-    if (choice === 'cancel') return false;
+    if (choice === 'cancel') {
+      this.#scheduleRecovery(store);
+      return false;
+    }
     if (choice === 'save') return this.save();
     clearTimeout(this.#recoveryTimer);
     await this.#desktop.files.discardRecovery(store.get().id);
