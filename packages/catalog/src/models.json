@@ -1599,6 +1599,96 @@
           "name": "seed",
           "spread": "none",
           "unit": ""
+        },
+        {
+          "about": "0 off, 1 amplitude, 2 frequency. Has no effect on bursts.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 2.0,
+          "min": 0.0,
+          "name": "modulation",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "0 sine, 1 square, 2 triangle, 3 ramp.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 3.0,
+          "min": 0.0,
+          "name": "mod_shape",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Frequency of the modulation.",
+          "change": "instant",
+          "default": 100.0,
+          "max": 1000000.0,
+          "min": 0.0,
+          "name": "mod_frequency",
+          "spread": "none",
+          "unit": "Hz"
+        },
+        {
+          "about": "How far the amplitude falls. At 1 it reaches zero.",
+          "change": "instant",
+          "default": 1.0,
+          "max": 1.0,
+          "min": 0.0,
+          "name": "mod_depth",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "How far the frequency moves each way, at most down to zero.",
+          "change": "instant",
+          "default": 100.0,
+          "max": 1000000000.0,
+          "min": 0.0,
+          "name": "deviation",
+          "spread": "none",
+          "unit": "Hz"
+        },
+        {
+          "about": "0 off, 1 a burst every `burst_period`, 2 a burst whenever `burst_trigger` grows.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 2.0,
+          "min": 0.0,
+          "name": "burst",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "Whole cycles in a burst.",
+          "change": "instant",
+          "default": 3.0,
+          "max": 1000000.0,
+          "min": 1.0,
+          "name": "burst_cycles",
+          "spread": "none",
+          "unit": ""
+        },
+        {
+          "about": "From one burst to the next.",
+          "change": "instant",
+          "default": 0.01,
+          "max": 10000.0,
+          "min": 1e-6,
+          "name": "burst_period",
+          "spread": "none",
+          "unit": "s"
+        },
+        {
+          "about": "Counts the triggers given so far.",
+          "change": "instant",
+          "default": 0.0,
+          "max": 1000000000.0,
+          "min": 0.0,
+          "name": "burst_trigger",
+          "spread": "none",
+          "unit": ""
         }
       ],
       "presets": [],
