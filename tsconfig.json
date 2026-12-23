@@ -11,6 +11,7 @@
     { "path": "packages/instruments" },
     { "path": "packages/campaign" },
     { "path": "packages/audio" },
+    { "path": "packages/datasheets" },
     { "path": "packages/notepad" },
     { "path": "apps/desktop" }
   ]

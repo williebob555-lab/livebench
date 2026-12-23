@@ -66,7 +66,12 @@ export class BenchFolder {
     const files = await this.#list(this.#chosen, 0).catch(() => null);
     // A drive that is not connected, or a sync service that is not running.
     if (!files) return { path: this.#chosen, missing: true, circuits: [] };
-    return { path: this.#chosen, missing: false, circuits: await groupVersions(files) };
+    const campaign = join(this.#chosen, CAMPAIGN) + sep;
+    // Challenges are opened from the campaign, so here they only show up if there is a choice.
+    const circuits = (await groupVersions(files)).filter(
+      (circuit) => !circuit.path.startsWith(campaign) || circuit.otherVersions.length > 0,
+    );
+    return { path: this.#chosen, missing: false, circuits };
   }
 
   /** Moves a file out of the way without deleting it. */
@@ -105,7 +110,7 @@ export class BenchFolder {
       entries.map(async (entry): Promise<FolderCircuit[]> => {
         const path = join(folder, entry.name);
         if (entry.isDirectory()) {
-          const skipped = depth === 0 && [CAMPAIGN, SET_ASIDE].includes(entry.name);
+          const skipped = depth === 0 && entry.name === SET_ASIDE;
           if (skipped || entry.name.startsWith('.') || depth === DEEPEST) return [];
           return this.#list(path, depth + 1).catch(() => []);
         }

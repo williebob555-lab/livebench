@@ -45,6 +45,20 @@ test('brings campaign progress along without replacing what is there', async () 
   expect(await readdir(old)).toEqual(['laptop.jsonl']);
 });
 
+test('lists a challenge only while there are two versions of it', async () => {
+  const challenges = join(await folder.choose(shared), 'Campaign/Circuits');
+  await mkdir(challenges, { recursive: true });
+  await writeFile(join(challenges, 'Divider.livebench'), circuit('a'));
+  await writeFile(join(challenges, 'Mixer.livebench'), circuit('b'));
+  await writeFile(
+    join(challenges, 'Mixer (other version 2026-12-23 08.00).livebench'),
+    circuit('b'),
+  );
+  const { circuits } = await folder.state();
+  expect(circuits).toHaveLength(1);
+  expect(circuits[0]).toMatchObject({ name: 'Mixer', otherVersions: [{}] });
+});
+
 test('puts the versions of a sync conflict together, and only those', async () => {
   await folder.choose(shared);
   const files = {

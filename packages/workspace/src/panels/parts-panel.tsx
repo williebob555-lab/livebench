@@ -1,7 +1,7 @@
 import { type PartCategory, partKey } from '@livebench/catalog';
 import { useBench, useSetting } from '@livebench/module';
 import { IconButton, Tooltip, useObservable } from '@livebench/ui';
-import { Lock, PackageOpen, Search, Trash2 } from 'lucide-react';
+import { BookOpenText, Lock, PackageOpen, Search, Trash2 } from 'lucide-react';
 import { type CSSProperties, useMemo, useRef, useState } from 'react';
 import { quickPartCommand } from '../quick-parts.ts';
 import {
@@ -194,7 +194,8 @@ function ReturnTray() {
 
 function PartTiles({ items, disabled }: { items: Found[]; disabled: boolean }) {
   const editor = useEditor();
-  const { access: accessible, controls } = useBench();
+  const bench = useBench();
+  const { access: accessible, controls } = bench;
   const access = useObservable(accessible);
   useObservable(controls.bindings);
   return (
@@ -203,46 +204,62 @@ function PartTiles({ items, disabled }: { items: Found[]; disabled: boolean }) {
         const availability = access.part(definition.type);
         const command = preset === undefined ? quickPartCommand(definition.type) : undefined;
         return (
-          <Tooltip
-            key={`${definition.type}/${preset ?? ''}`}
-            title={nameInList({ definition, preset })}
-            description={availability.available ? description : availability.reason}
-            shortcut={command && controls.shortcut(command)}
-            side="right"
-          >
-            <button
-              type="button"
-              className="ws-tile"
-              style={colorOf(definition.category)}
-              disabled={disabled}
-              data-locked={availability.available ? undefined : ''}
-              onClick={() => {
-                if (!availability.available) availability.show();
-              }}
-              onPointerDown={(event) => {
-                if (event.button !== 0 || !availability.available) return;
-                // Without capture the pointer reaches the bench, so press, drag and drop just works.
-                event.currentTarget.releasePointerCapture?.(event.pointerId);
-                editor.beginPlacing({
-                  kind: 'part',
-                  definition,
-                  rotation: 0,
-                  mirrored: false,
-                  ...(preset === undefined ? {} : { preset }),
-                });
-              }}
-              onDragStart={(event) => event.preventDefault()}
-              onKeyDown={(event) => {
-                if ((event.key !== 'Enter' && event.key !== ' ') || !availability.available) return;
-                event.preventDefault();
-                editor.addAtFreeSpot(definition, preset);
-              }}
+          <div key={`${definition.type}/${preset ?? ''}`} className="ws-tile-place">
+            <Tooltip
+              title={nameInList({ definition, preset })}
+              description={availability.available ? description : availability.reason}
+              shortcut={command && controls.shortcut(command)}
+              side="right"
             >
-              <PartPicture definition={definition} preset={preset} />
-              <span>{nameInList({ definition, preset })}</span>
-              {!availability.available && <Lock className="ws-lock" aria-label="Locked" />}
-            </button>
-          </Tooltip>
+              <button
+                type="button"
+                className="ws-tile"
+                style={colorOf(definition.category)}
+                disabled={disabled}
+                data-locked={availability.available ? undefined : ''}
+                onClick={() => {
+                  if (!availability.available) availability.show();
+                }}
+                onPointerDown={(event) => {
+                  if (event.button !== 0 || !availability.available) return;
+                  // Without capture the pointer reaches the bench, so press, drag and drop just works.
+                  event.currentTarget.releasePointerCapture?.(event.pointerId);
+                  editor.beginPlacing({
+                    kind: 'part',
+                    definition,
+                    rotation: 0,
+                    mirrored: false,
+                    ...(preset === undefined ? {} : { preset }),
+                  });
+                }}
+                onDragStart={(event) => event.preventDefault()}
+                onKeyDown={(event) => {
+                  if ((event.key !== 'Enter' && event.key !== ' ') || !availability.available)
+                    return;
+                  event.preventDefault();
+                  editor.addAtFreeSpot(definition, preset);
+                }}
+              >
+                <PartPicture definition={definition} preset={preset} />
+                <span>{nameInList({ definition, preset })}</span>
+                {!availability.available && <Lock className="ws-lock" aria-label="Locked" />}
+              </button>
+            </Tooltip>
+            {bench.dataSheets.has(definition.type, preset ?? definition.defaultPreset) && (
+              <button
+                type="button"
+                className="ws-tile-sheet"
+                title="Data sheet"
+                aria-label={`Data sheet of ${preset ?? definition.name}`}
+                disabled={disabled}
+                onClick={() =>
+                  bench.dataSheets.open(definition.type, preset ?? definition.defaultPreset)
+                }
+              >
+                <BookOpenText aria-hidden="true" />
+              </button>
+            )}
+          </div>
         );
       })}
     </div>

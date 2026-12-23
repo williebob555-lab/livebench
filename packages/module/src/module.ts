@@ -23,6 +23,8 @@ export interface BenchModule {
   insights?: Record<string, FaceComponent>;
   /** Still pictures of the models of a part, by part type. They fill the width they are given. */
   pictures?: Record<string, PictureComponent>;
+  /** Shows what is known about real parts. At most one module has it. */
+  dataSheets?: DataSheetsContribution;
   /**
    * Where the display of an instrument is on its front panel, by part type, so that the user can pin
    * it to the screen. Undefined for a model without one.
@@ -84,10 +86,19 @@ export interface PanelContribution {
    * goes to its element with `data-first-focus`.
    */
   placement: 'centre' | 'left' | 'right' | 'below' | 'closed' | 'floating';
+  /** Where a closed panel opens, next to the centre. Below it if this is left out. */
+  opens?: 'left' | 'right' | 'below';
   /** Preferred width at the sides and floating, or height below, in pixels. */
   size?: number;
+  /** The narrowest that it can be used, in pixels. */
+  minimumWidth?: number;
   /** For the command that shows the panel, where 'Show' and its title do not say enough. */
   command?: Partial<Pick<CommandContribution, 'title' | 'description' | 'keywords' | 'shortcut'>>;
+}
+
+export interface DataSheetsContribution {
+  has(type: string, preset?: string): boolean;
+  open(context: BenchContext, type: string, preset?: string): void;
 }
 
 /** A page that fills the window below the title bar, in place of the bench or start screen. */

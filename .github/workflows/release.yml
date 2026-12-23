@@ -1,7 +1,7 @@
 name: Release
 
-# When main has a version in apps/desktop/package.json that is not published yet, this checks
-# everything, builds the installers and creates the release. Installed copies then offer it.
+# Checks main. If it has a version in apps/desktop/package.json that is not published yet, this also
+# creates the release with the installers. Installed copies then offer it.
 on:
   push:
     branches: [main]
@@ -37,12 +37,12 @@ jobs:
 
   checks:
     needs: version
-    if: needs.version.outputs.tag
     uses: ./.github/workflows/checks.yml
 
   publish:
     name: Publish
     needs: [version, checks]
+    if: needs.version.outputs.tag
     runs-on: ubuntu-latest
     permissions:
       contents: write

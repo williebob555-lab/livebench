@@ -20,6 +20,7 @@ export const campaign: BenchModule = {
       component: ChallengePanel,
       placement: 'right',
       size: 340,
+      minimumWidth: 300,
     },
   ],
   pins: [{ id: GOALS_PIN, title: 'Goals', component: PinnedGoals, corner: 'top-left' }],

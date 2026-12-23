@@ -264,6 +264,12 @@
 .ws-pins > * {
   pointer-events: auto;
 }
+.ws-pins > .ws-legend {
+  pointer-events: none;
+}
+.ws-legend-current {
+  pointer-events: auto;
+}
 .ws-pins > .ws-pins-middle {
   margin-bottom: auto;
   pointer-events: none;
@@ -793,6 +799,36 @@ button.ws-pinned-tool {
 }
 .ws-tile {
   position: relative;
+}
+/* The data sheet of a tile, there once the pointer or the keyboard is. */
+.ws-tile-place {
+  position: relative;
+  display: grid;
+}
+.ws-tile-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-raised);
+  color: var(--ink-2);
+  opacity: 0;
+}
+.ws-tile-place:hover .ws-tile-sheet:enabled,
+.ws-tile-place:focus-within .ws-tile-sheet:enabled {
+  opacity: 1;
+}
+.ws-tile-sheet:hover {
+  color: var(--ink);
+}
+.ws-tile-sheet svg {
+  width: 0.875rem;
 }
 .ws-tile[data-locked] {
   color: var(--ink-3);
