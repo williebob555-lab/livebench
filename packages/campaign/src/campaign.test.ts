@@ -190,6 +190,16 @@ describe('the map', () => {
         .map((b) => `${a.of} / ${b.of}`),
     );
     expect(overlaps).toEqual([]);
+
+    const names = boxes.filter(({ of }) => of.includes('('));
+    const crossings = wires.flatMap(({ key, points }) =>
+      names
+        .filter((name) =>
+          points.some(({ x, y }) => x > name.x && x < name.right && y > name.y && y < name.bottom),
+        )
+        .map(({ of }) => `${key} / ${of}`),
+    );
+    expect(crossings).toEqual([]);
   });
 
   test('lays a wire from every skill to what it opens', () => {

@@ -1,5 +1,5 @@
 import { catalog } from '@livebench/catalog';
-import { drawPart, type Look, type Picture, paintPart } from '@livebench/looks';
+import { drawPart, type Look, type Picture, packageLook, paintPart } from '@livebench/looks';
 import type { PartPicture, Skill } from '../../model/types.ts';
 import { buildLooks, chip } from './builds.ts';
 import { pictureSize } from './layout.ts';
@@ -40,13 +40,19 @@ export function spriteOf(skill: Skill | null, pixelsPerUnit: number): Sprite {
     typeof picture === 'string'
       ? buildLooks[picture]
       : 'chip' in picture
-        ? chip(picture.chip)
+        ? chipLook(picture.chip)
         : undefined;
   if (look) paintLook(pen, look, detail, { width, height, half });
   else if (Array.isArray(picture)) paintParts(pen, picture, detail, { width, height, half });
   const sprite = { lit, dark: darkened(lit), width, height };
   sprites.set(key, sprite);
   return sprite;
+}
+
+/** The bare chip, without the small board that brings out its legs on the bench. */
+function chipLook(name: string): Look {
+  const real = catalog.get(name)?.packageFor?.({});
+  return (real && packageLook(real, {}, name)) ?? chip(name);
 }
 
 function canvasOf(width: number, height: number): HTMLCanvasElement {
