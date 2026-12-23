@@ -59,6 +59,7 @@ export class App implements BenchContext {
   readonly selection = new Observable<ReadonlySet<string>>(new Set());
   readonly access = new Observable<BenchAccess>(fullAccess);
   readonly logs: DeviceLogs;
+  readonly music: BenchContext['music'];
   /** The screen that covers the bench, if any. */
   readonly screen = new Observable<ScreenContribution | null>(null);
   readonly controls: Controls;
@@ -94,6 +95,7 @@ export class App implements BenchContext {
     this.modules = modules;
     this.panels = modules.flatMap((module) => module.panels ?? []);
     this.logs = desktop.logs;
+    this.music = desktop.music;
     this.faces = Object.assign({}, ...modules.map((module) => module.faces));
     this.insights = Object.assign({}, ...modules.map((module) => module.insights));
     this.pictures = Object.assign({}, ...modules.map((module) => module.pictures));

@@ -3,6 +3,7 @@ import { copyFile, mkdir, readdir, readFile, rename, stat } from 'node:fs/promis
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { FILE_EXTENSION, PRODUCT_NAME } from '@livebench/protocol';
 import type { FolderCircuit, FolderState } from '../shared/api.ts';
+import { MUSIC } from './music.ts';
 
 const CIRCUITS = 'Circuits';
 const CAMPAIGN = 'Campaign';
@@ -54,7 +55,10 @@ export class BenchFolder {
       basename(picked) === PRODUCT_NAME || names.includes(CIRCUITS) || names.includes(CAMPAIGN);
     const root = isOurs ? picked : join(picked, PRODUCT_NAME);
     await mkdir(join(root, CIRCUITS), { recursive: true });
-    if (before !== root) await copyWithoutReplacing(join(before, CAMPAIGN), join(root, CAMPAIGN));
+    if (before !== root) {
+      await copyWithoutReplacing(join(before, CAMPAIGN), join(root, CAMPAIGN));
+      await copyWithoutReplacing(join(before, MUSIC), join(root, MUSIC));
+    }
     this.#chosen = root;
     this.#watch();
     this.#onChange();
