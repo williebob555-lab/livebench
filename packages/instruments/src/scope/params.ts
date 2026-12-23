@@ -1,4 +1,9 @@
-import { effectiveParams, oscilloscope, type ScopeLimits } from '@livebench/catalog';
+import {
+  effectiveParams,
+  oscilloscope,
+  type ParamValue,
+  type ScopeLimits,
+} from '@livebench/catalog';
 import { deviceId, type Part } from '@livebench/document';
 import type {
   Polarity,
@@ -8,6 +13,15 @@ import type {
   SpectrumWindow,
   TimeCondition,
 } from '@livebench/protocol';
+import {
+  BUS_EVENTS,
+  type BusType,
+  busChannels,
+  busSettings,
+  type DataFormat,
+  usesBus,
+  wanted,
+} from './bus.ts';
 
 /** The wave area is 770 by 400 pixels with 50 to a division, so the outer columns are partial. */
 export const COLUMNS_ACROSS = 15.4;
@@ -32,7 +46,8 @@ export interface ChannelParams {
   probeSwitch: number;
   /** What the pattern trigger wants of this channel. */
   pattern: 'high' | 'low' | 'x';
-  patternLevel: number;
+  /** Above it the channel counts as high, for the pattern trigger and Decode. */
+  logicLevel: number;
 }
 
 export interface ScopeParams {
@@ -47,7 +62,8 @@ export interface ScopeParams {
     | 'window'
     | 'interval'
     | 'runt'
-    | 'pattern';
+    | 'pattern'
+    | 'serial';
   triggerSource: ChannelKey;
   triggerSlope: Slope;
   triggerPolarity: Polarity;
@@ -55,6 +71,20 @@ export interface ScopeParams {
   triggerLowerLevel: number;
   triggerWhen: 'longer' | 'shorter' | 'equal';
   triggerTime: number;
+  /** One of `BUS_EVENTS` for the protocol. */
+  serialEvent: string;
+  serialId: number;
+  serialData: number;
+  decodeOn: boolean;
+  decodeProtocol: BusType;
+  decodeSource: ChannelKey;
+  decodeBaud: number;
+  uartBits: string;
+  uartParity: 'none' | 'odd' | 'even';
+  spiBits: string;
+  spiEdge: 'rising' | 'falling';
+  decodeIdle: 'high' | 'low';
+  decodeFormat: DataFormat;
   triggerMode: 'auto' | 'normal';
   holdoff: number;
   math: 'off' | 'add' | 'subtract' | 'multiply' | 'fft';
@@ -91,8 +121,17 @@ export interface RunState {
   forcedAt: number | null;
 }
 
+/** Every parameter of a scope as it takes effect. */
+export function scopeValues(part: Part): Record<string, ParamValue> {
+  const values = effectiveParams(oscilloscope, part);
+  const events = BUS_EVENTS[values.decodeProtocol as BusType];
+  // Another protocol may not know what the trigger was waiting for.
+  if (events.includes(String(values.serialEvent))) return values;
+  return { ...values, serialEvent: events[0] ?? 'data' };
+}
+
 export function readScope(part: Part): ScopeParams {
-  const raw = effectiveParams(oscilloscope, part);
+  const raw = scopeValues(part);
   const channel = (key: ChannelKey): ChannelParams => ({
     on: raw[`${key}On`] === true,
     voltsPerDiv: Number(raw[`${key}VoltsPerDiv`]),
@@ -102,7 +141,7 @@ export function readScope(part: Part): ScopeParams {
     probe: Number(raw[`${key}Probe`]),
     probeSwitch: Number(raw[`${key}ProbeSwitch`]),
     pattern: raw[`${key}Pattern`] as ChannelParams['pattern'],
-    patternLevel: Number(raw[`${key}PatternLevel`]),
+    logicLevel: Number(raw[`${key}LogicLevel`]),
   });
   return {
     ...(raw as unknown as Omit<ScopeParams, 'channels' | 'measurements'>),
@@ -130,12 +169,16 @@ export interface TriggerLevel {
 
 /** The levels that the trigger compares with, first the one that the level knob turns. */
 export function triggerLevels(p: ScopeParams): TriggerLevel[] {
-  if (p.triggerType === 'pattern') {
-    return CHANNELS.filter((channel) => p.channels[channel].pattern !== 'x').map((channel) => ({
-      id: `${channel}PatternLevel`,
-      name: `Pattern ${channel.toUpperCase()} level`,
+  if (p.triggerType === 'pattern' || p.triggerType === 'serial') {
+    const channels =
+      p.triggerType === 'serial'
+        ? busChannels(p)
+        : CHANNELS.filter((channel) => p.channels[channel].pattern !== 'x');
+    return channels.map((channel) => ({
+      id: `${channel}LogicLevel`,
+      name: `${channel.toUpperCase()} logic level`,
       channel,
-      volts: p.channels[channel].patternLevel,
+      volts: p.channels[channel].logicLevel,
     }));
   }
   const channel = p.triggerSource;
@@ -199,6 +242,8 @@ function trigger(p: ScopeParams): ScopeTrigger {
       return { type: 'interval', slope, level, time };
     case 'runt':
       return { type: 'runt', polarity, low, high };
+    case 'serial':
+      return { type: 'bus', wanted: wanted(p) };
     case 'pattern':
       // In divisions: see `pattern` in ScopeRequest.
       return { type: 'edge', slope: 'rising', level: 0 };
@@ -233,7 +278,7 @@ export function scopeRequest(
     }),
     ...(p.triggerType === 'pattern' && {
       pattern: CHANNELS.map((key) => {
-        const { pattern, patternLevel: level, voltsPerDiv } = p.channels[key];
+        const { pattern, logicLevel: level, voltsPerDiv } = p.channels[key];
         return pattern === 'x' ? null : { high: pattern === 'high', level, voltsPerDiv };
       }),
     }),
@@ -251,6 +296,7 @@ export function scopeRequest(
       triggerPosition: 0.5 - p.timeOffset / screenWidth(p),
       triggerChannel: channelIndex(p.triggerSource),
       trigger: trigger(p),
+      bus: usesBus(p) ? busSettings(p) : null,
       // As on real scopes, movement below a fraction of a division is noise.
       hysteresis: p.triggerType === 'pattern' ? 0.2 : 0.2 * source.voltsPerDiv,
       holdoff: p.holdoff,

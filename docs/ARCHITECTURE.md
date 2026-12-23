@@ -328,4 +328,5 @@ campaign if its document has `campaign`. All others are free of rules.
 `cargo clippy -D warnings` cover Rust. `pnpm test:app` starts the real app, and
 `pnpm test:engine` solves every challenge in the real engine.
 CI runs all of them on Windows and Linux, and checks the rpm in a Fedora
-container. Releases are built only from tags.
+container. Raising the version in `apps/desktop/package.json` on main, with its section
+in `CHANGELOG.md`, publishes it if all of that passes. Only the foundation thread does this.
