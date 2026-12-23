@@ -40,6 +40,7 @@ import { detailFor, solderJoint, wireEnd } from './part-textures.ts';
 import { FONT, PartView } from './part-view.ts';
 import { lengthOf, roundCorners, shortened } from './polyline.ts';
 import { type Ribbon, RibbonLayer, type RibbonState } from './ribbons.ts';
+import { paintedAt } from './scaling.ts';
 import { Shapes } from './shapes.ts';
 import { SmokeLayer } from './smoke.ts';
 
@@ -986,7 +987,7 @@ export class BenchView {
 
   #textResolution(): number {
     const wanted = (this.camera.scale / DEFAULT_SCALE) * window.devicePixelRatio;
-    return [1, 1.5, 2, 3, 4, 6].find((step) => step >= wanted) ?? 6;
+    return paintedAt(wanted, 0.35, 6);
   }
 
   #applyCamera(): void {
@@ -1317,7 +1318,6 @@ export class BenchView {
     }
     for (const [net, { at }] of longest) {
       const text = new Text({
-        autoGenerateMipmaps: true,
         text: '',
         style: {
           fontFamily: FONT,
@@ -1549,7 +1549,6 @@ export class BenchView {
     for (const child of this.#notes.removeChildren()) child.destroy();
     for (const note of Object.values(document.notes)) {
       const text = new Text({
-        autoGenerateMipmaps: true,
         text: note.text,
         style: {
           fontFamily: FONT,
