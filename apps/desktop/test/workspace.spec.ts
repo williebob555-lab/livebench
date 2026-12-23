@@ -232,6 +232,28 @@ test('the wheel zooms around the pointer and moves nothing', async ({ launch }) 
   );
 });
 
+test('instruments keep their size beside the parts while zooming', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  await bench.add('korad', 0, 0);
+  await page.keyboard.press('Escape');
+  const face = page.locator('.ws-face');
+  const seen = () =>
+    face.evaluate((element: HTMLElement) => ({
+      shown: element.getBoundingClientRect().width,
+      laidOut: element.offsetWidth,
+    }));
+  const before = await seen();
+  await bench.move(0, 0);
+  for (const step of [-100, -100, -100]) await page.mouse.wheel(0, step);
+  // Scaled as a picture at first, and laid out at its new size once the zoom rests.
+  await expect.poll(async () => (await seen()).shown / before.shown).toBeCloseTo(Math.exp(0.36), 2);
+  await expect
+    .poll(async () => (await seen()).laidOut / before.shown)
+    .toBeCloseTo(Math.exp(0.36), 1);
+  expect((await seen()).shown / before.shown).toBeCloseTo(Math.exp(0.36), 2);
+});
+
 test('with real tolerances a resistor shows what it really is', async ({ launch }) => {
   const { page, command } = await launch();
   const bench = await openBench(page);

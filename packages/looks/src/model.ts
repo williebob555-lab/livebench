@@ -23,6 +23,10 @@ type Height = (x: number, y: number) => number;
 /** A point of a wire: where it is, and how high its middle lies above the bench. */
 export type Bend = readonly [x: number, y: number, z: number];
 
+/** Pixels that a length takes up. What is a whole number but for rounding errors stays that. */
+export const pixels = (length: number, unit: number): number =>
+  Math.max(1, Math.ceil(length * unit - 1e-6));
+
 /**
  * A part as a solid thing: a height, a surface and a material for every pixel, seen from straight
  * above. Everything is given in grid units, in the part's own directions. Heights are measured from
@@ -39,8 +43,8 @@ export class Model {
 
   /** `extent` is the turned one, which the pictures cover. */
   constructor(extent: Extent, turn: Turn, unit: number) {
-    const width = Math.max(2, Math.ceil(extent.width * unit));
-    const height = Math.max(2, Math.ceil(extent.height * unit));
+    const width = Math.max(2, pixels(extent.width, unit));
+    const height = Math.max(2, pixels(extent.height, unit));
     const size = width * height;
     this.#field = {
       width,
@@ -320,10 +324,7 @@ export class Model {
   renderShadow(extent: Extent, coarse: number): OffscreenCanvas {
     const field = this.#field;
     const scale = field.unit / coarse;
-    const { canvas, pen } = blank(
-      Math.max(1, Math.ceil(extent.width * scale)),
-      Math.max(1, Math.ceil(extent.height * scale)),
-    );
+    const { canvas, pen } = blank(pixels(extent.width, scale), pixels(extent.height, scale));
     const picture = pen.createImageData(canvas.width, canvas.height);
     shadeGround(field, extent, scale, picture.data, canvas.width, canvas.height);
     pen.putImageData(picture, 0, 0);

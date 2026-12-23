@@ -1,11 +1,10 @@
 import { effectiveParams, faceOf, type PartControl, type Point } from '@livebench/catalog';
 import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
-import { gestureOf } from '@livebench/module';
+import { gestureOf, Wheel } from '@livebench/module';
 import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
 import { type Hit, handleValue, hitTest } from './hit.ts';
 import type { BenchView } from './scene/bench-view.ts';
-import { Wheel } from './wheel.ts';
 import { isBoard } from './wiring/boards.ts';
 import { isOwnWire } from './wiring/drawing.ts';
 import {
@@ -566,7 +565,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
   };
 
-  const wheel = new Wheel(does);
+  const wheel = new Wheel((gesture, event) => does(`workspace.${gesture}`, event));
   const turnWheel = (event: WheelEvent) => {
     if (event.defaultPrevented) return;
     event.preventDefault();
