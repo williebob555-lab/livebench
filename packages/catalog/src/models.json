@@ -38,7 +38,20 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "resistance",
+          "spread": {
+            "percent": "tolerance"
+          },
           "unit": "Ω"
+        },
+        {
+          "about": "How far its value may stray from the one printed on it. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 90.0,
+          "min": 0.0,
+          "name": "tolerance",
+          "spread": "none",
+          "unit": "%"
         },
         {
           "about": "Heat it can shed continuously.",
@@ -47,6 +60,7 @@
           "max": 100000.0,
           "min": 0.001,
           "name": "power_rating",
+          "spread": "none",
           "unit": "W"
         },
         {
@@ -56,6 +70,7 @@
           "max": 3000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -83,7 +98,20 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "resistance",
+          "spread": {
+            "percent": "tolerance"
+          },
           "unit": "Ω"
+        },
+        {
+          "about": "How far its value may stray from the one printed on it. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 20.0,
+          "max": 90.0,
+          "min": 0.0,
+          "name": "tolerance",
+          "spread": "none",
+          "unit": "%"
         },
         {
           "about": "Shaft position, 0 to 1.",
@@ -92,6 +120,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "position",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -101,6 +130,7 @@
           "max": 2.0,
           "min": 0.0,
           "name": "taper",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -110,6 +140,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "power_rating",
+          "spread": "none",
           "unit": "W"
         }
       ],
@@ -141,6 +172,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "light",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -150,6 +182,9 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "dark_resistance",
+          "spread": {
+            "relative": 0.5
+          },
           "unit": "Ω"
         },
         {
@@ -159,6 +194,9 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "bright_resistance",
+          "spread": {
+            "relative": 0.3
+          },
           "unit": "Ω"
         },
         {
@@ -168,6 +206,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "power_rating",
+          "spread": "none",
           "unit": "W"
         }
       ],
@@ -195,7 +234,20 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "capacitance",
+          "spread": {
+            "percent": "tolerance"
+          },
           "unit": "F"
+        },
+        {
+          "about": "How far its value may stray from the one printed on it. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 90.0,
+          "min": 0.0,
+          "name": "tolerance",
+          "spread": "none",
+          "unit": "%"
         },
         {
           "about": "Series resistance of leads and foils.",
@@ -204,6 +256,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "esr",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -213,6 +266,7 @@
           "max": 1000000000000000.0,
           "min": 1.0,
           "name": "leakage",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -222,6 +276,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_voltage",
+          "spread": "none",
           "unit": "V"
         }
       ],
@@ -255,7 +310,20 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "capacitance",
+          "spread": {
+            "percent": "tolerance"
+          },
           "unit": "F"
+        },
+        {
+          "about": "How far its value may stray from the one printed on it. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 20.0,
+          "max": 90.0,
+          "min": 0.0,
+          "name": "tolerance",
+          "spread": "none",
+          "unit": "%"
         },
         {
           "about": "Series resistance of the electrolyte.",
@@ -264,6 +332,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "esr",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -273,6 +342,7 @@
           "max": 1000000000000000.0,
           "min": 1.0,
           "name": "leakage",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -282,6 +352,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_voltage",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -291,6 +362,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_reverse",
+          "spread": "none",
           "unit": "V"
         }
       ],
@@ -324,7 +396,20 @@
           "max": 10000.0,
           "min": 0.0,
           "name": "inductance",
+          "spread": {
+            "percent": "tolerance"
+          },
           "unit": "H"
+        },
+        {
+          "about": "How far its value may stray from the one printed on it. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 10.0,
+          "max": 90.0,
+          "min": 0.0,
+          "name": "tolerance",
+          "spread": "none",
+          "unit": "%"
         },
         {
           "about": "Resistance of the wire.",
@@ -333,6 +418,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -342,6 +428,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "saturation_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -351,6 +438,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "capacitance",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -360,6 +448,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
         }
       ],
@@ -398,6 +487,7 @@
           "max": 10000.0,
           "min": 0.0001,
           "name": "ratio",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -407,6 +497,7 @@
           "max": 100000.0,
           "min": 1e-6,
           "name": "primary_inductance",
+          "spread": "none",
           "unit": "H"
         },
         {
@@ -416,6 +507,7 @@
           "max": 0.9,
           "min": 0.0,
           "name": "leakage",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -425,6 +517,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "primary_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -434,6 +527,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "secondary_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -443,6 +537,7 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "core_loss",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -452,6 +547,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "saturation_flux",
+          "spread": "none",
           "unit": "Wb"
         },
         {
@@ -461,6 +557,7 @@
           "max": 1000000.0,
           "min": 0.001,
           "name": "power_rating",
+          "spread": "none",
           "unit": "W"
         }
       ],
@@ -660,6 +757,7 @@
           "max": 10000.0,
           "min": 0.0001,
           "name": "ratio",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -669,6 +767,7 @@
           "max": 100000.0,
           "min": 1e-6,
           "name": "primary_inductance",
+          "spread": "none",
           "unit": "H"
         },
         {
@@ -678,6 +777,7 @@
           "max": 0.9,
           "min": 0.0,
           "name": "leakage",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -687,6 +787,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "primary_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -696,6 +797,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "secondary_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -705,6 +807,7 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "core_loss",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -714,6 +817,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "saturation_flux",
+          "spread": "none",
           "unit": "Wb"
         },
         {
@@ -723,6 +827,7 @@
           "max": 1000000.0,
           "min": 0.001,
           "name": "power_rating",
+          "spread": "none",
           "unit": "W"
         }
       ],
@@ -773,6 +878,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "closed",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -782,6 +888,7 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -791,6 +898,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
         }
       ],
@@ -818,6 +926,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "position",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -827,6 +936,7 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -836,6 +946,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
         }
       ],
@@ -867,6 +978,7 @@
           "max": 1000.0,
           "min": 0.1,
           "name": "coil_voltage",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -876,6 +988,7 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "coil_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -885,6 +998,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "coil_inductance",
+          "spread": "none",
           "unit": "H"
         },
         {
@@ -894,6 +1008,7 @@
           "max": 1.0,
           "min": 0.01,
           "name": "pull_in",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -903,6 +1018,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "drop_out",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -912,6 +1028,7 @@
           "max": 1000000000000.0,
           "min": 0.001,
           "name": "resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -921,6 +1038,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
         }
       ],
@@ -966,6 +1084,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "rating",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -975,6 +1094,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "slow",
+          "spread": "none",
           "unit": ""
         }
       ],
@@ -1002,6 +1122,7 @@
           "max": 10000.0,
           "min": 0.1,
           "name": "voltage",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -1011,6 +1132,7 @@
           "max": 100000.0,
           "min": 0.001,
           "name": "power",
+          "spread": "none",
           "unit": "W"
         },
         {
@@ -1020,6 +1142,7 @@
           "max": 100.0,
           "min": 0.0001,
           "name": "warm_up",
+          "spread": "none",
           "unit": "s"
         }
       ],
@@ -1066,6 +1189,7 @@
           "max": 1000000.0,
           "min": -1000000.0,
           "name": "voltage",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -1075,6 +1199,7 @@
           "max": 1000000.0,
           "min": 0.0001,
           "name": "internal_resistance",
+          "spread": "none",
           "unit": "Ω"
         }
       ],
@@ -1187,6 +1312,7 @@
           "max": 1000000.0,
           "min": -1000000.0,
           "name": "voltage",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -1196,6 +1322,7 @@
           "max": 1000000000.0,
           "min": 1e-6,
           "name": "resistance",
+          "spread": "none",
           "unit": "Ω"
         }
       ],
@@ -1223,6 +1350,7 @@
           "max": 1000000.0,
           "min": -1000000.0,
           "name": "current",
+          "spread": "none",
           "unit": "A"
         }
       ],
@@ -1250,6 +1378,7 @@
           "max": 10000.0,
           "min": 0.0,
           "name": "voltage",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -1259,6 +1388,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "current_limit",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -1268,6 +1398,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "on",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1277,6 +1408,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "ocp",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1286,6 +1418,7 @@
           "max": 1000.0,
           "min": 1e-6,
           "name": "output_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -1295,6 +1428,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "output_capacitance",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -1304,6 +1438,7 @@
           "max": 1000000000000.0,
           "min": 1.0,
           "name": "bleed",
+          "spread": "none",
           "unit": "Ω"
         }
       ],
@@ -1342,6 +1477,7 @@
           "max": 8.0,
           "min": 0.0,
           "name": "shape",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1351,6 +1487,7 @@
           "max": 1000000000.0,
           "min": 0.0,
           "name": "frequency",
+          "spread": "none",
           "unit": "Hz"
         },
         {
@@ -1360,6 +1497,7 @@
           "max": 10000.0,
           "min": 0.0,
           "name": "amplitude",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -1369,6 +1507,7 @@
           "max": 1000000.0,
           "min": -1000000.0,
           "name": "offset",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -1378,6 +1517,7 @@
           "max": 0.999,
           "min": 0.001,
           "name": "duty",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1387,6 +1527,7 @@
           "max": 360.0,
           "min": -360.0,
           "name": "phase",
+          "spread": "none",
           "unit": "°"
         },
         {
@@ -1396,6 +1537,7 @@
           "max": 1.0,
           "min": 1e-12,
           "name": "rise_time",
+          "spread": "none",
           "unit": "s"
         },
         {
@@ -1405,6 +1547,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "on",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1414,6 +1557,7 @@
           "max": 1000000.0,
           "min": 1e-6,
           "name": "output_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -1423,6 +1567,7 @@
           "max": 2.0,
           "min": 0.0,
           "name": "sweep",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1432,6 +1577,7 @@
           "max": 1000000000.0,
           "min": 0.0,
           "name": "sweep_stop",
+          "spread": "none",
           "unit": "Hz"
         },
         {
@@ -1441,6 +1587,7 @@
           "max": 10000.0,
           "min": 1e-6,
           "name": "sweep_time",
+          "spread": "none",
           "unit": "s"
         },
         {
@@ -1450,6 +1597,7 @@
           "max": 1000000000.0,
           "min": 0.0,
           "name": "seed",
+          "spread": "none",
           "unit": ""
         }
       ],
@@ -1483,6 +1631,7 @@
           "max": 1000000000000000.0,
           "min": 1.0,
           "name": "input_resistance",
+          "spread": "none",
           "unit": "Ω"
         }
       ],
@@ -1516,6 +1665,7 @@
           "max": 1000000.0,
           "min": 1e-6,
           "name": "burden",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -1525,6 +1675,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "fuse_rating",
+          "spread": "none",
           "unit": "A"
         }
       ],
@@ -1558,6 +1709,7 @@
           "max": 1000.0,
           "min": 1.0,
           "name": "attenuation",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1567,6 +1719,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "compensation",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1576,6 +1729,7 @@
           "max": 2.0,
           "min": 0.0,
           "name": "coupling",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1585,6 +1739,7 @@
           "max": 1000000000000.0,
           "min": 1.0,
           "name": "input_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -1594,6 +1749,7 @@
           "max": 1e-6,
           "min": 0.0,
           "name": "input_capacitance",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -1603,6 +1759,7 @@
           "max": 1e-6,
           "min": 0.0,
           "name": "cable_capacitance",
+          "spread": "none",
           "unit": "F"
         }
       ],
@@ -1636,6 +1793,9 @@
           "max": 1.0,
           "min": 1e-30,
           "name": "is",
+          "spread": {
+            "relative": 0.5
+          },
           "unit": "A"
         },
         {
@@ -1645,6 +1805,7 @@
           "max": 10.0,
           "min": 0.5,
           "name": "n",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1654,6 +1815,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rs",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -1663,6 +1825,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "bv",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -1672,6 +1835,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cj",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -1681,6 +1845,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "vj",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -1690,6 +1855,7 @@
           "max": 0.95,
           "min": 0.01,
           "name": "m",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1699,6 +1865,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "tt",
+          "spread": "none",
           "unit": "s"
         },
         {
@@ -1708,6 +1875,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "eg",
+          "spread": "none",
           "unit": "eV"
         },
         {
@@ -1717,6 +1885,7 @@
           "max": 10.0,
           "min": 0.0,
           "name": "xti",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -1726,6 +1895,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -1735,6 +1905,7 @@
           "max": 100000.0,
           "min": 0.01,
           "name": "thermal_resistance",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -1744,6 +1915,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -2126,7 +2298,20 @@
           "max": 1000.0,
           "min": 1.0,
           "name": "voltage",
+          "spread": {
+            "percent": "tolerance"
+          },
           "unit": "V"
+        },
+        {
+          "about": "How far its value may stray from the one printed on it. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 5.0,
+          "max": 90.0,
+          "min": 0.0,
+          "name": "tolerance",
+          "spread": "none",
+          "unit": "%"
         },
         {
           "about": "Current at which the voltage is specified.",
@@ -2135,6 +2320,7 @@
           "max": 10.0,
           "min": 1e-6,
           "name": "test_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -2144,6 +2330,7 @@
           "max": 100000.0,
           "min": 0.01,
           "name": "impedance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -2153,6 +2340,7 @@
           "max": 1.0,
           "min": 1e-30,
           "name": "is",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -2162,6 +2350,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cj",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -2171,6 +2360,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "vj",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -2180,6 +2370,7 @@
           "max": 0.95,
           "min": 0.01,
           "name": "m",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2189,6 +2380,7 @@
           "max": 100000.0,
           "min": 0.01,
           "name": "thermal_resistance",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -2198,6 +2390,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -2342,6 +2535,9 @@
           "max": 10.0,
           "min": 0.5,
           "name": "forward_voltage",
+          "spread": {
+            "relative": 0.06
+          },
           "unit": "V"
         },
         {
@@ -2351,6 +2547,7 @@
           "max": 10.0,
           "min": 0.0001,
           "name": "rated_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -2360,6 +2557,7 @@
           "max": 10.0,
           "min": 1.0,
           "name": "n",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2369,6 +2567,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rs",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -2378,6 +2577,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_reverse",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -2387,6 +2587,7 @@
           "max": 100000.0,
           "min": 0.01,
           "name": "thermal_resistance",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -2396,6 +2597,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -2542,6 +2744,9 @@
           "max": 1.0,
           "min": 1e-30,
           "name": "is",
+          "spread": {
+            "relative": 0.4
+          },
           "unit": "A"
         },
         {
@@ -2551,6 +2756,9 @@
           "max": 100000.0,
           "min": 0.1,
           "name": "bf",
+          "spread": {
+            "relative": 0.6
+          },
           "unit": ""
         },
         {
@@ -2560,6 +2768,7 @@
           "max": 5.0,
           "min": 0.5,
           "name": "nf",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2569,6 +2778,7 @@
           "max": 1000000000.0,
           "min": 0.1,
           "name": "vaf",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -2578,6 +2788,7 @@
           "max": 1000000000.0,
           "min": 1e-9,
           "name": "ikf",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -2587,6 +2798,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "ise",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -2596,6 +2808,7 @@
           "max": 10.0,
           "min": 0.5,
           "name": "ne",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2605,6 +2818,7 @@
           "max": 100000.0,
           "min": 0.01,
           "name": "br",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2614,6 +2828,7 @@
           "max": 1000000000.0,
           "min": 0.1,
           "name": "var",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -2623,6 +2838,7 @@
           "max": 1000000000.0,
           "min": 1e-9,
           "name": "ikr",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -2632,6 +2848,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "isc",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -2641,6 +2858,7 @@
           "max": 10.0,
           "min": 0.5,
           "name": "nc",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2650,6 +2868,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rb",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -2659,6 +2878,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "re",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -2668,6 +2888,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rc",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -2677,6 +2898,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cje",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -2686,6 +2908,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "vje",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -2695,6 +2918,7 @@
           "max": 0.95,
           "min": 0.01,
           "name": "mje",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2704,6 +2928,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cjc",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -2713,6 +2938,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "vjc",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -2722,6 +2948,7 @@
           "max": 0.95,
           "min": 0.01,
           "name": "mjc",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2731,6 +2958,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "tf",
+          "spread": "none",
           "unit": "s"
         },
         {
@@ -2740,6 +2968,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "tr",
+          "spread": "none",
           "unit": "s"
         },
         {
@@ -2749,6 +2978,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "eg",
+          "spread": "none",
           "unit": "eV"
         },
         {
@@ -2758,6 +2988,7 @@
           "max": 10.0,
           "min": 0.0,
           "name": "xti",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2767,6 +2998,7 @@
           "max": 10.0,
           "min": -5.0,
           "name": "xtb",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -2776,6 +3008,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vce",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -2785,6 +3018,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vbe_reverse",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -2794,7 +3028,18 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
+        },
+        {
+          "about": "Below this frequency the noise of its base current rises as 1/f.",
+          "change": "swap",
+          "default": 1000.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         },
         {
           "about": "Heat path from the chip to the case.",
@@ -2803,6 +3048,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "junction_to_case",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -2812,6 +3058,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "case_to_ambient",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -2821,6 +3068,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -3092,6 +3340,10 @@
             [
               "max_current",
               0.1
+            ],
+            [
+              "noise_corner",
+              100.0
             ]
           ]
         },
@@ -3441,6 +3693,9 @@
           "max": 1.0,
           "min": 1e-30,
           "name": "is",
+          "spread": {
+            "relative": 0.4
+          },
           "unit": "A"
         },
         {
@@ -3450,6 +3705,9 @@
           "max": 100000.0,
           "min": 0.1,
           "name": "bf",
+          "spread": {
+            "relative": 0.6
+          },
           "unit": ""
         },
         {
@@ -3459,6 +3717,7 @@
           "max": 5.0,
           "min": 0.5,
           "name": "nf",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -3468,6 +3727,7 @@
           "max": 1000000000.0,
           "min": 0.1,
           "name": "vaf",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -3477,6 +3737,7 @@
           "max": 1000000000.0,
           "min": 1e-9,
           "name": "ikf",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -3486,6 +3747,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "ise",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -3495,6 +3757,7 @@
           "max": 10.0,
           "min": 0.5,
           "name": "ne",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -3504,6 +3767,7 @@
           "max": 100000.0,
           "min": 0.01,
           "name": "br",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -3513,6 +3777,7 @@
           "max": 1000000000.0,
           "min": 0.1,
           "name": "var",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -3522,6 +3787,7 @@
           "max": 1000000000.0,
           "min": 1e-9,
           "name": "ikr",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -3531,6 +3797,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "isc",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -3540,6 +3807,7 @@
           "max": 10.0,
           "min": 0.5,
           "name": "nc",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -3549,6 +3817,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rb",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -3558,6 +3827,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "re",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -3567,6 +3837,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rc",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -3576,6 +3847,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cje",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -3585,6 +3857,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "vje",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -3594,6 +3867,7 @@
           "max": 0.95,
           "min": 0.01,
           "name": "mje",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -3603,6 +3877,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cjc",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -3612,6 +3887,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "vjc",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -3621,6 +3897,7 @@
           "max": 0.95,
           "min": 0.01,
           "name": "mjc",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -3630,6 +3907,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "tf",
+          "spread": "none",
           "unit": "s"
         },
         {
@@ -3639,6 +3917,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "tr",
+          "spread": "none",
           "unit": "s"
         },
         {
@@ -3648,6 +3927,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "eg",
+          "spread": "none",
           "unit": "eV"
         },
         {
@@ -3657,6 +3937,7 @@
           "max": 10.0,
           "min": 0.0,
           "name": "xti",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -3666,6 +3947,7 @@
           "max": 10.0,
           "min": -5.0,
           "name": "xtb",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -3675,6 +3957,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vce",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -3684,6 +3967,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vbe_reverse",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -3693,7 +3977,18 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
+        },
+        {
+          "about": "Below this frequency the noise of its base current rises as 1/f.",
+          "change": "swap",
+          "default": 1000.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         },
         {
           "about": "Heat path from the chip to the case.",
@@ -3702,6 +3997,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "junction_to_case",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -3711,6 +4007,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "case_to_ambient",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -3720,6 +4017,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -4003,6 +4301,10 @@
             [
               "max_current",
               0.1
+            ],
+            [
+              "noise_corner",
+              100.0
             ]
           ]
         },
@@ -4339,6 +4641,10 @@
             [
               "max_temperature",
               90.0
+            ],
+            [
+              "noise_corner",
+              10000.0
             ]
           ]
         }
@@ -4376,6 +4682,9 @@
           "max": 0.0,
           "min": -100.0,
           "name": "vto",
+          "spread": {
+            "relative": 0.5
+          },
           "unit": "V"
         },
         {
@@ -4385,6 +4694,9 @@
           "max": 1000.0,
           "min": 1e-9,
           "name": "beta",
+          "spread": {
+            "relative": 0.2
+          },
           "unit": "A/V²"
         },
         {
@@ -4394,6 +4706,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "lambda",
+          "spread": "none",
           "unit": "1/V"
         },
         {
@@ -4403,6 +4716,7 @@
           "max": 1.0,
           "min": 1e-30,
           "name": "is",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -4412,6 +4726,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgs",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -4421,6 +4736,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgd",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -4430,6 +4746,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "pb",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -4439,6 +4756,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rd",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -4448,6 +4766,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rs",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -4457,7 +4776,18 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vds",
+          "spread": "none",
           "unit": "V"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         },
         {
           "about": "Heat path from the chip to the case.",
@@ -4466,6 +4796,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "junction_to_case",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -4475,6 +4806,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "case_to_ambient",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -4484,6 +4816,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -4674,6 +5007,9 @@
           "max": 0.0,
           "min": -100.0,
           "name": "vto",
+          "spread": {
+            "relative": 0.5
+          },
           "unit": "V"
         },
         {
@@ -4683,6 +5019,9 @@
           "max": 1000.0,
           "min": 1e-9,
           "name": "beta",
+          "spread": {
+            "relative": 0.2
+          },
           "unit": "A/V²"
         },
         {
@@ -4692,6 +5031,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "lambda",
+          "spread": "none",
           "unit": "1/V"
         },
         {
@@ -4701,6 +5041,7 @@
           "max": 1.0,
           "min": 1e-30,
           "name": "is",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -4710,6 +5051,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgs",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -4719,6 +5061,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgd",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -4728,6 +5071,7 @@
           "max": 5.0,
           "min": 0.1,
           "name": "pb",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -4737,6 +5081,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rd",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -4746,6 +5091,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rs",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -4755,7 +5101,18 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vds",
+          "spread": "none",
           "unit": "V"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         },
         {
           "about": "Heat path from the chip to the case.",
@@ -4764,6 +5121,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "junction_to_case",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -4773,6 +5131,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "case_to_ambient",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -4782,6 +5141,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -4880,6 +5240,9 @@
           "max": 20.0,
           "min": -20.0,
           "name": "vto",
+          "spread": {
+            "relative": 0.3
+          },
           "unit": "V"
         },
         {
@@ -4889,6 +5252,9 @@
           "max": 10000.0,
           "min": 1e-9,
           "name": "kp",
+          "spread": {
+            "relative": 0.2
+          },
           "unit": "A/V²"
         },
         {
@@ -4898,6 +5264,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "lambda",
+          "spread": "none",
           "unit": "1/V"
         },
         {
@@ -4907,6 +5274,7 @@
           "max": 1.0,
           "min": 0.001,
           "name": "ksub",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -4916,6 +5284,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rd",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -4925,6 +5294,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rs",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -4934,6 +5304,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rg",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -4943,6 +5314,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgs",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -4952,6 +5324,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgd_max",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -4961,6 +5334,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgd_min",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -4970,6 +5344,7 @@
           "max": 1.0,
           "min": 1e-30,
           "name": "body_is",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -4979,6 +5354,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "body_cj",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -4988,6 +5364,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "body_rs",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -4997,6 +5374,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vds",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5006,6 +5384,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vgs",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5015,7 +5394,18 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 20000.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         },
         {
           "about": "Heat path from the chip to the case.",
@@ -5024,6 +5414,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "junction_to_case",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -5033,6 +5424,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "case_to_ambient",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -5042,6 +5434,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -5340,6 +5733,9 @@
           "max": 20.0,
           "min": -20.0,
           "name": "vto",
+          "spread": {
+            "relative": 0.3
+          },
           "unit": "V"
         },
         {
@@ -5349,6 +5745,9 @@
           "max": 10000.0,
           "min": 1e-9,
           "name": "kp",
+          "spread": {
+            "relative": 0.2
+          },
           "unit": "A/V²"
         },
         {
@@ -5358,6 +5757,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "lambda",
+          "spread": "none",
           "unit": "1/V"
         },
         {
@@ -5367,6 +5767,7 @@
           "max": 1.0,
           "min": 0.001,
           "name": "ksub",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5376,6 +5777,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rd",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -5385,6 +5787,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rs",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -5394,6 +5797,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "rg",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -5403,6 +5807,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgs",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -5412,6 +5817,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgd_max",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -5421,6 +5827,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "cgd_min",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -5430,6 +5837,7 @@
           "max": 1.0,
           "min": 1e-30,
           "name": "body_is",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -5439,6 +5847,7 @@
           "max": 0.001,
           "min": 0.0,
           "name": "body_cj",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -5448,6 +5857,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "body_rs",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -5457,6 +5867,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vds",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5466,6 +5877,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_vgs",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5475,7 +5887,18 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_current",
+          "spread": "none",
           "unit": "A"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 20000.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         },
         {
           "about": "Heat path from the chip to the case.",
@@ -5484,6 +5907,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "junction_to_case",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -5493,6 +5917,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "case_to_ambient",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -5502,6 +5927,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "max_temperature",
+          "spread": "none",
           "unit": "°C"
         }
       ],
@@ -5664,6 +6090,7 @@
           "max": 1000000000.0,
           "min": 1.0,
           "name": "gain",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -5673,6 +6100,7 @@
           "max": 10000000000.0,
           "min": 1.0,
           "name": "gain_bandwidth",
+          "spread": "none",
           "unit": "Hz"
         },
         {
@@ -5682,6 +6110,7 @@
           "max": 1000000000000.0,
           "min": 1.0,
           "name": "slew_rate",
+          "spread": "none",
           "unit": "V/s"
         },
         {
@@ -5691,6 +6120,19 @@
           "max": 0.1,
           "min": -0.1,
           "name": "offset",
+          "spread": {
+            "within": "max_offset"
+          },
+          "unit": "V"
+        },
+        {
+          "about": "Largest offset it leaves the factory with. Counts when tolerances are on.",
+          "change": "swap",
+          "default": 0.005,
+          "max": 0.1,
+          "min": 0.0,
+          "name": "max_offset",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5700,6 +6142,7 @@
           "max": 1000000000000000.0,
           "min": 1.0,
           "name": "input_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -5709,6 +6152,7 @@
           "max": 1e-9,
           "min": 0.0,
           "name": "input_capacitance",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -5718,6 +6162,7 @@
           "max": 0.001,
           "min": -0.001,
           "name": "bias_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -5727,6 +6172,7 @@
           "max": 10.0,
           "min": 0.0,
           "name": "headroom_high",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5736,6 +6182,7 @@
           "max": 10.0,
           "min": 0.0,
           "name": "headroom_low",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5745,6 +6192,7 @@
           "max": 100000.0,
           "min": 0.01,
           "name": "output_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -5754,6 +6202,7 @@
           "max": 100.0,
           "min": 1e-6,
           "name": "max_output_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -5763,7 +6212,38 @@
           "max": 1.0,
           "min": 1e-9,
           "name": "supply_current",
+          "spread": "none",
           "unit": "A"
+        },
+        {
+          "about": "Noise at its input, as a voltage. Sets the hiss with low source resistances.",
+          "change": "swap",
+          "default": 1.8e-8,
+          "max": 0.001,
+          "min": 0.0,
+          "name": "noise_voltage",
+          "spread": "none",
+          "unit": "V/√Hz"
+        },
+        {
+          "about": "Noise current of each input. Sets the hiss with high source resistances.",
+          "change": "swap",
+          "default": 1e-14,
+          "max": 1e-6,
+          "min": 0.0,
+          "name": "noise_current",
+          "spread": "none",
+          "unit": "A/√Hz"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 100.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         },
         {
           "about": "Total supply voltage it needs.",
@@ -5772,6 +6252,7 @@
           "max": 100.0,
           "min": 0.5,
           "name": "min_supply",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5781,6 +6262,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_supply",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -5790,6 +6272,7 @@
           "max": 10000.0,
           "min": 0.1,
           "name": "thermal_resistance",
+          "spread": "none",
           "unit": "K/W"
         }
       ],
@@ -5825,6 +6308,22 @@
             [
               "supply_current",
               0.0014
+            ],
+            [
+              "noise_voltage",
+              1.8e-8
+            ],
+            [
+              "noise_current",
+              1e-14
+            ],
+            [
+              "noise_corner",
+              200.0
+            ],
+            [
+              "max_offset",
+              0.01
             ]
           ]
         },
@@ -5867,6 +6366,22 @@
             [
               "max_supply",
               44.0
+            ],
+            [
+              "noise_voltage",
+              5e-9
+            ],
+            [
+              "noise_current",
+              7e-13
+            ],
+            [
+              "noise_corner",
+              50.0
+            ],
+            [
+              "max_offset",
+              0.004
             ]
           ]
         },
@@ -5909,6 +6424,22 @@
             [
               "min_supply",
               10.0
+            ],
+            [
+              "noise_voltage",
+              2.2e-8
+            ],
+            [
+              "noise_current",
+              5e-13
+            ],
+            [
+              "noise_corner",
+              200.0
+            ],
+            [
+              "max_offset",
+              0.006
             ]
           ]
         },
@@ -5959,6 +6490,22 @@
             [
               "max_supply",
               32.0
+            ],
+            [
+              "noise_voltage",
+              4e-8
+            ],
+            [
+              "noise_current",
+              2e-13
+            ],
+            [
+              "noise_corner",
+              20.0
+            ],
+            [
+              "max_offset",
+              0.007
             ]
           ]
         },
@@ -5997,6 +6544,22 @@
             [
               "supply_current",
               0.0018
+            ],
+            [
+              "noise_voltage",
+              7e-9
+            ],
+            [
+              "noise_current",
+              1.5e-13
+            ],
+            [
+              "noise_corner",
+              30.0
+            ],
+            [
+              "max_offset",
+              0.006
             ]
           ]
         },
@@ -6043,6 +6606,22 @@
             [
               "supply_current",
               0.004
+            ],
+            [
+              "noise_voltage",
+              8e-9
+            ],
+            [
+              "noise_current",
+              3e-15
+            ],
+            [
+              "noise_corner",
+              50.0
+            ],
+            [
+              "max_offset",
+              0.002
             ]
           ]
         },
@@ -6093,6 +6672,22 @@
             [
               "max_supply",
               7.0
+            ],
+            [
+              "noise_voltage",
+              2.8e-8
+            ],
+            [
+              "noise_current",
+              6e-16
+            ],
+            [
+              "noise_corner",
+              500.0
+            ],
+            [
+              "max_offset",
+              0.0045
             ]
           ]
         },
@@ -6151,6 +6746,22 @@
             [
               "thermal_resistance",
               4.0
+            ],
+            [
+              "noise_voltage",
+              1.7e-8
+            ],
+            [
+              "noise_current",
+              5e-13
+            ],
+            [
+              "noise_corner",
+              50.0
+            ],
+            [
+              "max_offset",
+              0.01
             ]
           ]
         },
@@ -6209,6 +6820,22 @@
             [
               "thermal_resistance",
               8.0
+            ],
+            [
+              "noise_voltage",
+              2e-8
+            ],
+            [
+              "noise_current",
+              5.4e-13
+            ],
+            [
+              "noise_corner",
+              50.0
+            ],
+            [
+              "max_offset",
+              0.02
             ]
           ]
         }
@@ -6259,6 +6886,9 @@
           "max": 1000.0,
           "min": 0.5,
           "name": "voltage",
+          "spread": {
+            "relative": 0.04
+          },
           "unit": "V"
         },
         {
@@ -6268,6 +6898,7 @@
           "max": 10.0,
           "min": 0.01,
           "name": "dropout",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -6277,6 +6908,7 @@
           "max": 1000.0,
           "min": 0.001,
           "name": "current_limit",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -6286,6 +6918,7 @@
           "max": 10.0,
           "min": 1e-6,
           "name": "output_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -6295,6 +6928,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "bias_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -6304,6 +6938,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_input",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -6313,6 +6948,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "junction_to_case",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -6322,6 +6958,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "case_to_ambient",
+          "spread": "none",
           "unit": "K/W"
         }
       ],
@@ -6418,6 +7055,9 @@
           "max": 1000.0,
           "min": 0.5,
           "name": "voltage",
+          "spread": {
+            "relative": 0.04
+          },
           "unit": "V"
         },
         {
@@ -6427,6 +7067,7 @@
           "max": 10.0,
           "min": 0.01,
           "name": "dropout",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -6436,6 +7077,7 @@
           "max": 1000.0,
           "min": 0.001,
           "name": "current_limit",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -6445,6 +7087,7 @@
           "max": 10.0,
           "min": 1e-6,
           "name": "output_resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -6454,6 +7097,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "bias_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -6463,6 +7107,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_input",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -6472,6 +7117,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "junction_to_case",
+          "spread": "none",
           "unit": "K/W"
         },
         {
@@ -6481,6 +7127,7 @@
           "max": 10000.0,
           "min": 0.001,
           "name": "case_to_ambient",
+          "spread": "none",
           "unit": "K/W"
         }
       ],
@@ -6567,6 +7214,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_supply",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -6576,6 +7224,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "supply_current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -6585,6 +7234,7 @@
           "max": 10000.0,
           "min": 0.1,
           "name": "thermal_resistance",
+          "spread": "none",
           "unit": "K/W"
         }
       ],
@@ -6642,6 +7292,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_supply",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -6651,6 +7302,7 @@
           "max": 10000.0,
           "min": 0.1,
           "name": "thermal_resistance",
+          "spread": "none",
           "unit": "K/W"
         }
       ],
@@ -6702,6 +7354,9 @@
           "max": 1000.0,
           "min": 1.0,
           "name": "mu",
+          "spread": {
+            "relative": 0.1
+          },
           "unit": ""
         },
         {
@@ -6711,6 +7366,7 @@
           "max": 3.0,
           "min": 0.5,
           "name": "ex",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -6720,6 +7376,9 @@
           "max": 1000000.0,
           "min": 1.0,
           "name": "kg1",
+          "spread": {
+            "relative": 0.2
+          },
           "unit": ""
         },
         {
@@ -6729,6 +7388,7 @@
           "max": 100000.0,
           "min": 1.0,
           "name": "kp",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -6738,6 +7398,7 @@
           "max": 100000.0,
           "min": 0.1,
           "name": "kvb",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -6747,6 +7408,7 @@
           "max": 1e-9,
           "min": 0.0,
           "name": "cgk",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -6756,6 +7418,7 @@
           "max": 1e-9,
           "min": 0.0,
           "name": "cgp",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -6765,6 +7428,7 @@
           "max": 1e-9,
           "min": 0.0,
           "name": "cpk",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -6774,6 +7438,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_plate_power",
+          "spread": "none",
           "unit": "W"
         },
         {
@@ -6783,7 +7448,18 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_plate_voltage",
+          "spread": "none",
           "unit": "V"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 3000.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         }
       ],
       "presets": [
@@ -7005,6 +7681,9 @@
           "max": 1000.0,
           "min": 1.0,
           "name": "mu",
+          "spread": {
+            "relative": 0.1
+          },
           "unit": ""
         },
         {
@@ -7014,6 +7693,7 @@
           "max": 3.0,
           "min": 0.5,
           "name": "ex",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7023,6 +7703,9 @@
           "max": 1000000.0,
           "min": 1.0,
           "name": "kg1",
+          "spread": {
+            "relative": 0.2
+          },
           "unit": ""
         },
         {
@@ -7032,6 +7715,7 @@
           "max": 1000000.0,
           "min": 1.0,
           "name": "kg2",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7041,6 +7725,7 @@
           "max": 100000.0,
           "min": 1.0,
           "name": "kp",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7050,6 +7735,7 @@
           "max": 100000.0,
           "min": 0.1,
           "name": "kvb",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -7059,6 +7745,7 @@
           "max": 1e-9,
           "min": 0.0,
           "name": "cgk",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -7068,6 +7755,7 @@
           "max": 1e-9,
           "min": 0.0,
           "name": "cgp",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -7077,6 +7765,7 @@
           "max": 1e-9,
           "min": 0.0,
           "name": "cpk",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -7086,6 +7775,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_plate_power",
+          "spread": "none",
           "unit": "W"
         },
         {
@@ -7095,7 +7785,18 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_plate_voltage",
+          "spread": "none",
           "unit": "V"
+        },
+        {
+          "about": "Below this frequency its noise rises as 1/f.",
+          "change": "swap",
+          "default": 3000.0,
+          "max": 10000000.0,
+          "min": 0.0,
+          "name": "noise_corner",
+          "spread": "none",
+          "unit": "Hz"
         }
       ],
       "presets": [
@@ -7342,6 +8043,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "level",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7351,6 +8053,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "full_scale",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -7360,6 +8063,7 @@
           "max": 1000000.0,
           "min": 1e-6,
           "name": "output_resistance",
+          "spread": "none",
           "unit": "Ω"
         }
       ],
@@ -7387,6 +8091,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "level",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7396,6 +8101,7 @@
           "max": 1000000.0,
           "min": 1e-6,
           "name": "full_scale",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -7405,6 +8111,7 @@
           "max": 1000000000.0,
           "min": 0.1,
           "name": "input_resistance",
+          "spread": "none",
           "unit": "Ω"
         }
       ],
@@ -7432,6 +8139,7 @@
           "max": 10000.0,
           "min": 0.1,
           "name": "re",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -7441,6 +8149,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "le",
+          "spread": "none",
           "unit": "H"
         },
         {
@@ -7450,6 +8159,7 @@
           "max": 1000.0,
           "min": 0.01,
           "name": "bl",
+          "spread": "none",
           "unit": "T·m"
         },
         {
@@ -7459,6 +8169,7 @@
           "max": 10.0,
           "min": 1e-7,
           "name": "mms",
+          "spread": "none",
           "unit": "kg"
         },
         {
@@ -7468,6 +8179,9 @@
           "max": 100000.0,
           "min": 1.0,
           "name": "fs",
+          "spread": {
+            "relative": 0.15
+          },
           "unit": "Hz"
         },
         {
@@ -7477,6 +8191,7 @@
           "max": 100.0,
           "min": 0.1,
           "name": "qms",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7486,6 +8201,7 @@
           "max": 1.0,
           "min": 1e-6,
           "name": "sd",
+          "spread": "none",
           "unit": "m²"
         },
         {
@@ -7495,6 +8211,7 @@
           "max": 0.1,
           "min": 1e-6,
           "name": "xmax",
+          "spread": "none",
           "unit": "m"
         },
         {
@@ -7504,6 +8221,7 @@
           "max": 100000.0,
           "min": 0.001,
           "name": "power_rating",
+          "spread": "none",
           "unit": "W"
         },
         {
@@ -7513,6 +8231,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "level",
+          "spread": "none",
           "unit": ""
         }
       ],
@@ -7767,6 +8486,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "level",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7776,6 +8496,9 @@
           "max": 1.0,
           "min": 0.0,
           "name": "sensitivity",
+          "spread": {
+            "relative": 0.4
+          },
           "unit": "V"
         },
         {
@@ -7785,6 +8508,7 @@
           "max": 0.01,
           "min": 1e-6,
           "name": "current",
+          "spread": "none",
           "unit": "A"
         },
         {
@@ -7794,6 +8518,7 @@
           "max": 1000000000000.0,
           "min": 0.0,
           "name": "max_voltage",
+          "spread": "none",
           "unit": "V"
         }
       ],
@@ -7821,6 +8546,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "level",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7830,6 +8556,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "sensitivity",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -7839,6 +8566,7 @@
           "max": 100000.0,
           "min": 0.1,
           "name": "resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -7848,6 +8576,7 @@
           "max": 1.0,
           "min": 0.0,
           "name": "inductance",
+          "spread": "none",
           "unit": "H"
         }
       ],
@@ -7875,6 +8604,7 @@
           "max": 1000.0,
           "min": 0.0,
           "name": "level",
+          "spread": "none",
           "unit": ""
         },
         {
@@ -7884,6 +8614,7 @@
           "max": 10.0,
           "min": 0.0,
           "name": "sensitivity",
+          "spread": "none",
           "unit": "V"
         },
         {
@@ -7893,6 +8624,7 @@
           "max": 100.0,
           "min": 0.001,
           "name": "inductance",
+          "spread": "none",
           "unit": "H"
         },
         {
@@ -7902,6 +8634,7 @@
           "max": 1000000.0,
           "min": 1.0,
           "name": "resistance",
+          "spread": "none",
           "unit": "Ω"
         },
         {
@@ -7911,6 +8644,7 @@
           "max": 1e-6,
           "min": 0.0,
           "name": "capacitance",
+          "spread": "none",
           "unit": "F"
         },
         {
@@ -7920,6 +8654,7 @@
           "max": 1000000000000.0,
           "min": 1.0,
           "name": "eddy_loss",
+          "spread": "none",
           "unit": "Ω"
         }
       ],

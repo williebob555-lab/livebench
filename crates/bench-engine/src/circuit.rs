@@ -1,9 +1,12 @@
 //! Turns a netlist into the flat arrays the solver works on.
 
-use crate::devices::{Bases, Equations, Instance, Nonlinear};
+use crate::devices::bank::{self, Bank, Seat};
+use crate::devices::semiconductors::Bjt;
+use crate::devices::{Bases, CommitCtx, Equations, EvalCtx, Instance, Nonlinear};
 use crate::error::{EngineError, Warning};
 use crate::netlist::{Net, Netlist};
-use crate::spec::{COMMON_STATES, Change, ModelSpec};
+use crate::noise::{self, Density, Place, Source};
+use crate::spec::{COMMON_STATES, Change, ModelSpec, Spread};
 use crate::state::State;
 use crate::wave::Wave;
 use serde::Serialize;
@@ -39,6 +42,7 @@ pub(crate) enum Flow {
     Source(usize),
     Gain(usize),
     Device(usize),
+    Noise(usize),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -71,6 +75,7 @@ impl View<'_> {
                 g.g * (s.x[g.p as usize] - s.x[g.m as usize])
             }
             Flow::Device(i) => s.cur[i],
+            Flow::Noise(i) => noise::at(s, i, noise::phase(s, s.fraction * s.dt)),
         }
     }
     /// Current into terminal `pin` of device `dev`.
@@ -176,6 +181,8 @@ pub(crate) struct DeviceInfo {
     pub q: (usize, usize),
     pub lim: (usize, usize),
     pub cur: (usize, usize),
+    pub noise: (usize, usize),
+    pub flicker: (usize, usize),
     /// Per pin, a range in `Circuit::taps`.
     pub taps: Vec<(usize, usize)>,
     pub pins: Vec<u32>,
@@ -215,11 +222,24 @@ pub struct Circuit {
     pub(crate) isources: Vec<CurrentSource>,
     pub(crate) gains: Vec<Gain>,
     pub(crate) nonlinear: Vec<Box<dyn Nonlinear>>,
+    /// Bipolar transistors that are evaluated together, and the positions of
+    /// all other nonlinear parts.
+    banks: Vec<Bank>,
+    singles: Vec<usize>,
     pub(crate) latches: Vec<Latch>,
+    pub(crate) noise: Vec<Source>,
+    /// Slow components of all sources with 1/f noise.
+    pub(crate) nflicker: usize,
     pub(crate) taps: Vec<Tap>,
     /// Parameters that glide when changed.
     pub(crate) smooth: Vec<usize>,
+    /// Parameters as the netlist states them.
     pub(crate) defaults: Vec<f64>,
+    /// How this particular part differs from its stated values: a factor and
+    /// an amount added after it.
+    pub(crate) stray: Vec<(f64, f64)>,
+    /// Which draw of parts this is, or `None` if all are exactly as stated.
+    pub(crate) spread: Option<u64>,
     pub(crate) entries: Vec<(u32, u32)>,
     /// Entries before this one belong to linear elements.
     pub(crate) linear_entries: usize,
@@ -263,10 +283,14 @@ pub struct Builder<'n> {
     port_index: &'n mut dyn FnMut(&str) -> usize,
     reference: Vec<u32>,
     pin_taps: Vec<Vec<Tap>>,
+    /// Bipolar transistors: position in `nonlinear`, and what a bank needs.
+    transistors: Vec<(usize, Seat)>,
 }
 #[derive(Default)]
 struct DeviceInfoDraft {
     index: usize,
+    /// Set while adding resistors that stand for something else.
+    abstracted: bool,
 }
 
 pub(crate) struct Failed {
@@ -275,11 +299,13 @@ pub(crate) struct Failed {
 
 impl Circuit {
     /// Compiles `netlist`. Devices in `failed` are replaced by what is left of
-    /// them. `port_index` gives each audio input a stable number.
+    /// them. `port_index` gives each audio input a stable number. With `spread`,
+    /// parts stray from their stated values; the number picks how.
     pub(crate) fn compile(
         netlist: &Netlist,
         failed: &HashMap<String, Failed>,
         port_index: &mut dyn FnMut(&str) -> usize,
+        spread: Option<u64>,
     ) -> Result<Circuit, EngineError> {
         let mut seen = HashSet::new();
         let mut nets = BTreeMap::new();
@@ -319,10 +345,16 @@ impl Circuit {
                 isources: Vec::new(),
                 gains: Vec::new(),
                 nonlinear: Vec::new(),
+                banks: Vec::new(),
+                singles: Vec::new(),
                 latches: Vec::new(),
+                noise: Vec::new(),
+                nflicker: 0,
                 taps: Vec::new(),
                 smooth: Vec::new(),
                 defaults: Vec::new(),
+                stray: Vec::new(),
+                spread,
                 entries: Vec::new(),
                 linear_entries: 0,
                 q_tolerance: Vec::new(),
@@ -345,11 +377,40 @@ impl Circuit {
             port_index,
             reference: Vec::new(),
             pin_taps: Vec::new(),
+            transistors: Vec::new(),
         };
         for (d, (spec, params)) in netlist.devices.iter().zip(resolved) {
             b.device(d, spec, params, failed.get(&d.id));
         }
         Ok(b.finish())
+    }
+
+    /// Adds the linearised currents of all nonlinear parts to the matrix.
+    pub(crate) fn evaluate(&self, ctx: &mut EvalCtx) {
+        for b in &self.banks {
+            b.eval(ctx);
+        }
+        for &i in &self.singles {
+            self.nonlinear[i].eval(ctx);
+        }
+    }
+
+    /// Records charges and currents of all nonlinear parts at an accepted
+    /// solution, and adds the heat they produce, times `weight`, to `energy`.
+    pub(crate) fn commit(&self, ctx: &mut CommitCtx, weight: f64, energy: &mut [f64]) {
+        for b in &self.banks {
+            b.commit(ctx, weight, energy);
+        }
+        for &i in &self.singles {
+            let d = &self.nonlinear[i];
+            energy[d.bases().device] += d.commit(ctx) * weight;
+        }
+    }
+
+    /// What a live parameter set to `value` really is on this part.
+    pub(crate) fn actual(&self, slot: usize, value: f64) -> f64 {
+        let (factor, offset) = self.stray[slot];
+        value * factor + offset
     }
 
     pub(crate) fn view<'a>(&'a self, s: &'a State) -> View<'a> {
@@ -406,6 +467,25 @@ fn resolve(d: &crate::netlist::Device) -> Result<(&'static ModelSpec, Vec<f64>),
     Ok((spec, values))
 }
 
+/// Factor and offset by which parameter `i` of a part strays. Depends only on
+/// the part's name, the parameter and the draw, so a part stays the same when
+/// something else in the circuit changes.
+fn stray(id: &str, spec: &ModelSpec, params: &[f64], i: usize, draw: u64) -> (f64, f64) {
+    let p = &spec.params[i];
+    let limit = |name: &str| spec.param_index(name).map_or(0.0, |k| params[k]);
+    let luck = || {
+        let h = noise::hash(noise::seed(id) ^ noise::seed(p.name).rotate_left(32), draw);
+        // Two standard deviations to the limit, where parts are sorted out.
+        (0.5 * noise::bell(h)).clamp(-1.0, 1.0)
+    };
+    match p.spread {
+        Spread::None => (1.0, 0.0),
+        Spread::Relative(r) => ((1.0 + r).powf(luck()), 0.0),
+        Spread::Percent(name) => (1.0 + limit(name) / 100.0 * luck(), 0.0),
+        Spread::Within(name) => (1.0, limit(name) * luck()),
+    }
+}
+
 pub(crate) fn check_param(
     id: &str,
     spec: &ModelSpec,
@@ -442,6 +522,12 @@ impl Builder<'_> {
         self.locals = 0;
         let ctl = self.c.defaults.len();
         self.c.defaults.extend(&params);
+        let stray: Vec<(f64, f64)> = match self.c.spread {
+            Some(draw) => (0..params.len()).map(|i| stray(&d.id, spec, &params, i, draw)).collect(),
+            None => vec![(1.0, 0.0); params.len()],
+        };
+        let params = params.iter().zip(&stray).map(|(p, s)| p * s.0 + s.1).collect();
+        self.c.stray.extend(stray);
         for (i, p) in spec.params.iter().enumerate() {
             if p.change == Change::Smooth {
                 self.c.smooth.push(ctl + i);
@@ -461,6 +547,8 @@ impl Builder<'_> {
             q: (c.nq, 0),
             lim: (c.nlim, 0),
             cur: (c.ncur, 0),
+            noise: (c.noise.len(), 0),
+            flicker: (c.nflicker, 0),
             taps: Vec::new(),
             pins,
             nets: d.nets.clone(),
@@ -490,11 +578,14 @@ impl Builder<'_> {
             c.devices[index].taps.push((start, c.taps.len()));
         }
         let (naux, nq, nlim, ncur) = (c.naux, c.nq, c.nlim, c.ncur);
+        let (noise, flicker) = (c.noise.len(), c.nflicker);
         let d = &mut c.devices[index];
         d.aux.1 = naux;
         d.q.1 = nq;
         d.lim.1 = nlim;
         d.cur.1 = ncur;
+        d.noise.1 = noise;
+        d.flicker.1 = flicker;
     }
 
     fn root(&mut self, mut u: u32) -> u32 {
@@ -582,18 +673,48 @@ impl Builder<'_> {
         n
     }
     pub fn r(&mut self, a: Nd, b: Nd, ohms: f64) {
-        let i = self.c.conductors.len();
-        let device = self.dev.index;
+        let index = self.c.conductors.len();
+        let abstracted = self.dev.abstracted;
+        let device = if abstracted { usize::MAX } else { self.dev.index };
         self.c.conductors.push(Conductor { a: a.u, b: b.u, g: 1.0 / ohms.max(1e-6), device });
-        self.element(a, b, Flow::Conductor(i));
-    }
-    /// Runs `f`; resistors it adds stand for something other than heat.
-    pub fn unheated(&mut self, f: impl FnOnce(&mut Self)) {
-        let first = self.c.conductors.len();
-        f(self);
-        for g in &mut self.c.conductors[first..] {
-            g.device = usize::MAX;
+        self.element(a, b, Flow::Conductor(index));
+        if !abstracted && noise::AUDIBLE.contains(&ohms) {
+            self.noise_between(a, b, Density::Conductor { index, device }, 0.0);
         }
+    }
+    /// Runs `f`; resistors it adds stand for something that neither heats up nor
+    /// makes noise.
+    pub fn abstracted(&mut self, f: impl FnOnce(&mut Self)) {
+        self.dev.abstracted = true;
+        f(self);
+        self.dev.abstracted = false;
+    }
+    fn noise_between(&mut self, a: Nd, b: Nd, density: Density, corner: f64) {
+        let i = self.noise_source(Place::Between(a.u, b.u), density, corner);
+        self.element(a, b, Flow::Noise(i));
+    }
+    fn noise_source(&mut self, place: Place, density: Density, corner: f64) -> usize {
+        let c = &mut self.c;
+        let flicker = (corner > 0.0).then(|| {
+            c.nflicker += noise::SLOW;
+            (corner, c.nflicker - noise::SLOW)
+        });
+        let d = &c.devices[self.dev.index];
+        // Sources of one part differ in bits that the source itself leaves alone.
+        let seed = noise::seed(&d.id).wrapping_add(8 * (c.noise.len() - d.noise.0) as u64) & !7;
+        c.noise.push(Source { place, density, flicker, seed });
+        c.noise.len() - 1
+    }
+    /// A noise current from `a` to `b` of the given power density in A²/Hz.
+    /// Below `corner` hertz (0 for none) it rises as 1/f.
+    pub fn noise(
+        &mut self,
+        a: Nd,
+        b: Nd,
+        corner: f64,
+        density: impl Fn(&View) -> f64 + Send + Sync + 'static,
+    ) {
+        self.noise_between(a, b, Density::Measured(Box::new(density)), corner);
     }
     /// A conductance that depends on parameters, latched states or temperature.
     pub fn g_var(&mut self, a: Nd, b: Nd, g: impl Fn(&View) -> f64 + Send + Sync + 'static) {
@@ -636,6 +757,10 @@ impl Builder<'_> {
             flux: vec![(current.u, henries)],
         });
         self.element(a, b, Flow::Branch(current.u));
+        if noise::AUDIBLE.contains(&r) {
+            let density = Density::Measured(Box::new(move |v| noise::thermal(r, v.s.tc[device])));
+            self.noise_source(Place::Branch(current.u), density, 0.0);
+        }
         Coil { index, current, q }
     }
     /// Adds `coefficient × unknown` to a coil's flux.
@@ -711,6 +836,18 @@ impl Builder<'_> {
             heats,
         }));
         Unit { cur: bases.cur }
+    }
+    /// A bipolar transistor: collector, base, emitter.
+    pub fn transistor(&mut self, model: Bjt, sign: f64, c: Nd, b: Nd, e: Nd) -> Unit {
+        let seat =
+            Seat { bases: Bases::default(), sign, nodes: [c.u, b.u, e.u], model: model.clone() };
+        self.transistors.push((self.c.nonlinear.len(), seat));
+        self.nonlinear(model, sign, [(b, e), (b, c)], [(c, e), (b, e), (b, c)], [true; 3])
+    }
+    /// Shot noise of collector and base current, for a [`Builder::transistor`].
+    pub fn transistor_noise(&mut self, unit: Unit, c: Nd, b: Nd, e: Nd, corner: f64) {
+        self.noise(c, e, 0.0, move |v| noise::shot(v.s.cur[unit.cur]));
+        self.noise(b, e, corner, move |v| noise::shot(v.s.cur[unit.cur + 1]));
     }
     /// Reserves latched states and returns the index of the first.
     pub fn aux(&mut self, count: usize) -> usize {
@@ -834,6 +971,19 @@ impl Builder<'_> {
             e.extend(d.pattern());
         }
         c.entries = e;
+        let mut alone = vec![true; c.nonlinear.len()];
+        for group in self.transistors.chunks(bank::WIDTH).filter(|g| g.len() > 1) {
+            let seats: Vec<Seat> = group
+                .iter()
+                .map(|(i, s)| Seat { bases: *c.nonlinear[*i].bases(), ..s.clone() })
+                .collect();
+            c.banks.push(Bank::new(&seats, c.tangents));
+            c.tangents += bank::TANGENTS;
+            for (i, _) in group {
+                alone[*i] = false;
+            }
+        }
+        c.singles = (0..alone.len()).filter(|&i| alone[i]).collect();
         self.c
     }
 
