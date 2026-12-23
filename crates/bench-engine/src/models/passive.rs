@@ -55,15 +55,96 @@ pub const MODELS: &[ModelSpec] = &[
         about: "Resistance falls as more light reaches it.",
         terminals: PASSIVE_AB,
         params: &[
-            knob("light", "", 0.5, (0.0, 1.0), "Light level, 0 dark to 1 bright."),
+            knob(
+                "light",
+                "",
+                0.5,
+                (0.0, 1.0),
+                "Light level from 0, which is 0.01 lux, to 1, which is 1000 lux.",
+            ),
             fixed("dark_resistance", "Ω", 1e6, ANY_R, "Resistance in the dark.")
                 .varies(Spread::Relative(0.5)),
-            fixed("bright_resistance", "Ω", 500.0, ANY_R, "Resistance in bright light.")
-                .varies(Spread::Relative(0.3)),
+            fixed(
+                "bright_resistance",
+                "Ω",
+                500.0,
+                ANY_R,
+                "Resistance at 1000 lux, like a bright office.",
+            )
+            .varies(Spread::Relative(0.3)),
+            fixed(
+                "gamma",
+                "",
+                0.6,
+                (0.1, 2.0),
+                "How strongly it reacts: the resistance falls by 10 to this power for ten times the light.",
+            ),
+            fixed("max_voltage", "V", 150.0, POS, "Rated voltage. 0 for unlimited."),
             fixed("power_rating", "W", 0.1, (1e-3, 1e4), "Heat it can shed continuously."),
         ],
-        states: &[],
-        presets: &[],
+        states: &[st("illuminance", "lx", "Light that reaches it.")],
+        presets: &[
+            preset(
+                "GL5506",
+                "2 to 5 kΩ at 10 lux, like a dim room.",
+                &[
+                    ("bright_resistance", 221.0),
+                    ("dark_resistance", 200000.0),
+                    ("gamma", 0.6),
+                    ("power_rating", 0.1),
+                ],
+            ),
+            preset(
+                "GL5516",
+                "5 to 10 kΩ at 10 lux, like a dim room.",
+                &[
+                    ("bright_resistance", 750.0),
+                    ("dark_resistance", 500000.0),
+                    ("gamma", 0.5),
+                    ("power_rating", 0.09),
+                ],
+            ),
+            preset(
+                "GL5528",
+                "10 to 20 kΩ at 10 lux, like a dim room.",
+                &[
+                    ("bright_resistance", 946.0),
+                    ("dark_resistance", 1000000.0),
+                    ("gamma", 0.6),
+                    ("power_rating", 0.1),
+                ],
+            ),
+            preset(
+                "GL5537",
+                "20 to 30 kΩ at 10 lux, like a dim room.",
+                &[
+                    ("bright_resistance", 1577.0),
+                    ("dark_resistance", 2000000.0),
+                    ("gamma", 0.6),
+                    ("power_rating", 0.1),
+                ],
+            ),
+            preset(
+                "GL5539",
+                "50 to 100 kΩ at 10 lux, like a dim room.",
+                &[
+                    ("bright_resistance", 1884.0),
+                    ("dark_resistance", 5000000.0),
+                    ("gamma", 0.8),
+                    ("power_rating", 0.1),
+                ],
+            ),
+            preset(
+                "GL5549",
+                "100 to 200 kΩ at 10 lux, like a dim room.",
+                &[
+                    ("bright_resistance", 2377.0),
+                    ("dark_resistance", 10000000.0),
+                    ("gamma", 0.9),
+                    ("power_rating", 0.1),
+                ],
+            ),
+        ],
         build: photoresistor,
     },
     ModelSpec {
@@ -389,7 +470,12 @@ fn photoresistor(b: &mut Builder) {
     let (p, q) = (b.pin(0), b.pin(1));
     let (dark, bright) = (b.p("dark_resistance"), b.p("bright_resistance"));
     let light = b.live("light");
-    b.g_var(p, q, move |v| (dark / bright).powf(v.s.ctl[light]) / dark);
+    let gamma = b.p("gamma");
+    let lux = move |v: &crate::circuit::View| 0.01 * 1e5f64.powf(v.s.ctl[light]);
+    b.g_var(p, q, move |v| 1.0 / dark + (lux(v) / 1e3).powf(gamma) / bright);
+    b.state("illuminance", lux);
+    let max = b.p("max_voltage");
+    b.rating(Cause::OverVoltage, max, move |v| v.v(p, q).abs());
     let watts = b.p("power_rating");
     body(b, watts, 75.0);
 }
