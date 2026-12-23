@@ -20,6 +20,7 @@ import type { Hit } from './hit.ts';
 import { inSentence } from './labels.ts';
 import type { Scales } from './live/flow.ts';
 import type { BenchView, Overlay } from './scene/bench-view.ts';
+import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
 import {
@@ -95,6 +96,8 @@ export class Editor {
   readonly canPaste = new Observable(false);
   /** The circuit as it is drawn: the document, or what an edit in progress would make of it. */
   readonly shown = new Observable<CircuitDocument | null>(null);
+  /** The leads of the instruments, as they lie on the bench. */
+  readonly cables = new CableLayer();
   /** The probe or clip that is being moved. */
   readonly heldLead = new Observable<HeldLead | null>(null);
 

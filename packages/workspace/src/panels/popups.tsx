@@ -7,7 +7,7 @@ import type { Popup } from '../editor.ts';
 import { type Found, searchParts } from '../search.ts';
 import { useDocument, useEditor } from './hooks.ts';
 import { ParamForm } from './param-form.tsx';
-import { PartSymbol } from './part-symbol.tsx';
+import { PartPicture } from './part-symbol.tsx';
 
 type Open<K extends NonNullable<Popup>['kind']> = Extract<Popup, { kind: K }>;
 
@@ -117,7 +117,7 @@ function AddPopup({ popup }: { popup: Open<'add'> }) {
               onPointerMove={() => setActive(index)}
               onClick={() => add(item)}
             >
-              <PartSymbol definition={item.definition} />
+              <PartPicture definition={item.definition} />
               <span>
                 <strong>{item.preset ?? item.definition.name}</strong>
                 <small>{availability.available ? item.description : availability.reason}</small>

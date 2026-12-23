@@ -2,14 +2,15 @@ import type { Part } from '@livebench/document';
 import { faceSize } from '@livebench/document';
 import { type FaceComponent, useBench } from '@livebench/module';
 import { useObservable } from '@livebench/ui';
-import { type CSSProperties, memo, type Ref } from 'react';
+import { type CSSProperties, memo, type Ref, useEffect } from 'react';
 import type { Editor } from '../editor.ts';
-import { along, HANDLE, type PlacedLead, placedLeads } from '../wiring/leads.ts';
+import { HANDLE, type PlacedLead, placedLeads } from '../wiring/leads.ts';
 import { useEditor } from './hooks.ts';
 
 /**
  * The instruments that stand on the bench, with their cables in front of everything. The layer is
- * moved and scaled by the bench's camera, through its transform and `--ws-scale`.
+ * moved and scaled by the bench's camera, through its transform and `--ws-scale`. The cables are
+ * drawn by the editor's cable layer, because they move with every frame.
  */
 export function Instruments({ ref }: { ref: Ref<HTMLDivElement> }) {
   const editor = useEditor();
@@ -25,6 +26,9 @@ export function Instruments({ ref }: { ref: Ref<HTMLDivElement> }) {
       ? placedLeads(document, editor.catalog, part, held?.part === part.id ? held : null)
       : [],
   );
+  useEffect(() => {
+    if (document) editor.cables.setLeads(document, editor.catalog, leads);
+  });
   return (
     <div ref={ref} className="ws-layer">
       {parts.map((part) => (
@@ -38,9 +42,6 @@ export function Instruments({ ref }: { ref: Ref<HTMLDivElement> }) {
       ))}
       <svg className="ws-leads" aria-hidden="true">
         <g className="ws-leads-scale">
-          {leads.map((lead) => (
-            <Cable key={`${lead.part}/${lead.terminal}`} lead={lead} />
-          ))}
           {leads.map((lead) => (
             <Tip
               key={`${lead.part}/${lead.terminal}`}
@@ -100,33 +101,7 @@ const Face = memo(
   ),
 );
 
-/** Leaves the socket downwards, swings out to the side, and enters the handle from behind. */
-function cablePath({ from, tip, tail, kind }: PlacedLead): string {
-  const end = along(tip, tail, HANDLE[kind]);
-  const reach = Math.hypot(end.x - from.x, end.y - from.y);
-  const slack = Math.min(7, 0.5 + reach * 0.4);
-  // A cable that has to go up needs room to turn around.
-  const aside = end.y < from.y + slack ? Math.sign(end.x - from.x || 1) * slack * 0.7 : 0;
-  const out = { x: from.x + aside, y: from.y + slack };
-  const into = along(end, tail, slack * 0.8);
-  return `M${from.x} ${from.y}C${out.x} ${out.y} ${into.x} ${into.y} ${end.x} ${end.y}`;
-}
-
-function Cable({ lead }: { lead: PlacedLead }) {
-  const d = lead.parked
-    ? `M${lead.from.x} ${lead.from.y}L${lead.tip.x} ${lead.tip.y - HANDLE[lead.kind]}`
-    : cablePath(lead);
-  const color = lead.kind === 'probe' ? 'var(--ws-probe)' : lead.color;
-  return (
-    <g className="ws-cable" data-kind={lead.kind}>
-      <path d={d} className="ws-cable-edge" />
-      <path d={d} stroke={color} />
-      <path d={d} className="ws-cable-shine" />
-    </g>
-  );
-}
-
-/** Drawn with the tip at the origin and the handle pointing up. */
+/** Where a tip can be grabbed. The tip itself is drawn by the cable layer. */
 function Tip({ lead, held }: { lead: PlacedLead; held: boolean }) {
   const angle = (Math.atan2(lead.tail.x, -lead.tail.y) * 180) / Math.PI;
   return (
@@ -146,31 +121,6 @@ function Tip({ lead, held }: { lead: PlacedLead; held: boolean }) {
         height={HANDLE[lead.kind] + 0.5}
         rx={0.6}
       />
-      {lead.kind === 'probe' ? (
-        <>
-          <path className="ws-metal" d="M0 0L.07 -.55H-.07Z" />
-          <path
-            className="ws-grip"
-            d="M-.14 -.5H.14L.24 -1.05V-2.7Q.24 -3 0 -3Q-.24 -3 -.24 -2.7V-1.05Z"
-          />
-          <path className="ws-grip-edge" d="M-.4 -1.1H.4" />
-          <rect x={-0.24} y={-2.35} width={0.48} height={0.26} fill={lead.color} />
-        </>
-      ) : lead.kind === 'clip' ? (
-        <>
-          <path className="ws-metal" d="M-.03 0L-.2 -.55L-.1 -.75H.1L.2 -.55L.03 0L0 -.3Z" />
-          <path
-            className="ws-boot"
-            d="M-.2 -.6H.2L.3 -1.1L.12 -1.5H-.12L-.3 -1.1Z"
-            fill={lead.color}
-          />
-        </>
-      ) : (
-        <>
-          <path className="ws-metal" d="M0 0L.07 -.6H-.07Z" />
-          <path className="ws-boot" d="M-.2 -.55H.2V-1.4L.1 -1.5H-.1L-.2 -1.4Z" fill={lead.color} />
-        </>
-      )}
     </g>
   );
 }

@@ -16,7 +16,14 @@ import {
 } from 'lucide-react';
 import { type Editor, editorFor } from './editor.ts';
 import { WireIcon } from './panels/icons.tsx';
-import { flowDirection, showCurrent, showHeat, showValues, showVoltage } from './settings.ts';
+import {
+  flowDirection,
+  showCurrent,
+  showHeat,
+  showSymbols,
+  showValues,
+  showVoltage,
+} from './settings.ts';
 
 const hasSelection = (context: BenchContext) =>
   context.circuit.get() !== null && context.selection.get().size > 0;
@@ -286,6 +293,13 @@ export const commands: CommandContribution[] = [
     'Writes the voltage on every connection.',
     '4',
     showValues,
+  ),
+  toggle(
+    'showSymbols',
+    'Schematic symbols',
+    'Shows the symbol of every part instead of the part itself. Pointing at a part does the same for one.',
+    '5',
+    showSymbols,
   ),
   {
     id: 'workspace.flowDirection',
