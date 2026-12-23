@@ -1,3 +1,4 @@
+import { waveParams } from '../drawn-wave.ts';
 import type { ModelDevice, ParamDefinition, ParamValue, PartDefinition } from '../types.ts';
 import {
   aspect,
@@ -405,8 +406,17 @@ const scopeParams: ParamDefinition[] = [
       exponential: 'EXP',
       noise: 'Noise',
       dc: 'DC',
+      drawn: 'Arb',
     }),
   }),
+  {
+    kind: 'wave',
+    advanced: true,
+    id: 'generatorWave',
+    label: 'Drawn waveform',
+    help: 'One cycle of the Arb waveform, which you draw on the screen of the scope.',
+    default: '',
+  },
   number({
     id: 'generatorFrequency',
     label: 'Generator frequency',
@@ -556,7 +566,10 @@ function scopeDevices(params: Record<string, ParamValue>): ModelDevice[] {
       model: 'function_generator',
       terminals: ['generator', 'generatorGround'],
       params: {
-        shape: { sine: 0, square: 4, triangle: 2, ramp: 3, noise: 5, exponential: 7 }[shape] ?? 0,
+        shape:
+          { sine: 0, square: 4, triangle: 2, ramp: 3, noise: 5, exponential: 7, drawn: 9 }[shape] ??
+          0,
+        ...(shape === 'drawn' && waveParams(text(params.generatorWave))),
         frequency: amount(params.generatorFrequency),
         // The panel shows peak to peak, as the Hantek does.
         amplitude: flat ? 0 : amount(params.generatorAmplitude) / 2,

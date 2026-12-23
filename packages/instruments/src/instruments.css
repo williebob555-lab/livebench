@@ -541,6 +541,73 @@
   font-size: calc(14 * var(--p));
 }
 
+/* The pad to draw a waveform on */
+.lb-drawing {
+  position: absolute;
+  top: calc(30 / 480 * 100%);
+  /* Over the markers at the edge of the traces as well. */
+  left: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: calc(7 * var(--p));
+  width: calc(667 * var(--p));
+  height: calc(400 / 480 * 100%);
+  padding: calc(7 * var(--p)) calc(8 * var(--p));
+  background: #071019;
+}
+.lb-drawing :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(6 * var(--p));
+}
+.lb-drawing svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #0b1a27;
+  cursor: crosshair;
+  touch-action: none;
+}
+.lb-drawing path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.lb-drawing .grid {
+  stroke: #22394c;
+}
+.lb-drawing .axis {
+  stroke: #4d6b83;
+}
+.lb-drawing .area {
+  fill: rgb(108 196 255 / 0.13);
+}
+.lb-drawing .wave {
+  stroke: #6cc4ff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.lb-drawing button {
+  flex: 1;
+  padding: calc(5 * var(--p)) 0;
+  border: 0;
+  border-radius: calc(3 * var(--p));
+  background: #2a3d66;
+  color: #fff;
+  font-weight: 600;
+  font-size: calc(14 * var(--p));
+}
+.lb-drawing button:hover {
+  background: #3f63ab;
+}
+.lb-drawing header button {
+  flex: none;
+  padding-inline: calc(16 * var(--p));
+  background: #f4f6fa;
+  color: #10182b;
+}
+
 /* Traces */
 .lb-scope-plot {
   position: absolute;

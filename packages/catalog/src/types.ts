@@ -78,7 +78,13 @@ export interface FileParam extends ParamBase {
   extensions: string[];
 }
 
-export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam | FileParam;
+/** One cycle of a waveform that was drawn. Read it with `readWave`. */
+export interface WaveParam extends ParamBase {
+  kind: 'wave';
+  default: '';
+}
+
+export type ParamDefinition = NumberParam | ChoiceParam | SwitchParam | FileParam | WaveParam;
 
 /** A path inside a part along which current visibly flows. One continuous SVG path. */
 export interface Conductor {

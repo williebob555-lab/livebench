@@ -1,9 +1,10 @@
-import { oscilloscope, type ScopeLimits } from '@livebench/catalog';
+import { oscilloscope, readWave, type ScopeLimits, WAVE_POINTS } from '@livebench/catalog';
 import type { ScopeScreen as Screen } from '@livebench/protocol';
 import { formatQuantity, Tooltip } from '@livebench/ui';
 import { useState } from 'react';
 import { type MenuState, SideMenu } from '../shared/menu.tsx';
 import type { Advice } from './advice.ts';
+import { DrawingPad } from './drawing-pad.tsx';
 import type { MenuId } from './menus.ts';
 import { TRACE_TOKENS } from './overlay.ts';
 import {
@@ -63,6 +64,7 @@ export function Lcd({ scope, brand, advice, menu, onMenu, onZoomTime }: LcdProps
         {params.cursors !== 'off' && params.math !== 'fft' && <CursorReading params={params} />}
         <Readings params={params} screen={screen} onPoint={setPointedAt} />
       </div>
+      {scope.drawing && <DrawingPad scope={scope} onClose={() => scope.setDrawing(false)} />}
       <Cards params={params} limits={limits} />
       {menu && <SideMenu menus={scope.menus} state={menu} onChange={onMenu} />}
     </div>
@@ -168,7 +170,7 @@ const TRIGGER_SIGNS: Partial<Record<ScopeParams['triggerType'], string>> = {
 
 /** The channel and generator settings along the bottom. */
 function Cards({ params, limits }: { params: ScopeParams; limits: ScopeLimits }) {
-  const shape = GENERATOR_SHAPES[params.generatorShape];
+  const shape = GENERATOR_SHAPES[params.generatorShape] ?? drawnShape(params.generatorWave);
   return (
     <footer className="lb-lcd-cards">
       {CHANNELS.map((key) => (
@@ -205,6 +207,11 @@ function Cards({ params, limits }: { params: ScopeParams; limits: ScopeLimits })
 }
 
 const MODE_WORDS = { am: 'AM', fm: 'FM', burst: 'Burst' };
+
+const drawnShape = (wave: string) =>
+  `M${readWave(wave)
+    .map((y, i) => `${2 + (i * 36) / WAVE_POINTS} ${7 - 5 * y}`)
+    .join('L')}`;
 
 const GENERATOR_SHAPES: Record<string, string> = {
   sine: 'M2 7C7 -3 15 -3 20 7S33 17 38 7',

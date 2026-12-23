@@ -10,7 +10,7 @@ import type { Frame, ScopeScreen } from '@livebench/protocol';
 import { useObservable } from '@livebench/ui';
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { averagesRequest } from '../shared/averages.ts';
-import type { ActionItem, Menus } from '../shared/menu.tsx';
+import type { ActionItem, MenuItem, Menus } from '../shared/menu.tsx';
 import { RUNNING, type RunState, runState } from '../shared/run-state.ts';
 import { ScopeFeed } from '../shared/scope-feed.ts';
 import { type Instrument, useReading } from '../shared/use-instrument.ts';
@@ -46,6 +46,9 @@ export interface Scope {
   /** For knobs: `next` gets the settings as they are now. */
   turn(label: string, next: (params: ScopeParams) => Record<string, ParamValue>): void;
   menus: Menus<MenuId>;
+  /** Whether the Arb waveform is being drawn, which covers the traces. */
+  drawing: boolean;
+  setDrawing(drawing: boolean): void;
   /** The trace to compare with, while it is shown. */
   kept: KeptTrace | null;
   runStop(): void;
@@ -62,6 +65,7 @@ export function useScope({ part, set, turn }: Instrument): Scope {
   const [setups, setSetups] = useSetting(settings, setupsSetting);
   const [kept, setKept] = useSetting(settings, keptSetting);
   const [slot, setSlot] = useState(1);
+  const [drawing, setDrawing] = useState(false);
   const feed = ScopeFeed.of(core);
   const key = `scope:${part.id}:${useId()}`;
   const values = useMemo(() => scopeValues(part), [part]);
@@ -125,6 +129,13 @@ export function useScope({ part, set, turn }: Instrument): Scope {
       run: () => kept.trace && setKept({ ...kept, shown: !kept.shown }),
     },
   ];
+  const draw: ActionItem = {
+    id: 'draw',
+    label: 'Draw',
+    help: 'Opens one cycle of the Arb waveform, to draw it or to copy it from a trace.',
+    text: drawing ? 'Done' : 'Edit',
+    run: () => setDrawing(!drawing),
+  };
   const now = () => core.frame.get()?.time ?? 0;
 
   return {
@@ -137,7 +148,13 @@ export function useScope({ part, set, turn }: Instrument): Scope {
     setColumns,
     menus: {
       title: (menu) => MENU_TITLES[menu],
-      items: (menu) => (menu === 'storage' ? storage : menuItems(menu, params, limits)),
+      items: (menu) => {
+        if (menu === 'storage') return storage;
+        const items: MenuItem[] = menuItems(menu, params, limits);
+        // Beside the choice of the waveform.
+        if (menu === 'generator' && params.generatorShape === 'drawn') items.splice(1, 0, draw);
+        return items;
+      },
       values,
       change: set,
       turn: (label, next) => turn(label, (current) => next(scopeValues(current))),
@@ -147,6 +164,8 @@ export function useScope({ part, set, turn }: Instrument): Scope {
         return /Level$/.test(id) ? Number(now[`${owner}VoltsPerDiv`]) / 20 : null;
       },
     },
+    drawing: drawing && params.generatorShape === 'drawn',
+    setDrawing,
     kept: kept.shown ? kept.trace : null,
     change: set,
     turn: (label, next) => turn(label, (current) => next(readScope(current))),

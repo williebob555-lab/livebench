@@ -88,6 +88,8 @@ export interface ScopeParams extends BusParams {
   memoryDepth: string;
   generatorOn: boolean;
   generatorShape: string;
+  /** The Arb waveform. Read it with `readWave`. */
+  generatorWave: string;
   generatorFrequency: number;
   generatorAmplitude: number;
   generatorOffset: number;

@@ -744,6 +744,13 @@
   border-radius: var(--radius-md);
   background: var(--panel-sunken);
 }
+.ws-wave {
+  width: 8rem;
+  height: 2.5rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
 .ws-number {
   display: flex;
   flex: 1 1 100%;

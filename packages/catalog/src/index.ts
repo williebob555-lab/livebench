@@ -1,4 +1,5 @@
 export * from './catalog.ts';
+export * from './drawn-wave.ts';
 export * from './limits.ts';
 export * from './models.ts';
 export * from './packages.ts';

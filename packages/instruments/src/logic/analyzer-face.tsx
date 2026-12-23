@@ -74,7 +74,7 @@ const art = (
       LOGIC ANALYZER
     </text>
     <text x="1078" y="108" className="start-text faint" fontSize="17">
-      8 INPUTS · 1 MΩ 10 pF · ±15 V
+      8 INPUTS · 1 MΩ · ±15 V
     </text>
     <g fontSize="16">
       <text x="1155" y="304">

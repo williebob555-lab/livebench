@@ -17,7 +17,7 @@ const definitions = new Map(logicAnalyzer.params.map((param) => [param.id, param
 
 function find(id: string): ChoiceParam | NumberParam | SwitchParam {
   const definition = definitions.get(id);
-  if (!definition || definition.kind === 'file')
+  if (!definition || definition.kind === 'file' || definition.kind === 'wave')
     throw new Error(`The logic analyzer has no parameter '${id}'`);
   return definition;
 }

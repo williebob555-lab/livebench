@@ -1,3 +1,4 @@
+import { WAVE_PARAMS } from '../drawn-wave.ts';
 import { fromModel } from '../models.ts';
 import type { PartDefinition } from '../types.ts';
 import { acrossBounds, acrossTerminals, circle } from './shared.ts';
@@ -142,7 +143,7 @@ export const signalSource: PartDefinition = {
         range: [0.1, 100e3],
       },
     },
-    { hide: ['seed'] },
+    { hide: ['seed', ...WAVE_PARAMS] },
   ),
   symbol: {
     bounds: acrossBounds,

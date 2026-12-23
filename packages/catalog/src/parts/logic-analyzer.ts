@@ -247,22 +247,18 @@ export const logicAnalyzer: PartDefinition = {
     howItWorks:
       'Digital circuits only care whether a voltage is high or low. The analyzer compares each input with one level and draws the answer: a timing diagram, in which you can see what happens first and what follows from it. A scope shows the true shape of two signals; this shows the order of eight. It can also read several inputs as one number, and decode the bytes on a serial line.',
     inDepth:
-      'Each input is 1 MΩ in parallel with 10 pF to the ground clip, so it hardly disturbs a logic chip. Because it only knows high and low, it hides everything in between: slow edges, ringing, and voltages that never quite get high. When a timing diagram makes no sense, look at the signal with a scope. The ground clip is joined to mains earth, like that of a scope.',
+      'Each input is 1 MΩ to the ground clip, so it hardly disturbs a logic chip. Because it only knows high and low, it hides everything in between: slow edges, ringing, and voltages that never quite get high. When a timing diagram makes no sense, look at the signal with a scope. The ground clip is joined to mains earth, like that of a scope.',
   },
   simulation: {
     kind: 'devices',
     earthed: ['ground'],
+    // Without the few picofarads of a real input: eight of them would slow the whole circuit down.
     devices: () =>
       LOGIC_INPUTS.map(({ id }) => ({
         id,
-        model: 'scope_input',
+        model: 'voltmeter',
         terminals: [id, 'ground'],
-        params: {
-          attenuation: 1,
-          input_resistance: 1e6,
-          input_capacitance: 10e-12,
-          cable_capacitance: 0,
-        },
+        params: { input_resistance: 1e6 },
       })),
   },
 };
