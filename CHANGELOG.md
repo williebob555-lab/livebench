@@ -1,9 +1,5 @@
 # Changelog
 
-## 0.5.0
-
-- Screw terminals, a pin header, and LEDs in 3 mm as well as 5 mm.
-
 ## 0.4.0
 
 - Start over: the first key beside the timeline, or Ctrl+Home, brings time back to 0 s with everything discharged, cool and whole. Home only goes back to the oldest recorded moment.
@@ -13,6 +9,7 @@
 - If two devices changed the same challenge circuit, both versions are listed under your LiveBench folder.
 - Data sheets for every part of the kit: legs, limits, curves and how to test a real one, with your part's readings next to the maker's limits.
 - Comparators, TL431, small 5 V and 9 V regulators, ULN2003, PC817, UC3842, CD4047 and trimmers are in the parts list. Turn a knob by dragging its pointer around.
+- Screw terminals, a pin header, and LEDs in 3 mm as well as 5 mm.
 - A component tester that tells you which part you put in it.
 - Wires no longer loop back over themselves while you draw them. Voltage colors on wires are clearer, and labels stay out of shadows and off other parts.
 - The numbers in the inspector hold still, and it no longer flashes while you move a slider.
