@@ -74,6 +74,10 @@ export function hitTest(
   for (const board of boards) {
     const definition = catalog.get(board.type);
     if (!definition || !boxContains(partBox(board, definition), at)) continue;
+    const control = controlsOf(board, definition).find((candidate) =>
+      isOnControl(candidate, board, definition, at, reach),
+    );
+    if (control && !nearest.hit) return { kind: 'control', id: board.id, control };
     for (const { end, at: hole } of placedTerminals(board, definition)) {
       const distance = Math.hypot(hole.x - at.x, hole.y - at.y);
       // Near its middle a hole wins, and between holes the wire that lies there.

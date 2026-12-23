@@ -338,6 +338,7 @@ struct DeviceInfoDraft {
     abstracted: bool,
 }
 
+#[derive(Clone)]
 pub(crate) struct Failed {
     pub shorts: Vec<(u8, u8, f64)>,
 }

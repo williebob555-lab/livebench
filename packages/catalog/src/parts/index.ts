@@ -3,6 +3,7 @@ import { opamp, pentode, triode } from './amplifiers.ts';
 import { centerTappedTransformer, fuse, lamp, loudspeaker, transformer } from './audio.ts';
 import { audioFile, audioInput, audioOutput } from './audio-io.ts';
 import { breadboard } from './breadboard.ts';
+import { componentTester } from './component-tester.ts';
 import { changeoverSwitch, potentiometer, pushButton, relay, toggleSwitch } from './controls.ts';
 import {
   dipSwitch4,
@@ -100,6 +101,7 @@ export const catalog = new Catalog([
   powerSupply,
   oscilloscope,
   logicAnalyzer,
+  componentTester,
   multimeter,
   audioInput,
   audioFile,

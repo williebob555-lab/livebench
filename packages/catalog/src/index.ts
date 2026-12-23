@@ -4,6 +4,7 @@ export * from './kit.ts';
 export * from './limits.ts';
 export * from './models.ts';
 export * from './packages.ts';
+export * from './parts/component-tester.ts';
 export * from './parts/index.ts';
 export * from './parts/instruments.ts';
 export * from './parts/logic-analyzer.ts';

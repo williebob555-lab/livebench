@@ -7,7 +7,13 @@ import type { AudioLink } from './audio-link.ts';
 import type { Controls } from './controls.ts';
 import type { CoreClient } from './core-client.ts';
 import type { DeviceLogs } from './device-logs.ts';
-import type { FaceComponent, PictureComponent, PinContribution, ToolDisplay } from './module.ts';
+import type {
+  DeviceContribution,
+  FaceComponent,
+  PictureComponent,
+  PinContribution,
+  ToolDisplay,
+} from './module.ts';
 import type { Pins } from './pins.ts';
 import type { SettingsStore } from './settings.ts';
 
@@ -78,6 +84,8 @@ export interface BenchContext {
   pictures: Readonly<Record<string, PictureComponent>>;
   /** Where instruments have their displays, by part type. */
   displays: Readonly<Record<string, (model: string | undefined) => ToolDisplay | undefined>>;
+  /** What brings parts that the bench draws itself to life, by part type. */
+  devices: Readonly<Record<string, DeviceContribution>>;
   /** What the user has pinned over the bench. */
   pins: Pins;
   /** What modules offer to be pinned, by id. */

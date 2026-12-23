@@ -8,7 +8,7 @@ import {
   type Part,
   partToBench,
 } from '@livebench/document';
-import type { LiveCircuit } from '@livebench/module';
+import type { LiveCircuit, LivePicture } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
 import { Application, Container, Sprite, Text } from 'pixi.js';
@@ -223,6 +223,8 @@ export class BenchView {
   onScales: (scales: Scales) => void = () => {};
   /** Called when parts are drawn away from their place, with a way to look up how far. */
   onStir: (offsetOf: (part: string) => Point) => void = () => {};
+  /** What is on the screens of parts that have one. */
+  pictureFor: (part: Part) => LivePicture | undefined = () => undefined;
   scales: Scales = { voltage: 1, current: 1e-3 };
 
   static async create(host: HTMLElement, catalog: Catalog): Promise<BenchView> {
@@ -560,6 +562,8 @@ export class BenchView {
     };
     const { id } = view.part;
     view.setInside(this.#insides.get(id) ?? (this.#options.symbols ? 1 : 0));
+    const picture = this.pictureFor(view.part);
+    if (picture) view.setScreen(picture);
     this.#parts.set(view.part.id, view);
     (view.definition.board ? this.#boardShadows : this.#shadows).addChild(view.shadow);
     (view.definition.board ? this.#boards : this.#bodies).addChild(view.body);

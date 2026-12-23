@@ -151,6 +151,8 @@ function run(
     editor.cables.cameraChanged();
   };
 
+  view.pictureFor = ({ type, id }) => context.devices[type]?.picture?.(context, id);
+
   // Instruments glide like the parts, in the layer above them.
   view.onStir = (offsetOf) => {
     for (const face of layer.querySelectorAll<HTMLElement>('.ws-face')) {

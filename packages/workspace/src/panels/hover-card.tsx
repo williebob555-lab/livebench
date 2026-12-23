@@ -120,6 +120,7 @@ const HINTS: Record<PartControl['kind'], string> = {
   slide: 'Drag the handle to turn it',
   push: 'Hold to press',
   pulse: 'Click for one pulse',
+  press: 'Click to press it',
   toggle: 'Click to switch',
 };
 

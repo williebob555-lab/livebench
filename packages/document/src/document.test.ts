@@ -234,6 +234,17 @@ describe('netlist', () => {
     expect(problems).toEqual([]);
   });
 
+  test('a part in the component tester needs no ground', () => {
+    const tester = place('lcr-t4');
+    const resistor = place('resistor');
+    connect(resistor, 'a', tester, '1-11');
+    connect(resistor, 'b', tester, '2-12');
+    const problems = () => compileNetlist(store.get(), catalog).problems;
+    expect(problems()).toEqual([]);
+    place('battery');
+    expect(problems().map(({ kind }) => kind)).toContain('no-ground');
+  });
+
   test('reports a missing ground and loose terminals', () => {
     place('resistor');
     const { problems } = compileNetlist(store.get(), catalog);

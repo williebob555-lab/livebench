@@ -6,6 +6,7 @@ import { deviceLook } from './devices.ts';
 import { dipSwitchPackage, tactilePackage } from './digital.ts';
 import { around, type Brush, box, circle, type Extent, rounded } from './light.ts';
 import type { Bend, Model, Stuff } from './model.ts';
+import { testerLook } from './tester.ts';
 
 type Params = Record<string, ParamValue>;
 
@@ -1965,6 +1966,8 @@ export function lookOf(
       return guitarPickup(preset);
     case 'breadboard':
       return definition.board && breadboardLook(definition.board, definition.symbol.bounds);
+    case 'lcr-t4':
+      return testerLook(definition);
     case 'audio-input':
     case 'audio-file':
     case 'audio-output':

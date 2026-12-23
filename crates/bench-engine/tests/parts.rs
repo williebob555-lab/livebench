@@ -130,6 +130,9 @@ fn diodes_keep_to_their_data_sheets() {
         let (volts, i) = (value("voltage").unwrap(), value("test_current").unwrap_or(5e-3));
         let v = -drop("zener", p.name, -i);
         assert!((v / volts - 1.0).abs() < 0.01, "{}: {v:.3} V at {i} A", p.name);
+        // Those for low voltages have a soft knee, and hold much less at small currents.
+        let less = [1e-6, 10e-6, 100e-6, 1e-3].map(|i| -drop("zener", p.name, -i));
+        assert!(less.is_sorted() && less[0] > 0.0, "{}: {less:?}", p.name);
     }
 }
 
