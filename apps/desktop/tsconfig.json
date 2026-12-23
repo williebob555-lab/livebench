@@ -9,6 +9,7 @@
     { "path": "../../packages/module" },
     { "path": "../../packages/campaign" },
     { "path": "../../packages/examples" },
+    { "path": "../../packages/datasheets" },
     { "path": "../../packages/workspace" }
   ]
 }

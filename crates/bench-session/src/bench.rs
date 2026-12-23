@@ -6,7 +6,8 @@ use crate::sound::{Sound, SoundLink};
 use crate::transport::Transport;
 use bench_audio::AudioSystem;
 use bench_engine::{
-    Config, Device, EngineError, Explanation, Failure, Netlist, Simulation, Spread, Value, Warning,
+    Condition, Config, Device, EngineError, Explanation, Failure, Netlist, Simulation, Spread,
+    Value, Warning,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -98,6 +99,14 @@ pub struct Bench {
 }
 
 impl Bench {
+    /// What the parts are like at the shown time, to test them in a simulation of their own.
+    pub fn condition(&self) -> Condition {
+        match &self.running {
+            Some(running) => running.sim.condition(),
+            None => Condition::intact(self.spread),
+        }
+    }
+
     pub fn new(audio: Arc<AudioSystem>) -> Self {
         Self {
             running: None,

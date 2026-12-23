@@ -16,7 +16,7 @@ import {
   useState,
 } from 'react';
 import { useDocument } from '../panels/hooks.ts';
-import { PinnedTool, type Tool, useTool } from './pinned-tool.tsx';
+import { hasPanel, PinnedTool, type Tool, useTool } from './pinned-tool.tsx';
 import { cornerAt, neighbour, placeIn } from './places.ts';
 
 const WIDTH = { least: 130, other: 260 };
@@ -137,8 +137,12 @@ export function PinArea({ legend }: { legend: ReactNode }) {
   );
 }
 
-const widthOf = ({ face, display }: Tool): number =>
-  Math.round(Math.sqrt((DISPLAY_AREA * display.width * face.aspect) / display.height));
+function widthOf(tool: Tool): number {
+  const aspect = hasPanel(tool)
+    ? (tool.display.width * tool.face.aspect) / tool.display.height
+    : tool.picture.canvas.width / tool.picture.canvas.height;
+  return Math.round(Math.sqrt(DISPLAY_AREA * aspect));
+}
 
 interface CardProps {
   pin: Pin;
@@ -191,7 +195,7 @@ function Card({ pin, offered, lifted, onLift }: CardProps) {
         onKeyDown={onKeyDown}
       >
         <span>{title}</span>
-        {tool && (
+        {tool && hasPanel(tool) && (
           <IconButton
             title={pin.whole ? 'Only the display' : 'With its controls'}
             aria-pressed={pin.whole === true}

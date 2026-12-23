@@ -91,7 +91,8 @@ export class CircuitFiles {
    * window cannot read, such as one from a newer app, still counts as somebody else's.
    */
   accept(path: string): void {
-    if (this.#offered?.path === path) this.#follow(this.#offered);
+    if (this.#offered?.path !== path) return;
+    this.#follow(this.#offered);
     this.#offered = null;
   }
 

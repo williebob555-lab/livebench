@@ -52,8 +52,20 @@ const inverts = (kind: GateKind) =>
   ['nand', 'nor', 'xnor', 'not'].some((end) => kind.endsWith(end));
 
 /** The name of a leg without the slash that marks an input that works while low. */
-export const legName = (terminal: string): string =>
-  terminal.replace(/^\//, '').replace('-', '−').toUpperCase();
+export const legName = (terminal: string): string => {
+  const name = terminal.replace(/^\//, '');
+  return (SHORT[name] ?? name).replace('-', '−').toUpperCase();
+};
+
+/** For legs whose name in the data sheet does not fit between the two rows. */
+const SHORT: Record<string, string> = {
+  rc_common: 'RC',
+  astable: 'ast',
+  'trigger-': 'trg-',
+  'trigger+': 'trg+',
+  retrigger: 'retrg',
+  osc_out: 'osc',
+};
 
 /**
  * A chip drawn like the connection diagram in its data sheet: every leg where it really is, seen
@@ -106,7 +118,7 @@ export function pinout(
     const out = Math.sign(leg.x);
     conductors.push({ d: `M${leg.x} ${leg.y}H${out * CASE}`, from: id });
     const name = legName(id);
-    const width = name.length * 0.34;
+    const width = name.length * 0.38;
     const x = round(out * (CASE - 0.2 - width / 2));
     marks.push({ text: name, at: { x, y: leg.y } });
     if (id.startsWith('/')) {

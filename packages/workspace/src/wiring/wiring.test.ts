@@ -506,3 +506,65 @@ describe('wires that would lie on each other', () => {
     expect(path.filter(({ y }) => y === 0)).toEqual([]);
   });
 });
+
+describe('a branch', () => {
+  let ids: Record<'left' | 'right' | 'below', string>;
+  let branch: string;
+  let junction: Endpoint;
+  const isJoined = () =>
+    netOf(ids.left, 'b') === netOf(ids.right, 'a') &&
+    netOf(ids.left, 'b') === netOf(ids.below, 'a');
+  const corner = () => circuit.junctions['junction' in junction ? junction.junction : '']?.at;
+
+  beforeEach(() => {
+    ids = {
+      left: place('resistor', 0, 0),
+      right: place('resistor', 16, 0),
+      below: place('resistor', 12, 8),
+    };
+    junction = addJunction(circuit, { x: 8, y: 0 });
+    wire(at(ids.left, 'b'), junction);
+    wire(junction, at(ids.right, 'a'));
+    branch = wire(junction, at(ids.below, 'a'), [{ x: 8, y: 8 }]);
+  });
+
+  test('slides along the wires it comes from', () => {
+    moveSegment(circuit, catalog, branch, 0, { x: 5, y: 3 });
+    expect(corner()).toEqual({ x: 5, y: 0 });
+    expect(pathOf(branch)).toEqual([
+      { x: 5, y: 0 },
+      { x: 5, y: 8 },
+      { x: 10, y: 8 },
+    ]);
+    expect(isJoined()).toBe(true);
+  });
+
+  test('stops before a part', () => {
+    moveSegment(circuit, catalog, branch, 0, { x: 0, y: 3 });
+    expect(corner()?.x).toBeGreaterThan(2);
+    expect(corner()?.x).toBeLessThan(5);
+    expect(isJoined()).toBe(true);
+  });
+
+  test('moves to where its part has gone', () => {
+    moveItems(circuit, catalog, new Set([ids.below]), { x: -5, y: 2 });
+    expect(pathOf(branch).length).toBeLessThanOrEqual(3);
+    expect(isSquare(pathOf(branch))).toBe(true);
+    expect(corner()?.y).toBe(0);
+    expect(isJoined()).toBe(true);
+  });
+
+  test('stays connected on any way over the bench', () => {
+    const start = structuredClone(circuit);
+    for (let x = -14; x <= 14; x += 2) {
+      for (let y = -14; y <= 6; y += 2) {
+        for (const id of [ids.below, ids.left]) {
+          circuit = structuredClone(start);
+          moveItems(circuit, catalog, new Set([id]), { x, y });
+          expect(isJoined()).toBe(true);
+          for (const item of Object.keys(circuit.wires)) expect(isSquare(pathOf(item))).toBe(true);
+        }
+      }
+    }
+  });
+});

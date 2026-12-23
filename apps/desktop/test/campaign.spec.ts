@@ -150,7 +150,9 @@ test('a burnt part is replaced by passing, and the circuit is saved without aski
   await page.getByRole('button', { name: 'Go to the bench' }).click();
   await expect(page.getByRole('heading', { name: 'Split the voltage' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(JSON.parse(await readFile(path, 'utf8')).parts.r.params.resistance).toBe(680);
+  await expect
+    .poll(async () => JSON.parse(await readFile(path, 'utf8')).parts.r.params.resistance)
+    .toBe(680);
 });
 
 test('the skill tree works with the keyboard, and the goals stay in view with the inspector', async ({

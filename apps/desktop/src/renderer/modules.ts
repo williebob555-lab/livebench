@@ -1,5 +1,6 @@
 import { audioModule } from '@livebench/audio';
 import { campaign } from '@livebench/campaign';
+import { dataSheets } from '@livebench/datasheets';
 import { examplesModule } from '@livebench/examples';
 import { instruments } from '@livebench/instruments';
 import type { BenchModule } from '@livebench/module';
@@ -13,5 +14,6 @@ export const modules: BenchModule[] = [
   audioModule,
   examplesModule,
   campaign,
+  dataSheets,
   notepadModule,
 ];

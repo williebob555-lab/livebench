@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { UpdateState } from '../../shared/api.ts';
 import { automaticUpdatesSetting, realPartsSetting } from '../settings.ts';
 import { Appearance } from './appearance.tsx';
+import { focusDialog } from './focus-dialog.ts';
 import { useApp } from './shell.tsx';
 
 export function SettingsDialog({ onClose }: { onClose(): void }) {
@@ -16,7 +17,11 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="lb-scrim" />
-        <Dialog.Content className="lb-dialog settings" aria-describedby={undefined}>
+        <Dialog.Content
+          className="lb-dialog settings"
+          aria-describedby={undefined}
+          onOpenAutoFocus={focusDialog}
+        >
           <header className="settings-header">
             <Dialog.Title>Settings</Dialog.Title>
             <IconButton title="Close" onClick={onClose}>

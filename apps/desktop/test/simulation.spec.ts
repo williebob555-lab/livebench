@@ -41,6 +41,63 @@ test('time runs, stops, steps and runs backwards', async ({ launch }) => {
   await expect(button('Run')).toBeVisible();
 });
 
+test('Space runs the circuit after a click on a tab', async ({ launch }) => {
+  const { page } = await launch([lowPass]);
+  await page.getByRole('tab', { name: 'Challenge' }).click();
+  await page.keyboard.press('Space');
+  await expect.poll(() => time(page)).toBeGreaterThan(0);
+});
+
+test('starts over at zero, running or not', async ({ launch }) => {
+  const { page } = await launch([lowPass]);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(1);
+  await page.getByRole('button', { name: 'Start over' }).click();
+  // It goes on running, from the beginning.
+  await expect.poll(() => time(page)).toBeLessThan(0.9);
+  await expect.poll(() => time(page)).toBeGreaterThan(0.1);
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Home');
+  await expect.poll(() => time(page)).toBe(0);
+  await page.waitForTimeout(200);
+  expect(await time(page)).toBe(0);
+});
+
+test('the timeline zooms finely, can be dragged and takes typed times', async ({ launch }) => {
+  const { page } = await launch([lowPass]);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect.poll(() => time(page)).toBeGreaterThan(1);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Show all recorded time' }).click();
+
+  const timeline = page.getByRole('slider', { name: 'Timeline' });
+  const box = await timeline.boundingBox();
+  if (!box) throw new Error('The timeline is not visible');
+  const point = (share: number) => page.mouse.move(box.x + share * box.width, box.y + 20);
+  await point(0.5);
+  await page.mouse.down();
+  const middle = await time(page);
+  await point(0.25);
+  await expect.poll(() => time(page)).toBeLessThan(middle);
+  await page.mouse.up();
+  const chosen = await time(page);
+
+  // Zoomed in on that moment, the same distance is a much smaller step in time.
+  for (let i = 0; i < 30; i += 1) await page.mouse.wheel(0, -100);
+  await expect(page.getByRole('combobox', { name: 'Step' })).toContainText(/One mark: \d+\s[mµ]s/);
+  await page.mouse.down();
+  await point(0.5);
+  await page.mouse.up();
+  const moved = (await time(page)) - chosen;
+  expect(moved).toBeGreaterThan(0);
+  expect(moved).toBeLessThan(0.05);
+
+  await page.getByLabel('Time in the circuit').click();
+  await page.getByRole('textbox', { name: 'Go to a time' }).fill('250 ms');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => time(page)).toBeCloseTo(0.25, 6);
+});
+
 test('takes parts with real tolerances from the drawer', async ({ launch }) => {
   const { electron, page, command } = await launch([lowPass]);
   const problems: string[] = [];

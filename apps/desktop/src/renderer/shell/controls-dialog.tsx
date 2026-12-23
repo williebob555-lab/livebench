@@ -9,6 +9,7 @@ import { Button, IconButton, Kbd, useObservable } from '@livebench/ui';
 import { Plus, RotateCcw, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState } from 'react';
+import { focusDialog } from './focus-dialog.ts';
 import { useApp } from './shell.tsx';
 
 /** What every key and mouse action does, and the place to change it. */
@@ -25,6 +26,7 @@ export function ControlsDialog({ onClose }: { onClose(): void }) {
         <Dialog.Overlay className="lb-scrim" />
         <Dialog.Content
           className="lb-dialog settings controls-dialog"
+          onOpenAutoFocus={focusDialog}
           // While a key is recorded, Escape only ends that.
           onEscapeKeyDown={(event) => recording && event.preventDefault()}
         >

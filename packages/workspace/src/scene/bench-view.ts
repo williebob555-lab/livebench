@@ -6,21 +6,24 @@ import {
   type Endpoint,
   endpointPosition,
   type Part,
+  packageOf,
   partToBench,
 } from '@livebench/document';
-import type { LiveCircuit } from '@livebench/module';
+import type { LiveCircuit, LivePicture } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
 import { Application, Container, Sprite, Text } from 'pixi.js';
-import { slideHandle } from '../hit.ts';
+import { handlePosition } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { type Level, levelsOf } from '../live/logic.ts';
-import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
+import { LiveReadings, type Reading, swingOf } from '../live/readings.ts';
+import { SteadyReadings } from '../live/steady.ts';
 import { isBoard, stripAt } from '../wiring/boards.ts';
 import type { Landing } from '../wiring/edits.ts';
 import {
   type Box,
   boxAround,
+  controlsOf,
   endpointId,
   noteBox,
   placedTerminals,
@@ -54,7 +57,7 @@ const VISIBLE_SHAKE = 7;
 /** In metres. Small movements are shown larger than they are. */
 const FULL_EXCURSION = 4e-4;
 const VOLTAGE_FLOOR = 1e-3;
-const CURRENT_FLOOR = 1e-9;
+const CURRENT_FLOOR = 1e-6;
 /** Seconds that the ring around a new connection takes, and the flash along a new wire. */
 const RING = 0.32;
 const FLASH = 0.3;
@@ -188,6 +191,7 @@ export class BenchView {
   #rows: Row[] = [];
   #readings: LiveReadings | null = null;
   #frame: Frame | null = null;
+  readonly #tagValues = new SteadyReadings();
   /** Which file's circuit is running. */
   #liveDocument: string | undefined;
   /** The newest frame that came, shown or not. */
@@ -206,6 +210,7 @@ export class BenchView {
   #selection: ReadonlySet<string> = new Set();
   #hovered: string | null = null;
   #hoveredEnd: string | null = null;
+  #isOnKnob = false;
   #rested = 0;
   #shake = 0;
   /** Seconds since the camera moved, until every part is painted for the new zoom. */
@@ -233,6 +238,8 @@ export class BenchView {
   onScales: (scales: Scales) => void = () => {};
   /** Called when parts are drawn away from their place, with a way to look up how far. */
   onStir: (offsetOf: (part: string) => Point) => void = () => {};
+  /** What is on the screens of parts that have one. */
+  pictureFor: (part: Part) => LivePicture | undefined = () => undefined;
   scales: Scales = { voltage: 1, current: 1e-3 };
 
   static async create(host: HTMLElement, catalog: Catalog): Promise<BenchView> {
@@ -379,7 +386,9 @@ export class BenchView {
   }
 
   /** `end` is set while the pointer is on a terminal or junction. */
-  setHover(id: string | null, end: Endpoint | null): void {
+  setHover(id: string | null, end: Endpoint | null, isOnKnob = false): void {
+    if (isOnKnob !== this.#isOnKnob) this.#rested = 0;
+    this.#isOnKnob = isOnKnob;
     const endKey = end && endpointId(end);
     if (id !== this.#hovered) this.#rested = 0;
     if (id === this.#hovered && endKey === this.#hoveredEnd) return;
@@ -559,7 +568,7 @@ export class BenchView {
     const had = this.#pulled !== null;
     if (points && points.length > 0) {
       const path = simplifyPath([...points]);
-      if (this.#pulled) this.#pulled.retarget(path);
+      if (this.#pulled) this.#pulled.retargetSquarely(path);
       else this.#pulled = new Trace(path, [path[0] as Point, path[0] as Point]);
       if (this.#options.reducedMotion) this.#pulled = new Trace(path);
     } else {
@@ -579,6 +588,8 @@ export class BenchView {
     };
     const { id } = view.part;
     view.setInside(this.#insides.get(id) ?? (this.#options.symbols ? 1 : 0));
+    const picture = this.pictureFor(view.part);
+    if (picture) view.setScreen(picture);
     this.#parts.set(view.part.id, view);
     (view.definition.board ? this.#boardShadows : this.#shadows).addChild(view.shadow);
     (view.definition.board ? this.#boards : this.#bodies).addChild(view.body);
@@ -975,9 +986,10 @@ export class BenchView {
     const { reducedMotion, current } = this.#options;
     const changed = this.#nextReadings;
     if (changed && frame && frame !== changed.after && changed.readings.fits(frame)) {
+      if (!this.#readings?.hasSameNets(changed.readings)) this.#clearTags();
       this.#readings = changed.readings;
       this.#nextReadings = null;
-      this.#clearTags();
+      this.#sinceReadout = READOUT_INTERVAL;
     }
     this.#latest = frame;
     if (frame && !this.#nextReadings && this.#readings?.fits(frame)) {
@@ -1024,6 +1036,8 @@ export class BenchView {
         (id === this.#hovered &&
           !view.definition.readFromOutside &&
           !this.#hoveredEnd &&
+          // A knob can only be turned while it can be seen.
+          !this.#isOnKnob &&
           this.#rested >= REST &&
           this.#hold === NOBODY)
           ? 1
@@ -1205,6 +1219,7 @@ export class BenchView {
   #clearTags(): void {
     for (const tag of this.#tags.removeChildren()) tag.destroy();
     this.#tagTexts.clear();
+    this.#tagValues.clear();
   }
 
   #updateTags(frame: Frame | null): void {
@@ -1217,7 +1232,7 @@ export class BenchView {
     if (this.#tagTexts.size === 0) this.#placeTags(document, readings);
     for (const [net, text] of this.#tagTexts) {
       const reading = readings.voltage(frame, net);
-      const shown = reading ? describeReading(reading, 'V') : '–';
+      const shown = reading ? this.#tagValues.line(String(net), reading, 'V') : '–';
       if (text.text !== shown) text.text = shown;
     }
   }
@@ -1366,12 +1381,19 @@ export class BenchView {
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(drawn(terminal.at), hovered);
         else if (plugged.has(key)) {
-          // The leg disappears in the hole.
+          // A bare leg disappears in the hole. A case that stands on its legs covers them.
+          if (packageOf(view.part, view.definition)) continue;
           shapes.circle(drawn(terminal.at), 0.13).fill({ color: 0x050607, alpha: 0.7 });
         } else solder(drawn(terminal.at), wires > 1 ? 0.52 : 0.38, terminal.at);
       }
-      const handle = slideHandle(view.part, view.definition);
-      if (handle) {
+      const handle = handlePosition(view.part, view.definition);
+      const isKnob = controlsOf(view.part, view.definition).some(({ kind }) => kind === 'turn');
+      // A knob shows its own pointer, which is only marked as a handle when the pointer comes near.
+      if (handle && isKnob) {
+        if (id === this.#hovered) {
+          shapes.circle(drawn(handle), 0.3).stroke({ width: 0.09, color: palette['bench-ink'] });
+        }
+      } else if (handle) {
         shapes
           .circle(drawn(handle), id === this.#hovered ? 0.4 : 0.32)
           .fill(palette['panel-raised'])

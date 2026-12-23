@@ -142,12 +142,12 @@ export const commandControl = (command: CommandContribution): ControlAction => (
 
 const hasModifier = (shortcut: string): boolean => /(^|\+)(Mod|Alt)\+|^F\d+$/.test(shortcut);
 
-/** Every word has to match somewhere. Matches in the title count most, then keywords. */
+/** Every word has to match somewhere. The exact title comes first, then others, then keywords. */
 function score(command: CommandContribution, words: string[]): number {
   const title = command.title.toLowerCase();
   const keywords = (command.keywords ?? []).join(' ').toLowerCase();
   const description = command.description.toLowerCase();
-  let total = 1;
+  let total = title === words.join(' ') ? 10 : 1;
   for (const word of words) {
     if (title.startsWith(word)) total += 8;
     else if (title.includes(` ${word}`)) total += 6;

@@ -51,7 +51,7 @@ pub use explain::Explanation;
 pub use history::{Pin, Signal, SignalId};
 pub use models::{find as model, models};
 pub use netlist::{Device, GROUND, Net, Netlist, Value};
-pub use sim::{Config, Progress, Simulation, Start, Wear};
+pub use sim::{Condition, Config, Progress, Simulation, Start, Wear};
 pub use solver::{StepEvents, Tolerances};
 pub use spec::{
     COMMON_STATES, Change, ModelSpec, Param, Preset, Role, Spread, StateInfo, Terminal,

@@ -1,12 +1,17 @@
 import type { AudioCommands } from './audio.ts';
 import type { Netlist } from './netlist.ts';
 import type { ScopeRequest } from './scope.ts';
+import type { TesterReport, TesterRequest } from './tester.ts';
 import type { Trial, TrialReport } from './trial.ts';
 
 export type Direction = 'forward' | 'backward';
 
 export type StepUnit =
-  { kind: 'solver' } | { kind: 'duration'; seconds: number } | { kind: 'event' };
+  | { kind: 'solver' }
+  | { kind: 'duration'; seconds: number }
+  /** To the next whole multiple of `spacing` seconds, as the marks of a ruler are. */
+  | { kind: 'mark'; spacing: number }
+  | { kind: 'event' };
 
 /**
  * What a tap measures: the voltage between two nets, the current into a device terminal, or a named
@@ -107,6 +112,8 @@ export interface CoreCommands extends AudioCommands {
   'scopes.set': { args: { scopes: ScopeRequest[] }; result: null };
   /** Tests a circuit in simulations of its own. The live circuit is not affected. */
   'trial.run': { args: Trial; result: TrialReport };
+  /** Tests a part as it is now in the live circuit, which is not affected. */
+  'tester.run': { args: TesterRequest; result: TesterReport };
 }
 
 export type CoreCommandName = keyof CoreCommands;

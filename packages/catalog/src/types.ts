@@ -160,9 +160,13 @@ export interface BoardHole {
   strip: number;
 }
 
-/** What is printed on a breadboard, in grid units. */
+/** What other parts are plugged into, with what is printed on it, in grid units. */
 export interface BoardDefinition {
   holes: BoardHole[];
+  /** It is an object of its own, not plain plastic in the colours of the theme. */
+  hasOwnLook?: boolean;
+  /** What is plugged in is measured on its own, so it needs no ground. */
+  needsNoGround?: boolean;
   labels: { text: string; at: Point }[];
   rails: { sign: 'plus' | 'minus'; from: Point; to: Point }[];
   channel: { x: number; y: number; width: number; height: number };
@@ -180,8 +184,15 @@ export type PartControl =
   | ({ kind: 'push'; param: string } & Pressed)
   /** Counts one up with every click. */
   | ({ kind: 'pulse'; param: string } & Pressed)
+  /** Starts something that is not part of the circuit. See `BenchModule.devices`. */
+  | ({ kind: 'press' } & Pressed)
   /** A handle that moves between two points as a number parameter goes from min to max. */
-  | { kind: 'slide'; param: string; from: Point; to: Point };
+  | { kind: 'slide'; param: string; from: Point; to: Point }
+  /** A knob that is turned by the end of its pointer, from KNOB.from over KNOB.sweep degrees. */
+  | { kind: 'turn'; param: string; at: Point; radius: number };
+
+/** How far knobs turn, in degrees clockwise from pointing right. */
+export const KNOB = { from: -240, sweep: 300 };
 
 /** A real part whose values the engine knows by this name. */
 export interface PartPreset {
@@ -286,8 +297,10 @@ export interface PartDefinition {
   models?: Record<string, FaceDefinition>;
   /** Groups of terminals that are one piece of metal inside the part. */
   joined?: string[][];
-  /** For a breadboard. Its holes are its terminals, and other parts are plugged into them. */
+  /** For a breadboard or socket. Its holes are its terminals, and other parts are plugged into them. */
   board?: BoardDefinition;
+  /** Where its screen is, in grid units. A module fills it, see `BenchModule.devices`. */
+  screen?: { x: number; y: number; width: number; height: number };
   /**
    * The real part, if its pins are not where the symbol has them. Pins can differ between presets.
    * A part changes to it while it is on a breadboard. Undefined if it does not fit on one.

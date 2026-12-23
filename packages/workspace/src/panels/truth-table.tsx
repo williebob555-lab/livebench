@@ -62,8 +62,7 @@ export function TruthTableSection({
       <p className="ws-truth-key">
         H is high, L is low{hasEither && ', X is either'}
         {hasEdge && ', and an arrow is the moment the clock changes'}.
-        {[...now.keys()].some((row) => hasArrow(truth, row)) &&
-          ' The marked row is what it does at the next edge.'}
+        {hasEdge && ' A marked row with an arrow is what it does at the next edge.'}
         {!isOne && ` The last column shows which ${unitKind(truth)} is there now.`}
         {[...levels.values()].includes('?') &&
           ' An input marked ? is not connected, so its level is chance. Join it to ground or the supply.'}

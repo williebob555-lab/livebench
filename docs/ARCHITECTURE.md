@@ -55,6 +55,7 @@ crates/
   bench-scope/      triggering, measurements, FFT on full-resolution samples.
   bench-session/    runs the engine against the clock; time control; taps; joins engine and audio.
   bench-trial/      tests a circuit apart from the live bench and measures it.
+  bench-tester/     finds out what is plugged into the component tester, also apart from the bench.
   bench-node/       N-API binding. Translation only, no logic.
 packages/
   protocol/         message and frame types shared by UI and core. No behaviour.
@@ -67,6 +68,7 @@ packages/
   instruments/      fronts of the oscilloscope, power supply and meter.
   campaign/         skill tree, challenges, shop, and what is unlocked.
   examples/         ready-made circuits and their gallery. Each is an ordinary circuit file.
+  datasheets/       data sheets of real parts, with their sources, and the panel that shows them.
   audio/            the audio parts' devices on the bench, sound settings, level meters.
   notepad/          the calculator and notepad that floats above the bench.
 apps/desktop/       main, preload, renderer shell, packaging.
@@ -75,13 +77,14 @@ apps/desktop/       main, preload, renderer shell, packaging.
 Dependencies point one way only:
 
 ```
-apps/desktop ─► workspace, instruments, audio, campaign, examples, notepad ─► module ─► ui, document ─► catalog ─► protocol
-workspace, campaign, examples, audio ─► looks ─► ui, catalog
+apps/desktop ─► workspace, instruments, audio, campaign, datasheets, examples, notepad ─► module ─► ui, document ─► catalog ─► protocol
+workspace, campaign, audio, datasheets, examples ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
+bench-node ─► bench-tester ─► bench-engine
 ```
 
-`workspace`, `instruments`, `audio`, `examples`, `campaign` and `notepad` never import each other. They meet
+`workspace`, `instruments`, `audio`, `campaign`, `datasheets`, `examples` and `notepad` never import each other. They meet
 through the document, the protocol and the contribution API (section 8).
 
 ## 4. Circuit document (`packages/document`)
@@ -154,6 +157,20 @@ Parameter forms are generated from the definition, so a new part needs no new
 inspector code. A test in `bench-node` checks that every model and parameter
 named here exists in the engine.
 
+### Data sheets (`packages/datasheets`)
+
+One `DataSheet` per real part (`src/sheets`), in SI units. Rules:
+
+- Every value names its source in `sources`, a document of the maker. Texts and drawings are our own.
+- If makers differ, or kits contain different versions, the sheet says so in `variants`.
+- A characteristic with a `check` is measured on the simulated part under the maker's conditions. After
+  a change to a model or a sheet, run `node scripts/measure-datasheets.mjs`. It writes `measured.json`,
+  from which the "Simulated" column and the curves come.
+- `sheets.test.ts` compares the simulated values with the maker's limits, and the pins with the
+  catalog. `KNOWN` in that file lists where the simulation is off. The sheet marks those values.
+
+A feature opens a sheet with `BenchContext.dataSheets`, and never imports the package.
+
 ## 6. Engine (`crates/bench-engine`)
 
 The engine thread owns the internals and the exact Rust API. The rest of the
@@ -187,8 +204,8 @@ running circuit and has no thread, so tests drive its clock. `Session` is the
 thread around it, and runs every request between two slices of about 4 ms.
 
 - **Transport**: `playing | paused`, direction, and speed as simulated seconds
-  per real second, from 1e-9 to 1. Steps are one solver step, a duration, or the
-  next event. Seeking works across retained history. In slow time the solver
+  per real second, from 1e-9 to 1. Steps are one solver step, a duration, to the next
+  mark of the timeline's ruler, or the next event. Seeking works across retained history. In slow time the solver
   steps shrink, so that motion stays smooth.
 - **Audio is the clock.** With a sound output in the circuit and an audible speed,
   the audio callback consumes from a lock-free ring and the simulation keeps the
@@ -246,6 +263,7 @@ interface BenchModule {
   commands?: CommandContribution[]; // menus, shortcuts and the command palette
   settings?: SettingsContribution[]; // a section on the settings page
   status?: StatusContribution[]; // items in the status bar
+  devices?: Record<string, DeviceContribution>; // screens and buttons of parts the bench draws
   pins?: PinContribution[]; // cards that can be pinned over the bench
 }
 ```
@@ -266,6 +284,14 @@ have their screens. `BenchContext.pins` puts cards up and takes them down.
 **Values travel as text** such as `4.7 kΩ` on the system's clipboard. The notepad writes them, number
 fields read them, and Paste on the bench puts one into the selected part. Copying parts writes
 their names there, so that whatever was copied last is what gets pasted.
+
+### The timeline
+
+`TimelineView` holds the stretch of time that the ruler shows and has no canvas, so tests drive it.
+Its scale changes only when the user zooms or changes the speed, never because time runs.
+`TimelineSurface` draws it and answers the pointer, and `TimelineMarks` remembers changes and
+failures. "Start over" loads the circuit on the bench again without its state. Mouse actions with
+an `area` compete for the same gesture only within that area.
 
 ### The LiveBench folder
 

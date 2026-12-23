@@ -3,6 +3,7 @@
 
 mod audio;
 mod circuit;
+pub mod tester;
 pub mod trial;
 
 use bench_audio::{AudioSettings, AudioSystem, Hardware};
