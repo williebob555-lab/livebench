@@ -3,6 +3,7 @@ import { TooltipProvider, useObservable } from '@livebench/ui';
 import { createContext, useContext } from 'react';
 import type { App } from '../app.ts';
 import { CommandSearch } from './command-search.tsx';
+import { ControlsDialog } from './controls-dialog.tsx';
 import { Notices } from './notices.tsx';
 import { PanelLayout } from './panel-layout.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
@@ -44,6 +45,7 @@ export function Shell({ app }: { app: App }) {
             )}
           </div>
           {overlay === 'commands' && <CommandSearch onClose={closeOverlay} />}
+          {overlay === 'controls' && <ControlsDialog onClose={closeOverlay} />}
           {overlay === 'settings' && <SettingsDialog onClose={closeOverlay} />}
           <UnsavedQuestion />
           <Notices />

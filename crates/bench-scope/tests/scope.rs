@@ -45,6 +45,7 @@ fn settings() -> ScopeSettings {
         hysteresis: 0.05,
         holdoff: 0.0,
         mode: Mode::Auto,
+        forced_at: None,
         stopped_at: None,
         sweeps: 4,
         columns: 500,
@@ -396,6 +397,7 @@ fn request() -> ScopeRequest {
             ChannelInput { on: true, gain: 10.0, front_end: None },
             ChannelInput { on: false, gain: 1.0, front_end: None },
         ],
+        pattern: None,
         math: Some(MathInput { op: MathOp::Subtract, a: 0, b: 1 }),
         spectrum: None,
     }
@@ -649,4 +651,120 @@ fn single_waits_for_every_sweep_of_an_average() {
     assert_eq!(at(9.5e-3), (Status::Triggered, 2));
     assert_eq!(at(20e-3), (Status::Stopped, 4));
     assert_eq!(at(39e-3), (Status::Stopped, 4));
+}
+
+/// A steady voltage, on which nothing ever triggers.
+fn steady() -> Record {
+    Record::sampled(0.0, 50e-3, 1e-4, |_| 1.0)
+}
+
+fn triggers(s: ScopeSettings, record: &Record, now: f64) -> (Status, Vec<Option<f64>>) {
+    let frame = Scope::new(s).frame(&[Some(record)], Some(record), now);
+    (frame.status, frame.sweeps.iter().map(|s| s.acquisition.trigger).collect())
+}
+
+#[test]
+fn a_forced_trigger_draws_once_without_an_event() {
+    let mut s = ScopeSettings { mode: Mode::Normal, ..settings() };
+    assert_eq!(triggers(s, &steady(), 20e-3), (Status::Armed, vec![]));
+    s.forced_at = Some(10e-3);
+    // Not yet pressed, just after, and long after: a normal sweep stays on the screen.
+    assert_eq!(triggers(s, &steady(), 9e-3), (Status::Armed, vec![]));
+    assert_eq!(triggers(s, &steady(), 12e-3), (Status::Triggered, vec![Some(10e-3)]));
+    assert_eq!(triggers(s, &steady(), 40e-3), (Status::Armed, vec![Some(10e-3)]));
+}
+
+#[test]
+fn a_forced_trigger_ends_the_wait_after_single() {
+    let mode = Mode::Single { armed_at: 5e-3 };
+    let mut s = ScopeSettings { mode, forced_at: Some(4e-3), ..settings() };
+    assert_eq!(triggers(s, &steady(), 20e-3).0, Status::Armed, "forced before arming");
+    s.forced_at = Some(8e-3);
+    assert_eq!(triggers(s, &steady(), 20e-3), (Status::Stopped, vec![Some(8e-3)]));
+    // The part of the screen before the trigger is recorded first.
+    s.forced_at = Some(5e-3);
+    assert_eq!(triggers(s, &steady(), 20e-3), (Status::Stopped, vec![Some(6e-3)]));
+}
+
+#[test]
+fn a_forced_trigger_does_not_disturb_a_running_sweep() {
+    let wave = sine(1000.0, 1.0, 30e-3);
+    let mut s = ScopeSettings { mode: Mode::Normal, ..settings() };
+    let undisturbed = triggers(s, &wave, 20.3e-3);
+    s.forced_at = Some(15.4e-3);
+    assert_eq!(triggers(s, &wave, 20.3e-3), undisturbed);
+}
+
+/// Trigger times of a pattern on two inputs, for one that starts at each `true`.
+fn pattern(pattern: [Option<PatternInput>; 2], a: &Record, b: &Record, now: f64) -> Vec<f64> {
+    let mut r = request();
+    r.channels = vec![ChannelInput { on: true, gain: 1.0, front_end: None }; 2];
+    (r.math, r.pattern) = (None, Some(pattern.to_vec()));
+    r.settings.mode = Mode::Normal;
+    r.settings.time_per_div = 0.1e-3;
+    let mut bytes = Vec::new();
+    ScopeView::new(r).render(&[Some(a), Some(b)], now, &mut bytes);
+    let int = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    let ranges = 96 + int(8) * int(28) * 8;
+    let trigger = |i: usize| ranges + i * 32 + 16;
+    (0..int(16))
+        .map(|i| f64::from_le_bytes(bytes[trigger(i)..trigger(i) + 8].try_into().unwrap()))
+        .collect()
+}
+
+#[test]
+fn pattern_trigger_waits_for_both_inputs() {
+    let (high, low) = (
+        Some(PatternInput { high: true, level: 2.5, volts_per_div: 1.0 }),
+        Some(PatternInput { high: false, level: 2.5, volts_per_div: 2.0 }),
+    );
+    let a = pulses(&[(1e-3, 3e-3), (6e-3, 1e-3)], 10e-3);
+    let b = pulses(&[(2e-3, 6e-3)], 10e-3);
+    let at = |found: Vec<f64>, expected: &[f64]| {
+        assert_eq!(found.len(), expected.len(), "{found:?}");
+        found.iter().zip(expected).for_each(|(t, e)| close(*t, *e, 2e-7));
+    };
+    // Newest first.
+    at(pattern([high, high], &a, &b, 9.9e-3), &[6e-3, 2e-3]);
+    at(pattern([high, low], &a, &b, 9.9e-3), &[1e-3]);
+    at(pattern([low, high], &a, &b, 9.9e-3), &[7e-3, 4e-3]);
+    at(pattern([None, high], &a, &b, 9.9e-3), &[2e-3]);
+    at(pattern([None, None], &a, &b, 9.9e-3), &[]);
+}
+
+#[test]
+fn pattern_trigger_finds_a_moment_between_two_samples() {
+    // One falls while the other rises: both are above 0.4 only for a moment around the middle.
+    let ramp = |from: f64, to: f64| {
+        let mut r = Record::new();
+        r.push(0.0, from);
+        r.push(10e-3, to);
+        r
+    };
+    let above = |level| Some(PatternInput { high: true, level, volts_per_div: 0.1 });
+    let found = pattern([above(0.4), above(0.4)], &ramp(0.0, 1.0), &ramp(1.0, 0.0), 9.9e-3);
+    assert_eq!(found.len(), 1);
+    close(found[0], 4e-3, 1e-8);
+}
+
+#[test]
+fn a_new_pattern_searches_history_again() {
+    let (a, b) = (pulses(&[(5e-3, 2e-3)], 20e-3), pulses(&[], 20e-3));
+    let input = |high| Some(PatternInput { high, level: 2.5, volts_per_div: 1.0 });
+    let mut r = request();
+    r.channels = vec![ChannelInput { on: true, gain: 1.0, front_end: None }; 2];
+    r.settings.mode = Mode::Normal;
+    let render = |view: &mut ScopeView| {
+        let mut out = Vec::new();
+        view.render(&[Some(&a), Some(&b)], 19e-3, &mut out);
+        out
+    };
+    r.pattern = Some(vec![input(true), input(true)]);
+    let mut view = ScopeView::new(r.clone());
+    let nothing = render(&mut view);
+    r.pattern = Some(vec![input(true), input(false)]);
+    view.set_request(r.clone());
+    let found = render(&mut view);
+    assert!(found != nothing);
+    assert!(found == render(&mut ScopeView::new(r)));
 }

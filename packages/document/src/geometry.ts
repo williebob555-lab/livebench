@@ -2,6 +2,7 @@ import {
   type Catalog,
   effectiveParams,
   type FaceDefinition,
+  faceOf,
   type PackageDefinition,
   type PartDefinition,
   type TerminalDefinition,
@@ -63,7 +64,7 @@ export function endpointPosition(
   if ('junction' in endpoint) return document.junctions[endpoint.junction]?.at;
   const part = document.parts[endpoint.part];
   const definition = part && catalog.get(part.type);
-  const face = definition?.face;
+  const face = definition && faceOf(definition, part.model);
   if (part && face) {
     const socket = face.sockets[endpoint.terminal];
     const { width, height } = faceSize(part, face);

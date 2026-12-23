@@ -5,6 +5,7 @@ import {
   type BenchContext,
   type BenchModule,
   type CommandContribution,
+  Controls,
   CoreClient,
   type DeviceLogs,
   type FileRequest,
@@ -20,13 +21,13 @@ import { CircuitSession } from './circuit-session.ts';
 import { StatusWatch } from './circuit-status.ts';
 import { CircuitSync } from './circuit-sync.ts';
 import { appCommands } from './commands/app-commands.ts';
-import { CommandRegistry } from './commands/registry.ts';
+import { CommandRegistry, commandControl } from './commands/registry.ts';
 import { transportCommands } from './commands/transport-commands.ts';
 import { partDrawSetting, realPartsSetting } from './settings.ts';
 import { ThemeController } from './theme.ts';
 import { Transport } from './transport.ts';
 
-export type Overlay = 'none' | 'commands' | 'settings';
+export type Overlay = 'none' | 'commands' | 'settings' | 'controls';
 
 export interface PostedNotice extends Notice {
   id: number;
@@ -50,6 +51,7 @@ export class App implements BenchContext {
   readonly logs: DeviceLogs;
   /** The screen that covers the bench, if any. */
   readonly screen = new Observable<ScreenContribution | null>(null);
+  readonly controls: Controls;
   readonly commands: CommandRegistry;
   readonly session: CircuitSession;
   readonly transport: Transport;
@@ -89,7 +91,7 @@ export class App implements BenchContext {
       (notice) => this.notify(notice),
     );
     this.transport = new Transport(this.core, this.live, (notice) => this.notify(notice));
-    this.commands = new CommandRegistry(this, [
+    const commands: CommandContribution[] = [
       ...appCommands(this),
       ...transportCommands(this.transport),
       {
@@ -122,7 +124,13 @@ export class App implements BenchContext {
       },
       ...this.panels.map((panel) => this.#panelCommand(panel)),
       ...modules.flatMap((module) => module.commands ?? []),
+    ];
+    const gestures = modules.flatMap((module) => module.gestures ?? []);
+    this.controls = new Controls(this.settings, [
+      ...gestures.map((gesture) => ({ ...gesture, group: 'Mouse', kind: 'mouse' as const })),
+      ...commands.map(commandControl),
     ]);
+    this.commands = new CommandRegistry(this, commands, this.controls);
   }
 
   get live() {
@@ -148,7 +156,11 @@ export class App implements BenchContext {
     this.transport.start();
     this.session.start();
     // Opening or closing a circuit always leads to it, or to the start screen.
-    this.circuit.subscribe(() => this.showScreen(null));
+    this.circuit.subscribe(() => {
+      this.showScreen(null);
+      // They were about the circuit before.
+      this.notices.set([]);
+    });
     this.desktop.updates.state().then((state) => this.update.set(state));
     this.desktop.updates.onState((state) => this.update.set(state));
     for (const module of this.modules) {

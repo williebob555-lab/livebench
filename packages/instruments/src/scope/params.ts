@@ -30,13 +30,24 @@ export interface ChannelParams {
   probe: number;
   /** The factor the probe is switched to. */
   probeSwitch: number;
+  /** What the pattern trigger wants of this channel. */
+  pattern: 'high' | 'low' | 'x';
+  patternLevel: number;
 }
 
 export interface ScopeParams {
   power: boolean;
   secondsPerDiv: number;
   timeOffset: number;
-  triggerType: 'edge' | 'pulse' | 'transition' | 'timeout' | 'window' | 'interval' | 'runt';
+  triggerType:
+    | 'edge'
+    | 'pulse'
+    | 'transition'
+    | 'timeout'
+    | 'window'
+    | 'interval'
+    | 'runt'
+    | 'pattern';
   triggerSource: ChannelKey;
   triggerSlope: Slope;
   triggerPolarity: Polarity;
@@ -71,11 +82,13 @@ export interface ScopeParams {
   measurements: { slot: number; type: string; source: ChannelKey }[];
 }
 
-/** Run, Stop and Single are not part of the circuit: they refer to one moment of one run. */
+/** Run, Stop, Single and Force Trig are not part of the circuit: they refer to one moment of one run. */
 export interface RunState {
   stoppedAt: number | null;
   /** Simulated time at which Single was pressed. */
   armedAt: number | null;
+  /** Simulated time at which Force Trig was pressed. */
+  forcedAt: number | null;
 }
 
 export function readScope(part: Part): ScopeParams {
@@ -88,6 +101,8 @@ export function readScope(part: Part): ScopeParams {
     invert: raw[`${key}Invert`] === true,
     probe: Number(raw[`${key}Probe`]),
     probeSwitch: Number(raw[`${key}ProbeSwitch`]),
+    pattern: raw[`${key}Pattern`] as ChannelParams['pattern'],
+    patternLevel: Number(raw[`${key}PatternLevel`]),
   });
   return {
     ...(raw as unknown as Omit<ScopeParams, 'channels' | 'measurements'>),
@@ -104,6 +119,31 @@ export function readScope(part: Part): ScopeParams {
 
 export const usesTwoLevels = (type: ScopeParams['triggerType']): boolean =>
   type === 'transition' || type === 'window' || type === 'runt';
+
+export interface TriggerLevel {
+  /** The parameter that holds it. */
+  id: string;
+  name: string;
+  channel: ChannelKey;
+  volts: number;
+}
+
+/** The levels that the trigger compares with, first the one that the level knob turns. */
+export function triggerLevels(p: ScopeParams): TriggerLevel[] {
+  if (p.triggerType === 'pattern') {
+    return CHANNELS.filter((channel) => p.channels[channel].pattern !== 'x').map((channel) => ({
+      id: `${channel}PatternLevel`,
+      name: `Pattern ${channel.toUpperCase()} level`,
+      channel,
+      volts: p.channels[channel].patternLevel,
+    }));
+  }
+  const channel = p.triggerSource;
+  const upper = { id: 'triggerLevel', name: 'Trigger level', channel, volts: p.triggerLevel };
+  if (!usesTwoLevels(p.triggerType)) return [upper];
+  const [id, name] = ['triggerLowerLevel', 'Trigger lower level'];
+  return [upper, { id, name, channel, volts: p.triggerLowerLevel }];
+}
 
 export const screenWidth = (p: ScopeParams): number => p.secondsPerDiv * COLUMNS_ACROSS;
 
@@ -159,6 +199,9 @@ function trigger(p: ScopeParams): ScopeTrigger {
       return { type: 'interval', slope, level, time };
     case 'runt':
       return { type: 'runt', polarity, low, high };
+    case 'pattern':
+      // In divisions: see `pattern` in ScopeRequest.
+      return { type: 'edge', slope: 'rising', level: 0 };
   }
 }
 
@@ -188,6 +231,12 @@ export function scopeRequest(
         },
       };
     }),
+    ...(p.triggerType === 'pattern' && {
+      pattern: CHANNELS.map((key) => {
+        const { pattern, patternLevel: level, voltsPerDiv } = p.channels[key];
+        return pattern === 'x' ? null : { high: pattern === 'high', level, voltsPerDiv };
+      }),
+    }),
     math: p.math === 'off' || p.math === 'fft' ? null : { op: p.math, a: 0, b: 1 },
     spectrum:
       p.math === 'fft'
@@ -203,10 +252,11 @@ export function scopeRequest(
       triggerChannel: channelIndex(p.triggerSource),
       trigger: trigger(p),
       // As on real scopes, movement below a fraction of a division is noise.
-      hysteresis: 0.2 * source.voltsPerDiv,
+      hysteresis: p.triggerType === 'pattern' ? 0.2 : 0.2 * source.voltsPerDiv,
       holdoff: p.holdoff,
       mode:
         run.armedAt === null ? { mode: p.triggerMode } : { mode: 'single', armedAt: run.armedAt },
+      forcedAt: run.forcedAt,
       stoppedAt: run.stoppedAt,
       sweeps: Number(p.persistence),
       columns,

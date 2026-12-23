@@ -38,13 +38,6 @@ test('time runs, stops, steps and runs backwards', async ({ launch }) => {
   await expect(button('Run')).toBeVisible();
 });
 
-test('time controls keep their names in a narrow window', async ({ launch }) => {
-  const { page } = await launch([lowPass]);
-  await page.setViewportSize({ width: 1024, height: 740 });
-  await expect(page.getByRole('combobox', { name: 'Step' })).toBeVisible();
-  await expect(page.getByRole('slider', { name: 'Speed' })).toBeVisible();
-});
-
 test('takes parts with real tolerances from the drawer', async ({ launch }) => {
   const { electron, page, command } = await launch([lowPass]);
   const problems: string[] = [];
@@ -60,4 +53,11 @@ test('takes parts with real tolerances from the drawer', async ({ launch }) => {
   await expect.poll(() => time(page)).toBeGreaterThan(0.1);
   expect(problems).toEqual([]);
   await electron.close();
+});
+
+test('time controls keep their names in a narrow window', async ({ launch }) => {
+  const { page } = await launch([lowPass]);
+  await page.setViewportSize({ width: 1024, height: 740 });
+  await expect(page.getByRole('combobox', { name: 'Step' })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Speed' })).toBeVisible();
 });

@@ -34,6 +34,7 @@ export function addPart(
     mirrored?: boolean;
     params?: Part['params'];
     preset?: string;
+    model?: string;
   } = {},
 ): Part {
   const preset = options.preset ?? definition.defaultPreset;
@@ -45,6 +46,7 @@ export function addPart(
     rotation: options.rotation ?? 0,
     mirrored: options.mirrored ?? false,
     ...(preset === undefined ? {} : { preset }),
+    ...(options.model === undefined ? {} : { model: options.model }),
     // With a preset, only explicit values may override the real part's own.
     params: { ...(preset === undefined && defaultParams(definition)), ...options.params },
   };

@@ -1,3 +1,4 @@
+import { useShortcut } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { formatQuantity, IconButton, useObservable } from '@livebench/ui';
 import { Pause, Play } from 'lucide-react';
@@ -12,6 +13,7 @@ export function TransportBar() {
   const available = useObservable(app.live) !== null;
   const step = useObservable(app.transport.step);
   const motion = useMotion();
+  const shortcut = useShortcut('transport.toggle');
   return (
     <section className="transport" aria-label="Time" data-available={available || undefined}>
       <div className="transport-buttons">
@@ -24,7 +26,7 @@ export function TransportBar() {
               ? 'Lets time in the circuit run.'
               : 'Stops time. Everything keeps its present voltage and current.'
           }
-          shortcut="Space"
+          shortcut={shortcut}
           side="top"
           variant={available ? 'primary' : 'normal'}
           disabled={!available}
@@ -62,13 +64,14 @@ function CommandButton({ id, pressed }: { id: string; pressed?: boolean }) {
   const app = useApp();
   // Drawn again when a circuit becomes available or stops being so.
   useObservable(app.live);
+  const shortcut = useShortcut(id);
   const command = app.commands.get(id);
   const Icon = command.icon;
   return (
     <IconButton
       title={command.title}
       description={command.description}
-      shortcut={app.commands.shortcut(command)}
+      shortcut={shortcut}
       side="top"
       aria-pressed={pressed}
       disabled={!app.commands.isEnabled(command)}

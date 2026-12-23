@@ -85,6 +85,7 @@ function validate(file: Record<string, unknown>): void {
       [0, 90, 180, 270].includes(part.rotation as number) &&
       typeof part.mirrored === 'boolean' &&
       (part.preset === undefined || typeof part.preset === 'string') &&
+      (part.model === undefined || typeof part.model === 'string') &&
       (part.onBoard === undefined || typeof part.onBoard === 'boolean') &&
       (part.width === undefined || Number.isFinite(part.width)) &&
       isRecord(part.params) &&

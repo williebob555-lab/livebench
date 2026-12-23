@@ -78,6 +78,10 @@ jobs:
             apps/desktop/release/*.exe
             apps/desktop/release/*.blockmap
             apps/desktop/release/latest*.yml
+      - name: Show what was on the screen
+        if: failure()
+        shell: bash
+        run: cat apps/desktop/test-results/*/error-context.md || true
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

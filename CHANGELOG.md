@@ -12,4 +12,5 @@ The first version to try.
 - Build with parts that stray from their printed values, as real ones do.
 - Learn in the campaign: solve challenges to unlock parts and better equipment, along the paths that you choose.
 - Keep everything in one folder that you can sync between devices. If two devices change a circuit, both versions are kept.
+- Change every key and mouse action to what you are used to.
 - See why a part failed, and what to do about it.

@@ -38,7 +38,7 @@ export function InspectorPanel() {
 }
 
 function PartDetails({ part, definition }: { part: Part; definition: PartDefinition }) {
-  const _editor = useEditor();
+  const editor = useEditor();
   const [showAll, setShowAll] = useState(false);
   const Insight = useBench().insights[definition.type];
   const basic = definition.params.filter((param) => !param.advanced);
@@ -56,7 +56,7 @@ function PartDetails({ part, definition }: { part: Part; definition: PartDefinit
       <PartFailure part={part} />
       <PartReadings part={part} definition={definition} />
       {Insight && <Insight partId={part.id} />}
-      {(basic.length > 0 || definition.presets) && (
+      {(basic.length > 0 || definition.presets || editor.modelsFor(part.type).length > 1) && (
         <section>
           <h3 className="lb-section-title">Settings</h3>
           <ParamForm
