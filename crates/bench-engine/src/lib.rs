@@ -53,6 +53,8 @@ pub use models::{find as model, models};
 pub use netlist::{Device, GROUND, Net, Netlist, Value};
 pub use sim::{Config, Progress, Simulation, Start};
 pub use solver::{StepEvents, Tolerances};
-pub use spec::{COMMON_STATES, Change, ModelSpec, Param, Preset, Spread, StateInfo, Terminal};
+pub use spec::{
+    COMMON_STATES, Change, ModelSpec, Param, Preset, Role, Spread, StateInfo, Terminal,
+};
 pub use state::{Failure, State};
 pub use wave::SHAPES;

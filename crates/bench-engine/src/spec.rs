@@ -34,6 +34,37 @@ pub enum Spread {
 pub struct Terminal {
     pub name: &'static str,
     pub about: &'static str,
+    /// Number of the leg on the real chip, or 0 if the part has no numbered legs.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub leg: u8,
+    #[serde(skip_serializing_if = "Role::is_other")]
+    pub role: Role,
+}
+
+/// What a terminal of a digital part is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    Other,
+    Input,
+    Output,
+    /// Input or output, depending on another input.
+    Both,
+    Supply,
+    Ground,
+}
+impl Role {
+    fn is_other(&self) -> bool {
+        *self == Role::Other
+    }
+    /// Whether it only listens, so that it has no voltage of its own.
+    pub(crate) fn listens(self) -> bool {
+        matches!(self, Role::Input | Role::Both)
+    }
+}
+
+fn is_zero(n: &u8) -> bool {
+    *n == 0
 }
 
 #[derive(Clone, Copy, Debug, Serialize)]
@@ -92,7 +123,10 @@ pub const COMMON_STATES: &[StateInfo] = &[
 ];
 
 pub(crate) const fn t(name: &'static str, about: &'static str) -> Terminal {
-    Terminal { name, about }
+    leg(0, Role::Other, name, about)
+}
+pub(crate) const fn leg(leg: u8, role: Role, name: &'static str, about: &'static str) -> Terminal {
+    Terminal { name, about, leg, role }
 }
 pub(crate) const fn st(name: &'static str, unit: &'static str, about: &'static str) -> StateInfo {
     StateInfo { name, unit, about }

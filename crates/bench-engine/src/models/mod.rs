@@ -5,6 +5,9 @@ use crate::spec::ModelSpec;
 mod audio;
 mod diodes;
 mod integrated;
+mod logic;
+mod logic_chips;
+mod logic_io;
 mod passive;
 mod sources;
 mod transistors;
@@ -16,6 +19,9 @@ const GROUPS: &[&[ModelSpec]] = &[
     diodes::MODELS,
     transistors::MODELS,
     integrated::MODELS,
+    logic::MODELS,
+    logic_chips::MODELS,
+    logic_io::MODELS,
     tubes::MODELS,
     audio::MODELS,
 ];
