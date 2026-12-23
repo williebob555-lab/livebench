@@ -55,6 +55,8 @@ test('time runs, stops, steps and runs backwards', async ({ launch }) => {
 
 test('Space runs the circuit after a click on a tab', async ({ launch }) => {
   const { page } = await launch([lowPass]);
+  // The key does nothing until the circuit is loaded.
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled();
   await page.getByRole('tab', { name: 'Inspector' }).click();
   await page.keyboard.press('Space');
   await expect.poll(() => time(page)).toBeGreaterThan(0);
