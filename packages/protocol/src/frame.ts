@@ -20,8 +20,8 @@ import { decodeScopeScreens, type ScopeScreen } from './scope.ts';
  *           then C (min, max) pairs
  *      ...  scope screens until the end, see scope.ts
  *
- * Means and RMS values cover the simulated time since the previous frame, or the instant itself if
- * no time has passed. Audio is much faster than the display, so animations need them.
+ * Means and RMS values cover the last tenth of a second of real time, so that they stand still while
+ * a signal repeats. While time stands still they are those of the instant itself.
  *
  * Nets and devices are always those of the newest circuit. After rewinding past an edit, readings
  * of what did not exist yet are NaN.

@@ -187,6 +187,12 @@ export class BenchView {
   #rows: Row[] = [];
   #readings: LiveReadings | null = null;
   #frame: Frame | null = null;
+  /** Which file's circuit is running. */
+  #liveDocument: string | undefined;
+  /** The newest frame that came, shown or not. */
+  #latest: Frame | null = null;
+  /** Readings of a newer circuit, for frames that come after the given one. */
+  #nextReadings: { readings: LiveReadings; after: Frame | null } | null = null;
   #options: ViewOptions = {
     voltage: true,
     current: true,
@@ -336,6 +342,14 @@ export class BenchView {
   }
 
   setLive(live: LiveCircuit | null): void {
+    const isSame = live?.document.id === this.#liveDocument;
+    this.#liveDocument = live?.document.id;
+    if (live && isSame && this.#readings && this.#frame) {
+      // What was read last stays in sight until the first frame of the changed circuit.
+      this.#nextReadings = { readings: new LiveReadings(live, this.#catalog), after: this.#latest };
+      return;
+    }
+    this.#nextReadings = null;
     this.#readings = live && new LiveReadings(live, this.#catalog);
     this.#frame = null;
     this.#voltagePeak.reset();
@@ -958,7 +972,14 @@ export class BenchView {
     this.#lookInside(seconds);
     this.#stir(seconds);
     const { reducedMotion, current } = this.#options;
-    if (frame && this.#readings && frame.netVoltages.length === this.#netCount()) {
+    const changed = this.#nextReadings;
+    if (changed && frame && frame !== changed.after && changed.readings.fits(frame)) {
+      this.#readings = changed.readings;
+      this.#nextReadings = null;
+      this.#clearTags();
+    }
+    this.#latest = frame;
+    if (frame && !this.#nextReadings && this.#readings?.fits(frame)) {
       const isNew = frame !== this.#frame;
       this.#frame = frame;
       this.#clock.tick(frame, seconds, current && !reducedMotion);
@@ -1025,10 +1046,6 @@ export class BenchView {
     });
     this.#ribbons.upload();
     this.#dirty = true;
-  }
-
-  #netCount(): number {
-    return this.#readings?.circuit.compiled.netCount ?? -1;
   }
 
   #applyFrame(seconds: number): void {
