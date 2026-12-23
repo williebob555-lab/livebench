@@ -467,10 +467,71 @@
   outline: 0;
   background: none;
 }
+.ws-parts-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
 .ws-parts-list {
   flex: 1;
+  min-width: 0;
   padding: 0 var(--space-3) var(--space-4);
   overflow-y: auto;
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-parts-list {
+    scroll-behavior: auto;
+  }
+}
+/* So that the last section can reach the top as well. */
+.ws-parts-list > section:last-of-type {
+  min-height: 100%;
+}
+.ws-parts-list .lb-section-title {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0 0 var(--space-2);
+  padding-top: var(--space-3);
+  border-bottom-color: var(--category);
+  background: var(--panel);
+  color: var(--ink-2);
+}
+.ws-tabs {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 1.625rem;
+  padding-bottom: var(--space-3);
+}
+.ws-tabs button {
+  display: grid;
+  flex: 0 1 6.25rem;
+  place-items: center;
+  min-height: 1.25rem;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-left: 3px solid var(--category);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: color-mix(in srgb, var(--category) 16%, var(--panel));
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ws-tabs span {
+  writing-mode: vertical-rl;
+}
+.ws-tabs button:hover {
+  background: color-mix(in srgb, var(--category) 34%, var(--panel));
+  color: var(--ink);
+}
+.ws-tabs [aria-current] {
+  background: var(--category);
+  color: var(--on-category);
 }
 .ws-parts .lb-section-title,
 .ws-inspector .lb-section-title {
@@ -496,6 +557,23 @@
   text-align: center;
   cursor: grab;
 }
+.ws-tile {
+  position: relative;
+}
+.ws-tile[data-locked] {
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.ws-tile[data-locked] .ws-symbol {
+  opacity: 0.35;
+}
+.ws-lock {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: 0.75rem;
+  color: var(--ink-3);
+}
 .ws-tile .ws-symbol {
   width: 2.5rem;
   color: var(--ink);
@@ -508,6 +586,38 @@
 .ws-tile:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.ws-add-list button {
+  position: relative;
+}
+.ws-add-list [data-locked] .ws-symbol,
+.ws-add-list [data-locked] strong {
+  opacity: 0.45;
+}
+.ws-failure {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+}
+.ws-failure h3 {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+}
+.ws-failure h3 svg {
+  flex: none;
+  width: 1rem;
+  color: var(--danger);
+}
+.ws-failure p {
+  margin: var(--space-2) 0;
+  color: var(--ink-2);
+}
+.ws-failure small {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--ink-3);
 }
 .ws-hint {
   padding: var(--space-3) 0;

@@ -108,7 +108,8 @@ function validate(file: Record<string, unknown>): void {
     if (!Array.isArray(wire.via) || !wire.via.every(isPoint)) damaged('a wire has no path');
     if (
       (wire.color !== undefined && typeof wire.color !== 'string') ||
-      (wire.shaped !== undefined && typeof wire.shaped !== 'boolean')
+      (wire.shaped !== undefined && typeof wire.shaped !== 'boolean') ||
+      (wire.direct !== undefined && typeof wire.direct !== 'boolean')
     ) {
       damaged('a wire is unreadable');
     }
