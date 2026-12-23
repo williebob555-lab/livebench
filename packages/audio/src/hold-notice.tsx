@@ -6,7 +6,7 @@ const TEXT: Record<AudioHold, { title: string; detail: string }> = {
   feedback: {
     title: 'Stopped a howl',
     detail:
-      'Your microphone heard your speakers and the circuit amplified the sound again and again. Lower the volume, move the microphone away or put on headphones.',
+      'Your microphone heard your speakers. Lower the volume, move the microphone away or put on headphones.',
   },
   deviceChanged: {
     title: 'Sound moved to other speakers',

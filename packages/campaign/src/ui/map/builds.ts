@@ -213,10 +213,35 @@ const poweredSpeaker: Look = {
   },
 };
 
+const sequencer: Look = {
+  extent: box(-2.2, -1.3, 4.4, 2.6),
+  height: 0.5,
+  paint(brush) {
+    const body = box(-2.2, -1.3, 4.4, 2.6);
+    brush.slab(rounded(body, 0.14), body, { color: '#e4ddcf', gloss: 0.3 }, 0.14);
+    for (const side of [-1, 1]) {
+      const cheek = box(side * 2.08 - 0.12, -1.3, 0.24, 2.6);
+      brush.slab(rounded(cheek, 0.06), cheek, { color: '#7a4a26', gloss: 0.35 }, 0.08);
+    }
+    brush.print('Sequencer', { x: -1.02, y: -0.95 }, 0.32, '#3a342b', 2);
+    const turns = [-120, -120, -60, -60, -10, -10, -10, 100];
+    turns.forEach((turn, i) => {
+      const x = -1.61 + i * 0.46;
+      knob(brush, { x, y: -0.2 }, 0.19, '#2c2f35', turn);
+      if (i === 2) indicator(brush, { x, y: 0.3 }, '#ff3b30');
+      else brush.hollow(circle({ x, y: 0.3 }, 0.06), around({ x, y: 0.3 }, 0.06), '#5a1f1c', 0.03);
+      const key = box(x - 0.18, 0.55, 0.36, 0.5);
+      const color = i % 4 === 0 ? '#d9713c' : '#f6f2e9';
+      brush.slab(rounded(key, 0.05), key, { color, gloss: 0.4 }, 0.07);
+    });
+  },
+};
+
 export const buildLooks: Record<Build, Look> = {
   overdrive,
   'headphone-amp': headphoneAmp,
   'bench-supply': benchSupply,
   'tone-stack': toneStack,
   'powered-speaker': poweredSpeaker,
+  sequencer,
 };

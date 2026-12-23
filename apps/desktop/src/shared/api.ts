@@ -15,6 +15,10 @@ export interface DesktopApi {
     open(): Promise<OpenedFile | null>;
     /** Asks for a file that a circuit uses, such as a recording, and returns only its path. */
     choose(request: ChooseRequest): Promise<string | null>;
+    /** Asks for a small text file and reads it. Returns null if the user cancelled. */
+    readText(request: ChooseRequest): Promise<{ name: string; text: string } | null>;
+    /** Asks where to save something that is no circuit. Returns its path, or null if cancelled. */
+    export(request: ExportRequest): Promise<string | null>;
     openPath(path: string): Promise<OpenedFile>;
     /** `path` is relative to the LiveBench folder. `text` is written if there is no such file. */
     openOrCreate(path: string, text: string): Promise<OpenedFile>;
@@ -89,6 +93,16 @@ export interface ChooseRequest {
   title: string;
   fileType: string;
   extensions: string[];
+}
+
+export interface ExportRequest {
+  title: string;
+  /** Without the extension. */
+  suggestedName: string;
+  fileType: string;
+  /** Without the dot. */
+  extension: string;
+  content: string | Uint8Array;
 }
 
 export interface SaveRequest {

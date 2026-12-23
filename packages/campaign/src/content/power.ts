@@ -10,7 +10,7 @@ export const power: Skill[] = [
     title: 'One way only',
     summary: 'A diode lets current through in one direction.',
     after: ['let-the-music-through'],
-    at: { x: -7, y: 2.6 },
+    at: { x: -9, y: 1.6 },
     picture: [{ type: 'diode', preset: '1N4007' }],
     parts: ['diode'],
     challenge: {
@@ -127,7 +127,7 @@ export const power: Skill[] = [
     title: 'Fill the gaps',
     summary: 'A large capacitor carries the load between the peaks.',
     after: ['one-way-only'],
-    at: { x: -13, y: 1.2 },
+    at: { x: -15.5, y: -0.2 },
     picture: [{ type: 'electrolytic-capacitor', params: { capacitance: 4.7e-4 } }],
     parts: ['electrolytic-capacitor', 'transformer'],
     challenge: {
@@ -235,7 +235,7 @@ export const power: Skill[] = [
     title: 'Hold a voltage',
     summary: 'A Zener diode breaks down on purpose, always at the same voltage.',
     after: ['one-way-only'],
-    at: { x: -12, y: 6.8 },
+    at: { x: -15, y: 6 },
     picture: [{ type: 'zener', preset: 'BZX55C5V1' }],
     parts: ['zener'],
     challenge: {
@@ -359,7 +359,7 @@ export const power: Skill[] = [
     title: 'Keep it steady',
     summary: 'A regulator holds its output still whatever the load does.',
     after: ['fill-the-gaps', 'hold-a-voltage'],
-    at: { x: -18, y: 4.2 },
+    at: { x: -21, y: 3 },
     picture: [{ type: 'regulator', preset: '7805' }],
     parts: ['regulator', 'electrolytic-capacitor', 'zener'],
     challenge: {
@@ -476,7 +476,7 @@ export const power: Skill[] = [
     title: 'Build: bench supply',
     summary: 'From the wall outlet to an adjustable voltage that survives a short circuit.',
     after: ['keep-it-steady'],
-    at: { x: -24, y: 7 },
+    at: { x: -27.5, y: 5.4 },
     picture: 'bench-supply',
     parts: ['transformer', 'fuse'],
     challenge: {

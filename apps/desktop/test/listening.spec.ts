@@ -47,6 +47,36 @@ test('the microphone is heard through a circuit', async ({ launch, folder }) => 
   }
 });
 
+test('a howl is stopped until the user turns the sound back on', async ({ launch, folder }) => {
+  const cough = join(folder, 'cough.wav');
+  await writeFile(cough, tone(500, 1));
+  const path = join(folder, 'Howl.livebench');
+  // The circuit is a hundred times too sensitive, and the microphone hears these speakers.
+  await writeFile(
+    path,
+    circuit({ type: 'audio-input', params: { full_scale: 1 } }, { full_scale: 0.01 }),
+  );
+  const { page } = await launch([path]);
+  await page.getByRole('switch', { name: 'Use my microphone' }).click();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  // Quiet, so that the loop has to make it loud. The volume is on PulseAudio's scale to 65536.
+  const coughing = spawn('paplay', ['--device=room', '--volume=9600', cough]);
+  const speaker = page.getByRole('article', { name: 'OUT1' });
+  const notice = speaker.getByRole('alert');
+  try {
+    await expect(notice).toContainText('Stopped a howl', { timeout: 15_000 });
+  } finally {
+    await stop(coughing);
+  }
+  // All of the notice has to fit above the sockets.
+  const resume = await notice.getByRole('button').boundingBox();
+  const socket = await speaker.getByText('Signal', { exact: true }).boundingBox();
+  expect((resume?.y ?? 0) + (resume?.height ?? 0)).toBeLessThan(socket?.y ?? 0);
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await notice.getByRole('button', { name: 'Turn sound back on' }).click();
+  await expect(notice).toBeHidden();
+});
+
 async function listenOnSecondSpeakers(page: Page): Promise<void> {
   await page.keyboard.press('Control+,');
   await page
@@ -93,7 +123,7 @@ async function stop(process: ChildProcess): Promise<void> {
 }
 
 /** A sound source, a resistor as its load, and a speaker output across the resistor. */
-function circuit(source: { type: string; params: object }): string {
+function circuit(source: { type: string; params: object }, output: object = {}): string {
   const part = (id: string, type: string, x: number, y: number, more: object = {}) => ({
     id,
     type,
@@ -117,7 +147,7 @@ function circuit(source: { type: string; params: object }): string {
       IN1: part('IN1', source.type, 0, 0, { params: source.params, leads: clipped('out') }),
       R1: part('R1', 'resistor', 20, 4, { params: { resistance: 10_000 } }),
       GND1: part('GND1', 'ground', 22, 10),
-      OUT1: part('OUT1', 'audio-output', 28, 0, { leads: clipped('in') }),
+      OUT1: part('OUT1', 'audio-output', 28, 0, { params: output, leads: clipped('in') }),
     },
     junctions: {},
     wires: {

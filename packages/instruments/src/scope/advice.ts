@@ -1,13 +1,13 @@
 import type { ParamValue, ScopeLimits } from '@livebench/catalog';
 import type { ScopeScreen } from '@livebench/protocol';
 import { formatQuantity } from '@livebench/ui';
-import { busChannels, hasClock, usesBus } from './bus.ts';
+import type { RunState } from '../shared/run-state.ts';
+import { type BusParams, busChannels, hasClock, usesBus } from './bus.ts';
 import {
   CHANNELS,
   channelIndex,
   memoryDepth,
   ROWS,
-  type RunState,
   type ScopeParams,
   sampleRate,
   triggerLevels,
@@ -139,6 +139,11 @@ function adviseBus(p: ScopeParams, screen: ScopeScreen): Advice | null {
       fix: { label: `Set level to ${volts(better)}`, changes: { [`${key}LogicLevel`]: better } },
     };
   }
+  return adviseBaud(p, screen);
+}
+
+/** Says so when the bytes on a line without a clock make no sense. */
+export function adviseBaud(p: BusParams, screen: ScopeScreen): Advice | null {
   const bytes = screen.symbols.filter(({ kind }) => kind === 'data' || kind === 'error');
   const broken = bytes.filter(({ fault }) => fault === 'framing' || fault === 'stuffing');
   if (hasClock(p.decodeProtocol) || broken.length < 2 || broken.length < bytes.length / 3) {

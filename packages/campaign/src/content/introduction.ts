@@ -297,7 +297,7 @@ export const introduction: Skill[] = [
     summary:
       'Sound is a voltage that keeps changing. A capacitor passes the change and blocks the rest.',
     after: ['split-the-voltage'],
-    at: { x: -1, y: 6.6 },
+    at: { x: 0.8, y: 6.6 },
     picture: [{ type: 'capacitor', params: { capacitance: 1e-6 } }],
     parts: ['capacitor', 'signal-source'],
     gift: 'scope-pocket',

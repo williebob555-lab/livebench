@@ -2,6 +2,7 @@
 
 use crate::bus::{Bus, BusSettings, Symbol};
 use crate::front_end::Sampling;
+use crate::mask::{MaskTest, Tally, Tester};
 use crate::source::{Record, Source, segments};
 use crate::sweep::{Columns, columns, points};
 use crate::trigger::{Detector, TriggerKind};
@@ -178,6 +179,7 @@ pub struct Scope {
     drawn: Vec<Sweep>,
     /// Finished sweeps at evenly spaced points, for averaging.
     resampled: Vec<(Acquisition, Vec<Vec<f32>>)>,
+    tester: Tester,
 }
 
 impl Scope {
@@ -193,6 +195,7 @@ impl Scope {
             scanned_to: None,
             drawn: Vec::new(),
             resampled: Vec::new(),
+            tester: Tester::default(),
         }
     }
 
@@ -212,19 +215,38 @@ impl Scope {
             }
             self.settings = settings;
         } else {
-            *self = Self::new(settings);
+            self.tester.restart();
+            let tester = std::mem::take(&mut self.tester);
+            *self = Self { tester, ..Self::new(settings) };
         }
+    }
+
+    /// Tests every triggered sweep from now on, or stops testing.
+    pub fn set_mask(&mut self, mask: Option<MaskTest>) {
+        self.tester.set_mask(mask);
+    }
+
+    /// Results of the mask test at `now`.
+    pub fn tally(&self, now: f64) -> Tally {
+        self.tester.tally(now)
+    }
+
+    /// When the scope stopped, because the user or a failed test stopped it.
+    pub fn stopped_at(&self) -> Option<f64> {
+        self.settings.stopped_at.into_iter().chain(self.tester.stop()).reduce(f64::min)
     }
 
     /// Draws every sweep again. Call this when the channels themselves changed.
     pub fn redraw(&mut self) {
         self.drawn.clear();
         self.resampled.clear();
+        self.tester.restart();
     }
 
     /// Forgets everything after `t`. Call this when the past was changed and the
     /// simulation will produce a different future.
     pub fn discard_after(&mut self, t: f64) {
+        self.tester.discard_after(t);
         let kept = t - self.settings.delay();
         self.drawn.retain(|s| s.acquisition.to <= kept);
         self.resampled.retain(|(a, _)| a.to <= kept);
@@ -268,6 +290,7 @@ impl Scope {
         let Some(start) = ranges.map(|r| r.0).reduce(f64::min) else {
             return nothing;
         };
+        self.test(channels, start, now);
         let (status, acquisitions) = self.acquisitions(start, now);
         if self.settings.averages > 1
             && status != Status::Roll
@@ -291,6 +314,22 @@ impl Scope {
             .collect();
         self.drawn = sweeps.iter().filter(|s| is_final(channels, s.acquisition)).cloned().collect();
         ScopeFrame { status, sweeps, averaged: None }
+    }
+
+    /// Holds sweeps that were not tested yet against the mask.
+    fn test(&mut self, channels: &[Option<&dyn Source>], start: f64, now: f64) {
+        let after = self.settings.after() + self.settings.delay();
+        let end = self.settings.stopped_at.map_or(now, |t| t.min(now));
+        if let Mode::Single { .. } = self.settings.mode {
+            let (_, caught) = self.acquisitions(start, now);
+            let triggers = caught.iter().rev().filter_map(|a| a.trigger);
+            let next = triggers.filter(|t| self.tester.tested_to().is_none_or(|last| *t > last));
+            let next: Vec<f64> = next.collect();
+            return self.tester.test(channels, next.into_iter(), after, end);
+        }
+        let done = self.tester.tested_to();
+        let first = done.map_or(0, |done| self.accepted.partition_point(|&t| t <= done));
+        self.tester.test(channels, self.accepted.range(first..).copied(), after, end);
     }
 
     /// One sweep with the mean of all finished ones. It changes when another one finishes.
@@ -438,8 +477,9 @@ impl Scope {
     /// Which sweeps are visible at `now`, newest first.
     fn acquisitions(&self, start: f64, now: f64) -> (Status, Vec<Acquisition>) {
         let s = &self.settings;
-        let stopped = s.stopped_at.is_some_and(|t| t <= now);
-        let now = s.stopped_at.map_or(now, |t| t.min(now));
+        let stopped_at = self.stopped_at();
+        let stopped = stopped_at.is_some_and(|t| t <= now);
+        let now = stopped_at.map_or(now, |t| t.min(now));
         let status = |running| if stopped { Status::Stopped } else { running };
         let at = |t: f64| Acquisition {
             from: t - s.before(),

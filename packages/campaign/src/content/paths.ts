@@ -4,7 +4,7 @@ import type { Path } from '../model/types.ts';
 export const paths: Path[] = [
   {
     id: 'power',
-    sign: { x: -19, y: 12 },
+    sign: { x: -25.5, y: -1.4 },
     color: '#e5574c',
     title: 'Power',
     promise: 'Turn a wall outlet into clean, steady voltage.',
@@ -41,5 +41,13 @@ export const paths: Path[] = [
     title: 'Speakers',
     promise: 'Move air with the power you have.',
     build: 'A two-way speaker with its own amplifier',
+  },
+  {
+    id: 'logic',
+    sign: { x: -14.5, y: 25.6 },
+    color: '#ee7fb4',
+    title: 'Digital logic',
+    promise: 'Decide, remember and count with yes and no.',
+    build: 'A sequencer with eight steps',
   },
 ];

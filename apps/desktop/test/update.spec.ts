@@ -1,0 +1,65 @@
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { expect, test } from './app.ts';
+
+// Changes the installed copy, so it only runs where .github/workflows/update.yml has set this up.
+const executable = process.env.LIVEBENCH_EXECUTABLE ?? '';
+const target = process.env.LIVEBENCH_UPDATES_TO ?? '';
+test.skip(!target, 'needs an installed copy that is older than the newest release');
+
+const windows = process.platform === 'win32';
+
+test('an installed copy updates itself', async ({ launch }) => {
+  test.setTimeout(6 * 60_000);
+  const { electron, page } = await launch();
+  const version = () => electron.evaluate(({ app }) => app.getVersion());
+  expect(await version()).not.toBe(target);
+  expect(await installedVersionIs(target)).toBe(false);
+
+  // It looks for a new version and downloads it without being asked.
+  const restart = page.getByRole('button', { name: 'Restart to update' });
+  await expect(restart).toBeVisible({ timeout: 3 * 60_000 });
+  await page.screenshot({ path: 'test-results/update-ready.png' });
+
+  const closed = electron.waitForEvent('close', { timeout: 2 * 60_000 });
+  await restart.click();
+  await closed;
+  await expect.poll(() => installedVersionIs(target), { timeout: 2 * 60_000 }).toBe(true);
+  await expect.poll(isRunning, { timeout: 60_000 }).toBe(true);
+  stopAll();
+  await expect.poll(isRunning).toBe(false);
+
+  const updated = await launch();
+  expect(await updated.electron.evaluate(({ app }) => app.getVersion())).toBe(target);
+});
+
+/** Looks at the files, because the installer is still busy for a moment after the app has ended. */
+async function installedVersionIs(version: string): Promise<boolean> {
+  try {
+    const app = await readFile(join(dirname(executable), 'resources/app.asar'));
+    return new RegExp(`"version":\\s*"${version.replaceAll('.', '\\.')}"`).test(
+      app.toString('latin1'),
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isRunning(): boolean {
+  if (windows) {
+    const filter = `IMAGENAME eq ${basename(executable)}`;
+    return execFileSync('tasklist', ['/FI', filter]).toString().includes(basename(executable));
+  }
+  try {
+    execFileSync('pgrep', ['-f', `^${executable}`]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function stopAll(): void {
+  if (windows) execFileSync('taskkill', ['/IM', basename(executable), '/T', '/F']);
+  else execFileSync('pkill', ['-9', '-f', `^${executable}`]);
+}
