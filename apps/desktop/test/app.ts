@@ -30,7 +30,11 @@ async function killProcess(child: ChildProcess): Promise<void> {
   const exited = new Promise((resolve) => child.once('exit', resolve));
   // On Windows this is a shell that Playwright has started the app from.
   if (process.platform === 'win32') {
-    execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    try {
+      execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    } catch {
+      // It reports a failure if one of the processes ends by itself in the meantime.
+    }
   } else {
     child.kill('SIGKILL');
   }

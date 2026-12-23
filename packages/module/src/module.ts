@@ -17,6 +17,8 @@ export interface BenchModule {
    * that it leaves alone moves the part; a wheel event it leaves alone zooms the bench.
    */
   faces?: Record<string, FaceComponent>;
+  /** Shown in the inspector under the readings of a selected part, by part type. */
+  insights?: Record<string, FaceComponent>;
   /** Runs once after the window has opened. The returned function runs before it closes. */
   start?(context: BenchContext): (() => void) | undefined;
 }

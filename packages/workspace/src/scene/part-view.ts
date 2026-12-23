@@ -1,17 +1,18 @@
-import type { PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
-import { type Part, partToBench } from '@livebench/document';
+import type { BoardDefinition, PartDefinition, Point, SymbolDefinition } from '@livebench/catalog';
+import { type Part, packageOf, partToBench } from '@livebench/document';
+import { type Look, partLook, turnedExtent } from '@livebench/looks';
 import type { CanvasPalette } from '@livebench/ui';
-import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Text } from 'pixi.js';
+import { Container, FillGradient, Graphics, GraphicsPath, Matrix, Sprite, Text } from 'pixi.js';
 import { labelLines } from '../labels.ts';
-import { type Box, partBox, symbolOf } from '../wiring/geometry.ts';
+import { type Box, labelLayout, partBox, symbolOf } from '../wiring/geometry.ts';
+import { drawBreadboard } from './breadboard.ts';
+import { type PartTextures, partTextures, type Shared } from './part-textures.ts';
 import { DETAIL, flattenPath, roundCorners } from './polyline.ts';
 import type { Ribbon } from './ribbons.ts';
 
 const WEIGHT = { fine: 0.06, normal: 0.1, heavy: 0.17 };
 /** The same faces as --font-ui, which a canvas cannot read. */
 export const FONT = '"Segoe UI", "Inter Variable", system-ui, sans-serif';
-/** Corner radius of a part's body, 8 px at normal size. */
-const CORNER = 0.32;
 /** Font size the text is laid out at, and its height in grid units. */
 const TEXT_PIXELS = 16;
 const TEXT_UNITS = 0.62;
@@ -24,7 +25,13 @@ export interface Conducting {
   ribbon: Ribbon;
   from: string;
   to: string | undefined;
+  /** From where to where, in length along it, the part's case covers it. */
+  covered?: [number, number] | undefined;
 }
+
+/** How much of the case is left while the inside is shown. */
+const GLASS = 0.13;
+const BURNT = 0x5a4f49;
 
 /** What the readings say about a part, as far as it can be seen on the bench. */
 export interface PartCondition {
@@ -38,15 +45,28 @@ export class PartView {
   readonly part: Part;
   readonly definition: PartDefinition;
   readonly box: Box;
+  /** What it takes up as an object, together with its symbol. */
+  readonly outline: Box;
+  readonly look: Look | undefined;
   readonly conductors: Conducting[];
-  /** Drawn under the wires. */
+  readonly shadow = new Sprite();
+  /** Its symbol, drawn under the wires. */
   readonly body = new Container();
+  /** The part itself, drawn over its symbol and the conductors inside it. */
+  readonly cover = new Container();
+  readonly #art = new Sprite();
+  readonly #moving = new Sprite();
+  #textures: Shared<PartTextures> | null = null;
+  #unit = 0;
+  #inside = 0;
+  #burnt = false;
   readonly heat = new Graphics();
   /** Drawn over the wires, and added to what is behind it. */
   readonly light = new Graphics();
   /** Upright text and marks, drawn on top. */
   readonly text = new Container();
   readonly #texts: Text[] = [];
+  readonly #marks: Text[] = [];
   readonly #warning = new Graphics();
   readonly #temperature: Text;
   readonly #palette: CanvasPalette;
@@ -61,60 +81,88 @@ export class PartView {
     this.#palette = palette;
     this.box = partBox(part, definition);
     const symbol = symbolOf(definition, part);
+    // Its painted look has the pins of the symbol, not those of the real package.
+    this.look = packageOf(part, definition)
+      ? undefined
+      : partLook(definition, part.params, part.preset);
+    this.outline = this.box;
+    if (this.look) {
+      const { x, y, width, height } = turnedExtent(this.look.extent, part);
+      this.outline = union(this.box, { x: part.at.x + x, y: part.at.y + y, width, height });
+      this.cover.addChild(this.#art, this.#moving);
+      this.cover.position.set(part.at.x, part.at.y);
+      this.shadow.position.set(part.at.x, part.at.y);
+    }
 
     const moving = (isOn ? symbol.states?.on : symbol.states?.off) ?? [];
-    this.conductors = [...(symbol.conductors ?? []), ...moving].map((conductor) => ({
-      ribbon: {
-        points: roundCorners(flattenPath(conductor.d), 0.09).map((point) =>
-          partToBench(part, point),
-        ),
-      },
-      from: conductor.from,
-      to: conductor.to,
-    }));
-    this.#drawBody(symbol);
+    this.conductors = [...(symbol.conductors ?? []), ...moving].map((conductor) => {
+      const points = roundCorners(flattenPath(conductor.d), 0.09);
+      return {
+        ribbon: { points: points.map((point) => partToBench(part, point)) },
+        from: conductor.from,
+        to: conductor.to,
+        covered: this.look && coveredPart(points, this.look.extent),
+      };
+    });
+    if (definition.board) this.#drawBoard(definition.board);
+    else this.#drawBody(symbol);
     this.#drawHeat();
     this.#drawLight(symbol);
 
     for (const mark of symbol.marks ?? []) {
-      this.#addText(mark.text, partToBench(part, mark.at), { color: palette['bench-ink'] });
+      this.#marks.push(
+        this.#addText(mark.text, partToBench(part, mark.at), { color: palette['bench-ink'] }),
+      );
     }
-    if (definition.simulation.kind !== 'ground') this.#addLabel();
+    if (definition.simulation.kind !== 'ground' && !definition.board) this.#addLabel();
     this.#temperature = this.#addText(
       '',
-      { x: this.box.x + this.box.width / 2, y: this.box.y },
+      // On the side where its name is not.
+      labelLayout(this.box) === 'beside'
+        ? { x: this.outline.x - 0.4, y: this.outline.y + this.outline.height / 2 }
+        : {
+            x: this.outline.x + this.outline.width / 2,
+            y: this.outline.y + this.outline.height + 0.55,
+          },
       {
         color: palette.caution,
-        anchor: { x: 0.5, y: 2.2 },
+        anchor: { x: labelLayout(this.box) === 'beside' ? 1 : 0.5, y: 0.5 },
       },
     );
     this.#drawWarning();
+    this.setInside(0);
+  }
+
+  #drawBoard(board: BoardDefinition): void {
+    const { at, rotation } = this.part;
+    const view = drawBreadboard(board, this.definition.symbol.bounds, this.#palette, rotation);
+    view.position.set(at.x, at.y);
+    view.angle = rotation;
+    this.body.addChild(view);
   }
 
   #drawBody(symbol: SymbolDefinition): void {
     const { at, rotation, mirrored } = this.part;
     const graphics = new Graphics();
     const palette = this.#palette;
-    if (this.definition.simulation.kind !== 'ground') {
-      const { x, y, width, height } = symbol.bounds;
-      const card = (grow: number, drop: number) =>
-        graphics.roundRect(
-          (x - grow) * DETAIL,
-          (y - grow + drop) * DETAIL,
-          (width + 2 * grow) * DETAIL,
-          (height + 2 * grow) * DETAIL,
-          (CORNER + grow) * DETAIL,
-        );
-      for (const grow of [0.24, 0.16, 0.08]) card(grow, 0.12).fill({ color: 0, alpha: 0.09 });
-      card(0, 0)
-        .fill(palette.block)
-        .stroke({ width: WEIGHT.fine * DETAIL, color: palette['block-line'] });
+    const real = packageOf(this.part, this.definition);
+    for (const pin of real ? (real.legs ?? Object.values(real.terminals)) : []) {
+      graphics
+        .roundRect(
+          (pin.x - 0.16) * DETAIL,
+          (pin.y - 0.24) * DETAIL,
+          0.32 * DETAIL,
+          0.48 * DETAIL,
+          3,
+        )
+        .fill(0xb9bfc8)
+        .stroke({ width: 0.04 * DETAIL, color: 0x5a6069 });
     }
     for (const stroke of symbol.strokes ?? []) {
       const path = new GraphicsPath(stroke.d).transform(new Matrix().scale(DETAIL, DETAIL));
       graphics.path(path);
       if (stroke.fill) {
-        graphics.fill(stroke.fill === 'solid' ? palette['bench-ink'] : palette.block);
+        graphics.fill(stroke.fill === 'solid' ? palette['bench-ink'] : palette.bench);
         graphics.path(path);
       }
       graphics.stroke({
@@ -175,23 +223,24 @@ export class PartView {
   }
 
   #addLabel(): void {
-    const { box, part, definition } = this;
+    const { box, outline, part, definition } = this;
     const lines = labelLines(part, definition);
     const palette = this.#palette;
     const colors = [palette['bench-ink'], palette['ink-2']];
-    const isLarge = box.width >= 4 && box.height >= 4;
-    const beside = !isLarge && box.height > box.width;
+    const layout = labelLayout(box);
+    const isLarge = layout === 'around';
+    const beside = layout === 'beside';
     lines.forEach((line, index) => {
       const middle = box.y + box.height / 2;
       const at = isLarge
         ? // Large parts have terminals above and below, near the middle or the right.
-          { x: box.x, y: index === 0 ? box.y - 0.6 : box.y + box.height + 0.6 }
+          { x: box.x, y: index === 0 ? outline.y - 0.6 : outline.y + outline.height + 0.6 }
         : beside
           ? {
-              x: box.x + box.width + 0.5,
+              x: outline.x + outline.width + 0.5,
               y: middle + (index - (lines.length - 1) / 2) * 0.8,
             }
-          : { x: box.x + box.width / 2, y: box.y - 0.6 - (lines.length - 1 - index) * 0.8 };
+          : { x: box.x + box.width / 2, y: outline.y - 0.6 - (lines.length - 1 - index) * 0.8 };
       this.#addText(line, at, {
         color: colors[index] ?? palette['ink-2'],
         weight: index === 0 ? '650' : '400',
@@ -223,7 +272,7 @@ export class PartView {
   }
 
   #drawWarning(): void {
-    const { box } = this;
+    const { outline } = this;
     const palette = this.#palette;
     this.#warning
       .circle(0, 0, 0.5 * DETAIL)
@@ -233,7 +282,7 @@ export class PartView {
       .moveTo(0.18 * DETAIL, -0.18 * DETAIL)
       .lineTo(-0.18 * DETAIL, 0.18 * DETAIL)
       .stroke({ width: 0.12 * DETAIL, color: palette.bench, cap: 'round' });
-    this.#warning.position.set(box.x + box.width, box.y);
+    this.#warning.position.set(outline.x + outline.width - 0.1, outline.y + 0.1);
     this.#warning.scale.set(1 / DETAIL);
     this.#warning.visible = false;
     this.text.addChild(this.#warning);
@@ -246,6 +295,73 @@ export class PartView {
 
   setLabelsVisible(visible: boolean): void {
     for (const text of this.#texts) text.visible = visible;
+    this.#showMarks();
+  }
+
+  #showMarks(): void {
+    const isShown = !this.look || this.#inside > 0;
+    for (const mark of this.#marks) {
+      mark.alpha = this.look ? this.#inside : 1;
+      mark.visible &&= isShown;
+    }
+  }
+
+  /** Paints the part finely enough for `unit` pixels per grid unit. */
+  setDetail(unit: number): void {
+    if (!this.look || unit === this.#unit) return;
+    this.#unit = unit;
+    const old = this.#textures;
+    this.#textures = partTextures(this.look, this.definition, this.part, unit);
+    const { art, shadow, moving } = this.#textures.value;
+    const place = (sprite: Sprite, { texture, extent }: PartTextures['art']) => {
+      sprite.texture = texture;
+      sprite.position.set(extent.x, extent.y);
+      sprite.setSize(extent.width, extent.height);
+    };
+    place(this.#art, art);
+    place(this.shadow, shadow);
+    this.shadow.position.set(this.part.at.x + shadow.extent.x, this.part.at.y + shadow.extent.y);
+    this.#moving.visible = moving !== undefined;
+    if (moving) {
+      this.#moving.texture = moving.texture;
+      this.#moving.anchor.set(0.5);
+      this.#moving.setSize(moving.extent.width, moving.extent.height);
+      this.#moving.position.set(
+        moving.extent.x + moving.extent.width / 2,
+        moving.extent.y + moving.extent.height / 2,
+      );
+    }
+    old?.release();
+  }
+
+  /** 0 shows the part as an object, 1 its symbol and the current inside a case like glass. */
+  setInside(inside: number): void {
+    this.#inside = inside;
+    if (!this.look) return;
+    this.cover.alpha = 1 - (1 - GLASS) * inside;
+    this.shadow.alpha = 1 - 0.75 * inside;
+    this.body.visible = inside > 0;
+    this.#showBody();
+    for (const mark of this.#marks) mark.visible = this.#texts[0]?.visible !== false && inside > 0;
+    this.#showMarks();
+  }
+
+  get inside(): number {
+    return this.#inside;
+  }
+
+  #showBody(): void {
+    this.body.alpha = (this.look ? this.#inside : 1) * (this.#burnt ? 0.45 : 1);
+  }
+
+  /** Moves the cone of a loudspeaker: positive is towards the viewer. */
+  setExcursion(share: number): void {
+    const extent = this.#textures?.value.moving?.extent;
+    if (!extent) return;
+    const size = 1 + 0.07 * share;
+    this.#moving.setSize(extent.width * size, extent.height * size);
+    const light = Math.round(255 * Math.min(1, 0.86 + 0.14 * share));
+    this.#moving.tint = (light << 16) | (light << 8) | light;
   }
 
   setCondition(condition: PartCondition | null, showHeat: boolean): void {
@@ -259,7 +375,9 @@ export class PartView {
 
     const damage = condition?.damage ?? 0;
     this.#warning.visible = damage >= 1;
-    this.body.alpha = damage >= 1 ? 0.45 : 1;
+    this.#burnt = damage >= 1;
+    this.#art.tint = this.#burnt ? BURNT : 0xffffff;
+    this.#showBody();
 
     const light = Math.min(1, condition?.light ?? 0);
     this.light.visible = light > 0.003;
@@ -268,9 +386,54 @@ export class PartView {
   }
 
   destroy(): void {
+    this.shadow.destroy();
+    this.cover.destroy({ children: true });
+    this.#textures?.release();
     this.body.destroy({ children: true });
     this.heat.destroy();
     this.light.destroy();
     this.text.destroy({ children: true });
   }
+}
+
+function union(a: Box, b: Box): Box {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
+
+/** The stretch of a conductor that lies inside the case. */
+function coveredPart(points: readonly Point[], extent: Box): [number, number] | undefined {
+  const inset = 0.12;
+  const isInside = ({ x, y }: Point) =>
+    x > extent.x + inset &&
+    x < extent.x + extent.width - inset &&
+    y > extent.y + inset &&
+    y < extent.y + extent.height - inset;
+  let from: number | undefined;
+  let to = 0;
+  let length = 0;
+  const step = 0.06;
+  points.forEach((point, index) => {
+    const before = points[index - 1] ?? point;
+    const size = Math.hypot(point.x - before.x, point.y - before.y);
+    const count = Math.max(1, Math.ceil(size / step));
+    for (let part = 1; part <= count; part += 1) {
+      const t = part / count;
+      const at = {
+        x: before.x + (point.x - before.x) * t,
+        y: before.y + (point.y - before.y) * t,
+      };
+      if (!isInside(at)) continue;
+      from ??= length + size * t;
+      to = length + size * t;
+    }
+    length += size;
+  });
+  return from === undefined ? undefined : [from, to];
 }

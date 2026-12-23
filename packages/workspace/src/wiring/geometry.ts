@@ -12,6 +12,7 @@ import {
   endpointPosition,
   faceSize,
   type Part,
+  packageOf,
   partToBench,
   type Wire,
 } from '@livebench/document';
@@ -30,11 +31,17 @@ export const pointKey = (point: Point): string => `${point.x},${point.y}`;
 /** The symbol as it looks with the part's current settings. */
 export function symbolOf(
   definition: PartDefinition,
-  part: Pick<Part, 'params' | 'preset'>,
+  part: Pick<Part, 'params' | 'preset' | 'onBoard'>,
 ): SymbolDefinition {
-  return (
-    definition.symbolFor?.(effectiveParams(definition, part), part.preset) ?? definition.symbol
-  );
+  const real = packageOf(part, definition);
+  if (real) return real.symbol;
+  const symbol =
+    definition.symbolFor?.(effectiveParams(definition, part), part.preset) ?? definition.symbol;
+  const { bounds } = symbol;
+  // A resistor lies in one row of holes and leaves the rows beside it free.
+  return part.onBoard && bounds.height === 2
+    ? { ...symbol, bounds: { ...bounds, y: bounds.y + 0.5, height: 1 } }
+    : symbol;
 }
 
 /** The part's selection box on the bench. */
@@ -49,6 +56,26 @@ export function partBox(part: Part, definition: PartDefinition): Box {
     width: Math.abs(a.x - b.x),
     height: Math.abs(a.y - b.y),
   };
+}
+
+/** How the text of a part is laid out: above it, beside it, or for large parts above and below. */
+export function labelLayout(box: Box): 'above' | 'beside' | 'around' {
+  if (box.width >= 4 && box.height >= 4) return 'around';
+  return box.height > box.width ? 'beside' : 'above';
+}
+
+/** Roughly where the part's text is, so that cables can keep clear of it. */
+export function labelBox(part: Part, definition: PartDefinition): Box | undefined {
+  if (definition.simulation.kind === 'ground' || definition.face) return undefined;
+  const { x, y, width, height } = partBox(part, definition);
+  switch (labelLayout({ x, y, width, height })) {
+    case 'above':
+      return { x: x + width / 2 - 1.5, y: y - 1.8, width: 3, height: 1.8 };
+    case 'beside':
+      return { x: x + width + 0.3, y: y + height / 2 - 0.9, width: 2.8, height: 1.8 };
+    case 'around':
+      return { x, y: y - 1, width: 2, height: 1 };
+  }
 }
 
 export const boxContains = (box: Box, point: Point, margin = 0): boolean =>
@@ -173,11 +200,17 @@ export const LEAVES: Record<TerminalDefinition['leaves'], Point> = {
 /** Where wires can be attached. Parts with a front panel are connected with their leads. */
 export function placedTerminals(part: Part, definition: PartDefinition): PlacedTerminal[] {
   if (definition.face) return [];
-  return definition.terminals.map((terminal) => ({
-    end: { part: part.id, terminal: terminal.id },
-    at: partToBench(part, terminal.at),
-    leaves: partToBench({ ...part, at: { x: 0, y: 0 } }, LEAVES[terminal.leaves]),
-  }));
+  const pins = packageOf(part, definition)?.terminals;
+  return definition.terminals.map((terminal) => {
+    const pin = pins?.[terminal.id];
+    // Wires leave a chip on the side where the pin is.
+    const leaves = pin ? { x: 0, y: pin.y < 0 ? -1 : 1 } : LEAVES[terminal.leaves];
+    return {
+      end: { part: part.id, terminal: terminal.id },
+      at: partToBench(part, pin ?? terminal.at),
+      leaves: partToBench({ ...part, at: { x: 0, y: 0 } }, leaves),
+    };
+  });
 }
 
 export const endpointId = (end: Endpoint): string =>

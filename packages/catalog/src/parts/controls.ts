@@ -1,4 +1,5 @@
 import { fromModel } from '../models.ts';
+import { slideSwitch } from '../packages.ts';
 import type { PartDefinition, SymbolDefinition } from '../types.ts';
 import { acrossBounds, circle, plainEnds } from './shared.ts';
 
@@ -120,6 +121,7 @@ export const changeoverSwitch: PartDefinition = {
   symbol: changeoverSymbol(false),
   symbolFor: ({ position }) => changeoverSymbol(position === true),
   control: { kind: 'toggle', param: 'position' },
+  packageFor: ({ position }) => slideSwitch(position === true),
   explanation: {
     summary: 'Connects one side to either of two others.',
     howItWorks:

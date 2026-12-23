@@ -22,7 +22,6 @@
 /* Everything in here is placed in grid units. The camera sets the transform and --ws-scale. */
 .ws-layer {
   --ws-scale: 24;
-  --ws-probe: #3a4048;
   position: absolute;
   top: 0;
   left: 0;
@@ -37,7 +36,14 @@
   width: calc(var(--w) * var(--ws-scale) * 1px);
   height: calc(var(--h) * var(--ws-scale) * 1px);
   border-radius: calc(0.32px * var(--ws-scale));
-  box-shadow: 0 calc(0.2px * var(--ws-scale)) calc(0.9px * var(--ws-scale)) rgb(0 0 0 / 0.4);
+  /* Close to the case it is dark and sharp, further away wide and soft. */
+  box-shadow:
+    calc(0.05px * var(--ws-scale)) calc(0.1px * var(--ws-scale)) calc(0.15px * var(--ws-scale))
+    rgb(0 0 0 / 0.7),
+    calc(0.4px * var(--ws-scale)) calc(0.7px * var(--ws-scale)) calc(1.4px * var(--ws-scale))
+    rgb(0 0 0 / 0.5),
+    calc(1.1px * var(--ws-scale)) calc(1.9px * var(--ws-scale)) calc(4px * var(--ws-scale))
+    rgb(0 0 0 / 0.35);
   cursor: move;
   user-select: none;
 }
@@ -91,24 +97,12 @@
 .ws-leads-scale {
   transform: scale(var(--ws-scale));
 }
-.ws-cable path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-width: 0.2;
-}
-.ws-cable[data-kind='probe'] path {
-  stroke-width: 0.26;
-}
-.ws-cable .ws-cable-edge {
-  stroke: var(--wire-edge);
-  stroke-width: 0.36;
-}
-.ws-cable[data-kind='probe'] .ws-cable-edge {
-  stroke-width: 0.42;
-}
-.ws-cable .ws-cable-shine {
-  stroke: rgb(255 255 255 / 0.22);
-  stroke-width: 0.05;
+.ws-cables {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 .ws-tip {
   cursor: grab;
@@ -125,26 +119,6 @@
   fill: var(--accent);
   opacity: 0.18;
 }
-.ws-metal {
-  fill: #d3d8de;
-  stroke: #4a5058;
-  stroke-width: 0.04;
-}
-.ws-grip {
-  fill: #59616b;
-  stroke: #14171b;
-  stroke-width: 0.06;
-}
-.ws-grip-edge {
-  stroke: #14171b;
-  stroke-linecap: round;
-  stroke-width: 0.16;
-}
-.ws-boot {
-  stroke: #6a727c;
-  stroke-width: 0.06;
-}
-
 .ws-bar,
 .ws-legend,
 .ws-mode {
@@ -414,6 +388,16 @@
   stroke-width: 1.75;
 }
 
+.ws-picture {
+  display: block;
+  width: 4rem;
+  height: 3.25rem;
+}
+.ws-picture canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .ws-symbol {
   display: block;
   width: 100%;
@@ -467,10 +451,71 @@
   outline: 0;
   background: none;
 }
+.ws-parts-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
 .ws-parts-list {
   flex: 1;
+  min-width: 0;
   padding: 0 var(--space-3) var(--space-4);
   overflow-y: auto;
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-parts-list {
+    scroll-behavior: auto;
+  }
+}
+/* So that the last section can reach the top as well. */
+.ws-parts-list > section:last-of-type {
+  min-height: 100%;
+}
+.ws-parts-list .lb-section-title {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0 0 var(--space-2);
+  padding-top: var(--space-3);
+  border-bottom-color: var(--category);
+  background: var(--panel);
+  color: var(--ink-2);
+}
+.ws-tabs {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 1.625rem;
+  padding-bottom: var(--space-3);
+}
+.ws-tabs button {
+  display: grid;
+  flex: 0 1 6.25rem;
+  place-items: center;
+  min-height: 1.25rem;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-left: 3px solid var(--category);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: color-mix(in srgb, var(--category) 16%, var(--panel));
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.ws-tabs span {
+  writing-mode: vertical-rl;
+}
+.ws-tabs button:hover {
+  background: color-mix(in srgb, var(--category) 34%, var(--panel));
+  color: var(--ink);
+}
+.ws-tabs [aria-current] {
+  background: var(--category);
+  color: var(--on-category);
 }
 .ws-parts .lb-section-title,
 .ws-inspector .lb-section-title {
@@ -496,6 +541,24 @@
   text-align: center;
   cursor: grab;
 }
+.ws-tile {
+  position: relative;
+}
+.ws-tile[data-locked] {
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.ws-tile[data-locked] .ws-symbol,
+.ws-tile[data-locked] .ws-picture {
+  opacity: 0.35;
+}
+.ws-lock {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: 0.75rem;
+  color: var(--ink-3);
+}
 .ws-tile .ws-symbol {
   width: 2.5rem;
   color: var(--ink);
@@ -508,6 +571,39 @@
 .ws-tile:disabled {
   opacity: 0.5;
   cursor: default;
+}
+.ws-add-list button {
+  position: relative;
+}
+.ws-add-list [data-locked] .ws-symbol,
+.ws-add-list [data-locked] .ws-picture,
+.ws-add-list [data-locked] strong {
+  opacity: 0.45;
+}
+.ws-failure {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+}
+.ws-failure h3 {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+}
+.ws-failure h3 svg {
+  flex: none;
+  width: 1rem;
+  color: var(--danger);
+}
+.ws-failure p {
+  margin: var(--space-2) 0;
+  color: var(--ink-2);
+}
+.ws-failure small {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--ink-3);
 }
 .ws-hint {
   padding: var(--space-3) 0;

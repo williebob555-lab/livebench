@@ -1,6 +1,6 @@
 import 'pixi.js/unsafe-eval';
 import type { Catalog, Point } from '@livebench/catalog';
-import type { CircuitDocument, Endpoint } from '@livebench/document';
+import { type CircuitDocument, type Endpoint, type Part, partToBench } from '@livebench/document';
 import type { LiveCircuit } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
@@ -8,6 +8,7 @@ import { Application, Container, Text } from 'pixi.js';
 import { noteBox, slideHandle } from '../hit.ts';
 import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
 import { describeReading, LiveReadings, type Reading, swingOf } from '../live/readings.ts';
+import { stripAt } from '../wiring/boards.ts';
 import type { Landing } from '../wiring/edits.ts';
 import {
   type Box,
@@ -19,14 +20,22 @@ import {
 } from '../wiring/geometry.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
+import { detailFor } from './part-textures.ts';
 import { FONT, PartView } from './part-view.ts';
 import { roundCorners } from './polyline.ts';
 import { type Ribbon, RibbonLayer, type RibbonState } from './ribbons.ts';
 import { Shapes } from './shapes.ts';
 
 const CORNER = 0.8;
-const WIRE_HALF_WIDTH = 0.075;
+const WIRE_HALF_WIDTH = 0.105;
+/** Seconds the pointer rests on a part before its case turns to glass, and how long that takes. */
+const REST = 0.18;
+const FADE = 0.16;
 const READOUT_INTERVAL = 0.12;
+/** Fluttering this many times a second is still seen as movement. */
+const VISIBLE_SHAKE = 7;
+/** In metres. Small movements are shown larger than they are. */
+const FULL_EXCURSION = 4e-4;
 const VOLTAGE_FLOOR = 1e-3;
 const CURRENT_FLOOR = 1e-9;
 
@@ -35,6 +44,8 @@ export interface ViewOptions {
   current: boolean;
   heat: boolean;
   values: boolean;
+  /** Schematic symbols instead of the parts themselves. */
+  symbols: boolean;
   /** Which way the marks move: with conventional current or with the electrons. */
   flow: 'conventional' | 'electrons';
   reducedMotion: boolean;
@@ -46,6 +57,8 @@ export interface Overlay {
   wire?: { points: Point[]; joins: boolean } | undefined;
   /** Terminals that will connect if the parts are dropped here. */
   landings?: readonly Landing[] | undefined;
+  /** Strips of breadboards that what is being moved would be plugged into. */
+  strips?: { board: Part; strip: number }[] | undefined;
   /** Where a held probe makes contact. */
   contact?: Point | undefined;
   /** Selection rectangle. */
@@ -54,7 +67,13 @@ export interface Overlay {
 
 type RibbonSource =
   | { kind: 'wire'; wire: string }
-  | { kind: 'conductor'; part: string; from: string; to: string | undefined };
+  | {
+      kind: 'conductor';
+      part: string;
+      from: string;
+      to: string | undefined;
+      covered: [number, number] | undefined;
+    };
 
 interface Row extends RibbonState {
   source: RibbonSource;
@@ -69,8 +88,13 @@ export class BenchView {
   readonly #world = new Container();
   readonly #grid = new GridLayer();
   readonly #ribbons = new RibbonLayer();
+  readonly #boards = new Container();
+  /** Drawn on the boards, under the parts. */
+  readonly #strips = new Shapes();
   readonly #heat = new Container();
   readonly #bodies = new Container();
+  readonly #shadows = new Container();
+  readonly #covers = new Container();
   readonly #marks = new Shapes();
   readonly #lights = new Container();
   readonly #texts = new Container();
@@ -81,6 +105,8 @@ export class BenchView {
   readonly #parts = new Map<string, PartView>();
   /** Parts such as relays that are in their second position. */
   readonly #switchedOn = new Set<string>();
+  /** How far the inside of a part shows, for those where it does. Outlives a part's view. */
+  readonly #insides = new Map<string, number>();
   readonly #motions = new Map<string, Motion>();
   readonly #tagTexts = new Map<number, Text>();
   readonly #clock = new FlowClock();
@@ -97,12 +123,15 @@ export class BenchView {
     current: true,
     heat: true,
     values: false,
+    symbols: false,
     flow: 'conventional',
     reducedMotion: false,
   };
   #selection: ReadonlySet<string> = new Set();
   #hovered: string | null = null;
   #hoveredEnd: string | null = null;
+  #rested = 0;
+  #shake = 0;
   #faulty: { parts: ReadonlySet<string>; nets: ReadonlySet<number> } = {
     parts: new Set(),
     nets: new Set(),
@@ -152,10 +181,15 @@ export class BenchView {
     this.#catalog = catalog;
     this.#palette = readCanvasPalette();
     this.#world.addChild(
+      this.#boards,
+      this.#strips.graphics,
+      this.#shadows,
+      this.#ribbons.shadow,
       this.#heat,
       this.#outlines.graphics,
       this.#bodies,
       this.#ribbons.mesh,
+      this.#covers,
       this.#marks.graphics,
       this.#lights,
       this.#notes,
@@ -249,6 +283,7 @@ export class BenchView {
   /** `end` is set while the pointer is on a terminal or junction. */
   setHover(id: string | null, end: Endpoint | null): void {
     const endKey = end && endpointId(end);
+    if (id !== this.#hovered) this.#rested = 0;
     if (id === this.#hovered && endKey === this.#hoveredEnd) return;
     this.#hovered = id;
     this.#hoveredEnd = endKey;
@@ -258,6 +293,7 @@ export class BenchView {
 
   setOverlay(overlay: Overlay): void {
     this.#overlay = overlay;
+    this.#drawStrips();
     this.#drawOverlay();
   }
 
@@ -285,8 +321,13 @@ export class BenchView {
 
   #addPart(view: PartView): void {
     view.setResolution(this.#textResolution());
+    view.setDetail(detailFor(this.camera.scale * window.devicePixelRatio));
+    const { id } = view.part;
+    view.setInside(this.#insides.get(id) ?? (this.#options.symbols ? 1 : 0));
     this.#parts.set(view.part.id, view);
-    this.#bodies.addChild(view.body);
+    this.#shadows.addChild(view.shadow);
+    (view.definition.board ? this.#boards : this.#bodies).addChild(view.body);
+    this.#covers.addChild(view.cover);
     this.#heat.addChild(view.heat);
     this.#lights.addChild(view.light);
     this.#texts.addChild(view.text);
@@ -315,6 +356,8 @@ export class BenchView {
         swing: 0,
         emphasis: 0,
         faulty: false,
+        covered: source.kind === 'conductor' ? source.covered : undefined,
+        inside: 0,
       });
     };
     for (const wire of Object.values(document.wires)) {
@@ -326,9 +369,14 @@ export class BenchView {
       });
     }
     for (const [id, view] of this.#parts) {
-      view.conductors.forEach(({ ribbon, from, to }, index) => {
-        add(ribbon, `${id}#${index}`, { kind: 'conductor', part: id, from, to });
+      view.conductors.forEach(({ ribbon, from, to, covered }, index) => {
+        add(ribbon, `${id}#${index}`, { kind: 'conductor', part: id, from, to, covered });
       });
+    }
+    for (const row of rows) {
+      if (row.source.kind === 'conductor') {
+        row.inside = this.#parts.get(row.source.part)?.inside ?? 0;
+      }
     }
     this.#rows = rows;
     this.#ribbons.setRibbons(ribbons);
@@ -389,7 +437,9 @@ export class BenchView {
     this.#ribbons.setView(Math.max(WIRE_HALF_WIDTH, 1 / scale), this.#options.voltage);
     const resolution = this.#textResolution();
     const labels = scale >= 11;
+    const detail = detailFor(scale * window.devicePixelRatio);
     for (const view of this.#parts.values()) {
+      view.setDetail(detail);
       view.setResolution(resolution);
       view.setLabelsVisible(labels);
     }
@@ -405,6 +455,7 @@ export class BenchView {
   /** Advances the animation. Returns whether anything was drawn. */
   update(seconds: number, frame: Frame | null): boolean {
     this.#fly(seconds);
+    this.#lookInside(seconds);
     const { reducedMotion, current } = this.#options;
     if (frame && this.#readings && frame.netVoltages.length === this.#netCount()) {
       const isNew = frame !== this.#frame;
@@ -423,6 +474,36 @@ export class BenchView {
     this.#dirty = false;
     this.#app.render();
     return true;
+  }
+
+  /** Turns the case of the part under the pointer to glass, and the others back. */
+  #lookInside(seconds: number): void {
+    const { symbols, reducedMotion } = this.#options;
+    this.#rested += seconds;
+    let changed = false;
+    for (const [id, view] of this.#parts) {
+      if (!view.look) continue;
+      const target =
+        symbols || (id === this.#hovered && !this.#hoveredEnd && this.#rested >= REST) ? 1 : 0;
+      if (view.inside === target) continue;
+      const step = reducedMotion ? 1 : seconds / FADE;
+      const inside =
+        target > view.inside
+          ? Math.min(target, view.inside + step)
+          : Math.max(target, view.inside - step);
+      view.setInside(inside);
+      if (inside > 0) this.#insides.set(id, inside);
+      else this.#insides.delete(id);
+      changed = true;
+    }
+    if (!changed) return;
+    this.#rows.forEach((row, index) => {
+      if (!row.covered || row.source.kind !== 'conductor') return;
+      row.inside = this.#parts.get(row.source.part)?.inside ?? 0;
+      this.#ribbons.setState(index, row);
+    });
+    this.#ribbons.upload();
+    this.#dirty = true;
   }
 
   #netCount(): number {
@@ -463,11 +544,26 @@ export class BenchView {
     });
     this.#ribbons.upload();
 
+    if (live) this.#moveCones(frame, readings, seconds);
     this.#sinceReadout += seconds;
     if (seconds > 0 && this.#sinceReadout < READOUT_INTERVAL) return;
     this.#sinceReadout = 0;
     this.#updateParts(live ? frame : null);
     this.#updateTags(live ? frame : null);
+  }
+
+  /** Moves loudspeaker cones, slowed down to what can be seen when they move faster than that. */
+  #moveCones(frame: Frame, readings: LiveReadings, seconds: number): void {
+    this.#shake += this.#clock.elapsed === 0 ? 0 : seconds;
+    for (const [id, view] of this.#parts) {
+      const name = view.look?.moving?.reading;
+      const reading = name && readings.part(frame, id, name);
+      if (!reading) continue;
+      const swing = swingOf(reading);
+      const metres =
+        reading.mean + Math.SQRT2 * swing * Math.sin(2 * Math.PI * VISIBLE_SHAKE * this.#shake);
+      view.setExcursion(Math.tanh(metres / FULL_EXCURSION));
+    }
   }
 
   #electrical(
@@ -491,7 +587,7 @@ export class BenchView {
 
   #updateScales(frame: Frame, readings: LiveReadings, seconds: number): void {
     let voltage = 0;
-    for (const value of frame.netRms) voltage = Math.max(voltage, value);
+    for (const value of frame.netRms) if (value > voltage) voltage = value;
     let current = 0;
     for (const row of this.#rows) {
       if (row.source.kind !== 'conductor') continue;
@@ -528,7 +624,7 @@ export class BenchView {
       view.setCondition(
         {
           temperature: value('temperature')?.now ?? 0,
-          damage: value('damage')?.now ?? 0,
+          damage: Math.max(value('damage')?.now ?? 0, value('failed')?.now ?? 0),
           light: light ? (value(light.reading)?.mean ?? 0) : 0,
         },
         this.#options.heat,
@@ -641,9 +737,11 @@ export class BenchView {
       shapes.stroke({ width: line, color, alpha });
     };
     for (const [id, view] of this.#parts) {
-      if (this.#faulty.parts.has(id)) outline(view.box, palette.danger, 1, true);
-      else if (this.#selection.has(id)) outline(view.box, palette.accent, 1, true);
-      else if (id === this.#hovered) outline(view.box, palette['bench-ink'], 0.35, false);
+      if (this.#faulty.parts.has(id)) outline(view.outline, palette.danger, 1, true);
+      else if (this.#selection.has(id)) outline(view.outline, palette.accent, 1, true);
+      else if (id === this.#hovered && !view.look) {
+        outline(view.outline, palette['bench-ink'], 0.35, false);
+      }
     }
     for (const note of Object.values(this.#document?.notes ?? {})) {
       if (this.#selection.has(note.id)) outline(noteBox(note), palette.accent, 1, true);
@@ -676,14 +774,27 @@ export class BenchView {
         .fill(palette.bench)
         .stroke({ width: hovered ? 0.12 : 0.08, color: palette['bench-ink'] });
     };
+    this.#drawStrips();
+    const solder = (at: Point, radius: number) => {
+      shapes
+        .circle(at, radius + 0.045)
+        .fill(palette['wire-edge'])
+        .circle(at, radius)
+        .fill(0x9aa3ad)
+        .circle({ x: at.x - 0.16 * radius, y: at.y - 0.22 * radius }, 0.7 * radius)
+        .fill(0xc9d0d7)
+        .circle({ x: at.x - 0.32 * radius, y: at.y - 0.42 * radius }, 0.27 * radius)
+        .fill(0xffffff);
+    };
     for (const [id, view] of this.#parts) {
+      if (view.definition.board) continue;
       for (const terminal of placedTerminals(view.part, view.definition)) {
         const key = `${id}/${terminal.end.terminal}`;
         const wires = joined.get(key) ?? 0;
         const hovered = key === this.#hoveredEnd;
         if (hovered || wires === 0) ring(terminal.at, hovered);
         else if (wires > 1) {
-          shapes.circle(terminal.at, 0.19).fill(palette['bench-ink']);
+          solder(terminal.at, 0.25);
         }
       }
       const handle = slideHandle(view.part, view.definition);
@@ -697,7 +808,37 @@ export class BenchView {
     for (const junction of Object.values(document.junctions)) {
       const hovered = junction.id === this.#hoveredEnd;
       if (hovered || joined.get(junction.id) === 1) ring(junction.at, hovered);
-      else shapes.circle(junction.at, 0.21).fill(palette['bench-ink']);
+      else solder(junction.at, 0.27);
+    }
+  }
+
+  /** Lights up the holes that are connected with the one under the pointer, or with a held part. */
+  #drawStrips(): void {
+    this.#dirty = true;
+    const shapes = this.#strips.clear();
+    const document = this.#document;
+    if (!document) return;
+    const strips = [...(this.#overlay.strips ?? [])];
+    const [part, terminal] = this.#hoveredEnd?.split('/') ?? [];
+    if (part && terminal) {
+      const own = Object.values(document.wires).find(
+        (wire) =>
+          wire.plugged &&
+          'part' in wire.from &&
+          wire.from.part === part &&
+          wire.from.terminal === terminal,
+      );
+      const found = stripAt(document, this.#catalog, own?.to ?? { part, terminal });
+      if (found) strips.push(found);
+    }
+    const color = this.#palette.accent;
+    for (const { board, strip } of strips) {
+      for (const hole of this.#catalog.get(board.type)?.board?.holes ?? []) {
+        if (hole.strip !== strip) continue;
+        const at = partToBench(board, hole.at);
+        shapes.box({ x: at.x - 0.42, y: at.y - 0.42, width: 0.84, height: 0.84 }, 0.16);
+        shapes.fill({ color, alpha: 0.3 }).stroke({ width: 0.07, color, alpha: 0.9 });
+      }
     }
   }
 

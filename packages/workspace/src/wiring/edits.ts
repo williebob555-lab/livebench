@@ -5,16 +5,17 @@ import {
   type Endpoint,
   faceSize,
   type LeadTarget,
+  mergeJunction,
   newId,
   nextName,
   type Part,
-  type PartId,
   type Rotation,
   rotatePoint,
   splitWire,
   tidyJunctions,
   type Wire,
 } from '@livebench/document';
+import { fitToBoard, isBoard, plugIn, riders, unplug } from './boards.ts';
 import {
   type Box,
   boxAround,
@@ -31,6 +32,9 @@ import {
 } from './geometry.ts';
 import { Router } from './routing.ts';
 
+/** Grid units around a corner that still count as on it. */
+const CORNER_REACH = 0.7;
+
 /** Something a wire can end on. */
 export type WireTarget =
   | { kind: 'end'; end: Endpoint; at: Point }
@@ -43,7 +47,10 @@ export function targetAt(
   at: Point,
   ignore: ReadonlySet<string> = new Set(),
 ): WireTarget | undefined {
-  for (const part of Object.values(document.parts)) {
+  // On a breadboard it is the hole that counts, not the pin that may already be in it.
+  const parts = Object.values(document.parts);
+  const boards = parts.filter((part) => isBoard(catalog, part));
+  for (const part of [...boards, ...parts]) {
     const definition = catalog.get(part.type);
     if (!definition || ignore.has(part.id)) continue;
     const found = placedTerminals(part, definition).find((terminal) => samePoint(terminal.at, at));
@@ -58,7 +65,8 @@ export function targetAt(
     if (ignore.has(wire.id)) continue;
     const path = wirePath(document, catalog, wire);
     const hit = path && nearestOnPath(path, at);
-    if (hit && hit.distance === 0) return { kind: 'wire', wire: wire.id, segment: hit.segment, at };
+    if (hit && hit.distance < 1e-9)
+      return { kind: 'wire', wire: wire.id, segment: hit.segment, at };
   }
   return undefined;
 }
@@ -86,25 +94,29 @@ export interface Landing {
 export function findLandings(
   document: CircuitDocument,
   catalog: Catalog,
-  parts: ReadonlySet<PartId>,
+  /** Parts and junctions. A junction is the loose end of a wire, or where wires meet. */
+  items: ReadonlySet<string>,
 ): Landing[] {
   const attached = new Set<string>();
-  const ignore = new Set<string>(parts);
+  const ignore = new Set<string>(items);
   for (const wire of Object.values(document.wires)) {
     for (const [near, far] of [
       [wire.from, wire.to],
       [wire.to, wire.from],
     ] as const) {
-      if (!('part' in near) || !parts.has(near.part)) continue;
+      if (!items.has('part' in near ? near.part : near.junction)) continue;
       ignore.add(wire.id);
       attached.add(`${endpointId(near)}>${endpointId(far)}`);
     }
   }
   const landings: Landing[] = [];
-  for (const id of parts) {
+  for (const id of items) {
+    const junction = document.junctions[id];
+    const under = junction && targetAt(document, catalog, junction.at, ignore);
+    if (under) landings.push({ terminal: { junction: id }, target: under });
     const part = document.parts[id];
     const definition = part && catalog.get(part.type);
-    if (!part || !definition) continue;
+    if (!part || !definition || definition.board) continue;
     for (const terminal of placedTerminals(part, definition)) {
       const target = targetAt(document, catalog, terminal.at, ignore);
       if (!target) continue;
@@ -129,7 +141,8 @@ export function connectLandings(
 ): void {
   const spliced = new Set<Landing>();
   for (const first of landings) {
-    if (first.target.kind !== 'wire' || spliced.has(first)) continue;
+    if (first.target.kind !== 'wire' || 'junction' in first.terminal) continue;
+    if (spliced.has(first)) continue;
     const { wire: wireId } = first.target;
     const pair = landings.filter(
       (other) =>
@@ -147,18 +160,20 @@ export function connectLandings(
     // An earlier split may have moved the wire's far half into a new wire, so look again.
     const target =
       landing.target.kind === 'wire'
-        ? targetAt(draft, catalog, landing.target.at, partIds(landings))
+        ? targetAt(draft, catalog, landing.target.at, movedIds(landings))
         : landing.target;
     const end = target && claimTarget(draft, target);
-    if (end) addWire(draft, landing.terminal, end);
+    if (!end) continue;
+    if ('junction' in landing.terminal) mergeJunction(draft, landing.terminal.junction, end);
+    else addWire(draft, landing.terminal, end);
   }
 }
 
 const samePart = (a: Endpoint, b: Endpoint): boolean =>
   'part' in a && 'part' in b && a.part === b.part;
 
-const partIds = (landings: readonly Landing[]): Set<string> =>
-  new Set(landings.flatMap(({ terminal }) => ('part' in terminal ? [terminal.part] : [])));
+const movedIds = (landings: readonly Landing[]): Set<string> =>
+  new Set(landings.map(({ terminal }) => ('part' in terminal ? terminal.part : terminal.junction)));
 
 function splice(
   draft: CircuitDocument,
@@ -225,9 +240,14 @@ export function mirrorItems(
   catalog: Catalog,
   ids: ReadonlySet<string>,
 ): void {
-  const pivot = pivotOf(draft, ids);
+  // A breadboard and what is plugged into it are real things without a mirror image.
+  const fixed = riders(draft, catalog, ids);
+  const free = new Set(
+    [...ids].filter((id) => !fixed.has(id) && !isBoard(catalog, draft.parts[id])),
+  );
+  const pivot = pivotOf(draft, free);
   if (!pivot) return;
-  changeKeepingWires(draft, catalog, ids, (item, part) => {
+  changeKeepingWires(draft, catalog, free, (item, part) => {
     if (part && catalog.get(part.type)?.face) return;
     item.at = around(item.at, pivot, ({ x, y }) => ({ x: -x || 0, y }));
     if (!part) return;
@@ -259,9 +279,13 @@ function pivotOf(document: CircuitDocument, ids: ReadonlySet<string>): Point | u
 function changeKeepingWires(
   draft: CircuitDocument,
   catalog: Catalog,
-  ids: ReadonlySet<string>,
+  chosen: ReadonlySet<string>,
   change: (item: { at: Point }, part?: Part) => void,
 ): void {
+  const carried = riders(draft, catalog, chosen);
+  const ids = new Set([...chosen, ...carried]);
+  const loose = new Set([...chosen].filter((id) => !carried.has(id)));
+  unplug(draft, loose);
   const inside = (end: Endpoint) => ids.has('junction' in end ? end.junction : end.part);
   const reroute = new Set<string>();
   for (const wire of Object.values(draft.wires)) {
@@ -281,7 +305,9 @@ function changeKeepingWires(
     const part = draft.parts[id];
     const item = part ?? draft.junctions[id] ?? draft.notes[id];
     if (item) change(item, part);
+    if (part && loose.has(id)) fitToBoard(draft, catalog, part);
   }
+  plugIn(draft, catalog, ids);
   rerouteWires(draft, catalog, reroute);
 }
 
@@ -297,7 +323,10 @@ export function rerouteWires(
     const from = wire && router.end(wire.from);
     const to = wire && router.end(wire.to);
     if (!wire || !from || !to) continue;
-    wire.via = wire.shaped ? stretch(from.at, wire.via, to.at) : router.route(from, to);
+    // The corners of a slanted wire stay where they are. Only its ends follow.
+    if (!wire.direct) {
+      wire.via = wire.shaped ? stretch(from.at, wire.via, to.at) : router.route(from, to);
+    }
     router.addPath([from.at, ...wire.via, to.at]);
   }
 }
@@ -352,6 +381,44 @@ export function moveSegment(
   if (segment > 0) corners.splice(segment, 1);
   wire.via = simplifyPath(corners).slice(1, -1);
   wire.shaped = true;
+}
+
+/** Pulls a corner of a slanted wire to another place, or makes one where the wire was grabbed. */
+export function bendWire(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  wireId: string,
+  grabbed: Point,
+  to: Point,
+): void {
+  const wire = draft.wires[wireId];
+  const path = wire && wirePath(draft, catalog, wire);
+  const segment = path && nearestOnPath(path, grabbed)?.segment;
+  if (!wire || segment === undefined) return;
+  const corner = wire.via.findIndex(
+    (point) => Math.hypot(point.x - grabbed.x, point.y - grabbed.y) < CORNER_REACH,
+  );
+  if (corner >= 0) wire.via[corner] = { ...to };
+  else wire.via.splice(segment, 0, { ...to });
+}
+
+/** Lets wires turn in right angles only, or lets them go straight from end to end. */
+export function setDirect(
+  draft: CircuitDocument,
+  catalog: Catalog,
+  ids: ReadonlySet<string>,
+  direct: boolean,
+): void {
+  for (const id of ids) {
+    const wire = draft.wires[id];
+    if (!wire) continue;
+    delete wire.shaped;
+    delete wire.direct;
+    if (!direct) continue;
+    wire.direct = true;
+    wire.via = [];
+  }
+  if (!direct) rerouteWires(draft, catalog, ids);
 }
 
 /** A piece of a circuit that can be pasted, with its own ids. */
@@ -454,6 +521,7 @@ export function pasteFragment(
       }),
     );
   }
+  plugIn(draft, catalog, new Set(ids.values()));
   return new Set(ids.values());
 }
 
@@ -475,7 +543,9 @@ export function freeSpot(
 ): Point {
   const boxes = Object.values(document.parts).flatMap((part) => {
     const known = catalog.get(part.type);
-    return known ? [partBox(part, known)] : [];
+    // Parts go on top of a breadboard, but a new board goes next to everything.
+    if (!known || (known.board && !definition.board)) return [];
+    return [partBox(part, known)];
   });
   const bounds = definition.face
     ? { x: 0, y: 0, ...faceSize({}, definition.face) }
@@ -508,7 +578,7 @@ export function connect(
   from: WireTarget,
   to: WireTarget,
   corners: readonly Point[],
-  shaped = false,
+  { shaped = false, direct = false }: { shaped?: boolean; direct?: boolean } = {},
 ): boolean {
   const start = claimTarget(draft, from);
   // Splitting for the start may have cut the wire that the other end lands on.
@@ -524,6 +594,7 @@ export function connect(
       corners.map((point) => ({ ...point })),
     );
   if (wire && shaped) wire.shaped = true;
+  if (wire && direct) wire.direct = true;
   tidyJunctions(draft);
   return wire !== undefined;
 }
@@ -539,8 +610,10 @@ export function targetOnWire(
   const path = wire && wirePath(document, catalog, wire);
   const hit = path && nearestOnPath(path, near);
   if (!path || !hit) return undefined;
-  const at = gridPointOnSegment(path[hit.segment] as Point, path[hit.segment + 1] as Point, hit.at);
-  if (!at) return undefined;
+  // A slanted piece may miss every grid point. Then the wire bends a little to the nearest one.
+  const at =
+    gridPointOnSegment(path[hit.segment] as Point, path[hit.segment + 1] as Point, hit.at) ??
+    snap(hit.at);
   if (samePoint(at, path[0] as Point)) return { kind: 'end', end: wire.from, at };
   if (samePoint(at, path.at(-1) as Point)) return { kind: 'end', end: wire.to, at };
   return { kind: 'wire', wire: wireId, segment: hit.segment, at };

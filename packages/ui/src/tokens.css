@@ -62,6 +62,12 @@
   --wire-edge: #0d0f12;
   --wire-core: #e8eef8;
 
+  /* A breadboard. Black ones exist, and light text and wires stay readable on them. */
+  --board: #2d3037;
+  --board-edge: #41464f;
+  --board-hole: #0c0d0f;
+  --board-ink: #8d949f;
+
   /* Electricity. Blue is the accent, so negative voltage is violet. */
   --voltage-negative: #c9a2ff;
   --voltage-zero: #7d8696;
@@ -80,6 +86,16 @@
   --level-good: #4ade80;
   --level-hot: #facc15;
   --level-clip: #ef4444;
+
+  /* Kinds of parts. Muted, so that none is mistaken for electricity, a channel or a state. */
+  --category-power: #c07a66;
+  --category-passive: #b39a74;
+  --category-semiconductor: #6f9f97;
+  --category-integrated: #858db6;
+  --category-electromechanical: #98a06c;
+  --category-audio: #ab7b98;
+  --category-instrument: #8f9baa;
+  --on-category: #14161a;
 }
 
 [data-theme='light'] {
@@ -107,6 +123,10 @@
   --block-line: #98a2b1;
   --wire-edge: #ffffff;
   --wire-core: #14161a;
+  --board: #ffffff;
+  --board-edge: #c3c8d0;
+  --board-hole: #3a3f47;
+  --board-ink: #6a717c;
 
   --voltage-negative: #7a45c8;
   --voltage-zero: #7d8696;
@@ -123,4 +143,13 @@
   --level-good: #1f9d50;
   --level-hot: #c99700;
   --level-clip: #dc2f2f;
+
+  --category-power: #9c5340;
+  --category-passive: #7d6640;
+  --category-semiconductor: #3d736b;
+  --category-integrated: #575f8f;
+  --category-electromechanical: #656d37;
+  --category-audio: #83506f;
+  --category-instrument: #56616f;
+  --on-category: #ffffff;
 }
