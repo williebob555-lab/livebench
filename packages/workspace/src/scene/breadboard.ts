@@ -43,14 +43,16 @@ export function drawBreadboard(
   shape.stroke({ width: 0.07 * DETAIL, color: 0xffffff, alpha: 0.18 });
 
   const { channel } = board;
-  box(channel, 0).fill({ color: 0, alpha: 0.28 });
-  line(channel, { x: channel.x + channel.width, y: channel.y });
-  shape.stroke({ width: 0.08 * DETAIL, color: 0, alpha: 0.35 });
-  line(
-    { x: channel.x, y: channel.y + channel.height },
-    { x: channel.x + channel.width, y: channel.y + channel.height },
-  );
-  shape.stroke({ width: 0.06 * DETAIL, color: 0xffffff, alpha: 0.14 });
+  if (channel) {
+    box(channel, 0).fill({ color: 0, alpha: 0.28 });
+    line(channel, { x: channel.x + channel.width, y: channel.y });
+    shape.stroke({ width: 0.08 * DETAIL, color: 0, alpha: 0.35 });
+    line(
+      { x: channel.x, y: channel.y + channel.height },
+      { x: channel.x + channel.width, y: channel.y + channel.height },
+    );
+    shape.stroke({ width: 0.06 * DETAIL, color: 0xffffff, alpha: 0.14 });
+  }
 
   for (const { sign, from, to } of board.rails) {
     line(from, to).stroke({ width: 0.1 * DETAIL, color: sign === 'plus' ? 0xc0504d : 0x4a78b5 });

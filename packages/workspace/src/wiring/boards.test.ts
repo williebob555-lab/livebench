@@ -138,6 +138,37 @@ describe('plugged-in parts', () => {
   });
 });
 
+describe('other boards', () => {
+  test.each([
+    ['breadboard-full', 830, 126 + 4],
+    ['breadboard-mini', 170, 34],
+    ['perfboard-2x8', 168, 168],
+    ['perfboard-3x7', 240, 240],
+    ['perfboard-4x6', 280, 280],
+    ['perfboard-5x7', 432, 432],
+  ])('%s has %i holes in %i groups', (type, holes, groups) => {
+    const definition = catalog.get(type);
+    expect(definition?.board?.holes).toHaveLength(holes);
+    expect(new Set(definition?.terminals.map(({ id }) => id)).size).toBe(holes);
+    expect(definition?.joined).toHaveLength(groups);
+    const { x = 0, y = 0, width = 0, height = 0 } = definition?.symbol.bounds ?? {};
+    for (const { at } of definition?.board?.holes ?? []) {
+      expect(Number.isInteger(at.x) && Number.isInteger(at.y)).toBe(true);
+      expect(at.x > x && at.x < x + width && at.y > y && at.y < y + height).toBe(true);
+    }
+  });
+
+  test('a prototype board connects nothing by itself, and a wire between two holes does', () => {
+    const plate = put('perfboard-4x6', { x: 0, y: 40 });
+    const a = put('resistor', { x: -4, y: 40 });
+    const b = put('resistor', { x: 4, y: 40 });
+    const [left, right] = [holesOf(a).b, holesOf(b).a] as [string, string];
+    expect(net(a, 'b')).not.toBe(net(b, 'a'));
+    addWire(circuit, { part: plate.id, terminal: left }, { part: plate.id, terminal: right });
+    expect(net(a, 'b')).toBe(net(b, 'a'));
+  });
+});
+
 describe('drawn wires on a board', () => {
   test('outlive a pin that was put into the hole they go to', () => {
     const part = put('resistor', { x: 0, y: 3 });
