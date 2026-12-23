@@ -1,8 +1,11 @@
 const RATE = 48_000;
 const HEADER = 44;
 
-/** A mono recording of a sine tone at half of full level, 16 bits at 48 kHz. */
-export function tone(frequency: number, seconds: number): Buffer {
+/**
+ * A mono recording of a sine tone at half of full level, 16 bits at 48 kHz. With `pauses` it is
+ * silent in every other second.
+ */
+export function tone(frequency: number, seconds: number, pauses = false): Buffer {
   const frames = RATE * seconds;
   const file = Buffer.alloc(HEADER + frames * 2);
   file.write('RIFF', 0);
@@ -18,7 +21,8 @@ export function tone(frequency: number, seconds: number): Buffer {
   file.write('data', 36);
   file.writeUInt32LE(frames * 2, 40);
   for (let i = 0; i < frames; i++) {
-    const sample = 0.5 * Math.sin((2 * Math.PI * frequency * i) / RATE);
+    const silent = pauses && Math.floor(i / RATE) % 2 === 1;
+    const sample = silent ? 0 : 0.5 * Math.sin((2 * Math.PI * frequency * i) / RATE);
     file.writeInt16LE(Math.round(32_767 * sample), HEADER + i * 2);
   }
   return file;
