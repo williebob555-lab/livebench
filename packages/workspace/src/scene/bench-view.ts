@@ -372,7 +372,7 @@ export class BenchView {
     for (const wire of Object.values(document.wires)) {
       const path = wirePath(document, this.#catalog, wire);
       if (!path) continue;
-      add({ points: roundCorners(simplifyPath(path), CORNER) }, wire.id, {
+      add({ points: roundCorners(simplifyPath(path), CORNER), isWire: true }, wire.id, {
         kind: 'wire',
         wire: wire.id,
       });
