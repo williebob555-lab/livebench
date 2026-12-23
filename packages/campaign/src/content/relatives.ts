@@ -54,6 +54,7 @@ export const relatives: Readonly<Record<string, string>> = {
   '74HC374': 'one-press-one-step',
   '74HC573': 'one-press-one-step',
   '74HC574': 'one-press-one-step',
+  crystal: 'one-octave-down',
   '74HC393': 'one-octave-down',
   '74HC139': 'running-lights',
   '74HC157': 'running-lights',

@@ -7,6 +7,7 @@ const KIT: Record<string, true | string[]> = {
   capacitor: true,
   'electrolytic-capacitor': true,
   inductor: true,
+  crystal: true,
   photoresistor: ['GL5506', 'GL5516', 'GL5528', 'GL5537', 'GL5539', 'GL5549'],
   potentiometer: true,
   trimmer: true,
