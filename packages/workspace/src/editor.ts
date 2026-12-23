@@ -380,6 +380,12 @@ export class Editor {
     return isLimited(type) ? this.context.access.get().limits(type)?.model : undefined;
   }
 
+  /** What an instrument is called, if it is one of the simpler models. */
+  nameOf({ type, model }: Part): string | undefined {
+    if (!model || !isLimited(type)) return undefined;
+    return modelsOf(type).find(({ id }) => id === model)?.name;
+  }
+
   /** The models of an instrument to choose from, simplest first. Empty if there is no choice. */
   modelsFor(type: string): InstrumentModel[] {
     if (!isLimited(type)) return [];
