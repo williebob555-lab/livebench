@@ -6,7 +6,7 @@ import {
   type MenuName,
   matchesShortcut,
 } from '@livebench/module';
-import { editsText, isTyping } from './shortcuts.ts';
+import { editsText, isTyping, pressesButton } from './shortcuts.ts';
 
 /** Every action in the app. Menus, shortcuts, buttons and search all come from here. */
 export class CommandRegistry {
@@ -73,7 +73,20 @@ export class CommandRegistry {
       this.#controls.spaceHeld = false;
       onRelease = null;
     };
-    target.addEventListener('pointerdown', () => (onRelease = null), { capture: true });
+    /** A button that was clicked keeps the focus, but Space should still run the circuit then. */
+    let pointing = false;
+    let focusedByPointer = false;
+    target.addEventListener(
+      'pointerdown',
+      () => {
+        onRelease = null;
+        pointing = true;
+        focusedByPointer = true;
+      },
+      { capture: true },
+    );
+    target.addEventListener('keydown', () => (pointing = false), { capture: true });
+    target.addEventListener('focusin', () => (focusedByPointer = pointing));
     target.addEventListener('blur', release);
     target.addEventListener('keyup', (event) => {
       if (event.key !== ' ') return;
@@ -83,6 +96,8 @@ export class CommandRegistry {
     });
     target.addEventListener('keydown', (event) => {
       if (event.defaultPrevented) return;
+      // A button that was reached with the keyboard is pressed with it too.
+      if (!focusedByPointer && pressesButton(event)) return;
       const isSpace = event.key === ' ' && !isTyping(event.target);
       if (isSpace) this.#controls.spaceHeld = true;
       const command = this.all().find((candidate) =>
