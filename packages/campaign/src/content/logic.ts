@@ -337,6 +337,14 @@ export const logic: Skill[] = [
           max: 0.01,
           unit: '%',
         })),
+        {
+          id: 'gentle',
+          text: 'The light takes at most 15 mA',
+          test: 'both',
+          measure: { quantity: 'max', signal: { kind: 'current', into: 'led.anode' } },
+          max: 0.015,
+          unit: 'A',
+        },
       ],
       bonuses: [
         {

@@ -98,7 +98,7 @@ export const amplifiers: Record<string, Guide> = {
       {
         id: 'feedback',
         title: 'Two resistors set the gain',
-        why: 'Two resistors divide the output on its way to ground, R2 above and R1 below. Their middle goes back to the − input. This is **feedback**.',
+        why: 'Two resistors divide the output on its way to ground, R2 above and R1 below. A tenth of it arrives in their middle, and the op-amp gets to see that. This is **feedback**.',
         take: [
           {
             part: 'r2',
@@ -107,12 +107,15 @@ export const amplifiers: Record<string, Guide> = {
             rotation: 180,
             name: 'R2',
           },
-          { part: 'r1', as: 'from − to ground', at: { x: 12, y: -4 }, rotation: 90, name: 'R1' },
+          { part: 'r1', as: 'ends at ground', at: { x: 12, y: -4 }, rotation: 90, name: 'R1' },
         ],
         act: 'R2 starts at the output, and R1 ends at ground.',
         yours: {
-          wires: [['r2.b', 'u.in-']],
-          ask: 'R2 brings a part of the output back. To which input, so that the op-amp **holds back** when the output is too high?',
+          wires: [
+            ['r2.b', 'u.in-'],
+            ['r1.a', 'u.in-'],
+          ],
+          ask: 'The free ends of R1 and R2 meet at one of the two inputs. At which one does the op-amp **hold back** when the output is too high?',
           because:
             'At the − input, too much output pulls it back down. At the + input, it would push itself up to the limit.',
         },
@@ -297,10 +300,10 @@ export const amplifiers: Record<string, Guide> = {
         high: 'The resting voltage of the collector reaches the next stage. The way there has to lead through a capacitor.',
       },
       other: {
-        low: 'It works with your transistor, but not with another one of the same type, whose β is different. Let two resistors hold the base, and a resistor at the emitter set the current. Then β hardly matters.',
+        low: 'Too little arrives with another transistor of the same type, whose β is different. Let two resistors hold the base, and a resistor at the emitter set the current. Then β hardly matters.',
       },
       bent: {
-        high: 'It works with your transistor, but another one of the same type, with a different β, rests at the wrong place. Let two resistors hold the base, and a resistor at the emitter set the current.',
+        high: 'Another transistor of the same type, with a different β, rests at the wrong place. Let two resistors hold the base, and a resistor at the emitter set the current.',
       },
       'clean/clean': {
         high: 'The 21 Ω inside the transistor change with every wave. Let the wave meet more of a real resistor, which does not. You have gain to spare.',

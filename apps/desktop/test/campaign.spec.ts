@@ -296,6 +296,9 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   await guide.getByRole('button', { name: 'Connect it for me' }).click();
   await expect(guide.getByRole('button', { name: /for me$/ })).toBeHidden();
   await expect(guide.getByRole('heading', { name: 'This wire is yours' })).toBeVisible();
+  // A test before that says so, and does not blame a part.
+  await page.getByRole('button', { name: 'Test my circuit' }).click();
+  await expect(page.getByText(/A connection is still open.*Step 2 asks/)).toBeVisible();
   await guide.getByRole('button', { name: 'Tell me where' }).click();
   await expect(guide.getByText('LED (Anode)')).toBeVisible();
   await page.keyboard.press('Control+s');
@@ -433,4 +436,36 @@ test('the bench of a challenge has the settings that it is tested with', async (
   }
   await expect(note).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Resistance slider' })).toHaveCount(0);
+});
+
+test('a value is read off the tester, and a first opening is no fresh start', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  const passed = [
+    'close-the-loop',
+    'set-the-current',
+    'split-the-voltage',
+    'let-the-music-through',
+  ];
+  const more = ['small-moves-big', 'which-leg-is-which', 'clear-the-mud', 'find-the-note'];
+  await writeFile(join(progress, 'x.json'), log(...passed, ...more));
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'The worn print, open' }).focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.skill footer').getByRole('button').first().click();
+  const guide = page.getByRole('region', { name: 'Work it out' });
+  await guide.getByRole('button', { name: 'Next: The resistor that fits' }).click();
+  await expect(page.getByText('starts afresh')).toHaveCount(0);
+
+  const reading = guide.getByRole('textbox', { name: 'C, as the tester shows it' });
+  await reading.fill('47n');
+  await reading.press('Enter');
+  await expect(guide.getByText('It shows another number.')).toBeVisible();
+  await reading.fill('82 nF');
+  await reading.press('Enter');
+  await expect(guide.getByRole('button', { name: /^2\skΩ resistor/ })).toBeVisible();
 });

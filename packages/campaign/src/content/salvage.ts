@@ -44,8 +44,8 @@ const biased = (base: number, coupled: boolean): Solution => ({
   wires: [
     ['supply.plus', 'rb.a'],
     ['rb.b', 'q.2'],
-    ['rc.b', 'q.1'],
-    ['q.3', 'ground.gnd'],
+    ['rc.b', 'q.3'],
+    ['q.1', 'ground.gnd'],
     ...((coupled
       ? [
           ['guitar.out', 'c.a'],
@@ -384,7 +384,7 @@ export const salvage: Skill[] = [
           id: 'through',
           text: 'The current of about 2 mA flows through the unknown transistor',
           test: 'playing',
-          measure: { quantity: 'mean', signal: { kind: 'current', into: 'q.1' } },
+          measure: { quantity: 'mean', signal: { kind: 'current', into: 'q.3' } },
           min: 0.0016,
           max: 0.0025,
           unit: 'A',

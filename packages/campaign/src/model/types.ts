@@ -125,6 +125,8 @@ export interface Sum {
   /** The places to fill in while being guided. Default: the first two. */
   ask?: string[];
   known: Record<string, [value: number, unit: string, meaning: string]>;
+  /** The number that the learner reads off an instrument and types in. */
+  read?: string;
   /** The standard value to take, in the unit of the result. One of the solutions uses it. */
   choose?: number;
   /** A goal that measures the same. Tests hold the formula against the simulation. */

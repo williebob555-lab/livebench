@@ -234,6 +234,22 @@ function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: Ste
   );
 }
 
+/** The step whose connection is still open, though its parts are there. */
+export function useOpenStep(skill: Skill | null): number | null {
+  const campaign = useCampaign();
+  const guided = useObservable(campaign.guided);
+  const { at } = useObservable(campaign.way);
+  const document = useDocument();
+  return useMemo(() => {
+    const guide = skill && guideOf(skill);
+    const step = guide?.steps[at];
+    if (!guided || !step || !skill?.challenge || !document) return null;
+    const { yours } = helpWith(document, skill.challenge, guide, step, catalog);
+    if (!yours || yours.open.length === 0) return null;
+    return guide.steps.findIndex((each) => each.yours?.ask === yours.ask);
+  }, [skill, guided, at, document]);
+}
+
 interface YourWireProps {
   yours: YoursOnBench;
   document: CircuitDocument;

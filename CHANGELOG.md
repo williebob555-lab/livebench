@@ -7,6 +7,7 @@
 - One connection in every challenge is left to you: the one that carries the idea. The step says what it has to achieve, and tells you where it goes if you ask.
 - The bench shows what you measure beside what you worked out. When a goal is missed, it says what the measured value means.
 - After passing, the same idea comes back with other numbers, for $5.
+- What the component tester shows is typed in by you, and the transistor in "Made to measure" has its legs in another order. If you had begun this one, test its transistor again.
 - Several goals now have to hold for a second load or another transistor, so a lucky guess rarely passes.
 - "On my own" turns the steps off, and the hints are there as before.
 - The test of a challenge names a shorted battery at once.

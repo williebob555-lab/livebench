@@ -153,6 +153,7 @@ export const salvage: Record<string, Guide> = {
             I_C: [0.00205, 'A', 'from the last step'],
           },
           ask: ['h_FE', 'I_C'],
+          read: 'h_FE',
           choose: 1_100_000,
         },
         take: [

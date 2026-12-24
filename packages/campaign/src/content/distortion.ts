@@ -200,6 +200,14 @@ export const distortion: Skill[] = [
           max: 0.02,
           unit: '%',
         },
+        {
+          id: 'gives',
+          text: 'The guitar gives at most 0.7 mA for that',
+          test: 'loud',
+          measure: { quantity: 'max', signal: { kind: 'current', into: 'guitar.ref' } },
+          max: 0.0007,
+          unit: 'A',
+        },
       ],
       bonuses: [
         {
@@ -324,6 +332,14 @@ export const distortion: Skill[] = [
           max: 0.02,
           unit: '%',
         },
+        {
+          id: 'gives',
+          text: 'The guitar gives at most 0.7 mA for that',
+          test: 'loud',
+          measure: { quantity: 'max', signal: { kind: 'current', into: 'guitar.ref' } },
+          max: 0.0007,
+          unit: 'A',
+        },
       ],
       bonuses: [
         {
@@ -362,7 +378,7 @@ export const distortion: Skill[] = [
         },
         bonuses: {
           parts: {
-            r: { type: 'resistor', params: { resistance: 1000 } },
+            r: { type: 'resistor', params: { resistance: 3300 } },
             d1: { type: 'diode', preset: '1N4148' },
             d2: { type: 'led', preset: 'red' },
           },

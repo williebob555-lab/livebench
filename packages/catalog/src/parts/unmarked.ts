@@ -69,9 +69,9 @@ export const unmarkedTransistorA = transistor('unmarked-transistor-a', 'pnp', 'S
   '1',
 ]);
 export const unmarkedTransistorB = transistor('unmarked-transistor-b', 'npn', 'C945', [
-  '1',
-  '2',
   '3',
+  '2',
+  '1',
 ]);
 
 export const wornCapacitor: PartDefinition = {

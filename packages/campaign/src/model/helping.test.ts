@@ -39,8 +39,9 @@ test('does not join both inputs of an op-amp that is wired the wrong way round',
   const crossed = join('microphone.out', 'mine.in-');
   const { assembly } = help('output');
   expect(assembly.remove).toEqual([crossed]);
+  // The other input is left to the learner.
   const inputs = assembly.wires.flat().filter(({ terminal }) => terminal.startsWith('in'));
-  expect(new Set(inputs.map(({ terminal }) => terminal)).size).toBe(2);
+  expect(inputs.map(({ terminal }) => terminal)).toEqual(['in+']);
 });
 
 test('offers the worked-out value for a part that has another one', () => {

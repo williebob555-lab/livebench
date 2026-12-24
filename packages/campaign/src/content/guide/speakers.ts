@@ -160,10 +160,13 @@ export const speakers: Record<string, Guide> = {
         high: 'Bass reaches the tweeter. A capacitor alone is not steep enough. A coil across the tweeter leads away the rest.',
       },
       'tweeter-treble': {
-        low: 'The treble gets lost on the way to the tweeter. Its capacitor is too small, or the coil across it is too small and takes the treble too.',
+        low: 'The treble gets lost on the way to the tweeter. Its capacitor is too small, or a coil across it is too small and takes the treble too.',
       },
       'woofer-treble': {
         high: 'The woofer still gets treble. A larger coil in line holds back more.',
+      },
+      middle: {
+        low: 'There is a hole between the two. If the woofer is the quiet one, its coil is too large. If it is the tweeter, its capacitor is too small.',
       },
       'steep/woofer': {
         high: 'One coil is not enough for this. A capacitor across the woofer leads away what comes through.',

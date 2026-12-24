@@ -211,13 +211,15 @@ export class Campaign {
     if (restart || this.current.get()?.id !== skill.id) {
       // One from before a reset can still arrive from another device.
       if (this.#run > 0 && !(await this.#retireCircuits())) return;
+      // Once it is open, its first step may count as done.
+      const wasBegun = this.wasBegun(skill);
       const opened = await this.#bench.openCircuit(
         `Campaign/${skill.title.replace(/[:?]/g, '')}.livebench`,
         () => startingCircuit(skill, challenge, catalog, this.#run),
         { restart },
       );
       if (!opened) return;
-      if (opened === 'created' && !restart && this.wasBegun(skill)) {
+      if (opened === 'created' && !restart && wasBegun) {
         this.#bench.notify({
           tone: 'info',
           title: `"${skill.title}" starts afresh`,
