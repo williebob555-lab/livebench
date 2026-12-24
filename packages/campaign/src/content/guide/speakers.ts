@@ -9,7 +9,7 @@ export const speakers: Record<string, Guide> = {
       {
         id: 'tweeter',
         title: 'What would the bass do to it?',
-        why: 'A **tweeter** is light and small. Bass moves it too far and heats its thin wire, long before you hear anything wrong. A small one can take about 1 W of it.',
+        why: 'A **tweeter** is light and small. Bass heats its thin wire and pushes its dome far out, and you hear hardly any of it. At this volume, it survives. Four times the voltage would be sixteen times the power.',
       },
       {
         id: 'capacitor',

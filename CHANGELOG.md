@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- Several texts in the challenges promised something that the bench does not do, such as a dim lamp in "Small moves big" with 100 kΩ. They now match what you will see.
+
 ## 0.8.0
 
 - Every challenge now leads you through it in short steps beside the bench. You put the numbers of the circuit into the formula, the app does the arithmetic, and the part is ready with its value.

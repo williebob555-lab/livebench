@@ -208,7 +208,7 @@ export const power: Skill[] = [
         shown:
           'A capacitor bridged the gaps, and the ripple followed from the load, the time and the size. When old amplifiers start to hum, it is usually because these capacitors have dried out.',
         tries: [
-          'Make the load 100 Ω. Ten times the current gives ten times the ripple.',
+          'Make the load 100 Ω. The ripple grows almost eight times. It is not ten times, because the voltage at the load sinks too, and the current with it.',
           'Compare a bridge and 470 µF with a single diode and 1000 µF. More capacitance or more peaks: both work.',
           'Look at the current through a diode. It comes in short, tall spikes.',
         ],
@@ -222,7 +222,7 @@ export const power: Skill[] = [
           { frequency: 50, amplitude: 17, output_resistance: 1 },
         ),
         {
-          ...resistor('load', 'Load', { x: 26, y: 0 }, { resistance: 1000, power_rating: 1 }),
+          ...resistor('load', 'Load', { x: 26, y: 0 }, { resistance: 1000, power_rating: 5 }),
           // One of the things to try next.
           adjustable: ['resistance'],
         },
@@ -594,14 +594,14 @@ export const power: Skill[] = [
         'The knob goes from the load to the third leg of the TL431, and 620 Ω from there to ground. At most: 2.5 V × (1 + 2500 ÷ 620) = 12.6 V.',
         'The limit: 1.2 Ω between the emitter and the load. A 2N3904 with its base at the emitter of the TIP41C, its emitter at the load and its collector at the base of the TIP41C.',
         'For the bonus, put a second 470 µF beside the first one.',
-        'Shorted, the TIP41C has to get rid of 11 W, so it needs a heat sink: lower its "Heat path, case to air" to 5 K/W, under "Show more" in the inspector.',
+        'Shorted, the TIP41C has to get rid of about 8 W, so it needs a heat sink: lower its "Heat path, case to air" to 5 K/W, under "Show more" in the inspector.',
       ],
       debrief: {
         shown:
           'From raw alternating current to a clean voltage that you can set, and it survives a short circuit. That is a complete power supply, and everything else on your bench depends on one.',
         tries: [
           'Short the output on the bench and watch the small transistor take over.',
-          'Make the 1.2 Ω resistor 0.6 Ω. The limit doubles, and so does the heat in a short circuit.',
+          'Make the 1.2 Ω resistor 0.6 Ω. The limit rises from 0.6 A to almost 1 A, and the heat in a short circuit from about 8 to 11 W.',
           'Replace everything behind the capacitor by an LM317, a regulator with a knob in a single part. It does the same inside.',
         ],
         real: 'Start from a finished adapter that gives low voltage, and leave the wiring of the outlet to a certified one. You own every part of the rest. Screw the TIP41C to a real heat sink, whose metal then carries the voltage of the capacitor. Test it with your multimeter before you connect anything that you care about.',
