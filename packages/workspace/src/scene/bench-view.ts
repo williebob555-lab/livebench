@@ -104,6 +104,9 @@ export interface Overlay {
   box?: Box | undefined;
 }
 
+/** Pixels that the ring around a new connection has at least, also from far away. */
+const TARGET_SIZE = 9;
+
 type RibbonSource =
   | { kind: 'wire'; wire: string }
   /** The wire being drawn, or one that was just taken away. */
@@ -1602,7 +1605,7 @@ export class BenchView {
     const line = 1.5 / this.camera.scale;
     const target = (at: Point) =>
       shapes
-        .circle(at, 0.45)
+        .circle(at, Math.max(0.45, TARGET_SIZE / this.camera.scale))
         .fill({ color: palette.good, alpha: 0.25 })
         .stroke({ width: Math.max(0.1, line), color: palette.good });
     const end = wire?.points.at(-1);

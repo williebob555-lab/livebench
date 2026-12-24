@@ -11,7 +11,8 @@ import type { CircuitDocument, Endpoint, Part, PartId, WireId } from './types.ts
 export type Problem =
   | { kind: 'no-ground'; message: string }
   | { kind: 'unknown-part'; message: string; part: PartId }
-  | { kind: 'unconnected'; message: string; part: PartId; terminal: string };
+  | { kind: 'unconnected'; message: string; part: PartId; terminal: string }
+  | { kind: 'shorted'; message: string; part: PartId };
 
 export interface CompiledCircuit {
   netlist: Netlist;
@@ -115,6 +116,15 @@ export function compileNetlist(document: CircuitDocument, catalog: Catalog): Com
       terminalNets.set(key, net);
       return net;
     });
+    const [first, second] = partNets;
+    if (definition.isSupply && first === second) {
+      // Before anything else, because nothing in the circuit works until it is gone.
+      problems.unshift({
+        kind: 'shorted',
+        part: part.id,
+        message: `${part.name} is shorted: wires connect its two ends directly.`,
+      });
+    }
     const { simulation } = definition;
     if (simulation.kind === 'devices') {
       // Parts from older files may lack parameters that were added since.

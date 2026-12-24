@@ -304,6 +304,8 @@ export interface PartDefinition {
   models?: Record<string, FaceDefinition>;
   /** Groups of terminals that are one piece of metal inside the part. */
   joined?: string[][];
+  /** It holds a voltage between its first two terminals, so a wire from one to the other is a short. */
+  isSupply?: boolean;
   /** It is meant to be hot, like the filament of a lamp, so heat is not shown as a danger. */
   isHeater?: boolean;
   /** For a breadboard or socket. Its holes are its terminals, and other parts are plugged into them. */

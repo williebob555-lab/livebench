@@ -11,7 +11,7 @@ test.skip(!target, 'needs an installed copy that is older than the newest releas
 const windows = process.platform === 'win32';
 
 test('an installed copy updates itself', async ({ launch }) => {
-  test.setTimeout(12 * 60_000);
+  test.setTimeout(20 * 60_000);
   const { electron, page } = await launch();
   const version = () => electron.evaluate(({ app }) => app.getVersion());
   expect(await version()).not.toBe(target);
@@ -28,7 +28,8 @@ test('an installed copy updates itself', async ({ launch }) => {
   }).toPass({ timeout: 8 * 60_000 });
   await page.screenshot({ path: 'test-results/update-ready.png' });
 
-  const closed = electron.waitForEvent('close', { timeout: 2 * 60_000 });
+  // Fedora's package manager reads its lists from mirrors first, which can take minutes.
+  const closed = electron.waitForEvent('close', { timeout: 8 * 60_000 });
   await restart.click();
   await closed;
   await expect.poll(() => installedVersionIs(target), { timeout: 2 * 60_000 }).toBe(true);

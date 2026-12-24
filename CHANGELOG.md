@@ -1,8 +1,15 @@
 # Changelog
 
+## 0.7.1
+
+- Deleting a part no longer takes away the wire it sat on.
+- A battery or ideal voltage source whose ends are wired together is named at once, instead of "Circuit complete".
+- A new part that finds its own place keeps its legs off wires.
+
 ## 0.7.0
 
 - Three challenges with the component tester: find the legs of a transistor without print, measure a capacitor whose value has worn off, and set up an amplifier by the gain that you measured.
+- A result copied from the notepad stops waiting when you click the bare bench, however quickly you do.
 
 ## 0.6.1
 

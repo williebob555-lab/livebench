@@ -296,6 +296,17 @@ describe('netlist', () => {
     expect(kinds()).toEqual([]);
   });
 
+  test('names a supply whose two ends are wired together, before anything else', () => {
+    const battery = place('battery');
+    const ground = place('ground');
+    place('resistor');
+    connect(battery, 'minus', ground, 'gnd');
+    const kinds = () => compileNetlist(store.get(), catalog).problems.map(({ kind }) => kind);
+    expect(kinds()).not.toContain('shorted');
+    connect(battery, 'plus', ground, 'gnd');
+    expect(kinds()[0]).toBe('shorted');
+  });
+
   test('reports a missing ground and loose terminals', () => {
     place('resistor');
     const { problems } = compileNetlist(store.get(), catalog);
