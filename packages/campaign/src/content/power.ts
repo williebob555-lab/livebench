@@ -376,19 +376,19 @@ export const power: Skill[] = [
       goals: [
         {
           id: 'low',
-          text: 'With 10 V in, the load gets 4.7 to 5.7 V',
+          text: 'With 10 V in, the load gets 4.95 to 5.7 V',
           test: 'low',
           measure: { quantity: 'mean', signal: load },
-          min: 4.7,
+          min: 4.95,
           max: 5.7,
           unit: 'V',
         },
         {
           id: 'high',
-          text: 'With 14 V in, still 4.7 to 5.7 V',
+          text: 'With 14 V in, still 4.95 to 5.7 V',
           test: 'high',
           measure: { quantity: 'mean', signal: load },
-          min: 4.7,
+          min: 4.95,
           max: 5.7,
           unit: 'V',
         },

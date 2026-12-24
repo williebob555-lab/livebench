@@ -1,10 +1,11 @@
 import { DraggedValueGhost, useValueDrag, ValueInHand } from '@livebench/module';
-import { Button } from '@livebench/ui';
+import { Button, parseQuantity } from '@livebench/ui';
 import { type ReactNode, useMemo, useState } from 'react';
 import { evaluate, type Formula, namesIn } from '../model/formula.ts';
 import {
   belongs,
   isOtherKind,
+  isReading,
   openPlaces,
   quantityOf,
   type Token,
@@ -36,7 +37,9 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
   const names = useMemo(() => namesIn(expression), [expression]);
   const tokens = useMemo(() => {
     const asked = new Set(openPlaces(sum, decoys !== undefined));
-    return tokensOf(sum, decoys).filter(({ key }) => asked.has(key) || !(key in sum.known));
+    return tokensOf(sum, decoys).filter(
+      ({ key }) => (asked.has(key) && key !== sum.read) || !(key in sum.known),
+    );
   }, [sum, decoys]);
   const [places, setPlaces] = useState<Places>(() => {
     const asked = new Set(openPlaces(sum, decoys !== undefined));
@@ -48,7 +51,7 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
   const [advice, setAdvice] = useState<ReactNode>(null);
   // Before a first try, being shown the answer would be the quickest way through.
   const [hasTried, setTried] = useState(false);
-  const active = chosen ?? names.find((name) => !places[name]) ?? null;
+  const active = chosen ?? names.find((name) => !places[name] && name !== sum.read) ?? null;
   const [, unit] = sum.gives;
   const values = Object.fromEntries(
     names.map((name) => [name, (solved ? sum.known[name]?.[0] : places[name]?.value) ?? 0]),
@@ -72,7 +75,8 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
     const open = names.filter((other) => !next[other]);
     const left = tokens.filter(({ key }) => !Object.values(next).some((t) => t?.key === key));
     // One number for one place is no question any more.
-    if (!decoys && open.length === 1 && left.length === 1) next[open[0] as string] = left[0];
+    if (!decoys && open.length === 1 && left.length === 1 && open[0] !== sum.read)
+      next[open[0] as string] = left[0];
     setPlaces(next);
     setChosen(null);
     if (names.some((other) => !next[other])) return setAdvice(null);
@@ -103,10 +107,35 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
     setChosen(wrong);
   };
 
+  const read = (text: string) => {
+    const name = sum.read;
+    if (name === undefined || text.trim() === '') return;
+    const [exact = 0, quantity = '', about = ''] = sum.known[name] ?? [];
+    const value = parseQuantity(text, quantity);
+    if (value !== null && isReading(sum, name, value)) {
+      return put({ key: name, value: exact, unit: quantity, about }, name);
+    }
+    setAdvice(<>Look at the screen of the tester again. It shows another number.</>);
+  };
+
   const place = (name: string) => {
     const token = places[name];
     if (solved || ready.has(name))
       return <Value value={values[name] ?? 0} unit={sum.known[name]?.[1] ?? ''} />;
+    if (name === sum.read && !token) {
+      return (
+        <input
+          type="text"
+          className="fill-place"
+          placeholder="Your reading"
+          aria-label={`${name}, ${sum.known[name]?.[2]}`}
+          onBlur={(event) => read(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') read(event.currentTarget.value);
+          }}
+        />
+      );
+    }
     return (
       <button
         type="button"
@@ -153,7 +182,7 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
       <p role="status">{solved ? null : advice}</p>
       {!solved && !decoys && (
         <div className="fill-help">
-          {hasTried && (
+          {hasTried && !sum.read && (
             <Button variant="quiet" onClick={onSolved}>
               Fill it in for me
             </Button>

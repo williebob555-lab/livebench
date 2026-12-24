@@ -150,7 +150,7 @@ export const power: Record<string, Guide> = {
         why: 'The supply wanders from 10 to 14 V, and the load should not notice. The resistor in line takes the difference. At 10 V the least current arrives, and it still has to do for the load **and** the Zener.',
         take: [
           { part: 'r', as: 'in line', at: { x: 8, y: -6 } },
-          { part: 'z', as: 'across the load', at: { x: 15, y: 0 }, rotation: 270 },
+          { part: 'z', as: 'across the load', at: { x: 15, y: -1 } },
         ],
         act: 'The resistor goes in line.',
         watch: {

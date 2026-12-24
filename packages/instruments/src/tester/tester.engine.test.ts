@@ -51,7 +51,7 @@ test('finds what the parts without print of the campaign are', async () => {
   });
   // The hints and the theory of the challenge count on this gain.
   const other = await find('unmarked-transistor-b', ['1', '2', '3']);
-  expect(other).toMatchObject({ kind: 'bipolar', npn: true, collector: 1, base: 2, emitter: 3 });
+  expect(other).toMatchObject({ kind: 'bipolar', npn: true, collector: 3, base: 2, emitter: 1 });
   expect(other.kind === 'bipolar' && other.gain).toBeCloseTo(274, -1);
   const capacitor = await find('worn-capacitor', ['a', 'b']);
   expect(capacitor.kind === 'capacitor' && capacitor.farads).toBeCloseTo(8.2e-8, 9);

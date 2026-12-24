@@ -104,6 +104,7 @@ export const salvage: Record<string, TheoryStep[]> = {
           f_c: [1000, 'Hz', 'where the booster should begin'],
           C: [8.2e-8, 'F', 'as the tester shows it'],
         },
+        read: 'C',
         choose: 2000,
       },
       use: 'From the amplifier input to ground. The input itself has 1 MΩ, which is too much to matter. For the bonus, come closer with 1.8 kΩ and 150 Ω one after the other.',

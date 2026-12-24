@@ -8,7 +8,7 @@ import { guideOf, meaningOf, predictionsOf } from '../model/guide.ts';
 import { bonusKey } from '../model/progress.ts';
 import type { Challenge, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
-import { NowOnTheWay } from './guide.tsx';
+import { NowOnTheWay, useOpenStep } from './guide.tsx';
 import { formatMoney } from './money.tsx';
 import { formatMeasured, formatSetting, formatValue, keepUnits } from './text.tsx';
 
@@ -28,7 +28,10 @@ export function GoalList({ skill, challenge, compact = false }: GoalListProps) {
   const conditions = check.kind === 'done' ? check.conditions : {};
   const isSolved = campaign.isSolved(skill);
   const meaning = guideOf(skill)?.meaning ?? {};
-  const isUsable = !compact && result !== null && result.destroyed.length === 0 && !result.error;
+  // With a connection open, the values say nothing about the parts.
+  const isWhole = useOpenStep(skill) === null;
+  const isUsable =
+    !compact && isWhole && result !== null && result.destroyed.length === 0 && !result.error;
   const { worked } = useObservable(campaign.way);
   const predicted = predictionsOf(skill, worked);
   return (

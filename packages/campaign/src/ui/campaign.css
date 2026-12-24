@@ -847,6 +847,10 @@
   white-space: nowrap;
   cursor: pointer;
 }
+input.fill-place {
+  width: 7.5em;
+  text-align: center;
+}
 .fill-place[data-active] {
   border-color: var(--accent);
   border-style: solid;

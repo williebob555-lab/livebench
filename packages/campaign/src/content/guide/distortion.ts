@@ -25,9 +25,9 @@ export const distortion: Record<string, Guide> = {
           { part: 'd1', as: 'for the upper half', at: { x: 12, y: 0 }, rotation: 90 },
           {
             part: 'd2',
-            as: 'for the lower half, turned around',
+            as: 'for the lower half',
             at: { x: 17, y: 0 },
-            rotation: 270,
+            rotation: 0,
           },
         ],
         act: 'The resistor goes in line, and the first diode from the signal down to ground.',
@@ -58,6 +58,9 @@ export const distortion: Record<string, Guide> = {
       },
       quiet: {
         high: 'Quiet notes are bent too. The resistor in line is so large that even the tiny current of a sleeping diode matters.',
+      },
+      gives: {
+        high: 'The diodes let through whatever comes. Only the resistor in line holds the current back, so it has to be larger, or it is missing.',
       },
       'fuzz/loud': {
         low: 'The edges are not steep enough yet. The further the wave would like to go above the lid, the steeper it crosses the gap. So lose less of it on the way.',
@@ -121,6 +124,9 @@ export const distortion: Record<string, Guide> = {
       },
       quiet: {
         high: 'Quiet notes are bent too. The resistor in line is so large that even the tiny current of a sleeping diode matters.',
+      },
+      gives: {
+        high: 'The diodes let through whatever comes. Only the resistor in line holds the current back, so it has to be larger, or it is missing.',
       },
       'further/bottom': {
         high: 'It takes a higher lid: three diodes in a row, or a single red LED.',

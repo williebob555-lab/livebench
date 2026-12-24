@@ -395,6 +395,12 @@ export const speakers: Skill[] = [
           settle: 0.1,
           window: 0.0025,
         },
+        {
+          id: 'middle',
+          set: [{ part: 'amplifier', param: 'frequency', value: 1500 }],
+          settle: 0.1,
+          window: 0.01,
+        },
       ],
       goals: [
         {
@@ -427,6 +433,17 @@ export const speakers: Skill[] = [
           test: 'treble',
           measure: { quantity: 'gain', input: amplifier, output: woofer, frequency: 8000 },
           max: 0.4,
+          unit: '%',
+        },
+        {
+          id: 'middle',
+          text: 'In between, at 1.5 kHz, both get at least 45 %',
+          test: 'middle',
+          measure: {
+            woofer: { quantity: 'gain', input: amplifier, output: woofer, frequency: 1500 },
+            tweeter: { quantity: 'gain', input: amplifier, output: tweeter, frequency: 1500 },
+          },
+          min: 0.45,
           unit: '%',
         },
       ],

@@ -72,6 +72,9 @@ export const logic: Record<string, Guide> = {
       none: {
         high: 'It is lit with nothing on. That is the bare answer of a NAND. Turn it around with a second gate.',
       },
+      gentle: {
+        high: 'That is more than an LED and the output of a gate should stand for long. The resistor in front of the light is missing, or too small.',
+      },
       'tidy/open': {
         high: 'Some inputs hang in the air. Tie the inputs of the gates that you do not use to ground: 3A, 3B, 4A and 4B.',
       },

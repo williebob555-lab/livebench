@@ -70,6 +70,13 @@ export const belongs = (sum: Sum, name: string, token: Token): boolean => {
   return token.value === value && token.unit === unit;
 };
 
+/** Nobody has to copy the last digit of what an instrument shows. */
+const READING = 0.05;
+
+/** Whether what was typed is the number that the instrument shows. */
+export const isReading = (sum: Sum, name: string, value: number): boolean =>
+  Math.abs(value / (sum.known[name]?.[0] ?? Number.NaN) - 1) < READING;
+
 /** Whether something else than this kind of quantity is asked for there. */
 export const isOtherKind = (sum: Sum, name: string, token: Token): boolean =>
   sum.known[name]?.[1] !== token.unit;

@@ -9,7 +9,7 @@ import { guideOf } from '../model/guide.ts';
 import type { Challenge, Debrief, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { GoalList } from './goals.tsx';
-import { Again, GuideSection, isAgainOpen } from './guide.tsx';
+import { Again, GuideSection, isAgainOpen, useOpenStep } from './guide.tsx';
 import { formatMoney } from './money.tsx';
 import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
@@ -120,6 +120,8 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
 function Outcome({ check }: { check: CheckState }) {
   const campaign = useCampaign();
   const skill = useObservable(campaign.current);
+  const openStep = useOpenStep(skill);
+  const { at } = useObservable(campaign.way);
   if (check.kind === 'obstacle') {
     return (
       <div className="outcome" data-tone="problem">
@@ -159,6 +161,19 @@ function Outcome({ check }: { check: CheckState }) {
           </p>
         ))}
         {cost > 0 && <p>New parts cost {formatMoney(cost)}.</p>}
+      </div>
+    );
+  }
+  if (!result.passed && openStep !== null) {
+    return (
+      <div className="outcome" data-tone="problem">
+        <p>
+          A connection is still open, so the test cannot say much yet. Step {openStep + 1} asks
+          where it goes.
+        </p>
+        {at !== openStep && (
+          <Button onClick={() => campaign.goTo(openStep)}>Go to step {openStep + 1}</Button>
+        )}
       </div>
     );
   }

@@ -114,11 +114,32 @@ describe.concurrent('notices what is missing', () => {
     ['made-to-measure', 'rb'],
     ['made-to-measure', 'q.3'],
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((light) => ['running-lights', `lights.k${light}`]),
+    ['share-the-work', 'lw'],
   ] as [string, string][])('%s without %s', async ([id, forgotten], { expect }) => {
     const skill = skillById.get(id) as Skill;
     const challenge = skill.challenge as Challenge;
     const solution = without(challenge.solutions.goals, forgotten);
     expect((await attempt(skill, challenge, solution)).passed).toBe(false);
+  });
+});
+
+describe.concurrent('does not pass with a value that nobody has worked out', () => {
+  test.for([
+    ['hold-a-voltage', 'r', { resistance: 1000 }],
+    ['clip-the-tops', 'r', { resistance: 1000 }],
+    ['clip-one-side', 'r', { resistance: 1000 }],
+    ['share-the-work', 'lw', { inductance: 0.01 }],
+    // As good as a wire.
+    ['clip-the-tops', 'r', { resistance: 0.01 }],
+    ['clip-one-side', 'r', { resistance: 0.01 }],
+    ['a-gate-decides', 'r', { resistance: 0.01 }],
+  ] as const)('%s, %s with %o', async ([id, part, params], { expect }) => {
+    const skill = skillById.get(id) as Skill;
+    const challenge = skill.challenge as Challenge;
+    const { parts, wires } = challenge.solutions.goals;
+    const model = parts[part] as Solution['parts'][string];
+    const guessed = { ...parts, [part]: { ...model, params: { ...model.params, ...params } } };
+    expect((await attempt(skill, challenge, { parts: guessed, wires })).passed).toBe(false);
   });
 });
 
