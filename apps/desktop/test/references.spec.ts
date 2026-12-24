@@ -9,20 +9,31 @@ const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) });
 };
 
-/** Finds a part with the pointer, whose card says what is under it, and selects it. */
-async function select(page: Page, name: string): Promise<void> {
+/**
+ * Finds a part with the pointer, whose card says what is under it, and selects it. The search begins
+ * where the part is on most screens, as a share of the bench, because looking is slow.
+ */
+async function select(page: Page, name: string, [x, y]: [number, number]): Promise<void> {
   const box = await page.locator('.ws-canvas canvas').boundingBox();
   if (!box) throw new Error('There is no bench');
   const card = page.locator('.ws-hover strong');
-  const isFound = async () =>
-    (await card.isVisible()) && /^[^:,]+/.exec((await card.textContent()) ?? '')?.[0] === name;
-  for (let y = 0.2; y < 0.9; y += 0.04) {
-    for (let x = 0.1; x < 0.95; x += 0.03) {
-      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
-      if (!(await isFound())) continue;
-      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-      return;
-    }
+  const field = page.locator('.ws-inspector').getByRole('textbox', { name: 'Name', exact: true });
+  const steps = Array.from({ length: 13 }, (_, step) => step - 6);
+  const places = steps
+    .flatMap((down) => steps.map((right) => ({ right, down })))
+    .sort((a, b) => Math.hypot(a.right, a.down) - Math.hypot(b.right, b.down));
+  for (const { right, down } of places) {
+    const at = [box.x + box.width * x + right * 14, box.y + box.height * y + down * 14] as const;
+    await page.mouse.move(...at);
+    // The card follows the pointer a frame later, and on a slow machine even more so.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    const title = (await card.isVisible()) ? await card.textContent() : '';
+    if (!title?.startsWith(`${name},`) && !title?.startsWith(`${name} `)) continue;
+    await page.mouse.click(...at);
+    await expect(field).toHaveValue(name);
+    return;
   }
   throw new Error(`There is no ${name} on the bench`);
 }
@@ -31,6 +42,8 @@ test('the notepad calculates with the voltage that is really across the LED', as
   launch,
   folder,
 }) => {
+  // It starts the app twice.
+  test.slow();
   const progress = join(folder, FOLDER, 'Progress');
   await mkdir(progress, { recursive: true });
   const events = [{ id: 'a', at: 0, kind: 'passed', skill: 'close-the-loop', reward: 15 }];
@@ -67,7 +80,7 @@ test('the notepad calculates with the voltage that is really across the LED', as
   await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await page.getByText('Inspector', { exact: true }).click();
-  await select(page, 'LED');
+  await select(page, 'LED', [0.75, 0.52]);
 
   // Written by hand, with help.
   await page.keyboard.press('Control+e');
@@ -100,8 +113,10 @@ test('the notepad calculates with the voltage that is really across the LED', as
   // With another current, the LED has another voltage, and the result follows.
   // On a small screen, the notepad lies over the resistor.
   await page.keyboard.press('Control+e');
-  await select(page, 'R1 resistor');
+  await expect(notes).toBeHidden();
+  await select(page, 'R1', [0.47, 0.36]);
   await page.keyboard.press('Control+e');
+  await expect(notes).toBeFocused();
   const resistance = page.locator('.ws-inspector').getByRole('textbox', { name: 'Resistance' });
   await resistance.fill('330');
   await resistance.press('Enter');
