@@ -1,6 +1,6 @@
 import { effectiveParams, type ParamValue, type PartDefinition } from '@livebench/catalog';
-import { fit, paintLater, partLook, placePart } from '@livebench/looks';
-import { useEffect, useMemo, useRef } from 'react';
+import { fit, type PartPictures, paintLater, partLook, placePart } from '@livebench/looks';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const WEIGHTS = { fine: 0.07, normal: 0.12, heavy: 0.2 };
 
@@ -61,6 +61,24 @@ export function PartSymbol({
   );
 }
 
+/** Pictures that were painted before, so that they are there at once the next time. */
+const painted = new Map<string, PartPictures>();
+/** More than the parts list has. */
+const MAX_PAINTED = 500;
+
+function keep(key: string, pictures: PartPictures): void {
+  // The ones that were used last are at the end.
+  painted.delete(key);
+  painted.set(key, pictures);
+  const oldest = painted.keys().next().value;
+  if (painted.size > MAX_PAINTED && oldest !== undefined) painted.delete(oldest);
+}
+
+const isInView = (element: Element): boolean => {
+  const { top, bottom } = element.getBoundingClientRect();
+  return bottom > 0 && top < window.innerHeight;
+};
+
 /** The part as the object it is, or its symbol if it does not exist as one. */
 export function PartPicture({
   definition,
@@ -73,10 +91,14 @@ export function PartPicture({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const look = useMemo(() => partLook(definition, params, preset), [definition, params, preset]);
-  useEffect(() => {
+  // What the canvas shows. Until it is this part, its symbol takes the place.
+  const [shown, setShown] = useState<PartDefinition | null>(null);
+  // Before the page is shown, so that a known picture is never missing.
+  useLayoutEffect(() => {
     const element = canvas.current;
     if (!element || !look) return;
     let isCurrent = true;
+    let latest = '';
     const draw = async () => {
       const ratio = window.devicePixelRatio;
       const width = Math.round(element.clientWidth * ratio);
@@ -86,12 +108,36 @@ export function PartPicture({
       const size = { width, height };
       const { unit } = fit(definition, look, size);
       const { type } = definition;
-      const pictures = await paintLater({ type, params: params ?? {}, preset, turn: {}, unit });
-      if (!isCurrent || !pictures) return;
-      element.width = width;
-      element.height = height;
-      placePart(pen, definition, look, size, pictures);
+      const values = effectiveParams(definition, {
+        params: params ?? {},
+        ...(preset && { preset }),
+      });
+      const key = JSON.stringify([type, preset, unit, values]);
+      if (key === latest) return;
+      latest = key;
+      const known = painted.get(key);
+      if (known) place(pen, size, key, known);
+      else {
+        const pictures = await paintLater(
+          { type, params: params ?? {}, preset, turn: {}, unit },
+          { isUrgent: isInView(element), isWanted: () => isCurrent && key === latest },
+        );
+        if (isCurrent && key === latest && pictures) place(pen, size, key, pictures);
+      }
     };
+    const place = (
+      pen: CanvasRenderingContext2D,
+      size: { width: number; height: number },
+      key: string,
+      pictures: PartPictures,
+    ) => {
+      keep(key, pictures);
+      element.width = size.width;
+      element.height = size.height;
+      placePart(pen, definition, look, size, pictures);
+      setShown(definition);
+    };
+    void draw();
     // Also reports the size at the start.
     const observer = new ResizeObserver(() => void draw());
     observer.observe(element);
@@ -103,7 +149,8 @@ export function PartPicture({
   if (!look) return <PartSymbol definition={definition} {...(params && { params })} />;
   return (
     <span className="ws-picture" aria-hidden="true">
-      <canvas ref={canvas} />
+      <canvas ref={canvas} data-blank={shown !== definition || undefined} />
+      {shown !== definition && <PartSymbol definition={definition} {...(params && { params })} />}
     </span>
   );
 }

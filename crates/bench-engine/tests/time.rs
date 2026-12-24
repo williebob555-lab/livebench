@@ -354,10 +354,18 @@ fn a_fresh_transistor_works_beside_one_that_is_still_shorted() {
         .with_part("Q2", "pnp", "2N3906", &[2, 3, 4], &[])
         .with("LS", "speaker", &[4, 0], &[]);
     let mut sim = Simulation::new(&n, Config::live(48_000.0, 4)).unwrap();
-    // Both burn, and then get extremely hot as they short the supplies.
-    sim.advance(4.2).unwrap();
-    assert_eq!(sim.failures().len(), 2);
-    assert!(sim.state("Q1", "temperature").unwrap() > 1000.0);
+    // Both burn, and then get very hot as they short the supplies, until they melt open.
+    while sim.failures().len() < 2 {
+        sim.advance(1e-3).unwrap();
+        assert!(sim.time() < 10.0);
+    }
+    while sim.state("Q1", "temperature").unwrap() < 250.0 {
+        sim.advance(1e-3).unwrap();
+        assert!(sim.time() < 10.0);
+    }
+    for part in ["Q1", "Q2"] {
+        assert!(sim.current(part, 0).unwrap().abs() > 1.0, "{part} is not shorted");
+    }
     sim.repair("Q1").unwrap();
     assert!((sim.state("Q1", "temperature").unwrap() - 25.0).abs() < 1.0);
     sim.repair("Q2").unwrap();

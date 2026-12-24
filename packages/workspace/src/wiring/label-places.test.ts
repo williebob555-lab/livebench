@@ -1,7 +1,14 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { catalog } from '@livebench/catalog';
-import { addPart, addWire, createDocument, type Rotation } from '@livebench/document';
+import {
+  addPart,
+  addWire,
+  type CircuitDocument,
+  createDocument,
+  type Rotation,
+} from '@livebench/document';
 import { expect, test } from 'vitest';
-import { boxesOverlap } from './geometry.ts';
+import { boxesOverlap, wirePath } from './geometry.ts';
 import { placeLabels, visibleBox } from './label-places.ts';
 
 function circuitWith(...parts: [type: string, x: number, y: number, rotation?: Rotation][]) {
@@ -79,3 +86,28 @@ test('text beside a potentiometer makes room for the wire to its slider', () => 
   const place = placeLabels(circuit, catalog).get(part);
   expect(place?.boxes.some(({ y, height }) => y < 0 && y + height > 0)).toBe(false);
 });
+
+const circuits = new URL('../../../examples/src/circuits/', import.meta.url);
+
+test.each(readdirSync(circuits))(
+  'no wire runs through a name in the ready-made %s',
+  (file: string) => {
+    const circuit: CircuitDocument = JSON.parse(readFileSync(new URL(file, circuits), 'utf8'));
+    const crossed = [...placeLabels(circuit, catalog)].filter(([, { boxes }]) =>
+      Object.values(circuit.wires).some((wire) => {
+        const path = wirePath(circuit, catalog, wire) ?? [];
+        return path.slice(1).some((to, index) => {
+          const from = path[index] ?? to;
+          const line = {
+            x: Math.min(from.x, to.x),
+            y: Math.min(from.y, to.y),
+            width: Math.abs(from.x - to.x),
+            height: Math.abs(from.y - to.y),
+          };
+          return boxes.some((box) => boxesOverlap(box, line));
+        });
+      }),
+    );
+    expect(crossed.map(([id]) => circuit.parts[id]?.name)).toEqual([]);
+  },
+);

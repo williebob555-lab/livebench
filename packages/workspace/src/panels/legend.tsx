@@ -22,7 +22,10 @@ export function Legend() {
         <div className="ws-legend-voltage">
           <span className="lb-reading">{formatQuantity(-scales.voltage, 'V')}</span>
           <span className="ws-ramp" />
-          <span className="lb-reading">+{formatQuantity(scales.voltage, 'V')}</span>
+          <span className="lb-reading">
+            +{formatQuantity(scales.voltage, 'V')}
+            {scales.isExceeded && ' or more'}
+          </span>
         </div>
       )}
       {current && (

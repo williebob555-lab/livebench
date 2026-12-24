@@ -3,6 +3,7 @@ import { copyFile, mkdir, readdir, readFile, rename, stat, utimes } from 'node:f
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { FILE_EXTENSION, PRODUCT_NAME } from '@livebench/protocol';
 import type { FolderCircuit } from '../shared/api.ts';
+import { isUnfinished } from './json-file.ts';
 import { MUSIC } from './music.ts';
 
 const CIRCUITS = 'Circuits';
@@ -250,6 +251,8 @@ async function bringAlong(from: string, to: string, older: string, isCampaign: b
   if (entries.length === 0) return;
   await mkdir(to, { recursive: true });
   for (const entry of entries) {
+    // It is about to become the file beside it, or is what a crash has left behind.
+    if (isUnfinished(entry.name)) continue;
     const source = join(from, entry.name);
     const target = join(to, entry.name);
     if (entry.isDirectory()) await bringAlong(source, target, older, isCampaign);

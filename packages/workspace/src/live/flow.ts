@@ -5,6 +5,8 @@ import { type Reading, swingOf } from './readings.ts';
 export interface Scales {
   voltage: number;
   current: number;
+  /** Some voltages are far above the scale, such as mains beside a 5 V supply. */
+  isExceeded?: boolean;
 }
 
 /** Grid units per second at full scale. */
@@ -46,6 +48,51 @@ export class ScaleTracker {
 
   reset(): void {
     this.#peak = 0;
+  }
+}
+
+/** Voltages from here on may be left out of the scale, so that the rest keeps its colors. */
+const HIGH_VOLTAGE = 60;
+/** How many times lower the rest has to be for that, and to stay so. */
+const APART = 6;
+const STILL_APART = 4;
+/** With less than this, the rest is not worth a scale of its own. */
+const WORTH_SEEING = 1;
+
+/** Follows the voltage of every net, and finds the scale that shows most of them. */
+export class VoltageScale {
+  #peaks = new Float32Array();
+  #isExceeded = false;
+  readonly #floor: number;
+
+  constructor(floor: number) {
+    this.#floor = floor;
+  }
+
+  /** Takes the voltages of all nets, always in the same order. */
+  update(nets: ArrayLike<number>, seconds: number): { voltage: number; isExceeded: boolean } {
+    if (nets.length !== this.#peaks.length) this.#peaks = new Float32Array(nets.length);
+    const kept = Math.exp(-seconds / 3);
+    for (let net = 0; net < nets.length; net += 1) {
+      this.#peaks[net] = Math.max(nets[net] ?? 0, (this.#peaks[net] ?? 0) * kept);
+    }
+    const sorted = this.#peaks.slice().sort().reverse();
+    const highest = sorted[0] ?? 0;
+    const factor = this.#isExceeded ? STILL_APART : APART;
+    const rest = sorted.find((peak, index) => {
+      const above = sorted[index - 1] ?? 0;
+      return above >= HIGH_VOLTAGE && peak >= WORTH_SEEING && above >= peak * factor;
+    });
+    this.#isExceeded = rest !== undefined;
+    return {
+      voltage: niceScale(Math.max(rest ?? highest, this.#floor)),
+      isExceeded: this.#isExceeded,
+    };
+  }
+
+  reset(): void {
+    this.#peaks.fill(0);
+    this.#isExceeded = false;
   }
 }
 

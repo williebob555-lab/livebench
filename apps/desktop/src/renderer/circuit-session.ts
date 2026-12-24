@@ -31,6 +31,9 @@ export class CircuitSession {
   readonly #notify: (notice: Notice) => void;
   #stopWatching: () => void = () => {};
   #recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+  #saving: Promise<unknown> = Promise.resolve();
+  /** Pending while the circuits go to another folder. Then nothing may be written to the old one. */
+  #changingFolder: Promise<unknown> | null = null;
 
   constructor(
     desktop: DesktopApi,
@@ -91,9 +94,16 @@ export class CircuitSession {
   }
 
   /** Returns false if the user cancelled or the file could not be written. */
-  async save(options: { as?: boolean } = {}): Promise<boolean> {
+  save(options: { as?: boolean } = {}): Promise<boolean> {
+    const saving = this.#save(options);
+    this.#saving = saving;
+    return saving;
+  }
+
+  async #save(options: { as?: boolean }): Promise<boolean> {
     const store = this.#circuit.get();
-    if (!store) return false;
+    if (this.#changingFolder) await this.#changingFolder;
+    if (!store || this.#circuit.get() !== store) return false;
     const document = store.get();
     try {
       const saved = await this.#desktop.files.save({
@@ -186,8 +196,7 @@ export class CircuitSession {
 
   async chooseFolder(): Promise<void> {
     try {
-      const state = await this.#desktop.folder.choose();
-      if (state) await this.#takeFolder(state);
+      await this.#changeFolder(() => this.#desktop.folder.choose());
     } catch (error) {
       this.#notify({
         tone: 'problem',
@@ -200,7 +209,7 @@ export class CircuitSession {
   /** Goes on with the folder that was found in another place. */
   async useFoundFolder(): Promise<void> {
     try {
-      await this.#takeFolder(await this.#desktop.folder.useFound());
+      await this.#changeFolder(() => this.#desktop.folder.useFound());
     } catch (error) {
       this.#notify({
         tone: 'problem',
@@ -226,6 +235,25 @@ export class CircuitSession {
         detail: explainFileError(error),
       });
     }
+  }
+
+  /** What is still to be written goes to the old folder first, and what comes next to the new one. */
+  async #changeFolder(change: () => Promise<FolderState | null>): Promise<void> {
+    const store = this.#circuit.get();
+    if (store?.isModified() && this.#savesItself(store)) await this.save();
+    await this.#saving;
+    const changing = change().then((state) => state && this.#takeFolder(state));
+    this.#changingFolder = changing.catch(() => {});
+    try {
+      await changing;
+    } finally {
+      this.#changingFolder = null;
+    }
+  }
+
+  /** Challenges have a fixed place, so their file itself is kept up to date. */
+  #savesItself(store: DocumentStore): boolean {
+    return Boolean(store.get().campaign && this.path.get() && !this.folder.get()?.missing);
   }
 
   async #refreshFolder(): Promise<void> {
@@ -353,9 +381,7 @@ export class CircuitSession {
   #scheduleRecovery(store: DocumentStore): void {
     clearTimeout(this.#recoveryTimer);
     this.#recoveryTimer = setTimeout(async () => {
-      // Challenges have a fixed place, so their file itself is kept up to date.
-      const hasPlace = store.get().campaign && this.path.get() && !this.folder.get()?.missing;
-      if (store.isModified() && hasPlace && (await this.save())) return;
+      if (store.isModified() && this.#savesItself(store) && (await this.save())) return;
       if (this.#circuit.get() !== store) return;
       const document = store.get();
       const keeping = store.isModified()

@@ -174,7 +174,7 @@
       "id": "supply-w3",
       "from": { "part": "mains", "terminal": "ref" },
       "to": { "part": "t", "terminal": "p2" },
-      "via": [{ "x": -8, "y": 9 }, { "x": 4, "y": 9 }]
+      "via": [{ "x": -8, "y": 9 }, { "x": 0, "y": 9 }, { "x": 0, "y": 8 }]
     },
     "supply-w4": {
       "id": "supply-w4",
