@@ -15,8 +15,10 @@ export const introduction: Skill[] = [
     challenge: {
       brief:
         'There is a battery and a lamp on the bench. **Make the lamp light, and let the switch turn it on and off.**',
-      lesson:
-        'A battery pushes electric charge around a closed path, called a **circuit**. If the path is broken anywhere, nothing moves, and that is all a switch does: it breaks the path.\n\nIt does not matter whether the switch sits before or after the lamp. The current is the same everywhere along a single loop, because charge does not pile up anywhere. Slow time down and watch it: it starts moving everywhere at once.\n\nThe **ground** symbol marks the point we call 0 V. Every other voltage is measured from there.',
+      recall: {
+        lessons: ['way-back'],
+        text: 'Current needs a closed loop, from the battery’s plus back to its minus. An open switch is a gap in it, and stops the current everywhere at once.',
+      },
       hints: [
         'Follow the path with your finger, starting at the battery\u2019s plus. Can you get back to its minus without lifting it?',
         'You need three wires: battery to switch, switch to lamp, and lamp back to the battery.',
@@ -127,7 +129,7 @@ export const introduction: Skill[] = [
       brief:
         'Battery, resistor and LED form one loop. **Choose the resistor so that about 10 mA flow through the LED.**',
       recall: {
-        lesson: 'led-and-resistor',
+        lessons: ['led-and-resistor'],
         text: 'The LED keeps about 2 V, whatever the resistor is. The resistor gets the rest, and **R = V ÷ I** tells you its value.',
       },
       hints: [
@@ -228,7 +230,7 @@ export const introduction: Skill[] = [
       brief:
         'The device needs 3 V, and the battery gives 9 V. **Add two resistors that bring it down to 3 V at the device.**\n\nOne goes from the battery’s plus to the device. The other goes beside the device, down to ground.',
       recall: {
-        lesson: 'split-the-voltage',
+        lessons: ['split-the-voltage'],
         text: 'Resistors in a row carry the same current, so the larger one gets more of the voltage. The device sits beside the lower one, and the two together have less resistance than either alone.',
       },
       hints: [
@@ -363,9 +365,11 @@ export const introduction: Skill[] = [
     gift: 'scope-pocket',
     challenge: {
       brief:
-        'A music player gives a signal that swings around 4.5 V. The amplifier behind it wants a swing around 0 V, because it would make the steady part bigger too, and push its speaker to one side. **Remove the steady part and keep the music, bass included.** And do it quickly, or the speaker thumps when the player is switched on.',
-      lesson:
-        'A capacitor holds a voltage and only passes current while that voltage changes. The steady 4.5 V ends up across the capacitor, and the music rides through on top. Almost every audio device does this at its input and output, and calls it a **coupling capacitor**.\n\nIt is not equally open to all frequencies. The slower the change, the harder it gets. Together with the resistance behind it, the capacitor has a **corner frequency**, f = 1 ÷ (2π × R × C), below which the signal fades. Larger capacitor, deeper bass.\n\nYour first oscilloscope comes with this one. Put one probe on each side of the capacitor.',
+        'The music player’s signal swings around 4.5 V, but the amplifier needs one that swings around 0 V. **Connect the two with one part that keeps the steady voltage out and lets the music through, bass included.** It has to settle quickly, or the speaker thumps when the player is switched on.',
+      recall: {
+        lessons: ['waves', 'capacitor', 'filters'],
+        text: 'A capacitor blocks a steady voltage and lets changes through. With the 10 kΩ behind it, notes fade below the corner, **f\u00a0=\u00a01\u00a0÷\u00a0(2π\u00a0×\u00a0R\u00a0×\u00a0C)**. A larger one keeps more bass, but takes longer to settle.',
+      },
       hints: [
         'One capacitor between the player and the amplifier input is all it takes. The question is how large.',
         'To keep 50 Hz, the corner should lie well below it: C = 1 ÷ (2π × 10 kΩ × f).',
