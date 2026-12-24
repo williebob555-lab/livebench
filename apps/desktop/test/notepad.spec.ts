@@ -142,7 +142,7 @@ test('a result is dragged onto a part, or put on its label with a click', async 
   if (!bench) throw new Error('The bench is not visible');
 
   // The name stands above the part. It is looked for with a value in the hand.
-  const ghost = page.locator('.notepad-ghost');
+  const ghost = page.locator('.lb-value-ghost');
   const take = async (name: RegExp) => {
     const from = await page.getByRole('button', { name }).boundingBox();
     if (!from) throw new Error(`There is no result ${name}`);
