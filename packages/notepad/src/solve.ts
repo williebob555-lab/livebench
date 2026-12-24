@@ -61,6 +61,13 @@ function isolate(side: Expression, other: Expression, name: string): Expression[
       }
       const root = raise(other, simplify(raise(exponent, -1)));
       const found = isolate(base, root, name);
+      const power = exponent.kind === 'number' ? exponent.quantity.value : 0;
+      if (Math.abs(power) > 1 && Math.abs(power % 2) === 1) {
+        // The cube root of a negative number, which only works on the positive one.
+        const opposite = product(number(-1), raise(product(number(-1), other), 1 / power));
+        const second = isolate(base, opposite, name);
+        return found && second && [...found, ...second];
+      }
       const isEven =
         exponent.kind === 'number' &&
         exponent.quantity.exact?.under === 1n &&
@@ -110,6 +117,7 @@ function gather(difference: Expression, name: string): Expression[] | null {
   const [c, b, a, ...higher] = parts ?? [];
   if (!c || !b || higher.length > 0) return null;
   if (!a) return [over(product(number(-1), c), b)];
+  if (isZero(c)) return [over(product(number(-1), b), a), number(0)];
   const root = raise(minus(raise(b, 2), product(number(4), a, c)), HALF);
   const twice = product(number(2), a);
   return [over(minus(root, b), twice), over(product(number(-1), sum(b, root)), twice)];

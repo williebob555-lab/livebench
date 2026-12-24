@@ -144,7 +144,11 @@ function Value({ line, result }: { line: number; result: ValueResult }) {
 
 function Formula({ line, result }: { line: number; result: ResultOf<'formula'> }) {
   return (
-    <CopyButton line={line} text={result.text} description={result.text}>
+    <CopyButton
+      line={line}
+      text={result.text}
+      description={[result.text, ...(result.others ?? [])].join(' or ')}
+    >
       <span className="notepad-value">{result.text}</span>
     </CopyButton>
   );

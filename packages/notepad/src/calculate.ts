@@ -19,7 +19,7 @@ export type LineResult =
   | { kind: 'note' }
   | ValueResult
   /** A formula turned around: 'I = V / R'. */
-  | { kind: 'formula'; text: string }
+  | { kind: 'formula'; text: string; others?: string[] }
   /** A formula without values, which can be turned around for any of these names. */
   | { kind: 'choice'; names: string[] }
   /** An equation in which everything is known. */
@@ -51,7 +51,7 @@ interface Definition {
 const NOTE: LineResult = { kind: 'note' };
 const NAME = /^[\p{L}_][\p{L}\d_]*$/u;
 /** Each pass lets values travel one formula further up the page. */
-const MOST_PASSES = 12;
+const MOST_PASSES = 40;
 
 /**
  * Calculates a page. A line can use every name that another line gives a value: the nearest one
@@ -77,8 +77,20 @@ export function calculate(text: string): LineResult[] {
       if (defines) found.push({ line: index, ...defines });
       return result;
     });
-    if (isSame(found, known)) break;
+    if (isSame(found, known)) return results;
+    const before = known;
     known = found;
+    // Lines that need each other's results never come to an end.
+    if (pass === MOST_PASSES - 1) {
+      for (const definition of found) {
+        if (before.some((other) => isSame([other], [definition]))) continue;
+        results[definition.line] = {
+          kind: 'problem',
+          mark: '?',
+          text: `${definition.name} depends on itself through other lines.`,
+        };
+      }
+    }
   }
   return results;
 }
@@ -370,18 +382,35 @@ function hasLooseNumber(expression: Expression, scope: Scope): boolean {
 }
 
 function turnedAround(name: string, equation: Equation, found: Expression[]): LineResult {
-  const right = found.flatMap((expression) =>
-    [simplify(expression), expression]
-      .filter((candidate) => isRight(name, equation, candidate))
-      .slice(0, 1)
-      .map(write),
+  const right = unique(
+    found.flatMap((expression) =>
+      [simplify(expression), expression]
+        .filter((candidate) => isRight(name, equation, candidate))
+        .map(write)
+        .filter((text) => isRight(name, equation, readBack(text, equation, name)))
+        .slice(0, 1),
+    ),
   );
   // Of the two roots of a square, the positive one is meant.
   const text = right.find((candidate) => !candidate.startsWith('−')) ?? right[0];
-  if (text) return { kind: 'formula', text: `${name} = ${text}` };
+  if (text) {
+    // The negative root is the other one's mirror image, and seldom meant.
+    const others = right.filter((other) => other !== text && other !== `−${text}`);
+    return {
+      kind: 'formula',
+      text: `${name} = ${text}`,
+      ...(others.length > 0 && { others: others.map((other) => `${name} = ${other}`) }),
+    };
+  }
   throw new CalculationError(
     `This cannot be turned around for ${name}. With values for the other letters it may work.`,
   );
+}
+
+/** What the written formula says, in case it does not say what was meant. */
+function readBack(text: string, { left, right }: Equation, name: string): Expression {
+  const letters = new Set([...namesIn(left), ...namesIn(right), name]);
+  return parse(text, { known: letters, letters }).expression;
 }
 
 /** Tries a formula with a few numbers, so that a wrong one is never shown. */

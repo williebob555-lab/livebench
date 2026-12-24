@@ -80,7 +80,7 @@ function writeProduct(expression: Expression): string {
     (isBelow ? below : above).push(part);
   };
   sort(expression, false);
-  if (below.length === 0) return sign + (above.length > 0 ? row(above) : '1');
+  if (below.length === 0) return sign + (above.length > 0 ? row(above, sign !== '') : '1');
   const top = above.length === 0 ? '1' : above.length === 1 ? row(above, true) : row(above);
   const bottom = below.length === 1 ? row(below, true) : `(${row(below)})`;
   return `${sign}${top} / ${bottom}`;

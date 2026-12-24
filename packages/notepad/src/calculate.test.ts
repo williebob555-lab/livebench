@@ -156,6 +156,7 @@ test.each([
   ['2(x+3) = 4x', 'x = 3'],
   ['x^2 - 5x + 6 = 0', 'x = 3 or 2'],
   ['x^2 = 9', 'x = 3 or −3'],
+  ['x^3 = -8', 'x = −2'],
   ['-2 = √x', '?'],
   ['5V = I(10V)', '?'],
   ['5V = 5V', 'equal'],
@@ -172,6 +173,9 @@ test.each([
   ['1/R = 1/R1 + 1/R2 for R', 'R = R1 R2 / (R1 + R2)'],
   ['X = 1/(2πfC) for C', 'C = 1 / (2π X f)'],
   ['X = 2πfL for L', 'L = X / (2π f)'],
+  ['R = R1 + R2 + R3 for R3', 'R3 = R − (R1 + R2)'],
+  ['y = x^3 for x', 'x = y^(1/3)'],
+  ['g = b/x - (8 + c/x) for x', 'x = (b − c) / (g + 8)'],
   ['V = I R + 0.7 for I', 'I = (V − 0.7) / R'],
   ['E = ½CV² for C', 'C = 2 · E / V²'],
   ['E = 0.5CV^2 for V', 'V = √(2 · E / C)'],
@@ -221,4 +225,47 @@ test('a fraction can have a unit', () => {
   expect(beside('1/4 W')).toEqual(['250 mW']);
   expect(beside('1 1/2 V')).toEqual(['1.5 V']);
   expect(beside('1/50 Hz')).toEqual(['20 ms']);
+});
+
+test('a letter after a number and a space is a name wherever a formula has it', () => {
+  expect(beside('P = 2 V^2 / R\nV = 5\nR = 10')[0]).toBe('5 W');
+  expect(beside('P = 2 V I\nV = 5\nI = 2')[0]).toBe('20 W');
+  expect(beside('E = 1/2 V^2 C\nC = 1u\nV = 10')[0]).toBe('50 µJ');
+  expect(beside('10 = 2 R I\nI = 1')[0]).toBe('R = 5 Ω');
+  expect(beside('T = 2 R C\nT = 2m\nC = 1u')[0]).toBe('R = 1 kΩ');
+  expect(beside('t = 0.7 R C for C')).toEqual(['C = t / (0.7 · R)']);
+  expect(beside('V = 2 R I for I')).toEqual(['I = V / (2 · R)']);
+  expect(beside('t = 5 R C')).toEqual(['for R, C?']);
+  expect(beside('C = 1u\n1/(2 f C)')[1]).toBe('f?');
+  expect(beside('G = 2 R / (R + S) for S')).toEqual(['S = R (2 − G) / G']);
+  // It could be either.
+  expect(beside('x = 3 + 2 V\nV = 5')[0]).toBe('?');
+});
+
+test('a letter after a number stays a unit where nothing else is meant', () => {
+  expect(beside('Vbat = 9 V\n\nV = IR\nV = 5\nR = 10')[0]).toBe('9 V');
+  expect(beside('1/4 W\n9 V\n2 V + 1 V\n5 V * 2 A\nR = 1k\n3 A R')).toEqual([
+    '250 mW',
+    '9 V',
+    '3 V',
+    '10 W',
+    '1 kΩ',
+    '3 kV',
+  ]);
+});
+
+test('a circle has no result', () => {
+  expect(beside('x = y + 1\ny = x + 1\nx = 2').slice(0, 2)).toEqual(['?', '?']);
+});
+
+test('percentages and logarithms work as on a calculator', () => {
+  expect(beside('9V - 10%')).toEqual(['8.1 V']);
+  expect(beside('100 + 5%')).toEqual(['105']);
+  expect(beside('200 * 10%')).toEqual(['20']);
+  expect(beside('ln 1')).toEqual(['0']);
+});
+
+test('a calculation is read out with the parentheses it needs', () => {
+  const [result] = calculate('5 - (2 + 1)');
+  expect(result?.kind === 'value' && result.reading).toBe('5 − (2 + 1)');
 });

@@ -28,9 +28,15 @@ export function simplify(expression: Expression): Expression {
     const short = build(asTerm(expression));
     if (!hasDecimals(expression)) return short;
     // Who writes 0.7 V does not want to read 7/10.
-    return withNumbers(short, (part) =>
-      hasEnd(part.quantity) ? { ...part, isDecimal: true } : part,
-    );
+    return withNumbers(short, (part) => {
+      if (hasEnd(part.quantity)) return { ...part, isDecimal: true };
+      // t / 0.7 and not 10 t / 7.
+      const { exact } = part.quantity;
+      const inverse = exact && precisely(kept(raised(exact, MINUS_ONE)));
+      return inverse && hasEnd(inverse)
+        ? raise({ kind: 'number', quantity: inverse, isDecimal: true }, -1)
+        : part;
+    });
   } catch (error) {
     if (error instanceof TooLarge) return expression;
     throw error;
@@ -110,7 +116,8 @@ function toPower(base: Term, exponent: Fraction): Term {
       { ...factor, exponent: kept(times(factor.exponent, exponent)) },
     ]),
   );
-  const coefficient = raised(base.coefficient, exponent);
+  const isOne = base.coefficient.over === base.coefficient.under;
+  const coefficient = isOne ? ONE : raised(base.coefficient, exponent);
   if (coefficient) return { coefficient, factors };
   // √2 stays as it is.
   return combined({ coefficient: ONE, factors }, single(exactly(base.coefficient), exponent));

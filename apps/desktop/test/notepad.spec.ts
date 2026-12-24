@@ -197,6 +197,6 @@ test('a result is dragged onto a part, or put on its label with a click', async 
 
   // A click on the empty bench ends the waiting.
   await page.getByRole('button', { name: /^Copy 2\.46.kΩ$/ }).click();
-  await page.mouse.click(part.x + 160, part.y + 50);
+  await page.mouse.click(part.x + 150, part.y);
   await expect(page.locator('.ws-mode')).toBeHidden();
 });

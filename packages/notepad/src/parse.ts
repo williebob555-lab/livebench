@@ -66,6 +66,8 @@ export interface Context {
   above?: { has(name: string): boolean };
   /** Letters that are names here, also behind a number where they could be a unit. */
   letters?: ReadonlySet<string>;
+  /** All of the calculation that is being read. */
+  source?: string;
 }
 
 type Token =
@@ -86,7 +88,7 @@ const SYMBOLS: Record<string, string> = {
 };
 
 export function parse(source: string, context: Context): Reading {
-  return new Parser(tokenize(source, context), context).run();
+  return new Parser(tokenize(source, { ...context, source }), context).run();
 }
 
 /** '1½' becomes '1 1/2'. */
@@ -156,7 +158,7 @@ function readFraction(text: string, context: Context): Found | null {
   if (!value) return null;
   const [spaced = '', word = ''] = /^\s+(\p{L}[\p{L}\d_]*)/u.exec(text.slice(all.length)) ?? [];
   const suffix = word ? readSuffix(word) : null;
-  if (!suffix?.unit || meansName(word, true, context)) {
+  if (!suffix?.unit || meansName(word, suffix, text.slice(all.length), context)) {
     return { quantity: precisely(value), length: all.length };
   }
   // Nobody means a fraction of a hertz by '1/50 Hz', but the time of one cycle.
@@ -183,7 +185,7 @@ function readNumber(text: string, context: Context, isExponent: boolean): Found 
   const [spaced = '', word = ''] = /^\s*(\p{L}[\p{L}\d_]*)/u.exec(text.slice(all.length)) ?? [];
   const suffix = word === '' ? null : readSuffix(word);
   // An exponent has no unit: 'I^2 R' is I² times R.
-  const isUnit = suffix && !isExponent && !meansName(word, spaced !== word, context);
+  const isUnit = suffix && !isExponent && !meansName(word, suffix, text.slice(all.length), context);
   return {
     quantity: scaled(
       plainDigits(digits),
@@ -194,25 +196,51 @@ function readNumber(text: string, context: Context, isExponent: boolean): Found 
   };
 }
 
+/** Letters that are a quantity in most formulas, and also a unit or a prefix. */
+const TWO_MEANINGS = new Set(['R', 'V', 'f', 'T']);
+
 /**
- * Whether the word after a number is a name from another line, and not a unit. Throws where it
- * could be either, because a wrong guess would look like a good result.
+ * Whether the word after a number is a name from another line, and not a unit. `rest` begins with
+ * the word, or with the space before it. Throws where it could be either, because a wrong guess
+ * would look like a good result.
  */
-function meansName(word: string, isApart: boolean, { known, above, letters }: Context): boolean {
+function meansName(
+  word: string,
+  suffix: Suffix,
+  rest: string,
+  { known, above, letters, source = '' }: Context,
+): boolean {
   if (letters?.has(word)) return true;
-  if (!known.has(word)) return false;
+  const isApart = /^\s/.test(rest);
+  const after = rest.trimStart().slice(word.length);
+  // '2 V²' and '0.7 R C' are formulas. '3 A R' can only be a current times R.
+  const isFactor = /^\s*[\^²³√(\p{L}]/u.test(after);
+  if (isApart && isFactor && (TWO_MEANINGS.has(word) || !suffix.unit)) return true;
   // Rarely meant as a prefix, but the usual names of a frequency and a period.
-  if (word === 'f' || word === 'T') return true;
+  if ((word === 'f' || word === 'T') && known.has(word)) return true;
+  // In 'Vbat = 9 V' the V is a unit, even if a line below is about some V.
+  const isWhole = VALUE_ONLY.test(source);
+  const isName = isWhole
+    ? above?.has(word)
+    : known.has(word) || (isApart && standsAlone(word, source));
   // '47R' is a resistance, and '2 R' two times R.
-  if (word === 'R' && isApart) return true;
+  if (word === 'R' && isApart) return isName || known.has(word);
   // '5V' and '20m' are values, whatever else has that name.
-  if ((word !== 'R' && !isApart) || !above?.has(word)) return false;
+  if ((word !== 'R' && !isApart) || !isName) return false;
   throw new CalculationError(
-    `${word} is a unit here and also a name from above. Write * before it to multiply${
+    `${word} is a unit here and also a name on this page. Write * before it to multiply${
       word === 'R' ? ', or Ω for ohms' : ', or no space for the unit'
     }.`,
   );
 }
+
+const VALUE_ONLY = /^\s*[-+−]?[\d.,/\s]+\p{L}+\s*$/u;
+
+/** Whether the word is also in the formula without a number before it. */
+const standsAlone = (word: string, source: string): boolean =>
+  [...source.matchAll(/(\d\s*)?(?<![\p{L}\d_])[\p{L}_][\p{L}\d_]*/gu)].some(
+    ([found, number]) => number === undefined && found === word,
+  );
 
 function scaled(digits: string, exponent: number, suffix: Suffix): Quantity {
   const power = exponent + suffix.exponent;
@@ -235,6 +263,7 @@ class Parser {
   #at = 0;
   #hasOperator = false;
   #isSentence = false;
+  readonly #percentages = new Set<Expression>();
 
   constructor(tokens: Token[], { known }: Context) {
     this.#tokens = tokens;
@@ -271,7 +300,11 @@ class Parser {
     let left = this.#product();
     for (let sign = this.#operator('+', '-'); sign; sign = this.#operator('+', '-')) {
       const right = this.#product();
-      left = sign === '+' ? sum(left, right) : minus(left, right);
+      if (this.#percentages.has(right)) {
+        // '9V - 10%' takes a tenth of the 9 V away, as on every calculator.
+        const share = sign === '+' ? sum(number(1), right) : minus(number(1), right);
+        left = product(left, share);
+      } else left = sign === '+' ? sum(left, right) : minus(left, right);
     }
     return left;
   }
@@ -316,6 +349,7 @@ class Parser {
     let base = this.#value();
     for (let sign = this.#accept('²', '³', '%'); sign; sign = this.#accept('²', '³', '%')) {
       base = sign === '%' ? over(base, number(100)) : raise(base, sign === '²' ? 2 : 3);
+      if (sign === '%') this.#percentages.add(base);
     }
     if (!this.#operator('^')) return base;
     return raise(base, this.#accept('-') ? product(number(-1), this.#power()) : this.#power());
@@ -346,6 +380,10 @@ class Parser {
     const isApplied = next?.kind === 'symbol' && next.symbol === '(';
     if (isApplied && word === 'sqrt') return raise(this.#value(), HALF);
     if (isApplied && word in FUNCTIONS) return call(word, this.#value());
+    // '0.7 R C ln 2'
+    if (next?.kind === 'number' && (word === 'ln' || word === 'log')) {
+      return call(word, this.#value());
+    }
     return { kind: 'name', name };
   }
 }
