@@ -7,8 +7,17 @@
 - Fractions in the notepad stay exact: type 1/3, 1 1/2 or ½, and the result shows as a fraction and as a decimal.
 - Click below the last line of the notepad to start a new one.
 - Drag a result from the notepad onto a part or its label to change its value, or click the result and then the label.
+
+## 0.5.1
+
+- With mains in a circuit, the colors of the low-voltage wires stay readable. The legend says "or
+  more" when a voltage is far above its scale.
+- Pictures in the parts list and the inspector stay once they are painted. The first time, the
+  part's symbol stands in for a moment.
+- Names of large parts move out of the way of wires.
 - If you pick another place for your LiveBench folder while a challenge is open, the challenge is
   saved first and goes on in the new place. Before, the last change could stay behind in the old one.
+- A burnt transistor no longer heats up without limit: its short melts open, as in a real one.
 
 ## 0.5.0
 
