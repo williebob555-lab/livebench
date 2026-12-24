@@ -38,3 +38,26 @@ test('a lesson opened from a circuit leads back to it', async ({ launch }) => {
   await page.getByRole('button', { name: 'Back to the bench' }).click();
   await expect(page.getByRole('region', { name: 'Time' })).toBeVisible();
 });
+
+test('a lesson on the skill tree opens there, leads back and keeps its steps', async ({
+  launch,
+}) => {
+  const { page, command } = await launch();
+  await command('Skill tree');
+  await page.getByRole('button', { name: 'Lesson: Splitting a voltage, 8 steps' }).focus();
+  await page.keyboard.press('Enter');
+  const details = page.locator('.skill');
+  await expect(details.getByRole('button', { name: 'Split the voltage' })).toBeVisible();
+  await details.getByRole('button', { name: 'Open the lesson' }).click();
+  await page.getByRole('button', { name: /^The 3 kΩ gets more/ }).click();
+  await page.getByRole('button', { name: 'Back to Campaign' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Lesson: Splitting a voltage, step 2 of 8' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  // A challenge leads to its lessons, and they to it.
+  await details.getByRole('button', { name: 'Split the voltage' }).click();
+  await expect(details.getByRole('heading', { name: 'Split the voltage' })).toBeVisible();
+  await details.getByRole('button', { name: 'Splitting a voltage' }).click();
+  await expect(details.getByRole('button', { name: 'Continue the lesson' })).toBeVisible();
+});

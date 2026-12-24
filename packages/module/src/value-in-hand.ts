@@ -67,5 +67,12 @@ export interface ValueTaker {
 export class ValueInHand {
   /** Copied a moment ago, so that a click on the label of a part puts it there. */
   readonly copied = new Observable<string | null>(null);
+  /** Where it was copied. A click in the notepad does not put the notepad's own results there. */
+  from: 'notepad' | 'page' = 'notepad';
   taker: ValueTaker | null = null;
+
+  copy(text: string, from: ValueInHand['from']): void {
+    this.from = from;
+    this.copied.set(text);
+  }
 }

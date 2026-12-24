@@ -11,6 +11,7 @@ import type { DeviceLogs } from './device-logs.ts';
 import type {
   DeviceContribution,
   FaceComponent,
+  LessonInfo,
   PictureComponent,
   PinContribution,
   ToolDisplay,
@@ -64,6 +65,14 @@ export interface DataSheets {
   open(type: string, preset?: string): void;
 }
 
+export interface Lessons {
+  /** Empty if no module has any. */
+  all: readonly LessonInfo[];
+  /** How many steps of each lesson are done, by its id. */
+  reached: Readable<Readonly<Record<string, number>>>;
+  open(id: string): void;
+}
+
 /** What the shell offers to every feature. */
 export interface BenchContext {
   /** The open circuit, or null on the start screen. Watch it: opening a file replaces it. */
@@ -102,6 +111,8 @@ export interface BenchContext {
   pictures: Readonly<Record<string, PictureComponent>>;
   /** Data sheets of real parts, by part type and preset. */
   dataSheets: DataSheets;
+  /** Pages that explain one idea each. */
+  lessons: Lessons;
   /** Where instruments have their displays, by part type. */
   displays: Readonly<Record<string, (model: string | undefined) => ToolDisplay | undefined>>;
   /** What brings parts that the bench draws itself to life, by part type. */
@@ -118,7 +129,7 @@ export interface BenchContext {
   /** Opens a panel, or brings it to the front. */
   showPanel(id: string): void;
   /** The module's screen that covers the bench or start screen, if any. */
-  screen: Readable<{ id: string } | null>;
+  screen: Readable<{ id: string; title: string } | null>;
   /** Covers the bench with a module's screen, or goes back to the bench with null. */
   showScreen(id: string | null): void;
   /**

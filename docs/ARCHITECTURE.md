@@ -302,7 +302,8 @@ their names there, so that whatever was copied last is what gets pasted. `BenchC
 shorter way: a result is dragged onto a part or its label, or a click on a label takes the one that
 was just copied. The bench registers itself there as the taker, and stops waiting for that click after
 Escape, a click on the bare bench, or when a tool such as wire drawing starts. In a lesson, the open
-answer field is the taker.
+answer field is the taker, and values in the text and the picture can be copied for the notepad
+(`copy-value.tsx`), but not those of a wrong guess.
 
 **A floating panel** floats only above the bench. On every other page it opens in a column beside the
 page (`page-with-panel.tsx`), so pages lay themselves out by their own width and not the window's.
@@ -393,7 +394,13 @@ campaign if its document has `campaign`. All others are free of rules.
 ### Lessons
 
 `packages/lessons` holds pages that take one idea apart in steps. Anything can lead to one by running
-its command, such as `lessons.ohms-law`, and the lesson leads back to where it was opened.
+its command, such as `lessons.ohms-law`, or with `BenchContext.lessons`, and the lesson leads back to
+the screen or circuit where it was opened.
+
+On the skill tree, lessons are paper tags, each tied to the first challenge that uses its idea. They
+are always open. `packages/campaign/src/content/lessons.ts` holds the place of every lesson, also of
+planned ones, and the challenges that it helps with. A lesson appears there once `packages/lessons`
+has it. `lessons.test.ts` beside it checks that no tag covers anything.
 
 - **A step asks before it tells.** The learner commits to a prediction or works out a value, and only
   then gets the reason. Every wrong choice says which idea it comes from, and where it helps, the

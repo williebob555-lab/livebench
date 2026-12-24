@@ -192,6 +192,37 @@
   line-height: 0;
 }
 
+/* Values that a click copies. They look like the text around them until the pointer is there. */
+.lesson-value {
+  padding: 0 0.15em;
+  margin: 0 -0.15em;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: inherit;
+  white-space: nowrap;
+  cursor: copy;
+}
+.lesson-value:hover {
+  background: var(--control-hover);
+  color: var(--accent);
+}
+.lesson-value[data-copied] {
+  color: var(--good);
+}
+.figure-value {
+  cursor: copy;
+}
+.figure-value:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.figure-value[data-copied] {
+  fill: var(--good);
+}
+
 /* Calculations */
 .lesson-lines {
   display: grid;

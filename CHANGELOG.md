@@ -1,7 +1,23 @@
 # Changelog
 
+## 0.9.4
+
+- Use the values of parts by name in the notepad: `(9V - LED1.V) / 10mA` calculates with the voltage that is really across LED1. Type the name of a part and the notepad offers all that you can use of it.
+- In the inspector, click a reading or the name of a setting to write it into the notepad, or drag it there.
+- What is measured follows the moment that the bench shows, also when you go back in time. A small wave marks such a line. Click it to keep the number of this moment.
+- A setting can follow other parts. Type `=2*R1` as the resistance of R2, or drag the setting of one part onto another. It follows until you type a value or click "Unlink", and one undo takes the change of both back.
+- A measured value in a setting is taken once, as a number. The part does not follow it, because it would change what it is set by.
+- The inspector shows the voltage across parts with two terminals.
+
+## 0.9.3
+
+- Click a value in a lesson, in the picture or in the text, to copy it. The next click in the notepad puts it at the cursor.
+
 ## 0.9.2
 
+- The lessons are on the skill tree, as paper tags tied to the challenge that uses their idea first. They are open at any time. A ring on the tag fills with the steps you have done, and a tick shows a finished lesson.
+- Beside the tree, a lesson shows which challenges it helps with, and a challenge shows its lessons.
+- A lesson opened from the skill tree leads back to it.
 - The notepad has a button at the top right of every page: the bench, challenges, lessons and the main menu.
 - In a lesson, the notepad opens beside the page and covers nothing. Drag a result to your answer, or click the result and then the answer field.
 

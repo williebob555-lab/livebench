@@ -1,14 +1,25 @@
 import { paintCable } from '@livebench/looks';
-import { paths, skills } from '../../content/index.ts';
+import { paths, skillById, skills } from '../../content/index.ts';
+import { lessonKey, type TreeLesson } from '../../model/lessons.ts';
 import type { SkillState } from '../../model/progress.ts';
 import type { PathId, Skill } from '../../model/types.ts';
 import type { Camera, View } from './camera.ts';
-import { lastStep, NAME_SIZE, namePlace, pointAlong, type Wire, wires } from './layout.ts';
+import {
+  lastStep,
+  NAME_SIZE,
+  namePlace,
+  pointAlong,
+  stringOf,
+  TAG,
+  type Wire,
+  wires,
+} from './layout.ts';
 import { type Sprite, spriteOf } from './pictures.ts';
 
 export interface MapScene {
   /** As it should look now, which can lag behind the truth while an arrival is shown. */
   stateOf(skill: Skill): SkillState;
+  lessons: readonly TreeLesson[];
   selected: string;
   hovered: string | null;
   focused: string | null;
@@ -31,6 +42,10 @@ const GOOD = '#6fd48a';
 /** The wire of the introduction. */
 const PLAIN = '#c4cad3';
 const WIRE = 0.1;
+const PAPER = '#ddd5c2';
+const PAPER_INK = '#2b2822';
+const STRING = '#a89a7d';
+const TITLE_SIZE = 0.42;
 
 const colors = new Map<PathId | null, string>([
   [null, PLAIN],
@@ -90,6 +105,7 @@ export function paintGround(
     paintCable(pen, wire.points, live ? colorOf(wire) : '#59616e', WIRE, unit);
   }
   pen.globalAlpha = 1;
+  for (const lesson of scene.lessons) paintString(pen, lesson);
 
   pen.textAlign = 'center';
   pen.textBaseline = 'middle';
@@ -133,6 +149,123 @@ export function paintLife(
     if (Math.abs(x - camera.x) > halfWidth || Math.abs(y - camera.y) > halfHeight) continue;
     paintSkill(pen, skill, scene, unit);
   }
+  for (const lesson of scene.lessons) {
+    const { x, y } = lesson.at;
+    if (Math.abs(x - camera.x) > halfWidth || Math.abs(y - camera.y) > halfHeight) continue;
+    paintLesson(pen, lesson, scene);
+  }
+}
+
+/** It hangs down a little, as string does. */
+function paintString(pen: Pen, lesson: TreeLesson): void {
+  const { hole, end } = stringOf(lesson);
+  pen.beginPath();
+  pen.moveTo(hole.x, hole.y);
+  pen.quadraticCurveTo((hole.x + end.x) / 2, Math.max(hole.y, end.y) + 0.3, end.x, end.y);
+  pen.strokeStyle = STRING;
+  pen.lineWidth = 0.055;
+  pen.stroke();
+}
+
+/** A paper tag, tied to the part whose idea it explains. */
+function paintLesson(pen: Pen, lesson: TreeLesson, scene: MapScene): void {
+  const key = lessonKey(lesson.id);
+  const { hole } = stringOf(lesson);
+  const side = Math.sign(hole.x - lesson.at.x);
+  const outline = (grow: number) => {
+    const [x, y, cut] = [TAG.x + grow, TAG.y + grow, 0.36];
+    pen.beginPath();
+    for (const [a, b] of [
+      [-x, -y],
+      [x - cut, -y],
+      [x, cut - y],
+      [x, y - cut],
+      [x - cut, y],
+      [-x, y],
+    ] as const) {
+      pen.lineTo(side * a, b);
+    }
+    pen.closePath();
+  };
+  pen.save();
+  pen.translate(lesson.at.x, lesson.at.y);
+  if (scene.hovered === key) pen.scale(1.04, 1.04);
+  pen.save();
+  pen.translate(0.06, 0.09);
+  outline(0);
+  pen.fillStyle = 'rgb(0 0 0 / 0.45)';
+  pen.fill();
+  pen.restore();
+  outline(0);
+  pen.fillStyle = PAPER;
+  pen.fill();
+
+  const color = colors.get(skillById.get(lesson.for[0])?.path ?? null) ?? PLAIN;
+  const [holeX, back] = [hole.x - lesson.at.x, -side * TAG.x];
+  pen.fillStyle = color;
+  pen.fillRect(side > 0 ? back : back - 0.16, -TAG.y, 0.16, 2 * TAG.y);
+  pen.fillStyle = BENCH;
+  pen.beginPath();
+  pen.arc(holeX, 0, 0.11, 0, 2 * Math.PI);
+  pen.fill();
+
+  pen.font = `600 ${TITLE_SIZE}px ${scene.font}`;
+  pen.textAlign = 'left';
+  pen.textBaseline = 'middle';
+  pen.fillStyle = PAPER_INK;
+  // Between the coloured edge and the mark, which is on the side of the hole.
+  const left = side > 0 ? 0.36 - TAG.x : 1.02 - TAG.x;
+  const room = 2 * TAG.x - 1.38;
+  const lines = wrapped(pen, lesson.title, room);
+  const widest = Math.max(...lines.map((line) => pen.measureText(line).width));
+  const size = TITLE_SIZE * Math.min(1, room / widest);
+  pen.font = `600 ${size}px ${scene.font}`;
+  lines.forEach((line, i) => {
+    pen.fillText(line, left, (i - (lines.length - 1) / 2) * size * 1.15);
+  });
+  paintDone(pen, lesson, { x: holeX - side * 0.42, y: 0 });
+
+  if (scene.selected === key || scene.focused === key) {
+    outline(0.12);
+    pen.strokeStyle = ACCENT;
+    pen.lineWidth = scene.selected === key ? 0.1 : 0.06;
+    pen.stroke();
+  }
+  pen.restore();
+}
+
+/** A tick when it is done, and before that a ring that fills with its steps. */
+function paintDone(pen: Pen, { done, steps }: TreeLesson, { x, y }: { x: number; y: number }) {
+  pen.lineWidth = 0.1;
+  if (done === steps) {
+    pen.beginPath();
+    pen.moveTo(x - 0.18, y);
+    pen.lineTo(x - 0.05, y + 0.14);
+    pen.lineTo(x + 0.2, y - 0.17);
+    pen.strokeStyle = '#2f7d46';
+    pen.stroke();
+    return;
+  }
+  const ring = (share: number, color: string) => {
+    pen.beginPath();
+    pen.arc(x, y, 0.17, -Math.PI / 2, (2 * share - 0.5) * Math.PI);
+    pen.strokeStyle = color;
+    pen.stroke();
+  };
+  pen.lineWidth = 0.07;
+  ring(1, 'rgb(43 40 34 / 0.3)');
+  if (done > 0) ring(done / steps, '#2f7d46');
+}
+
+/** Lines that are as even as the words allow. */
+function wrapped(pen: Pen, text: string, width: number): string[] {
+  if (pen.measureText(text).width <= width) return [text];
+  const words = text.split(' ');
+  const ways = words.slice(1).map((_, i) => {
+    const lines = [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')];
+    return { lines, widest: Math.max(...lines.map((line) => pen.measureText(line).width)) };
+  });
+  return ways.toSorted((a, b) => a.widest - b.widest)[0]?.lines ?? [text];
 }
 
 /** What travels along a wire. */

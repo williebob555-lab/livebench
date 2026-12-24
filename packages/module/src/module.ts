@@ -1,4 +1,5 @@
 import type { CircuitDocument } from '@livebench/document';
+import type { Readable } from '@livebench/ui';
 import type { ComponentType, FunctionComponent } from 'react';
 import type { BenchContext } from './context.ts';
 import type { Corner } from './pins.ts';
@@ -28,6 +29,8 @@ export interface BenchModule {
   pictures?: Record<string, PictureComponent>;
   /** Shows what is known about real parts. At most one module has it. */
   dataSheets?: DataSheetsContribution;
+  /** Pages that explain one idea each. At most one module has them. */
+  lessons?: LessonsContribution;
   /**
    * Where the display of an instrument is on its front panel, by part type, so that the user can pin
    * it to the screen. Undefined for a model without one.
@@ -104,6 +107,23 @@ export interface PanelContribution {
 export interface DataSheetsContribution {
   has(type: string, preset?: string): boolean;
   open(context: BenchContext, type: string, preset?: string): void;
+}
+
+export interface LessonInfo {
+  id: string;
+  title: string;
+  /** The question that it answers. */
+  summary: string;
+  steps: number;
+}
+
+export interface LessonsContribution {
+  /** In the order in which they build on each other. */
+  all: readonly LessonInfo[];
+  /** How many steps of each lesson are done, by its id. Lessons that were not begun are missing. */
+  reached(context: BenchContext): Readable<Readonly<Record<string, number>>>;
+  /** The lesson leads back to the screen that it was opened from. */
+  open(context: BenchContext, id: string): void;
 }
 
 /** A page that fills the window below the title bar, in place of the bench or start screen. */

@@ -1,13 +1,23 @@
 import type { BenchModule } from '@livebench/module';
 import { BookOpen } from 'lucide-react';
 import { lessons } from './content/index.ts';
-import { LESSONS_SCREEN } from './state.ts';
+import { LESSONS_SCREEN, reachedSetting } from './state.ts';
 import './ui/lessons.css';
 import { LessonsHome, LessonsScreen, showLesson } from './ui/shelf.tsx';
 
 /** Pages that explain one idea each, apart from any challenge. */
 export const lessonsModule: BenchModule = {
   id: 'lessons',
+  lessons: {
+    all: lessons.map(({ id, title, summary, steps }) => ({
+      id,
+      title,
+      summary,
+      steps: steps.length,
+    })),
+    reached: ({ settings }) => settings.watch(reachedSetting),
+    open: showLesson,
+  },
   screens: [{ id: LESSONS_SCREEN, title: 'Lessons', component: LessonsScreen }],
   home: [{ id: 'lessons.home', component: LessonsHome }],
   commands: [

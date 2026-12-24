@@ -53,6 +53,16 @@ export class Notepad {
     this.#context.settings.set(pageSetting, page);
   }
 
+  /** A value that was copied from a page, for the next click in the notepad. */
+  incoming(): string | null {
+    const { copied, from } = this.#context.valueInHand;
+    return from === 'page' ? copied.get() : null;
+  }
+
+  stopWaiting(): void {
+    if (this.incoming() !== null) this.#context.valueInHand.copied.set(null);
+  }
+
   get results(): LineResult[] {
     const page = this.page.get();
     const version = this.partsVersion.get();
@@ -88,6 +98,7 @@ export class Notepad {
 
   /** Puts the name of a value where the text cursor is, and opens the notepad for that. */
   insert(name: string): void {
+    this.stopWaiting();
     const page = this.page.get();
     const at = Math.min(this.cursor ?? page.length, page.length);
     const before = page.slice(0, at);
@@ -115,7 +126,8 @@ export class Notepad {
     const text = isValue ? copyText(result.quantity) : plainText(result.text);
     // The next click on a part's label puts it there. That click can come before the clipboard is
     // written.
-    this.#context.valueInHand.copied.set(isValue ? text : null);
+    if (isValue) this.#context.valueInHand.copy(text, 'notepad');
+    else this.#context.valueInHand.copied.set(null);
     await navigator.clipboard.writeText(text);
     this.copied.set(line);
     window.clearTimeout(this.#timer);

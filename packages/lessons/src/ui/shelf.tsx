@@ -3,12 +3,15 @@ import { Button, useObservable } from '@livebench/ui';
 import { ArrowLeft, Check } from 'lucide-react';
 import type { HeightsView } from '../circuit.ts';
 import { lessons } from '../content/index.ts';
-import { LESSONS_SCREEN, openLesson, reachedSetting } from '../state.ts';
+import { LESSONS_SCREEN, openedFrom, openLesson, reachedSetting } from '../state.ts';
 import type { Lesson } from '../types.ts';
 import { Heights } from './heights.tsx';
 import { LessonPage } from './lesson.tsx';
+import { useWayBack } from './way-back.ts';
 
 export function showLesson(bench: BenchContext, id: string | null): void {
+  const screen = bench.screen.get();
+  if (screen?.id !== LESSONS_SCREEN) openedFrom.set(screen);
   openLesson.set(id);
   bench.showScreen(LESSONS_SCREEN);
 }
@@ -20,13 +23,12 @@ export function LessonsScreen() {
 }
 
 function Shelf() {
-  const bench = useBench();
-  const hasCircuit = useObservable(bench.circuit) !== null;
+  const back = useWayBack();
   return (
     <main className="lessons">
       <header>
-        <Button variant="quiet" onClick={() => bench.showScreen(null)}>
-          <ArrowLeft aria-hidden /> {hasCircuit ? 'Back to the bench' : 'Start screen'}
+        <Button variant="quiet" onClick={back.go}>
+          <ArrowLeft aria-hidden /> {back.title}
         </Button>
       </header>
       <div className="lessons-column">

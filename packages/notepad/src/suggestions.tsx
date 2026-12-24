@@ -101,7 +101,10 @@ export function Suggestions({
   }, [active]);
   if (!isOpen) return null;
   return (
-    <div style={{ gridArea: `${line + 1} / 1 / ${line + 2} / -1` }} className="notepad-suggestions-place">
+    <div
+      style={{ gridArea: `${line + 1} / 1 / ${line + 2} / -1` }}
+      className="notepad-suggestions-place"
+    >
       <div
         ref={list}
         className="notepad-suggestions"
