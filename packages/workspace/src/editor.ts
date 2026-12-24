@@ -753,6 +753,7 @@ export class Editor {
       ...fragment.notes.map((note) => note.text),
     ].join(', ');
     this.canPaste.set(true);
+    this.context.valueInHand.copied.set(null);
     // Whatever was copied last is what gets pasted, whether it was parts or a value.
     navigator.clipboard
       .writeText(this.#clipboardText)
@@ -769,7 +770,8 @@ export class Editor {
     const text = await navigator.clipboard.readText().catch(() => '');
     const part = this.valued;
     const isValue = text !== this.#clipboardText && looksLikeValue(text);
-    if (part && isValue) this.#pasteValue(part, text.trim());
+    this.context.valueInHand.copied.set(null);
+    if (part && isValue) this.pasteValue(part.id, text.trim());
     else if (this.#clipboard) {
       this.beginPlacing({ kind: 'fragment', fragment: this.#clipboard });
     } else if (part) {
@@ -781,14 +783,26 @@ export class Editor {
     }
   }
 
-  #pasteValue(part: Part, text: string): void {
-    const numbers = mainNumbers(this.catalog.get(part.type));
-    for (const { id, unit, min, max } of numbers) {
+  /** The setting of a part that takes this value, or undefined if none does. */
+  settingFor(id: string, text: string): { param: string; value: number } | undefined {
+    const part = this.document?.parts[id];
+    for (const { id: param, unit, min, max } of mainNumbers(this.catalog.get(part?.type ?? ''))) {
       const value = parseQuantity(text, unit);
-      if (value === null || value < min || value > max) continue;
-      this.setPartParam(part.id, id, value);
+      if (value !== null && value >= min && value <= max) return { param, value };
+    }
+    return undefined;
+  }
+
+  /** Puts a value such as '4.7 kΩ' into a part, or says why it does not fit. */
+  pasteValue(id: string, text: string): void {
+    const part = this.document?.parts[id];
+    if (!part) return;
+    const setting = this.settingFor(id, text);
+    if (setting) {
+      this.setPartParam(id, setting.param, setting.value);
       return;
     }
+    const numbers = mainNumbers(this.catalog.get(part.type));
     const [first] = numbers;
     const range =
       first &&

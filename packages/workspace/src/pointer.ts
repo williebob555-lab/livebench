@@ -1,6 +1,6 @@
 import { effectiveParams, faceOf, type PartControl, type Point } from '@livebench/catalog';
 import { faceSize, type Gesture, type Recipe, setParam } from '@livebench/document';
-import { gestureOf, Wheel } from '@livebench/module';
+import { gestureOf, type ScreenPoint, type ValueTaker, Wheel } from '@livebench/module';
 import type { Editor } from './editor.ts';
 import type { GestureId } from './gestures.ts';
 import { type Hit, handleValue, hitTest, turnedFrom } from './hit.ts';
@@ -61,7 +61,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   let latest: PointerEvent | null = null;
   let pressed: { screen: Point; hit: Hit | undefined; event: PointerEvent } | null = null;
 
-  const screenOf = (event: MouseEvent): Point => {
+  const screenOf = (event: ScreenPoint): Point => {
     const box = canvas.getBoundingClientRect();
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
@@ -86,6 +86,80 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       ? { kind: 'part', id: part }
       : { kind: 'lead', id: part, terminal: lead };
   };
+
+  /** The part that a value goes into here. A small part is easier to hit by its label. */
+  const takerAt = (at: Point, hit: Hit | undefined, onLabelOnly: boolean): string | undefined => {
+    const isPart = hit !== undefined && hit.kind !== 'wire' && hit.kind !== 'note';
+    // The labels of parts on a breadboard lie over its holes.
+    if (!isPart || onBoard(hit)) return view.labelAt(at);
+    if (onLabelOnly || hit.kind === 'junction') return undefined;
+    return hit.kind === 'terminal' ? hit.end.part : hit.id;
+  };
+
+  const showTaker = (id: string | undefined, text: string) => {
+    const fits = id !== undefined && editor.settingFor(id, text) !== undefined;
+    view.setOverlay(id === undefined ? {} : { taker: { part: id, fits } });
+    return fits;
+  };
+
+  const { valueInHand } = editor.context;
+  /** The label under the pointer, while a value waits to be put on one. */
+  const waitingLabel = (at: Point, hit: Hit | undefined): string | undefined =>
+    valueInHand.copied.get() !== null && editor.mode.get().kind === 'select'
+      ? takerAt(at, hit, true)
+      : undefined;
+  let isShowingTaker = false;
+  let putAt = Number.NEGATIVE_INFINITY;
+
+  /** A click on a label with a copied value. */
+  const putValue = (id: string): Drag => ({
+    move: () => {},
+    end: (at, event) => {
+      const text = valueInHand.copied.get();
+      if (text === null || view.labelAt(at) !== id) return;
+      valueInHand.copied.set(null);
+      putAt = event.timeStamp;
+      editor.pasteValue(id, text);
+    },
+    cancel: () => {},
+  });
+
+  /** For values that are dragged here from elsewhere. */
+  const dropped = (point: ScreenPoint): string | undefined => {
+    const target = document.elementFromPoint(point.clientX, point.clientY);
+    if (!target || !surface.contains(target)) return undefined;
+    const at = camera.toBench(screenOf(point));
+    const part = target.closest<HTMLElement>('[data-part]')?.dataset.part;
+    return part ?? takerAt(at, hitAt(at), false);
+  };
+  const taker: ValueTaker = {
+    over: (text, point) => {
+      const id = dropped(point);
+      const part = id === undefined ? undefined : editor.document?.parts[id];
+      const fits = showTaker(part?.id, text);
+      return part ? { part: part.name, fits } : null;
+    },
+    drop: (text, point) => {
+      const id = dropped(point);
+      if (id !== undefined) editor.pasteValue(id, text);
+    },
+    leave: () => view.setOverlay({}),
+  };
+  valueInHand.taker = taker;
+
+  /** A later click must not change a value by surprise. */
+  const stopWaiting = () => valueInHand.copied.set(null);
+  const stopFollowing = [
+    editor.mode.subscribe(() => {
+      if (editor.mode.get().kind !== 'select') stopWaiting();
+    }),
+    editor.context.circuit.subscribe(stopWaiting),
+    valueInHand.copied.subscribe(() => {
+      if (valueInHand.copied.get() !== null || !isShowingTaker) return;
+      isShowingTaker = false;
+      view.setOverlay({});
+    }),
+  ];
 
   /** What a wire would connect to here. */
   const wireTarget = (at: Point): WireTarget | undefined => {
@@ -418,6 +492,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
     const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
     if (id === undefined) {
+      stopWaiting();
       if (!does('workspace.selectMore', event)) editor.select([]);
       return;
     }
@@ -473,6 +548,11 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     pressed = { screen, hit, event };
     if (event.button !== 0 || editor.mode.get().kind !== 'select') return;
     if (!isPlainLeft(event) && does('workspace.pan', event)) return;
+    const label = waitingLabel(at, hit);
+    if (label !== undefined) {
+      drag = putValue(label);
+      return;
+    }
     if (hit?.kind === 'terminal') {
       drag = startWire({ kind: 'end', end: hit.end, at: hit.at });
     } else if (hit?.kind === 'control') {
@@ -500,8 +580,13 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     if (mode.kind === 'place') editor.previewPlacing(at);
     if (mode.kind === 'wire') editor.previewWire(wireTarget(at) ?? snap(at));
     const hit = mode.kind === 'place' ? undefined : hitOf(event, at);
-    setHover(hit, screen);
-    surface.style.cursor = cursorFor(hit);
+    const label = waitingLabel(at, hit);
+    if (label !== undefined || isShowingTaker) {
+      showTaker(label, valueInHand.copied.get() ?? '');
+      isShowingTaker = label !== undefined;
+    }
+    setHover(label === undefined ? hit : undefined, screen);
+    surface.style.cursor = label === undefined ? cursorFor(hit) : 'copy';
   };
 
   const up = (event: PointerEvent) => {
@@ -539,6 +624,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   };
 
   const doubleClick = (event: MouseEvent) => {
+    // The second click of a hurried hand that has just put a value down.
+    if (event.timeStamp - putAt < 600) return;
     const screen = screenOf(event);
     const at = camera.toBench(screen);
     const mode = editor.mode.get();
@@ -604,12 +691,16 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key !== 'Escape' || !drag) return;
+      if (event.key !== 'Escape') return;
+      stopWaiting();
+      if (!drag) return;
       abandon();
       event.stopPropagation();
     },
     { signal, capture: true },
   );
+  // Pasted into a field, it has arrived.
+  window.addEventListener('paste', stopWaiting, { signal, capture: true });
   return {
     cameraChanged() {
       if (latest && drag && !drag.isPan) drag.move(camera.toBench(screenOf(latest)), latest);
@@ -617,6 +708,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     detach() {
       abandon();
       controller.abort();
+      for (const stop of stopFollowing) stop();
+      if (valueInHand.taker === taker) valueInHand.taker = null;
     },
   };
 }

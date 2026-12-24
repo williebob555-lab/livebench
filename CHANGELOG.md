@@ -2,6 +2,11 @@
 
 ## 0.6.0
 
+- The notepad solves equations: 5=I(10) gives I = 500 mA, and "V=IR for I" gives I = V / R. For a formula with several unknowns, click the one you want.
+- A formula in the notepad can stand above the values it uses. Lines without an empty one in between belong together, so several problems can use the same letters.
+- Fractions in the notepad stay exact: type 1/3, 1 1/2 or ½, and the result shows as a fraction and as a decimal.
+- Click below the last line of the notepad to start a new one.
+- Drag a result from the notepad onto a part or its label to change its value, or click the result and then the label.
 - If you pick another place for your LiveBench folder while a challenge is open, the challenge is
   saved first and goes on in the new place. Before, the last change could stay behind in the old one.
 

@@ -9,4 +9,5 @@ export * from './module.ts';
 export * from './music.ts';
 export * from './pins.ts';
 export * from './settings.ts';
+export * from './value-in-hand.ts';
 export { Wheel, type WheelGesture, type WheelStep, ZOOM_GLIDE } from './wheel.ts';

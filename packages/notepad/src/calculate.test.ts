@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { calculate } from './calculate.ts';
-import { copyText, formatResult } from './format.ts';
+import { copyText, formatFraction, formatResult } from './format.ts';
 
 /** What stands beside the last line of a page. */
 function last(page: string): string {
@@ -54,7 +54,7 @@ test.each([
 test('a name keeps its value for the lines below, and its letter says what it is', () => {
   expect(last('R = 10k\nC = 100n\n1/(2πRC)')).toBe('159.155 Hz');
   expect(last('L = 10m\nC = 100n\n1/(2π√LC)')).toBe('5.03292 kHz');
-  expect(last('R = 10k\n1/(2πRC)')).toBe('RC?');
+  expect(last('R = 10k\n1/(2πRC)')).toBe('C?');
   expect(last('R = 10k\nC = 100n\n1/(2π R C)')).toBe('159.155 Hz');
   expect(last('Vin = 12\nR1 = 10k\nR2 = 5k\nVin R2 / (R1 + R2)')).toBe('4 V');
   expect(last('gain = 20\ngain * 50mV')).toBe('1 V');
@@ -112,7 +112,7 @@ test('says what is wrong with a calculation', () => {
     const result = calculate(page).at(-1);
     return result?.kind === 'problem' ? result.text : null;
   };
-  expect(problem('9V / Rx')).toContain('No line above gives Rx a value');
+  expect(problem('9V / Rx')).toContain('No line gives Rx a value');
   expect(problem('9V + 10kΩ')).toBe('V and Ω cannot be added or compared.');
   expect(problem('1 / 0')).toBe('This divides by zero.');
   expect(problem('sqrt(-1)')).toBe('The result is not a number, or it is too large.');
@@ -121,4 +121,101 @@ test('says what is wrong with a calculation', () => {
 test('copies characters that other programs understand', () => {
   const [result] = calculate('-4.7kΩ');
   expect(result?.kind === 'value' && copyText(result.quantity)).toBe('-4.7 kΩ');
+});
+
+/** What stands beside each line, with the name that was solved for. */
+const beside = (page: string): string[] =>
+  calculate(page).map((result) => {
+    switch (result.kind) {
+      case 'value': {
+        const { name, quantity, others = [] } = result;
+        const values = [quantity, ...others].map(formatResult).join(' or ');
+        return `${name ? `${name} = ` : ''}${values}`.replaceAll('\u202f', ' ');
+      }
+      case 'formula':
+        return result.text;
+      case 'choice':
+        return `for ${result.names.join(', ')}?`;
+      case 'check':
+        return result.isEqual ? 'equal' : 'not equal';
+      case 'problem':
+        return result.mark;
+      default:
+        return '';
+    }
+  });
+
+test.each([
+  ['5=I(10)', 'I = 500 mA'],
+  ['5 = I*10', 'I = 500 mA'],
+  ['5V = I * 470Ω', 'I = 10.6383 mA'],
+  ['12 = 3V', 'V = 4 V'],
+  ['9V = 2V + I(470ohm)', 'I = 14.8936 mA'],
+  ['12 = R || 20', 'R = 30 Ω'],
+  ['2x + 3 = 7', 'x = 2'],
+  ['2(x+3) = 4x', 'x = 3'],
+  ['x^2 - 5x + 6 = 0', 'x = 3 or 2'],
+  ['x^2 = 9', 'x = 3 or −3'],
+  ['-2 = √x', '?'],
+  ['5V = I(10V)', '?'],
+  ['5V = 5V', 'equal'],
+  ['5 = 6', 'not equal'],
+])('solves %s', (line, result) => expect(beside(line)).toEqual([result]));
+
+test.each([
+  ['V=IR', 'for I, R?'],
+  ['V=IR for I', 'I = V / R'],
+  ['P = I^2 R for I', 'I = √(P / R)'],
+  ['f = 1/(2πRC) for C', 'C = 1 / (2π f R)'],
+  ['f = 1/(2π√LC) for C', 'C = 1 / (4π² f² L)'],
+  ['Vout = Vin R2/(R1+R2) for R1', 'R1 = R2 (Vin − Vout) / Vout'],
+  ['1/R = 1/R1 + 1/R2 for R', 'R = R1 R2 / (R1 + R2)'],
+  ['V = I R + 0.7 for I', 'I = (V − 0.7) / R'],
+  ['E = ½CV² for C', 'C = 2 · E / V²'],
+  ['E = 0.5CV^2 for V', 'V = √(2 · E / C)'],
+  ['V = V0 exp(-t/(R C)) for t', 't = −R C ln(V / V0)'],
+  ['y = x sin(x) for x', '?'],
+  ['V = volume of sound', ''],
+  ['R = red', ''],
+])('turns %s around', (line, result) => expect(beside(line)).toEqual([result]));
+
+test('a formula can stand above the values it uses', () => {
+  expect(beside('V=IR\nV=5\nR=10')).toEqual(['I = 500 mA', '5 V', '10 Ω']);
+  expect(beside('P=IV\nV=IR\nV=5\nR=10')).toEqual(['2.5 W', 'I = 500 mA', '5 V', '10 Ω']);
+  expect(beside('1/(2πRC)\nR = 10k\nC = 100n')[0]).toBe('159.155 Hz');
+  // The value above wins, and one can build on the other.
+  expect(beside('R = 1k\nR = R + 1k\nR * 1')).toEqual(['1 kΩ', '2 kΩ', '2 kΩ']);
+  expect(beside('a = b + 1\nb = a + 1')).toEqual(['for b?', 'for a?']);
+});
+
+test('several problems on one page can use the same letters', () => {
+  const page =
+    '5=I(10)\n\nR = (Vbat - Vled) / I\nVbat = 9V\nVled = 2V\nI = 14mA\n\nV=IR\nV=5\nR=10';
+  const results = beside(page);
+  expect(results[0]).toBe('I = 500 mA');
+  expect(results[2]).toBe('500 Ω');
+  expect(results[7]).toBe('I = 500 mA');
+  // What is missing comes from the rest of the page.
+  expect(beside('R = 10k\n\nI = 2m\nR I').at(-1)).toBe('20 V');
+});
+
+test.each([
+  ['1/3 + 1/6', '1/2'],
+  ['1 1/2 + 3/4', '2 1/4'],
+  ['1½ * 1/2', '3/4'],
+  ['√(1/4)', '1/2'],
+  ['-1/3', '−1/3'],
+  ['1/3 * 3', null],
+  // Decimals stay decimals.
+  ['0.5 + 0.25', null],
+])('%s is the fraction %s', (line, fraction) => {
+  const [result] = calculate(line);
+  if (result?.kind !== 'value') throw new Error('No value');
+  expect(result.isFraction ? formatFraction(result.quantity) : null).toBe(fraction);
+});
+
+test('a fraction can have a unit', () => {
+  expect(beside('1/4 W')).toEqual(['250 mW']);
+  expect(beside('1 1/2 V')).toEqual(['1.5 V']);
+  expect(beside('1/50 Hz')).toEqual(['20 ms']);
 });
