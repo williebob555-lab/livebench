@@ -46,6 +46,8 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
   const [ready] = useState(() => new Set(Object.keys(places)));
   const [chosen, setChosen] = useState<string | null>(null);
   const [advice, setAdvice] = useState<ReactNode>(null);
+  // Before a first try, being shown the answer would be the quickest way through.
+  const [hasTried, setTried] = useState(false);
   const active = chosen ?? names.find((name) => !places[name]) ?? null;
   const [, unit] = sum.gives;
   const values = Object.fromEntries(
@@ -55,6 +57,7 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
   const put = (token: Token, name: string | null) => {
     if (name === null) return;
     if (isOtherKind(sum, name, token)) {
+      setTried(true);
       setAdvice(
         <>
           <Name name={name} /> is {quantityOf(sum.known[name]?.[1] ?? '')}, and{' '}
@@ -79,6 +82,7 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
       onSolved();
       return;
     }
+    setTried(true);
     const got = evaluate(
       expression,
       Object.fromEntries(names.map((other) => [other, next[other]?.value ?? 0])),
@@ -149,9 +153,11 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
       <p role="status">{solved ? null : advice}</p>
       {!solved && !decoys && (
         <div className="fill-help">
-          <Button variant="quiet" onClick={onSolved}>
-            Fill it in for me
-          </Button>
+          {hasTried && (
+            <Button variant="quiet" onClick={onSolved}>
+              Fill it in for me
+            </Button>
+          )}
           {children}
         </div>
       )}

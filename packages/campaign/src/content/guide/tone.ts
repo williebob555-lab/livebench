@@ -19,7 +19,13 @@ export const tone: Record<string, Guide> = {
           { part: 'r', as: 'in line', at: { x: 8, y: -6 } },
           { part: 'c', as: 'from its far end to ground', at: { x: 15, y: 2 }, rotation: 90 },
         ],
-        act: 'The amplifier input takes the signal from the point where the two meet.',
+        act: 'The resistor goes in line.',
+        yours: {
+          wires: [['c.a', 'input.a']],
+          ask: 'The capacitor ends at ground. On which side of the resistor should it catch the hiss?',
+          because:
+            'Behind the resistor, the two are a divider. In front of it, the player would simply push the hiss past the capacitor.',
+        },
       },
       {
         id: 'left',
@@ -71,6 +77,12 @@ export const tone: Record<string, Guide> = {
           { part: 'r', as: 'from its far end to ground', at: { x: 15, y: 2 }, rotation: 90 },
         ],
         act: 'It is the filter from "Take the edge off" with its two parts swapped.',
+        yours: {
+          wires: [['r.a', 'input.a']],
+          ask: 'The resistor ends at ground. On which side of the capacitor does it start, so that **the rumble** is lost?',
+          because:
+            'Behind the capacitor, slow waves lose most of their voltage before they get here. In front of it, the resistor would change nothing.',
+        },
       },
       {
         id: 'left',
@@ -134,7 +146,12 @@ export const tone: Record<string, Guide> = {
         title: 'How picky should it be?',
         why: 'A resistor in line leaves the decision to coil and capacitor. The larger it is, the narrower the peak. The measure for that is called **Q**.',
         take: [{ part: 'r', as: 'in line', at: { x: 6, y: -6 } }],
-        act: 'It goes between the player and the other three parts.',
+        act: 'Coil and capacitors lie side by side, from the amplifier input to ground.',
+        yours: {
+          wires: [['r.b', 'input.a']],
+          ask: 'The resistor starts at the player. Where does it lead, so that coil and capacitors **decide** what gets through?',
+          because: 'Now everything has to pass the point where they lead away the rest.',
+        },
       },
       {
         id: 'left',
@@ -192,13 +209,19 @@ export const tone: Record<string, Guide> = {
         take: [
           { part: 'c', as: 'from the input to the wiper', at: { x: 20, y: -11 }, rotation: 180 },
         ],
-        act: 'The wiper goes to the capacitor, and end A to ground.',
+        act: 'End A of the knob is at ground.',
         watch: {
           about: 'At the input, from peak to peak',
           signal: input,
           as: 'swing',
           expect: 1.7,
           far: 'The capacitor has to end at the wiper, and end A of the knob at ground.',
+        },
+        yours: {
+          wires: [['c.b', 'tone.wiper']],
+          ask: 'Turning should change how much resistance lies **between the capacitor and ground**. Which contact of the knob does the capacitor need?',
+          because:
+            'The wiper moves, and with it the length of the way to end A. Between A and B, the resistance never changes.',
         },
       },
       {
@@ -249,7 +272,13 @@ export const tone: Record<string, Guide> = {
         title: 'Treble: only the top gets in',
         why: 'Three knobs, three filters you know. The first is a high-pass: a tiny capacitor in front of the Treble knob only lets the high end into it.',
         take: [{ part: 'c1', as: 'from the preamp to Treble', at: { x: 7, y: -18 } }],
-        act: 'It goes to end B of Treble. The wiper of Treble is the output of the whole circuit.',
+        act: 'It goes to end B of Treble.',
+        yours: {
+          wires: [['treble.wiper', 'input.a']],
+          ask: 'The high end comes in at one end of Treble, the rest at the other. Where does the output take **a mix of both**?',
+          because:
+            'The wiper slides between the two ends, so the knob decides how much of each gets out.',
+        },
       },
       {
         id: 'slope',

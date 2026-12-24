@@ -3,7 +3,8 @@
 ## 0.8.0
 
 - Every challenge now leads you through it in short steps beside the bench. You put the numbers of the circuit into the formula, the app does the arithmetic, and the part is ready with its value.
-- One click puts the parts of a step in and connects them. It keeps what you have built yourself, and takes out a wire that does not belong there.
+- One click puts the parts of a step in and lays the other wires. It keeps what you have built yourself, and takes out a wire that does not belong there.
+- One connection in every challenge is left to you: the one that carries the idea. The step says what it has to achieve, and tells you where it goes if you ask.
 - The bench shows what you measure beside what you worked out. When a goal is missed, it says what the measured value means.
 - After passing, the same idea comes back with other numbers, for $5.
 - Several goals now have to hold for a second load or another transistor, so a lucky guess rarely passes.

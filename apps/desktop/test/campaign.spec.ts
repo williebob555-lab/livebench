@@ -256,10 +256,11 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   const progress = join(folder, FOLDER, 'Progress');
   await mkdir(progress, { recursive: true });
   await writeFile(join(progress, 'laptop-1234.json'), log('close-the-loop'));
-  const { page } = await launch();
+  const first = await launch();
+  let { page } = first;
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Go to the bench' }).click();
-  const guide = page.getByRole('region', { name: 'Work it out' });
+  let guide = page.getByRole('region', { name: 'Work it out' });
 
   // A number of the right kind in the wrong place gives a result, and a reason to look again.
   await expect(
@@ -291,13 +292,38 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   await page.mouse.up();
   await expect(part.getByLabel('On the bench')).toBeVisible();
 
-  // It is recognized, so only the wires are missing.
+  // It is recognized, so only the wires are missing. The one that matters is left to the learner.
   await guide.getByRole('button', { name: 'Connect it for me' }).click();
   await expect(guide.getByRole('button', { name: /for me$/ })).toBeHidden();
+  await expect(guide.getByRole('heading', { name: 'This wire is yours' })).toBeVisible();
+  await guide.getByRole('button', { name: 'Tell me where' }).click();
+  await expect(guide.getByText('LED (Anode)')).toBeVisible();
+  await page.keyboard.press('Control+s');
+  const path = join(folder, FOLDER, 'Set the current.livebench');
+  const read = async () => JSON.parse(await readFile(path, 'utf8'));
+  await expect.poll(async () => Object.keys((await read()).wires).length).toBe(3);
+  await first.electron.close();
+  const circuit = await read();
+  const resistor = Object.values<{ id: string; type: string }>(circuit.parts).find(
+    ({ type }) => type === 'resistor',
+  );
+  const used = Object.values<{ from: object; to: object }>(circuit.wires)
+    .flatMap(({ from, to }) => [from, to] as { part: string; terminal: string }[])
+    .find(({ part }) => part === resistor?.id);
+  const free = { part: resistor?.id, terminal: used?.terminal === 'a' ? 'b' : 'a' };
+  circuit.wires.mine = { id: 'mine', from: free, to: { part: 'led', terminal: 'anode' }, via: [] };
+  await writeFile(path, JSON.stringify(circuit));
+  ({ page } = await launch());
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
+  guide = page.getByRole('region', { name: 'Work it out' });
+  await guide.getByRole('button', { name: /^Step 2/ }).click();
+  await expect(guide.getByText('There is one path now')).toBeVisible();
 
   // The bench shows what was worked out.
   await guide.getByRole('button', { name: 'Next: Predict it, then look' }).click();
   await guide.getByRole('button', { name: '9 V', exact: true }).click();
+  await guide.getByRole('button', { name: 'Run and measure' }).click();
   await expect(guide.getByLabel('As expected')).toBeVisible();
 
   // What is worked out stays so, and the way can be left.
@@ -350,6 +376,9 @@ test('a step points out a wire that does not belong there, and puts it right', a
   await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   const guide = page.getByRole('region', { name: 'Work it out' });
   await guide.getByRole('button', { name: /^Step 2/ }).click();
+  // The answer is offered after a first try.
+  await expect(guide.getByRole('button', { name: 'Fill it in for me' })).toBeHidden();
+  await guide.getByRole('button', { name: '10 mA', exact: true }).click();
   await guide.getByRole('button', { name: 'Fill it in for me' }).click();
   await expect(guide.getByText('Yours: 100\u202fΩ')).toBeVisible();
   await expect(guide.getByText('In this circuit, they stay apart.')).toBeVisible();

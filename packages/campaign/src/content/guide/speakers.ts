@@ -16,7 +16,13 @@ export const speakers: Record<string, Guide> = {
         title: 'Hold the bass back',
         why: 'A capacitor in line stops slow waves. The speaker itself is the resistor of this filter. Put the corner well above the bass and well below the treble.',
         take: [{ part: 'c', as: 'in line', at: { x: 9, y: -2 } }],
-        act: 'One part, between the amplifier and the tweeter. Many cheap speakers do just this.',
+        act: 'Many cheap speakers do with just this one part.',
+        yours: {
+          wires: [['c.b', 'tweeter.plus']],
+          ask: 'The capacitor has the amplifier on one side. Where does the other side go, so that it **stands in the way** of the bass?',
+          because:
+            'All that the tweeter gets has to come through the capacitor, and the bass does not.',
+        },
       },
       {
         id: 'left',
@@ -67,7 +73,13 @@ export const speakers: Record<string, Guide> = {
           { part: 'r', as: 'beside the speaker', at: { x: 15, y: 4 }, rotation: 90 },
           { part: 'c', as: 'in a row with the resistor', at: { x: 15, y: 9 }, rotation: 90 },
         ],
-        act: 'Resistor and capacitor in a row, straight across the speaker. The speaker itself goes to the amplifier.',
+        act: 'Resistor and capacitor go in a row.',
+        yours: {
+          wires: [['r.a', 'woofer.plus']],
+          ask: 'The new branch should take what the speaker refuses. Where does it start, so that it gets **the same voltage** as the speaker?',
+          because:
+            'Side by side, both get the full voltage, and the amplifier sees the sum of their currents.',
+        },
       },
       {
         id: 'resistor',
@@ -126,7 +138,13 @@ export const speakers: Record<string, Guide> = {
         title: 'The bottom goes to the woofer',
         why: 'A coil in line lets slow waves through and holds back fast ones. It is the mirror image of the capacitor.',
         take: [{ part: 'lw', as: 'in line with the woofer', at: { x: 9, y: 0 } }],
-        act: 'Both ways start at the amplifier, side by side.',
+        act: 'The coil goes in line with the woofer.',
+        yours: {
+          wires: [['amplifier.out', 'lw.a']],
+          ask: 'The coil leads to the woofer. Where does its way start, so that **the bass** is still there?',
+          because:
+            'Each way starts at the amplifier and takes its own part. Behind the capacitor, the bass would be gone.',
+        },
       },
       {
         id: 'treble',
@@ -189,13 +207,21 @@ export const speakers: Record<string, Guide> = {
             mirrored: true,
           },
         ],
-        act: 'Both bases to the preamp, and both emitters to the speaker.',
+        act: 'Both bases go to the preamp.',
         watch: {
           about: 'At the speaker, from peak to peak',
           signal: woofer,
           as: 'swing',
           expect: 6.4,
           far: 'If one half of the wave is missing, look at the transistor that should deliver it.',
+        },
+        yours: {
+          wires: [
+            ['negative.minus', 'q2.collector'],
+            ['q2.emitter', 'woofer.plus'],
+          ],
+          ask: 'The NPN pushes the speaker up from the plus supply. How does the PNP go, so that it **pulls down**?',
+          because: 'It is the mirror image: emitter to the speaker, collector to the minus supply.',
         },
       },
       {
@@ -271,14 +297,19 @@ export const speakers: Record<string, Guide> = {
         take: [
           {
             part: 'r2',
-            as: 'from the emitters to −',
+            as: 'brings the output back',
             name: 'R2',
             at: { x: 15, y: -12 },
             rotation: 180,
           },
           { part: 'r1', as: 'from − to ground', name: 'R1', at: { x: 11, y: 0 }, rotation: 90 },
         ],
-        act: 'R2 starts at the **emitters**. So the op-amp sees the gap of the transistors and makes up for it.',
+        act: 'R1 ends at ground.',
+        yours: {
+          wires: [['q1.emitter', 'r2.a']],
+          ask: 'R2 shows the op-amp what comes out. Where does it start, so that the op-amp makes up for **the gap** of the transistors?',
+          because: 'At the emitters, the op-amp sees the gap and jumps across it.',
+        },
       },
       {
         id: 'crossover',

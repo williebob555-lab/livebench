@@ -17,12 +17,21 @@ export const power: Record<string, Guide> = {
           because: 'The valve is shut then. One diode throws half of the wave away.',
         },
         take: [{ part: 'd', as: 'stripe toward the load', at: { x: 10, y: -6 } }],
-        act: 'It goes in line between the transformer and the load. The stripe is the side where current comes out.',
+        act: 'The stripe is the side where current comes out.',
         watch: {
           about: 'At the load, on average',
           signal: load,
           expect: 2.8,
           far: 'If it is below zero, the diode points the wrong way.',
+        },
+        yours: {
+          wires: [
+            ['mains.out', 'd.anode'],
+            ['d.cathode', 'load.a'],
+          ],
+          ask: 'Which way round does the diode go in line, so that current can only flow **to the load**?',
+          because:
+            'Current enters at the anode and leaves at the stripe. The other way round, the load would get the lower halves.',
         },
       },
       {
@@ -79,12 +88,18 @@ export const power: Record<string, Guide> = {
             rotation: 90,
           },
         ],
-        act: 'The diode goes in line. The capacitor lies beside the load.',
+        act: 'The diode goes in line.',
         watch: {
           about: 'At the load, on average',
           signal: load,
           expect: 15.8,
           far: 'If it is about 5 V, the capacitor is not connected to both ends of the load.',
+        },
+        yours: {
+          wires: [['c.plus', 'load.a']],
+          ask: 'The capacitor has to feed the load while the diode is shut. On which side of the diode does its plus go?',
+          because:
+            'Behind the diode, its charge can only go to the load. In front of it, the transformer would take it back.',
         },
       },
       {
@@ -137,12 +152,21 @@ export const power: Record<string, Guide> = {
           { part: 'r', as: 'in line', at: { x: 8, y: -6 } },
           { part: 'z', as: 'across the load, stripe on top', at: { x: 15, y: 0 }, rotation: 270 },
         ],
-        act: 'The Zener points against the current: its stripe goes to the load, its other end to ground.',
+        act: 'The resistor goes in line.',
         watch: {
           about: 'At the load',
           signal: load,
           expect: 5.1,
           far: 'With 0.7 V the Zener is the wrong way round. With more than 6 V it is not connected.',
+        },
+        yours: {
+          wires: [
+            ['z.cathode', 'load.a'],
+            ['z.anode', 'ground.gnd'],
+          ],
+          ask: 'Which way round does the Zener go across the load, so that it lets current through **only at 5.1 V**?',
+          because:
+            'It works backwards, with the stripe at the plus. The other way round, it would be a plain diode and hold just 0.7 V.',
         },
       },
       {
@@ -196,12 +220,18 @@ export const power: Record<string, Guide> = {
         title: 'Leave it some room',
         why: 'A **regulator** adapts by itself and drops whatever is too much. But it can only take away. It needs an input at least **2 V above** its output, even at the lowest moment.',
         take: [{ part: 'u', as: 'regulator', at: { x: 13, y: -6 } }],
-        act: 'In goes to the raw supply, out to the computer, and the leg in the middle to ground.',
+        act: 'In goes to the raw supply, and out to the computer.',
         watch: {
           about: 'At the computer',
           signal: load,
           expect: 5,
           far: 'Compare the three legs: in, ground, out.',
+        },
+        yours: {
+          wires: [['u.common', 'ground.gnd']],
+          ask: 'The regulator holds 5 V between two of its legs. The computer sits on one of them. Which leg does it **count from**, and where does that one go?',
+          because:
+            'The 5 V are counted from this leg. Lift it by one volt, and the output rises by one volt.',
         },
       },
       {
@@ -316,12 +346,18 @@ export const power: Record<string, Guide> = {
             mirrored: true,
           },
         ],
-        act: 'Its base and emitter go to the two ends of the small resistor, and its collector to the base of the power transistor.',
+        act: 'Its base and emitter go to the two ends of the small resistor.',
         watch: {
           about: 'At the output, with the knob in the middle',
           signal: load,
           expect: 7.5,
           far: 'Check the third leg of the TL431 first. It should be at 2.5 V.',
+        },
+        yours: {
+          wires: [['limit.collector', 'q.base']],
+          ask: 'When too much flows, the small transistor wakes up. Where does its collector go, so that it **takes away** what keeps the power transistor open?',
+          because:
+            'It takes the current that would go into the base. Without it, the power transistor closes.',
         },
       },
       {

@@ -30,7 +30,16 @@ export const distortion: Record<string, Guide> = {
             rotation: 270,
           },
         ],
-        act: 'The diodes go side by side from the signal to ground, one each way round.',
+        act: 'The resistor goes in line, and the first diode from the signal down to ground.',
+        yours: {
+          wires: [
+            ['input.a', 'd2.cathode'],
+            ['d2.anode', 'ground.gnd'],
+          ],
+          ask: 'The first diode is a lid for the upper half. Which way round does the second one go, so that it stops **the lower half**?',
+          because:
+            'When the signal goes below zero, current comes up from ground through this diode.',
+        },
       },
       {
         id: 'height',
@@ -93,7 +102,12 @@ export const distortion: Record<string, Guide> = {
           { part: 'd2', as: 'at the signal', at: { x: 17, y: -8 }, rotation: 270 },
           { part: 'd3', as: 'below it, at ground', at: { x: 17, y: -2 }, rotation: 270 },
         ],
-        act: 'Both point up, from ground toward the signal.',
+        act: 'Both point up. One hangs on the signal, the other stands on ground.',
+        yours: {
+          wires: [['d2.anode', 'd3.cathode']],
+          ask: 'One diode holds 0.6 V. How do you join these two, so that their voltages **add up**?',
+          because: 'The same current has to pass both, and each keeps its own voltage.',
+        },
       },
     ],
     meaning: {
@@ -153,10 +167,19 @@ export const distortion: Record<string, Guide> = {
         title: 'Bend the loud ones',
         why: 'Across R2, two diodes wake up as soon as a note gets loud. Then they take over from R2, and the gain falls **gradually**. The output is the guitar plus the voltage of a diode, so it never goes quite flat.',
         take: [
-          { part: 'd1', as: 'across R2', at: { x: 18, y: -18 }, rotation: 180 },
-          { part: 'd2', as: 'across R2, turned around', at: { x: 18, y: -21 } },
+          { part: 'd1', as: 'for the upper half', at: { x: 18, y: -18 }, rotation: 180 },
+          { part: 'd2', as: 'for the lower half', at: { x: 18, y: -21 } },
         ],
-        act: 'Both lie side by side with R2, one each way round.',
+        act: 'The two lie one each way round.',
+        yours: {
+          wires: [
+            ['d1.cathode', 'u.in-'],
+            ['d2.anode', 'u.in-'],
+          ],
+          ask: 'Both diodes hang on the output, one each way round. Where do their free ends go, so that they turn down **the gain**, not the output?',
+          because:
+            'Beside R2, they make its resistance smaller for loud notes. To ground, they would cut the output off hard.',
+        },
       },
       {
         id: 'quiet',
@@ -248,13 +271,19 @@ export const distortion: Record<string, Guide> = {
         title: 'Keep 170 V to yourself',
         why: 'The next stage must never see the voltage of the plate. A capacitor holds it back and lets the wave through. It has to **withstand** the full supply, so take one for 400 V.',
         take: [{ part: 'out', as: 'from the plate to the next stage', at: { x: 23, y: -13 } }],
-        act: 'It is the only way from the plate to the next stage.',
+        act: 'Its other end goes to the next stage.',
         watch: {
           about: 'Steady voltage at the next stage',
           signal: voltage('input.a', 'input.b'),
           expect: 0,
           goal: 'safe',
           far: 'The only way from the plate has to lead through the capacitor.',
+        },
+        yours: {
+          wires: [['v.plate', 'out.a']],
+          ask: 'The capacitor leads to the next stage. Where is the **large** wave that it should take along?',
+          because:
+            'The current through the tube makes the wave at the plate, across the resistor on top.',
         },
       },
       {
@@ -360,6 +389,11 @@ export const distortion: Record<string, Guide> = {
           signal: voltage('u.in+', 'ground.gnd'),
           expect: 4.5,
           far: 'The 1 MΩ goes to the middle, and the guitar only to its capacitor.',
+        },
+        yours: {
+          wires: [['bias.a', 'top.b']],
+          ask: 'The resistor at the + input tells it where to rest. Where does the other end go, so that the wave has room **both ways**?',
+          because: 'At half the battery, the wave can swing up and down by the same amount.',
         },
       },
       {

@@ -40,11 +40,11 @@ async function openChallenge(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Goals' })).toBeVisible();
 }
 
-/** Changes the open challenge: a resistor in the middle of the view. */
-async function addResistor(page: Page): Promise<void> {
+/** Changes the open challenge: a resistor in the lower part of the view, `across` from the left. */
+async function addResistor(page: Page, across = 0.5): Promise<void> {
   const box = await page.locator('.ws-canvas canvas').boundingBox();
   if (!box) throw new Error('There is no bench');
-  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height * 0.8);
+  await page.mouse.dblclick(box.x + box.width * across, box.y + box.height * 0.8);
   await expect(page.locator('.ws-popup input')).toBeFocused();
   await page.keyboard.type('resistor');
   await page.keyboard.press('Enter');
@@ -66,7 +66,7 @@ test('a challenge that was begun can be continued or restarted', async ({ launch
   await expect.poll(() => parts(file)).toBe(given + 1);
 
   // One more change, not saved yet: it belongs to the earlier circuit too.
-  await addResistor(page);
+  await addResistor(page, 0.25);
   await page.locator('.challenge').getByRole('button', { name: 'Skill tree' }).click();
   await details.getByRole('button', { name: 'Restart' }).click();
   await expect(page.getByText('You have a new bench for this challenge')).toBeVisible();

@@ -326,10 +326,20 @@ export class Campaign {
         for (const change of changes) applyChange(draft, change);
       });
     }
+    // With a connection missing, the others could get more than they stand.
+    const { yours } = helpWith(store.get(), skill.challenge, guide, step, catalog);
+    if (yours && yours.open.length > 0) runCommand('transport.startOver');
+    else if (wasRunning) runCommand('transport.runFromStart');
+    else this.tryOut(step);
+  }
+
+  /** Runs what a step has built, if there is something to see. */
+  tryOut(step: GuideStep): void {
+    const skill = this.current.get();
+    const steps = (skill && guideOf(skill)?.steps) ?? [];
     // The next step may ask what the bench shows, and then it should not have to be started first.
-    const next = guide.steps[guide.steps.indexOf(step) + 1];
-    const isWatched = step.watch !== undefined || next?.watch !== undefined;
-    runCommand(wasRunning || isWatched ? 'transport.runFromStart' : 'transport.startOver');
+    const isWatched = step.watch !== undefined || steps[steps.indexOf(step) + 1]?.watch;
+    this.#bench.runCommand(isWatched ? 'transport.runFromStart' : 'transport.startOver');
   }
 
   /** The exercise after a challenge pays once. */

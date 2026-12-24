@@ -42,6 +42,14 @@ export const logic: Record<string, Guide> = {
         id: 'inverter',
         title: 'Turn the answer around',
         why: 'Join both inputs of a second NAND, and it can only say the opposite: 1 becomes 0, and 0 becomes 1. "Not both", turned around, is "both".',
+        yours: {
+          wires: [
+            ['chip.1y', 'chip.2a'],
+            ['chip.1y', 'chip.2b'],
+          ],
+          ask: 'The first NAND answers at 1Y. Where does this answer go, so that the second NAND **turns it around**?',
+          because: 'With the same signal at both inputs, "not both" simply means "not".',
+        },
       },
       {
         id: 'resistor',
@@ -113,6 +121,11 @@ export const logic: Record<string, Guide> = {
           signal: voltage('input.a', 'input.b'),
           expect: 2.1,
           far: 'Look at 1A. The voltage there should go up and down between 1.6 and 2.7 V.',
+        },
+        yours: {
+          wires: [['r0.b', 'inverter.1a']],
+          ask: 'The resistor starts at the output. Where does it lead, so that the inverter **chases itself**?',
+          because: 'The output fills and empties the capacitor, and the input watches it.',
         },
       },
       {
@@ -189,7 +202,12 @@ export const logic: Record<string, Guide> = {
           { part: 'inverter', as: 'makes the edge', at: { x: 25, y: 0 } },
           { part: 'flipflop', as: 'remembers', at: { x: 36, y: 0 } },
         ],
-        act: 'Capacitor to 1A, 1Y to 1CLK, /1Q to 1D, and 1Q to the output. /1PRE and /1CLR belong at 5 V.',
+        act: '1Y goes to 1CLK, /1Q to 1D, and 1Q to the output. /1PRE and /1CLR belong at 5 V.',
+        yours: {
+          wires: [['c.a', 'inverter.1a']],
+          ask: 'Which point of the button’s circuit is **too slow to follow** the bouncing contacts? That is what 1A should see.',
+          because: 'The capacitor only follows once the contacts have come to rest.',
+        },
       },
     ],
     meaning: {
@@ -236,12 +254,17 @@ export const logic: Record<string, Guide> = {
         title: 'Count to two',
         why: 'The flip-flop changes over at every rising edge of the tone. It takes two edges for one full wave at its output. So the frequency is halved, without any tuning.',
         take: [{ part: 'flipflop', as: 'changes over at every edge', at: { x: 22, y: 0 } }],
-        act: 'Tone to 1CLK, /1Q to 1D, and 1Q to the amplifier. /1PRE and /1CLR belong at 5 V. The output is high for half of the time, so the average is half of 5 V.',
+        act: 'The tone goes to 1CLK, and 1Q to the amplifier. /1PRE and /1CLR belong at 5 V. The output is high for half of the time, so the average is half of 5 V.',
         watch: {
           about: 'At the amplifier, on average',
           signal: voltage('input.a', 'input.b'),
           expect: 2.5,
           far: 'If nothing moves, look at /1PRE and /1CLR. When low, they hold the flip-flop still.',
+        },
+        yours: {
+          wires: [['flipflop./1q', 'flipflop.1d']],
+          ask: 'The flip-flop copies D at every rising edge. What does D have to see, so that the output **changes over** each time?',
+          because: '/1Q is always the opposite of what is there now, so each edge turns it around.',
         },
       },
     ],
@@ -316,7 +339,17 @@ export const logic: Record<string, Guide> = {
           { part: 'decoder', as: 'picks the light', at: { x: 33, y: 0 } },
           { part: 'r', as: 'shared by all lights', at: { x: 44, y: -14 } },
         ],
-        act: 'QA, QB and QC go to A, B and C. Every enable input has its level: high for G1, ENP, ENT, /CLR and /LOAD, low for /G2A and /G2B.',
+        act: 'Every enable input has its level: high for G1, ENP, ENT, /CLR and /LOAD, low for /G2A and /G2B.',
+        yours: {
+          wires: [
+            ['counter.qa', 'decoder.a'],
+            ['counter.qb', 'decoder.b'],
+            ['counter.qc', 'decoder.c'],
+          ],
+          ask: 'The decoder reads A as 1, B as 2 and C as 4. Which output of the counter goes to which input, so that the lights come **in order**?',
+          because:
+            'Each digit has the same worth on both chips. Swapped, the lights would jump back and forth.',
+        },
       },
       {
         id: 'speed',
@@ -363,7 +396,12 @@ export const logic: Record<string, Guide> = {
           { part: 'register', as: 'the queue', at: { x: 20, y: 0 } },
           { part: 'inverter', as: 'turns the last bit around', at: { x: 36, y: 14 } },
         ],
-        act: "The clock goes to SRCLK and RCLK, /OE to ground, and QH' through an inverter to SER.",
+        act: "The clock goes to SRCLK and RCLK, /OE to ground, and QH' to an inverter.",
+        yours: {
+          wires: [['inverter.1y', 'register.ser']],
+          ask: 'The inverter has turned the last bit around. At which pin does it come in again, as **the first in the queue**?',
+          because: 'SER is the entrance. At the next clock, this bit moves on to QA.',
+        },
       },
       {
         id: 'reset',
@@ -474,12 +512,18 @@ export const logic: Record<string, Guide> = {
           },
           { part: 'c', as: 'from threshold to ground', at: { x: 54, y: 5 }, rotation: 90 },
         ],
-        act: 'Threshold and trigger belong together. The output goes to the amplifier.',
+        act: 'The output goes to the amplifier.',
         watch: {
           about: 'At the amplifier, on average',
           signal: voltage('input.a', 'input.b'),
           expect: 3.8,
           far: 'If it is silent, look at reset. It has to be at 5 V.',
+        },
+        yours: {
+          wires: [['timer.trigger', 'timer.threshold']],
+          ask: 'The 555 starts a new round when its **trigger** sees an empty capacitor. Where does this pin go?',
+          because:
+            'Threshold watches for full, and trigger for empty, both at the same capacitor. So it never stops.',
         },
       },
       {

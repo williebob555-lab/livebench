@@ -173,9 +173,20 @@ export interface GuideStep {
   change?: { part: string; params: Record<string, ParamValue> };
   /** Laying the wires is what this step teaches, so the app does not offer to do it. */
   byHand?: boolean;
+  /** The connection that carries the idea. The app builds everything else and leaves it open. */
+  yours?: Yours;
   /** What to do on the bench. */
   act?: string;
   watch?: Watch;
+}
+
+export interface Yours {
+  /** Wires of the challenge's own solution. */
+  wires: [TerminalName, TerminalName][];
+  /** What the connection has to achieve, without naming the place. */
+  ask: string;
+  /** Why it belongs there, for when it is laid. */
+  because: string;
 }
 
 export interface Guess {

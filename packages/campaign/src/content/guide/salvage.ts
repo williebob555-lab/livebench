@@ -80,12 +80,18 @@ export const salvage: Record<string, Guide> = {
         take: [
           {
             part: 'r0',
-            as: 'from the amplifier input to ground',
+            as: 'ends at ground',
             at: { x: 15, y: 0 },
             rotation: 90,
           },
         ],
         act: 'The guitar goes to the old capacitor, and its other end to the amplifier.',
+        yours: {
+          wires: [['worn.b', 'r0.a']],
+          ask: 'The resistor ends at ground. On which side of the old capacitor does it start, so that **the low notes** are lost?',
+          because:
+            'Behind the capacitor, the two are a high-pass. In front of it, the resistor would change nothing.',
+        },
       },
       {
         id: 'left',
