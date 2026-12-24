@@ -81,17 +81,30 @@ export class SteadyReadings {
 
   reading(name: string, reading: Reading, unit: Unit): SteadyReading {
     const swing = swingOf(reading);
-    const known = this.#swinging.get(name) ?? 0;
-    const swings = swing > FLOOR[unit] && swing > RIPPLE * Math.abs(reading.mean);
-    if (known < SWINGS) this.#swinging.set(name, swings ? known + 1 : 0);
+    const swings = this.keepsSwinging(
+      name,
+      swing > FLOOR[unit] && swing > RIPPLE * Math.abs(reading.mean),
+    );
     // Beside a large signal, a small mean is only what is left of an unfinished period.
     const mean = Math.abs(reading.mean) < RIPPLE * swing ? 0 : reading.mean;
     return {
       mean: this.number(name, mean, unit),
-      ...((this.#swinging.get(name) ?? 0) >= SWINGS && {
+      ...(swings && {
         swing: `~${this.number(`${name}~`, swing, unit)}`,
       }),
     };
+  }
+
+  /**
+   * Whether a value has a line for its alternating part. Call it at every look, with whether the
+   * value swings in it.
+   */
+  keepsSwinging(name: string, swings: boolean): boolean {
+    const known = this.#swinging.get(name) ?? 0;
+    if (known >= SWINGS) return true;
+    const looks = swings ? known + 1 : 0;
+    this.#swinging.set(name, looks);
+    return looks >= SWINGS;
   }
 
   /** In one line, for places without room for two. */

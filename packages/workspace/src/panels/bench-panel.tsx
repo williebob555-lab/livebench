@@ -387,5 +387,11 @@ function ModeHint() {
   }[mode.kind]
     ?.filter(Boolean)
     .join(' ');
-  return text ? <p className="ws-mode">{text}</p> : null;
+  return (
+    text && (
+      <div className="ws-mode-area">
+        <p className="ws-mode">{text}</p>
+      </div>
+    )
+  );
 }

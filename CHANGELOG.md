@@ -1,11 +1,12 @@
 # Changelog
 
-## Next
+## 0.10.1
 
 - Values of parts are picked from the part itself, and the long list in the notepad is gone. While a calculation waits for a value, as in `(9V - `, click a part: the inspector opens, all values that you can use have a frame, and one click writes the value into the notepad. Then the challenge is back in view.
 - A setting picks its value the same way. Type `=` or click the small = beside the setting, click the other part, then the value to follow.
 - The inspector shows the RMS voltage and current of parts with two terminals when they differ from the average.
 - The LiveBench folder that you choose is remembered even if you close the app right after choosing it.
+- In a small window, the notepad opens smaller, so that the circuit stays in view, and hints on the bench no longer lie under the voltage scale.
 
 ## 0.10.0
 

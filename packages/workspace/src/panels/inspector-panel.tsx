@@ -8,7 +8,7 @@ import { BookOpenText, ChevronRight, TriangleAlert } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { partOfDevice } from '../editor.ts';
 import { terminalReference } from '../live/references.ts';
-import type { SteadyReading } from '../live/steady.ts';
+import type { SteadyReading, SteadyReadings } from '../live/steady.ts';
 import { ownedParts } from '../settings.ts';
 import { bridgedParts } from '../wiring/boards.ts';
 import { PickingBar } from './formula-field.tsx';
@@ -263,7 +263,7 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
             </dd>
           </>
         )}
-        {definition.terminals.length === 2 && <RmsFacts handle={handle} />}
+        {definition.terminals.length === 2 && <RmsFacts handle={handle} steady={steady} />}
         {power && (
           <>
             <dt>Power</dt>
@@ -283,15 +283,15 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
   );
 }
 
-/** The RMS values between two ends, where they differ from the averages. */
-function RmsFacts({ handle }: { handle: string }) {
+/** The RMS values between two ends, once they have differed from the averages for a while. */
+function RmsFacts({ handle, steady }: { handle: string; steady: SteadyReadings }) {
   const { references } = useBench();
   return ['V', 'I'].map((letter) => {
     const [mean, rms] = [`${handle}.${letter}`, `${handle}.${letter}rms`].map((name) =>
       references.read(name),
     );
     if (!mean || !rms || 'problem' in mean || 'problem' in rms) return null;
-    if (rms.value <= mean.value * 1.02) return null;
+    if (!steady.keepsSwinging(rms.name, rms.value > mean.value * 1.02)) return null;
     return (
       <Fragment key={letter}>
         <dt>{rms.label}</dt>
