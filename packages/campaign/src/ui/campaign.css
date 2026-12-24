@@ -773,6 +773,20 @@
   height: 1rem;
   color: var(--good);
 }
+.your-wire {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--accent);
+}
+.your-wire[data-done] {
+  grid-template-columns: auto 1fr;
+  border-color: var(--good);
+}
+.your-wire[data-done] svg {
+  color: var(--good);
+}
 .guide-bridge {
   padding-left: var(--space-3);
   border-left: 3px solid var(--caution);

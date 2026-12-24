@@ -93,7 +93,13 @@ export const introduction: Record<string, Guide> = {
         title: 'Let the resistor set the current',
         why: 'The current through a resistor is its voltage divided by its resistance. Resistor and LED share one loop, so the LED gets **the same current**.',
         take: [{ part: 'r', as: 'for the LED', at: { x: 8, y: -6 } }],
-        act: 'It goes between the battery’s plus and the upper end of the LED.',
+        act: 'Resistor and LED have to share one path.',
+        yours: {
+          wires: [['r.b', 'led.anode']],
+          ask: 'One end of the resistor hangs on the battery’s plus. Where does the other end go, so that the LED gets **the same current**?',
+          because:
+            'There is one path now, so whatever goes through the resistor goes through the LED too.',
+        },
       },
       {
         id: 'check',
@@ -151,7 +157,7 @@ export const introduction: Record<string, Guide> = {
           },
           { part: 'r2', as: 'the lower resistor', at: { x: 12, y: 0 }, rotation: 90, name: 'R2' },
         ],
-        act: 'R1 goes from the battery’s plus to the top of the device, and R2 from there to ground.',
+        act: 'R1 starts at the battery’s plus, and R2 ends at ground.',
         watch: {
           about: 'At the device',
           signal: voltage('load.a', 'load.b'),
@@ -159,6 +165,12 @@ export const introduction: Record<string, Guide> = {
           goal: 'voltage',
           near: 'Too little, and not by chance. The next step finds out why.',
           far: 'Both resistors have to meet at the top of the device, the 1 kΩ at the bottom.',
+        },
+        yours: {
+          wires: [['r1.b', 'load.a']],
+          ask: 'R2 lies beside the device. Where does the free end of R1 go, so that the device gets **its share** of the 9 V?',
+          because:
+            'Above this point R1 takes its share, and below it R2 takes the rest. The device sits right there.',
         },
       },
       {
@@ -241,14 +253,20 @@ export const introduction: Record<string, Guide> = {
         id: 'corner',
         title: 'How large must it be?',
         why: 'The slower the wave, the harder it gets for the capacitor. With the 10 kΩ behind it, music fades below the **corner frequency**. You need 50 Hz, so put the corner a little lower.',
-        take: [{ part: 'c', as: 'between player and amplifier', at: { x: 9, y: -6 } }],
-        act: 'It goes between the player and the amplifier input.',
+        take: [{ part: 'c', as: 'in the way of the music', at: { x: 9, y: -6 } }],
+        act: 'Everything the amplifier hears has to come through it.',
         watch: {
           about: 'Steady voltage at the amplifier',
           signal: voltage('input.a', 'input.b'),
           expect: 0,
           goal: 'steady',
           far: 'The only way from the player to the amplifier has to lead through the capacitor.',
+        },
+        yours: {
+          wires: [['c.b', 'input.a']],
+          ask: 'The player pushes on one side of the capacitor. Where does the other side go, so that the music **goes on** and the steady voltage stays behind?',
+          because:
+            'It stands in the way of the music. Between the signal and ground, it would lead the music away instead.',
         },
       },
       {

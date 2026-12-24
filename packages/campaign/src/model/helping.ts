@@ -8,7 +8,7 @@ import {
 } from '@livebench/document';
 import type { Assembly, PinOfPart } from '@livebench/module';
 import type { FindPin } from './guide.ts';
-import type { Challenge, Guide, GuideStep, Take, TerminalName } from './types.ts';
+import type { Challenge, Guide, GuideStep, Take, TerminalName, Yours } from './types.ts';
 
 /** A part that a step hands out, with everything that the challenge's own solution says of it. */
 export type Handout = Take & Assembly['parts'][number];
@@ -46,9 +46,16 @@ export interface Help {
   waits: boolean;
   /** A wire that joins what the circuit of the step keeps apart. The assembly takes it out. */
   bridge: { from: PinOfPart; to: PinOfPart } | null;
+  /** The connection that is left to the learner. Null as long as its parts are not there. */
+  yours: YoursOnBench | null;
   /** Who plays the parts of the solution on the bench, and whether the value is right. */
   present: ReadonlyMap<string, { id: string; isRight: boolean }>;
   find: FindPin;
+}
+
+export interface YoursOnBench extends Pick<Yours, 'ask' | 'because'> {
+  /** What is still to be connected. */
+  open: [PinOfPart, PinOfPart][];
 }
 
 export interface Change {
@@ -110,7 +117,15 @@ export function helpWith(
     remove.length > 0
       ? compileNetlist(without(document, remove), catalog).terminalNets
       : terminalNets;
-  const open = wanted.filter((ends) => !isJoined(ends.map(pin), nets));
+  const isOpen = (ends: [TerminalName, TerminalName]) => !isJoined(ends.map(pin), nets);
+  const isThere = (name: TerminalName) => given.has(split(name)[0]) || cast.has(split(name)[0]);
+  // Also those of later steps, which would be answered before they are asked.
+  const kept = new Set(guide.steps.flatMap(({ yours }) => yours?.wires ?? []).map(String));
+  const open = wanted.filter((ends) => isOpen(ends) && !kept.has(String(ends)));
+  const asked = steps
+    .flatMap(({ yours }) => yours ?? [])
+    .filter(({ wires }) => wires.flat().every(isThere));
+  const own = asked.find(({ wires }) => wires.some(isOpen)) ?? asked.find((y) => y === step.yours);
   const changes = handouts.flatMap((handout): Change[] => {
     const part = document.parts[cast.get(handout.part)?.id ?? ''];
     if (!part || isLike(part, handout, catalog)) return [];
@@ -128,6 +143,13 @@ export function helpWith(
     changes,
     waits: changes.some(({ id }) => id === late),
     bridge,
+    yours: own
+      ? {
+          ask: own.ask,
+          because: own.because,
+          open: own.wires.filter(isOpen).map(([from, to]) => [pin(from), pin(to)]),
+        }
+      : null,
     present: new Map(
       [...cast].map(([part, { id }]) => [
         part,
@@ -152,6 +174,7 @@ export function applyChange(draft: CircuitDocument, { id, preset, params }: Chan
   Object.assign(part.params, params);
 }
 
+/** Whether nothing is left that the app could do. */
 export const isDone = ({ assembly, changes }: Help): boolean =>
   assembly.parts.length === 0 &&
   assembly.wires.length === 0 &&

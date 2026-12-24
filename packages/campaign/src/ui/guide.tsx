@@ -14,7 +14,14 @@ import {
   sumOf,
   theoryOf,
 } from '../model/guide.ts';
-import { type Handout, type Help, handoutOf, helpWith, isDone } from '../model/helping.ts';
+import {
+  type Handout,
+  type Help,
+  handoutOf,
+  helpWith,
+  isDone,
+  type YoursOnBench,
+} from '../model/helping.ts';
 import { bonusKey } from '../model/progress.ts';
 import { calculate, formulaOf } from '../model/theory.ts';
 import type {
@@ -140,6 +147,13 @@ function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: Ste
   const canHelp = hasWork && !byHand && help !== null && !isDone(help);
   // Other values may be the learner's own choice. All else has to be done to go on.
   const isOpen = canHelp && (help.waits || !isDone({ ...help, changes: [] }));
+  const isYours = help?.yours ? help.yours.open.length > 0 : false;
+  const wasYours = useRef(isYours);
+  useEffect(() => {
+    // Laying it is answered by the bench.
+    if (wasYours.current && !isYours && showBench) campaign.tryOut(step);
+    wasYours.current = isYours;
+  }, [isYours, showBench, campaign, step]);
   const nextLabel = next ? `Next: ${next}` : 'Test it';
   const skip = (
     <Button variant="quiet" onClick={onNext}>
@@ -192,15 +206,23 @@ function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: Ste
               {helpLabel(help)}
             </Button>
           )}
+          {help?.yours && document && (
+            <YourWire key={help.yours.ask} yours={help.yours} document={document} />
+          )}
           {watch && help && (
             <Watching
               find={help.find}
               watch={watch}
               goals={challenge.goals}
-              ready={help.assembly.parts.length === 0 && !help.waits && (!canHelp || !help.bridge)}
+              ready={
+                help.assembly.parts.length === 0 &&
+                !help.waits &&
+                !isYours &&
+                (!canHelp || !help.bridge)
+              }
             />
           )}
-          <Button variant={isOpen ? 'quiet' : 'primary'} onClick={onNext}>
+          <Button variant={isOpen || isYours ? 'quiet' : 'primary'} onClick={onNext}>
             {nextLabel}
           </Button>
         </>
@@ -208,6 +230,42 @@ function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: Ste
       {theory && showBench && <Background step={theory} />}
       {!isGuessed && <div className="fill-help">{skip}</div>}
       <div ref={end} />
+    </div>
+  );
+}
+
+interface YourWireProps {
+  yours: YoursOnBench;
+  document: CircuitDocument;
+}
+
+/** The one connection that takes the idea. It is named on request, and laid by the learner. */
+function YourWire({ yours: { ask, because, open }, document }: YourWireProps) {
+  const [isShown, setShown] = useState(false);
+  if (open.length === 0) {
+    return (
+      <p className="your-wire" data-done role="status">
+        <Check aria-hidden /> <Prose text={because} />
+      </p>
+    );
+  }
+  return (
+    <div className="your-wire">
+      <h4>{open.length > 1 ? 'These wires are yours' : 'This wire is yours'}</h4>
+      <Prose text={ask} />
+      {isShown ? (
+        <ul>
+          {open.map(([from, to]) => (
+            <li key={`${from.part} ${from.terminal} ${to.part} ${to.terminal}`}>
+              <strong>{pinText(from, document)}</strong> to <strong>{pinText(to, document)}</strong>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Button variant="quiet" onClick={() => setShown(true)}>
+          Tell me where
+        </Button>
+      )}
     </div>
   );
 }
@@ -224,7 +282,8 @@ function pinText({ part, terminal }: PinOfPart, document: CircuitDocument): stri
   const { name = '', type = '' } = document.parts[part] ?? {};
   const terminals = catalog.get(type)?.terminals ?? [];
   const label = terminals.find(({ id }) => id === terminal)?.label ?? terminal;
-  return terminals.length < 2 || terminal === 'a' || terminal === 'b' ? name : `${name} (${label})`;
+  const isEven = terminals.length === 2 && (terminal === 'a' || terminal === 'b');
+  return terminals.length < 2 || isEven ? name : `${name} (${label})`;
 }
 
 interface GuessCardProps {

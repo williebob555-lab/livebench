@@ -16,7 +16,12 @@ export const amplifiers: Record<string, Guide> = {
         title: 'A small current opens the way',
         why: 'A current into the **base** lets one up to β times larger flow from **collector** to **emitter**. β differs from one transistor to the next, so give the base three times the minimum. Then it opens fully, whatever you got.',
         take: [{ part: 'q', as: 'transistor', at: { x: 13, y: 3 } }],
-        act: 'Collector to the lower end of the lamp, emitter to ground. The base comes next.',
+        act: 'The emitter goes to ground. The base comes next.',
+        yours: {
+          wires: [['q.collector', 'lamp.b']],
+          ask: 'The current comes down through the lamp and should go on to ground. Which leg of the transistor has to **take it in**?',
+          because: 'The large current flows from collector to emitter, once the base lets it.',
+        },
       },
       {
         id: 'resistor',
@@ -97,14 +102,20 @@ export const amplifiers: Record<string, Guide> = {
         take: [
           {
             part: 'r2',
-            as: 'from the output to −',
+            as: 'brings the output back',
             at: { x: 18, y: -14 },
             rotation: 180,
             name: 'R2',
           },
           { part: 'r1', as: 'from − to ground', at: { x: 12, y: -4 }, rotation: 90, name: 'R1' },
         ],
-        act: 'Both meet at the − input.',
+        act: 'R2 starts at the output, and R1 ends at ground.',
+        yours: {
+          wires: [['r2.b', 'u.in-']],
+          ask: 'R2 brings a part of the output back. To which input, so that the op-amp **holds back** when the output is too high?',
+          because:
+            'At the − input, too much output pulls it back down. At the + input, it would push itself up to the limit.',
+        },
       },
       {
         id: 'output',
@@ -254,8 +265,10 @@ export const amplifiers: Record<string, Guide> = {
         id: 'gain',
         title: 'Hide a resistor from the wave',
         why: 'The gain is the collector resistor divided by **what the wave meets at the emitter**. A large capacitor across the 680 Ω lets the wave pass around it. What stays is 82 Ω, and 21 Ω inside the transistor.',
-        take: [{ part: 'bypass', as: 'across the 680 Ω', at: { x: 23, y: -2 }, rotation: 90 }],
-        act: 'Its plus goes toward the transistor. About a fifth less than you worked out arrives, because the pickup loses some of its wave in its own 600 Ω.',
+        take: [
+          { part: 'bypass', as: 'a way around for the wave', at: { x: 23, y: -2 }, rotation: 90 },
+        ],
+        act: 'About a fifth less than you worked out arrives, because the pickup loses some of its wave in its own 600 Ω.',
         watch: {
           about: 'At the next stage, from peak to peak',
           signal: output,
@@ -263,6 +276,12 @@ export const amplifiers: Record<string, Guide> = {
           expect: 1.5,
           goal: 'gain',
           far: 'The large capacitor has to lie across the 680 Ω alone, not across the 82 Ω as well.',
+        },
+        yours: {
+          wires: [['bypass.plus', 're2.a']],
+          ask: 'The wave should go around the 680 Ω, but still through the 82 Ω. Where does the plus of the capacitor go?',
+          because:
+            'The wave takes the way through the capacitor. The steady current cannot, so the transistor rests as before.',
         },
       },
     ],
@@ -341,7 +360,7 @@ export const amplifiers: Record<string, Guide> = {
         title: 'Keep the steady part out',
         why: 'The emitter rests at −0.65 V, which is bad for headphones. A capacitor blocks it. Against only 100 Ω, it has to be large, so take an electrolytic. Its **plus** goes to the headphones, because 0 V is more than −0.65 V.',
         take: [{ part: 'c', as: 'output capacitor', at: { x: 24, y: -4 }, rotation: 180 }],
-        act: 'It goes from the emitter to the headphones. In front of the 16 kΩ that you worked out, the preamp loses only a twentieth.',
+        act: 'In front of the 16 kΩ that you worked out, the preamp loses only a twentieth.',
         watch: {
           about: 'At the headphones, from peak to peak',
           signal: output,
@@ -349,6 +368,11 @@ export const amplifiers: Record<string, Guide> = {
           expect: 1.88,
           goal: 'strong',
           far: 'The preamp goes only to the base, and the capacitor only to the emitter and the headphones.',
+        },
+        yours: {
+          wires: [['q.emitter', 'c.minus']],
+          ask: 'The capacitor leads to the headphones. From which leg of the transistor should it take the wave, so that it comes with **strength**?',
+          because: 'The emitter copies the base, and the supply brings the current for it.',
         },
       },
     ],
@@ -494,12 +518,17 @@ export const amplifiers: Record<string, Guide> = {
             mirrored: true,
           },
         ],
-        act: 'Both bases to the op-amp’s output. Join both emitters, and connect the open end of R2 there.',
+        act: 'Both bases to the op-amp’s output. Join both emitters.',
         watch: {
           about: 'At the emitters, at rest',
           signal: voltage('q1.emitter', 'ground.gnd'),
           expect: 4.5,
           far: 'Both emitters have to meet, with the NPN above and the PNP below, and R2 goes from there to the − input.',
+        },
+        yours: {
+          wires: [['q1.emitter', 'r2.a']],
+          ask: 'R2 shows the op-amp what comes out. Where does its free end go, so that the op-amp also sees **what the transistors lose**?',
+          because: 'Behind the transistors, the op-amp notices what is missing and adds it.',
         },
       },
       {

@@ -13,7 +13,7 @@ import { namesIn, parseFormula } from '../../model/formula.ts';
 import { sumOf, theoryOf, tokensOf } from '../../model/guide.ts';
 import { applyChange, helpWith, isDone } from '../../model/helping.ts';
 import { calculate, formulaOf } from '../../model/theory.ts';
-import type { Challenge, Goal, GuideStep, Skill, TerminalName } from '../../model/types.ts';
+import type { Challenge, Goal, Guide, GuideStep, Skill, TerminalName } from '../../model/types.ts';
 import { skillById, skills } from '../index.ts';
 import { guides } from './index.ts';
 
@@ -80,11 +80,30 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
     for (const { change } of guide.steps) if (change) expect(parts).toContain(change.part);
   });
 
+  test('leaves the connection that carries the idea to the learner', () => {
+    const { wires } = challenge.solutions.goals;
+    const idea = guide.steps.filter(({ yours, byHand }) => yours || byHand);
+    expect(idea.length).toBeGreaterThan(0);
+    const document = startingCircuit(skill, challenge, catalog);
+    for (const step of guide.steps) {
+      const help = () => helpWith(document, challenge, guide, step, catalog);
+      put(document, help().assembly);
+      expect(isDone({ ...help(), changes: [] }), step.id).toBe(true);
+      if (!step.yours) continue;
+      for (const wire of step.yours.wires) expect(wires.map(String)).toContain(String(wire));
+      expect(help().yours).toMatchObject({ ask: step.yours.ask });
+      expect(help().yours?.open).toHaveLength(step.yours.wires.length);
+      putWires(document, help().yours?.open ?? []);
+      expect(help().yours).toMatchObject({ because: step.yours.because, open: [] });
+    }
+  });
+
   test('builds the solution, whoever does it', () => {
     const document = startingCircuit(skill, challenge, catalog);
     for (const step of guide.steps) {
       const { assembly, changes } = helpWith(document, challenge, guide, step, catalog);
       put(document, assembly);
+      putWires(document, helpWith(document, challenge, guide, step, catalog).yours?.open ?? []);
       for (const change of changes) applyChange(document, change);
       expect(isDone(helpWith(document, challenge, guide, step, catalog)), step.id).toBe(true);
     }
@@ -121,7 +140,7 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
   test('takes out a wire that does not belong there, and nothing else', () => {
     const document = startingCircuit(skill, challenge, catalog);
     const last = guide.steps.at(-1) as GuideStep;
-    put(document, helpWith(document, challenge, guide, last, catalog).assembly);
+    build(document, challenge, guide);
     const { wires } = challenge.solutions.goals;
     const { terminalNets } = compileNetlist(document, catalog);
     const pins = wires.flat().map((name) => {
@@ -183,5 +202,17 @@ function put(document: CircuitDocument, { parts, wires }: Assembly): void {
       ...(params && { params: { ...params } }),
     });
   }
+  putWires(document, wires);
+}
+
+const putWires = (document: CircuitDocument, wires: Assembly['wires']) => {
   for (const [from, to] of wires) addWire(document, from, to);
+};
+
+/** Everything, with what is left to the learner. */
+function build(document: CircuitDocument, challenge: Challenge, guide: Guide): void {
+  for (const step of guide.steps) {
+    put(document, helpWith(document, challenge, guide, step, catalog).assembly);
+    putWires(document, helpWith(document, challenge, guide, step, catalog).yours?.open ?? []);
+  }
 }
