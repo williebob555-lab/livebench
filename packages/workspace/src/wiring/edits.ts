@@ -3,6 +3,7 @@ import {
   addWire,
   type CircuitDocument,
   type Endpoint,
+  endpointPosition,
   faceSize,
   type LeadTarget,
   mergeJunction,
@@ -28,6 +29,7 @@ import {
   nearestOnPath,
   partBox,
   placedTerminals,
+  pointKey,
   samePoint,
   simplifyPath,
   snap,
@@ -35,6 +37,7 @@ import {
   wirePath,
   withoutLoops,
 } from './geometry.ts';
+import { detach, meetingsAt } from './legs.ts';
 import { Router } from './routing.ts';
 import { lengthOf, shareWay, wayOf } from './sharing.ts';
 
@@ -370,12 +373,20 @@ export function settleWires(draft: CircuitDocument, catalog: Catalog): void {
   }
 }
 
-/** Removes items and everything that depended on them, and joins up the wires that are left. */
+/**
+ * Removes items and everything that depended on them, and joins up the wires that are left. Wires
+ * that met at a leg of a removed part stay connected, because a part that was put onto a wire does
+ * not own it.
+ */
 export function removeAndSettle(
   draft: CircuitDocument,
   catalog: Catalog,
   ids: ReadonlySet<string>,
 ): void {
+  for (const { near, wires } of meetingsAt(draft, catalog, ids)) {
+    const at = endpointPosition(draft, catalog, near);
+    if (at) detach(draft, catalog, near, wires, at, newId());
+  }
   removeItems(draft, ids);
   // Parts whose board is gone turn back into symbols.
   const stranded = Object.values(draft.parts).filter((part) => part.onBoard);
@@ -766,7 +777,10 @@ function movedTarget(on: LeadTarget, ids: ReadonlyMap<string, string>): LeadTarg
   return 'junction' in on ? { junction: id } : { part: id, terminal: on.terminal };
 }
 
-/** A free spot near the wanted one, so that a new part does not land on top of another. */
+/**
+ * A free spot near the wanted one, so that a new part does not land on top of another. Its legs keep
+ * off wires too, which they would become a part of without anybody having meant it.
+ */
 export function freeSpot(
   document: CircuitDocument,
   catalog: Catalog,
@@ -784,7 +798,17 @@ export function freeSpot(
   });
   const face = faceOf(definition, model);
   const bounds = face ? { x: 0, y: 0, ...faceSize({}, face) } : definition.symbol.bounds;
+  const wired = new Set(Object.values(document.junctions).map(({ at }) => pointKey(at)));
+  for (const wire of Object.values(document.wires)) {
+    if (wire.plugged) continue;
+    const path = wirePath(document, catalog, wire) ?? [];
+    for (const point of [...path, ...stepsOf(path).map(([from]) => from)]) {
+      wired.add(pointKey(point));
+    }
+  }
+  const legs = face ? [] : definition.terminals.map((terminal) => terminal.at);
   const isFree = (at: Point) => {
+    if (legs.some((leg) => wired.has(pointKey({ x: at.x + leg.x, y: at.y + leg.y })))) return false;
     const box = {
       x: at.x + bounds.x - margin,
       y: at.y + bounds.y - margin,

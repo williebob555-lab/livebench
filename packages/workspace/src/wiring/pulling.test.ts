@@ -9,9 +9,10 @@ import {
   terminalKey,
 } from '@livebench/document';
 import { beforeEach, expect, test } from 'vitest';
-import { moveItems, removeAndSettle } from './edits.ts';
+import { connectLandings, findLandings, freeSpot, moveItems, removeAndSettle } from './edits.ts';
 import { wirePath } from './geometry.ts';
 import { pullOut } from './pulling.ts';
+import { shareWays } from './sharing.ts';
 
 let circuit: CircuitDocument;
 beforeEach(() => {
@@ -155,4 +156,40 @@ test('a probe on a wire stays on it when the wires join', () => {
   probe.leads = { [terminal]: { at: { x: 12, y: 0 }, on: { wire: second } } };
   take([b], 'join');
   expect(netOf(scope, terminal)).toBe(netOf(a, 'b'));
+});
+
+test('a part that sat on a wire leaves the wire behind when it is deleted', () => {
+  const [a, b, c] = row();
+  // Its upper leg is in the middle of the wire between the first two.
+  const d = place('capacitor', 4, 2, 90);
+  connectLandings(circuit, catalog, findLandings(circuit, catalog, new Set([d])));
+  shareWays(circuit, catalog);
+  const [top] = ['a', 'b'].filter((leg) => netOf(d, leg) === netOf(a, 'b'));
+  expect(top).toBeDefined();
+  removeAndSettle(circuit, catalog, new Set([d]));
+  expect(netOf(a, 'b')).toBe(netOf(b, 'a'));
+  expect(Object.keys(circuit.wires)).toHaveLength(2);
+  expect(circuit.junctions).toEqual({});
+  expect(netOf(b, 'b')).toBe(netOf(c, 'a'));
+});
+
+test('wires that met at a deleted part stay connected, and a single one goes with it', () => {
+  const [a, b, c] = row();
+  const d = place('resistor', 6, 8, 90);
+  wire(`${b}.a`, `${d}.a`);
+  removeAndSettle(circuit, catalog, new Set([b]));
+  expect(netOf(a, 'b')).toBe(netOf(d, 'a'));
+  expect(netOf(c, 'a')).not.toBe(netOf(a, 'b'));
+  expect(Object.keys(circuit.wires)).toHaveLength(1);
+});
+
+test('a new part keeps its legs off wires', () => {
+  const [a] = row();
+  const definition = catalog.get('capacitor');
+  if (!definition) throw new Error('No capacitor');
+  // Between the first two resistors, right on their wire.
+  const at = freeSpot(circuit, catalog, definition, { x: 4, y: 0 }, -0.5);
+  const id = place('capacitor', at.x, at.y);
+  expect(findLandings(circuit, catalog, new Set([id]))).toEqual([]);
+  expect(a).not.toBe(id);
 });

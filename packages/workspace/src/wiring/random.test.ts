@@ -135,7 +135,18 @@ function buildRandomly(seed: number): void {
       if (isJoined) expect(connections(circuit)).toBe(withoutPart(before, id, pull));
       moveItems(circuit, catalog, new Set([id]), { x: roll(15) - 7, y: roll(15) - 7 });
     } else if (action === 4) {
-      if (wires.length > 0) removeAndSettle(circuit, catalog, new Set([any(wires).id]));
+      const parts = Object.values(circuit.parts);
+      const { id } = any(parts);
+      const before = connections(circuit);
+      if (roll(4) === 0 && parts.length > 3 && !catalog.get(circuit.parts[id]?.type ?? '')?.board) {
+        removeAndSettle(circuit, catalog, new Set([id]));
+        const others = withoutPart(before, id, 'open')
+          .split(' ')
+          .filter((group) => !group.startsWith(`${id}/`));
+        expect(connections(circuit)).toBe(others.join(' '));
+      } else if (wires.length > 0) {
+        removeAndSettle(circuit, catalog, new Set([any(wires).id]));
+      }
     } else {
       const before = connections(circuit);
       if (action === 2) {
