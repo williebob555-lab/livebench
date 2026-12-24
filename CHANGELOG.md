@@ -2,6 +2,11 @@
 
 ## 0.6.0
 
+- With mains in a circuit, the colors of the low-voltage wires stay readable. The legend says "or
+  more" when a voltage is far above its scale.
+- Pictures in the parts list and the inspector stay once they are painted. The first time, the
+  part's symbol stands in for a moment.
+- Names of large parts move out of the way of wires.
 - If you pick another place for your LiveBench folder while a challenge is open, the challenge is
   saved first and goes on in the new place. Before, the last change could stay behind in the old one.
 - A burnt transistor no longer heats up without limit: its short melts open, as in a real one.
