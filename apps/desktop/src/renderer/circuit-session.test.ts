@@ -28,8 +28,17 @@ function openOn(writeTime: number) {
     keepRecovery: async () => {},
     discardRecovery: async () => {},
   };
+  const folder = {
+    choose: async () => {
+      written.push('copying');
+      await wait(1000);
+      written.push('copied');
+      const moved = { from: '/old', to: '/new', byItself: false };
+      return { path: '/new', missing: false, circuits: [], found: null, moved };
+    },
+  };
   const circuit = new Observable<DocumentStore | null>(null);
-  const session = new CircuitSession({ files } as unknown as DesktopApi, circuit, () => {});
+  const session = new CircuitSession({ files, folder } as unknown as DesktopApi, circuit, () => {});
   const change = () =>
     circuit.get()?.edit('Change', (draft) => {
       draft.title = 'changed';
@@ -58,5 +67,27 @@ test('a save that ends late does not give its place to the next circuit', async 
     await opened;
     expect(session.path.get()).toBe(null);
     expect(written).toContain('One');
+  }
+});
+
+test('nothing is written to the old folder once it is being copied', async () => {
+  for (const changedAgainAfter of [0, 100, 299, 400, 1200]) {
+    const { session, circuit, written, change } = openOn(300);
+    await session.openPath('/old/One');
+    change();
+    const chosen = session.chooseFolder();
+    await vi.advanceTimersByTimeAsync(changedAgainAfter);
+    circuit.get()?.edit('Change again', (draft) => {
+      draft.title = 'changed again';
+    });
+    const saved = session.save();
+    await vi.advanceTimersByTimeAsync(5000);
+    await Promise.all([chosen, saved]);
+    const copying = written.indexOf('copying');
+    expect(written.slice(0, copying)).toContain('/old/One');
+    expect(written.slice(copying)).not.toContain('/old/One');
+    expect(session.path.get()).toBe('/new/One');
+    expect(written.at(-1)).toBe('/new/One');
+    expect(circuit.get()?.isModified()).toBe(false);
   }
 });

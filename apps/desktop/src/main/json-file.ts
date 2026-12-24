@@ -6,6 +6,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 /** How long sync services and virus scanners may keep a file busy before that is a failure. */
 const BUSY_MS = 2000;
 
+/** Whether a file of this name is still being written by `writeFileAtomic`. */
+export const isUnfinished = (name: string): boolean => /\.[0-9a-f]{8}\.tmp$/.test(name);
+
 /**
  * Replaces a file in one step, so that a crash or power cut leaves either the old content or the
  * new content, never half of each.
