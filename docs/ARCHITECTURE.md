@@ -62,6 +62,7 @@ packages/
   document/         circuit document, edits, undo, file format, netlist extraction.
   catalog/          part definitions: terminals, parameters, symbols, explanations.
   ui/               design tokens and controls.
+  formula/          reads, solves and writes formulas with units. No parts, no UI.
   looks/            models of real parts, cables and devices, lit by one lamp, for every screen.
   module/           the contribution API through which features join the shell.
   workspace/        bench surface: camera, placing, wiring, selection, animation.
@@ -79,6 +80,7 @@ Dependencies point one way only:
 
 ```
 apps/desktop ─► workspace, instruments, audio, campaign, datasheets, examples, lessons, notepad ─► module ─► ui, document ─► catalog ─► protocol
+notepad, workspace, document ─► formula ─► ui (only its quantities)
 workspace, campaign, audio, datasheets, examples, lessons ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
@@ -113,6 +115,7 @@ interface Part {
   mirrored: boolean;
   preset?: string; // a real part, for example '2N3904'
   params: Record<string, number | string | boolean>; // SI base units
+  links?: Record<string, string>; // formulas for params: '2 * {r1/resistance}'
 }
 interface Wire {
   id;
@@ -305,7 +308,18 @@ answer field is the taker, and values in the text and the picture can be copied 
 **A floating panel** floats only above the bench. On every other page it opens in a column beside the
 page (`page-with-panel.tsx`), so pages lay themselves out by their own width and not the window's.
 
-**The notepad's algebra** is a tree (`expression.ts`) with exact fractions beside the numbers.
+**Parts are used by name**: `R1.R` is a setting and `LED1.V` is measured. `BenchContext.references` reads
+both. The bench is their source, and `version` counts up when a value that was read has changed.
+What is measured is the average that the inspector shows, at the moment that the bench shows, so it
+follows a rewind. In the notepad, both are live.
+
+**A setting only ever follows settings** (`document/links.ts`). `settleLinks` runs at the end of every
+edit, so a linked value changes in the same undo step, and the core gets plain numbers that replay
+exactly. A measurement in a setting's formula gives the number of that moment and no link: the part
+would change what it is set by, and chase itself. Links hold part ids, so they survive a new name. A
+value set by hand ends the link, and so does deleting the part that it follows.
+
+**The notepad's algebra** (`packages/formula`) is a tree (`expression.ts`) with exact fractions beside the numbers.
 `solve.ts` turns an equation around for one name, `simplify.ts` and `write.ts` make it readable. A
 formula without values is tried out with numbers before it is shown, and a solution is put back into
 its equation, so that a wrong one becomes a '?' and not a result.

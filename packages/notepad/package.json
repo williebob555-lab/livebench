@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@livebench/formula": "workspace:*",
     "@livebench/module": "workspace:*",
     "@livebench/ui": "workspace:*",
     "lucide-react": "^1.95.0",

@@ -130,7 +130,10 @@ function validate(file: Record<string, unknown>): void {
       (part.onBoard === undefined || typeof part.onBoard === 'boolean') &&
       (part.width === undefined || Number.isFinite(part.width)) &&
       isRecord(part.params) &&
-      Object.values(part.params).every(isParam);
+      Object.values(part.params).every(isParam) &&
+      (part.links === undefined ||
+        (isRecord(part.links) &&
+          Object.values(part.links).every((link) => typeof link === 'string')));
     if (!valid) damaged(`the part ${String(part.name ?? part.id)} is unreadable`);
     parts.add(part.id);
   }

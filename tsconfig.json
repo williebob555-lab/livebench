@@ -5,6 +5,7 @@
     { "path": "packages/catalog" },
     { "path": "packages/document" },
     { "path": "packages/ui" },
+    { "path": "packages/formula" },
     { "path": "packages/looks" },
     { "path": "packages/module" },
     { "path": "packages/workspace" },

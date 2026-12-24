@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const listening = /(listening|sound)\.spec\.ts/;
-const bench = /(workspace|notepad)\.spec\.ts/;
+const bench = /(workspace|notepad|references)\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'test',
