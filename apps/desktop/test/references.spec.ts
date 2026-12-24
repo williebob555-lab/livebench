@@ -111,7 +111,7 @@ test('the notepad calculates with the voltage that is really across the LED', as
   await notes.fill('R = (9V - LED.V) / 10mA');
 
   // With another current, the LED has another voltage, and the result follows.
-  // The notepad lies over it.
+  // On a small screen, the notepad lies over the resistor.
   await page.keyboard.press('Control+e');
   await expect(notes).toBeHidden();
   await select(page, 'R1', [0.47, 0.36]);
