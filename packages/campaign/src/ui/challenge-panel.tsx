@@ -43,6 +43,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
   const [celebrated, setCelebrated] = useState<Winnings | null>(null);
   const outdated = check.kind === 'done' && check.outdated;
   const winnings = check.kind === 'done' ? check.winnings : null;
+  const following = campaign.following(skill);
   return (
     <div className="challenge lb-paper">
       <div className="challenge-scroll">
@@ -85,6 +86,9 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
           <>
             <Again skill={skill} />
             <DebriefSection debrief={challenge.debrief} />
+            <Button onClick={() => campaign.goOn(skill)}>
+              {following.length === 1 ? `Next: ${following[0]?.title}` : 'Choose what’s next'}
+            </Button>
           </>
         )}
         {challenge.listen && <Listen />}
@@ -336,6 +340,7 @@ interface CelebrationProps {
 function Celebration({ winnings, again, onClose }: CelebrationProps) {
   const campaign = useCampaign();
   const { skill, money, parts, gift, opened } = winnings;
+  const hasNext = campaign.following(skill).length === 1;
   return (
     <Dialog
       title={`Passed: ${skill.title}`}
@@ -345,25 +350,34 @@ function Celebration({ winnings, again, onClose }: CelebrationProps) {
         <>
           {again ? (
             <Button
-              variant="primary"
               onClick={() => {
                 onClose();
                 document.getElementById('campaign-again')?.scrollIntoView({ block: 'start' });
               }}
             >
-              Try it with other numbers
+              Try other numbers
             </Button>
           ) : (
             <Button onClick={onClose}>Stay at the bench</Button>
           )}
+          {hasNext && (
+            <Button
+              onClick={() => {
+                onClose();
+                campaign.show('tree', skill.id);
+              }}
+            >
+              Skill tree
+            </Button>
+          )}
           <Button
-            variant={again ? 'normal' : 'primary'}
+            variant="primary"
             onClick={() => {
               onClose();
-              campaign.show('tree', opened[0]?.id ?? skill.id);
+              campaign.goOn(skill);
             }}
           >
-            {opened.length > 0 ? 'See what opened' : 'Skill tree'}
+            {hasNext ? 'Next challenge' : 'Choose what’s next'}
           </Button>
         </>
       }

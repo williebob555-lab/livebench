@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2
+
+- "Set the current" lets you compare two resistors first, so you see that the LED takes its share of the voltage and the resistor gets the rest.
+- When the current is off, the challenge shows who has how much of the 9 V in your circuit, and why your resistor gives that current.
+- After passing, "Next challenge" leads straight on. Where a path splits or ends, you choose on the skill tree.
+
 ## 0.8.1
 
 - Several texts in the challenges promised something that the bench does not do, such as a dim lamp in "Small moves big" with 100 kΩ. They now match what you will see.

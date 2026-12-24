@@ -179,6 +179,24 @@ export class Campaign {
     return open.find((skill) => skill.challenge) ?? open[0] ?? (skills[0] as Skill);
   }
 
+  /** What can be started because this one is passed, on its own path. A choice if several. */
+  following(skill: Skill): Skill[] {
+    return skills.filter(
+      (each) =>
+        each.path === skill.path &&
+        each.challenge !== undefined &&
+        each.after.includes(skill.id) &&
+        this.stateOf(each) === 'open',
+    );
+  }
+
+  /** On to the next challenge, or to the map where there is a choice or the path ends. */
+  goOn(skill: Skill): Promise<void> | void {
+    const [next, ...others] = this.following(skill);
+    if (next && others.length === 0) return this.open(next);
+    this.show('tree', next?.id ?? skill.id);
+  }
+
   show(view: 'tree' | 'shop', skill?: string): void {
     this.view.set(view);
     if (skill) this.selected.set(skill);

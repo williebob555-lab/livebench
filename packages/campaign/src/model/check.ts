@@ -30,6 +30,7 @@ import type {
   GivenPart,
   Goal,
   Listening,
+  Loop,
   Measure,
   Skill,
   Solution,
@@ -250,12 +251,16 @@ export function prepareCheck(
         settle: test.settle,
         window: test.window,
         actions: (test.actions ?? []).map(({ part, ...action }) => ({ ...action, device: part })),
-        measures: measured(test.id).flatMap(({ key, goal }) =>
-          measuresOf(goal).map(({ place, measure }) => ({
+        measures: measured(test.id).flatMap(({ key, goal }) => [
+          ...measuresOf(goal).map(({ place, measure }) => ({
             id: placeKey(key, place),
             ...resolve(measure, compiled, document, catalog),
           })),
-        ),
+          ...(goal.loop ? loopSignals(goal.loop) : []).map(([name, signal]) => ({
+            id: loopKey(key, name),
+            ...resolve({ quantity: 'mean', signal }, compiled, document, catalog),
+          })),
+        ]),
       })),
     },
   };
@@ -322,6 +327,8 @@ const measuresOf = ({ measure }: Pick<Goal, 'measure'>): { place?: string; measu
 const placeKey = (key: string, place: string | undefined): string =>
   place === undefined ? key : `${key}#${place}`;
 
+const loopKey = (key: string, name: keyof LoopReading): string => `${key}~${name}`;
+
 export const goalKey = (goal: Pick<Goal, 'id'>, bonus?: string): string =>
   bonus === undefined ? goal.id : `${bonus}/${goal.id}`;
 
@@ -368,6 +375,33 @@ function resolve(
     : { ...measure, signal: signal(measure.signal) };
 }
 
+/** What was measured in the loop of a goal, or is on the bench right now. */
+export interface LoopReading {
+  source: number;
+  keeper: number;
+  current: number;
+}
+
+export const loopSignals = ({
+  source,
+  keeper,
+  current,
+}: Loop): [keyof LoopReading, Loop['current']][] => [
+  ['source', source.signal],
+  ['keeper', keeper.signal],
+  ['current', current],
+];
+
+/** Null if one of the values is missing. */
+export function readLoop(
+  loop: Loop,
+  read: (signal: Loop['current'], name: keyof LoopReading) => number | null | undefined,
+): LoopReading | null {
+  const values = loopSignals(loop).map(([name, signal]) => [name, read(signal, name)] as const);
+  if (values.some(([, value]) => value === null || value === undefined)) return null;
+  return Object.fromEntries(values) as unknown as LoopReading;
+}
+
 export interface GoalResult {
   met: boolean;
   /** Null if it could not be measured. */
@@ -376,6 +410,7 @@ export interface GoalResult {
   place?: string;
   /** A part broke during this test, so what came after says nothing about the circuit. */
   cutShort: boolean;
+  loop?: LoopReading;
 }
 
 export interface DestroyedPart {
@@ -419,7 +454,17 @@ export function gradeReport(
     });
     const missed = results.find(({ met }) => !met);
     const { value, place } = missed ?? (results[0] as (typeof results)[number]);
-    return { value, met: !missed, cutShort, ...(missed && place !== undefined && { place }) };
+    const loop =
+      goal.loop && !cutShort
+        ? readLoop(goal.loop, (_, name) => values[loopKey(goalKey(goal, bonus), name)])
+        : null;
+    return {
+      value,
+      met: !missed,
+      cutShort,
+      ...(missed && place !== undefined && { place }),
+      ...(loop && { loop }),
+    };
   };
 
   const given = new Set(challenge.given.map((g) => g.id));

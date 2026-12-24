@@ -50,7 +50,9 @@ export function Prose({ text }: { text: string }) {
 
 export const formatMeasured = (value: number | null, unit: string): string => {
   if (value === null) return 'nothing to measure';
-  return formatValue(value, unit);
+  // Less than any instrument shows.
+  const isNothing = (unit === 'A' || unit === 'V') && Math.abs(value) < 1e-9;
+  return formatValue(isNothing ? 0 : value, unit);
 };
 
 /** A setting of a part as the inspector shows it. */

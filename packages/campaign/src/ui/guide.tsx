@@ -5,6 +5,7 @@ import { Button, useObservable } from '@livebench/ui';
 import { Check, Hand, Play, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { rules } from '../content/rules.ts';
+import { type LoopReading, readLoop } from '../model/check.ts';
 import {
   AGAIN,
   type FindPin,
@@ -37,6 +38,7 @@ import type {
 } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { FillIn } from './fill-in.tsx';
+import { explainLoop, LoopShares } from './loop.tsx';
 import { formatMoney } from './money.tsx';
 import { formatValue, inSentence, keepUnits, Prose, partName } from './text.tsx';
 import { Background } from './theory.tsx';
@@ -493,9 +495,11 @@ interface WatchingProps {
 function Watching({ watch, find, goals, ready }: WatchingProps) {
   const { core, live, runCommand } = useBench();
   const [value, setValue] = useState<number | undefined>();
+  const [shares, setShares] = useState<LoopReading | null>(null);
   const [isRunning, setRunning] = useState(false);
   /** Whether it has settled, as nobody should be told off while a capacitor still charges. */
   const [isSteady, setSteady] = useState(false);
+  const loop = watch.loop ?? goals.find(({ id }) => id === watch.goal)?.loop;
   useEffect(() => {
     const recent: (number | undefined)[] = [];
     const read = () => {
@@ -504,6 +508,11 @@ function Watching({ watch, find, goals, ready }: WatchingProps) {
       setRunning(started);
       const now = circuit && started ? readWatch(watch, circuit, frame, find) : undefined;
       setValue(now);
+      setShares(
+        loop && circuit && started
+          ? readLoop(loop, (signal) => readWatch({ about: '', signal }, circuit, frame, find))
+          : null,
+      );
       recent.push(now);
       if (recent.length > STEADY_READS) recent.shift();
       setSteady(recent.length === STEADY_READS && isStill(recent));
@@ -511,7 +520,7 @@ function Watching({ watch, find, goals, ready }: WatchingProps) {
     read();
     const timer = setInterval(read, REFRESH);
     return () => clearInterval(timer);
-  }, [core, live, watch, find]);
+  }, [core, live, watch, find, loop]);
   const { about, expect } = watch;
   const unit = watch.signal.kind === 'voltage' ? 'V' : 'A';
   const judged = ready && value !== undefined ? judgeReading(watch, value, goals) : undefined;
@@ -535,6 +544,7 @@ function Watching({ watch, find, goals, ready }: WatchingProps) {
           <dd>{formatValue(Number(expect.toPrecision(3)), unit)}</dd>
         </div>
       )}
+      {ready && loop && <LoopShares loop={loop} reading={shares} />}
       {!isRunning && (
         <Button onClick={() => runCommand('transport.toggle')}>
           <Play aria-hidden /> Run and measure
@@ -544,7 +554,11 @@ function Watching({ watch, find, goals, ready }: WatchingProps) {
       {verdict === 'far' && (
         <p role="status">
           That does not match.{' '}
-          {keepUnits(watch.far ?? 'Follow the wires and compare them with the text above.')}
+          {keepUnits(
+            (loop && explainLoop(loop, shares)) ??
+              watch.far ??
+              'Follow the wires and compare them with the text above.',
+          )}
         </p>
       )}
     </dl>
