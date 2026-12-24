@@ -27,12 +27,13 @@ import {
   controlsOf,
   endpointId,
   noteBox,
+  partBox,
   placedTerminals,
   simplifyPath,
   symbolOf,
   wirePath,
 } from '../wiring/geometry.ts';
-import { placeLabels } from '../wiring/label-places.ts';
+import { type LabelPlace, placeLabels } from '../wiring/label-places.ts';
 import { Camera, DEFAULT_SCALE } from './camera.ts';
 import { GridLayer } from './grid.ts';
 import { FOLLOW, Pose, share, Trace, tieEnds, VANISH } from './motion.ts';
@@ -85,6 +86,9 @@ export interface ViewOptions {
 }
 
 /** Things the user is in the middle of doing. Drawn over the circuit, never part of it. */
+/** The boxes of labels are estimated, and small to point at. */
+const LABEL_MARGIN = 0.35;
+
 export interface Overlay {
   /** The wire being drawn, with its corners. */
   wire?: { points: Point[]; joins: boolean } | undefined;
@@ -94,6 +98,8 @@ export interface Overlay {
   strips?: { board: Part; strip: number }[] | undefined;
   /** Where a held probe makes contact. */
   contact?: Point | undefined;
+  /** The part that a value is about to be put into. */
+  taker?: { part: string; fits: boolean } | undefined;
   /** Selection rectangle. */
   box?: Box | undefined;
 }
@@ -215,6 +221,7 @@ export class BenchView {
   };
   #selection: ReadonlySet<string> = new Set();
   #hovered: string | null = null;
+  #labels: ReadonlyMap<string, LabelPlace> = new Map();
   #hoveredEnd: string | null = null;
   #isOnKnob = false;
   #rested = 0;
@@ -426,6 +433,23 @@ export class BenchView {
   brokenAt(at: Point): string | undefined {
     for (const [id, view] of this.#parts) if (view.isOnWarning(at)) return id;
     return undefined;
+  }
+
+  /** The part whose name and value are written here. */
+  labelAt(at: Point): string | undefined {
+    let nearest: string | undefined;
+    let least = LABEL_MARGIN;
+    for (const [id, { boxes }] of this.#labels) {
+      for (const box of boxes) {
+        const x = Math.max(box.x - at.x, 0, at.x - box.x - box.width);
+        const y = Math.max(box.y - at.y, 0, at.y - box.y - box.height);
+        const away = Math.hypot(x, y);
+        if (away >= least) continue;
+        least = away;
+        nearest = id;
+      }
+    }
+    return nearest;
   }
 
   setOverlay(overlay: Overlay): void {
@@ -1276,6 +1300,7 @@ export class BenchView {
 
   #sideLabels(document: CircuitDocument): void {
     const labels = placeLabels(document, this.#catalog);
+    this.#labels = labels;
     for (const [id, view] of this.#parts) {
       const place = labels.get(id);
       if (place) view.setLabelSide(place.side);
@@ -1573,7 +1598,7 @@ export class BenchView {
     this.#dirty = true;
     const shapes = this.#overlayMarks.clear();
     const palette = this.#palette;
-    const { wire, landings, contact, box } = this.#overlay;
+    const { wire, landings, contact, taker, box } = this.#overlay;
     const line = 1.5 / this.camera.scale;
     const target = (at: Point) =>
       shapes
@@ -1587,6 +1612,21 @@ export class BenchView {
     if (tip && !wire?.joins) shapes.circle(tip, 0.2).fill(0xd9a066);
     for (const landing of landings ?? []) target(landing.target.at);
     if (contact) target(contact);
+    const taking = taker && this.#parts.get(taker.part);
+    if (taker && taking) {
+      const color = taker.fits ? palette.good : palette.danger;
+      const boxes = [partBox(taking.part, taking.definition)];
+      boxes.push(...(this.#labels.get(taker.part)?.boxes ?? []));
+      const around = boxAround(
+        boxes.flatMap(({ x, y, width, height }) => [
+          { x: x - 0.2, y: y - 0.2 },
+          { x: x + width + 0.2, y: y + height + 0.2 },
+        ]),
+      );
+      if (around) {
+        shapes.box(around, 0.25).fill({ color, alpha: 0.18 }).stroke({ width: line, color });
+      }
+    }
     if (box) {
       shapes
         .box(box)

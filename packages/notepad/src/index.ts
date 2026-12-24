@@ -12,7 +12,7 @@ export const notepadModule: BenchModule = {
       title: 'Notepad',
       component: NotepadPanel,
       placement: 'floating',
-      size: 380,
+      size: 460,
       command: {
         title: 'Calculator and notepad',
         description: 'Works out values such as 1/(2π·10k·100n) as you type, and keeps your notes.',

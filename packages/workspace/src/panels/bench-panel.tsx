@@ -357,14 +357,16 @@ function Zoom() {
 
 /** What the pointer does next, while it does something special. */
 function ModeHint() {
-  const mode = useObservable(useEditor().mode);
+  const editor = useEditor();
+  const mode = useObservable(editor.mode);
+  const value = useObservable(editor.context.valueInHand.copied);
   const stop = useShortcut('workspace.escape');
   const turn = useShortcut('workspace.rotate');
   const mirror = useShortcut('workspace.mirror');
   const again = useShortcut('workspace.keepPlacing');
   const stops = stop && `${stop} stops.`;
   const text = {
-    select: null,
+    select: value === null ? null : [`Click the label of a part to give it ${value}.`, stops],
     'wire-start': ['Click a terminal or a wire to begin.', stops],
     wire: [
       'Click to turn a corner, or a terminal or wire to connect. Double-click ends it here.',

@@ -1,37 +1,73 @@
 import { useBench, useShortcut } from '@livebench/module';
 import { Tooltip, useObservable } from '@livebench/ui';
 import { Check } from 'lucide-react';
-import { Fragment } from 'react';
-import type { LineResult } from './calculate.ts';
-import { formatResult } from './format.ts';
+import { type CSSProperties, type MouseEvent, type ReactNode, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { LineResult, ValueResult } from './calculate.ts';
+import { type DraggedValue, useValueDrag } from './drag-value.ts';
+import { copyText, formatFraction, formatResult } from './format.ts';
 import { notepadFor } from './notepad.ts';
 import './notepad.css';
+
+type ResultOf<Kind extends LineResult['kind']> = Extract<LineResult, { kind: Kind }>;
+
+/** Types into the field as the user would, so that undo in it takes this back too. */
+function type(field: HTMLTextAreaElement, at: number, text: string): void {
+  field.focus();
+  field.setSelectionRange(at, at);
+  if (text) document.execCommand('insertText', false, text);
+}
 
 /** A page of lines. Each line that can be calculated has its result beside it. */
 export function NotepadPanel() {
   const notepad = notepadFor(useBench());
   const page = useObservable(notepad.page);
   const { results } = notepad;
+  const field = useRef<HTMLTextAreaElement>(null);
+  const rest = useRef<HTMLDivElement>(null);
+  const lines = page.split('\n');
+
+  /** Below the last line, a click begins a new one. */
+  const startLine = (event: MouseEvent<HTMLElement>) => {
+    const top = rest.current?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
+    if (event.button !== 0 || event.shiftKey || event.clientY < top || !field.current) return;
+    event.preventDefault();
+    type(field.current, page.length, lines.at(-1)?.trim() ? '\n' : '');
+  };
+  /** Turns 'V = IR' into 'V = IR for I'. */
+  const solveFor = (line: number, name: string) => {
+    if (!field.current) return;
+    const end = lines.slice(0, line + 1).join('\n').length;
+    const spaces = /\s*$/.exec(lines[line] ?? '')?.[0].length ?? 0;
+    type(field.current, end - spaces, ` for ${name}`);
+  };
+
   return (
     <div className="notepad lb-paper">
-      <div className="notepad-lines">
-        {page.split('\n').map((line, index) => (
-          <Fragment key={index}>
-            {/* Invisible, below the text field: as high as the line is there, also when it wraps. */}
-            <div className="notepad-line" aria-hidden>
-              {line || '\u200b'}
-            </div>
-            <Result line={index} result={results[index]} />
-          </Fragment>
-        ))}
+      <div className="notepad-lines" style={{ '--count': lines.length } as CSSProperties}>
+        {lines.map((line, index) => [
+          // Invisible, below the text field: as high as the line is there, also when it wraps.
+          <div key={`line ${index}`} className="notepad-line" aria-hidden>
+            {line || '\u200b'}
+          </div>,
+          <div key={`result ${index}`} className="notepad-result">
+            <Result line={index} result={results[index]} solveFor={solveFor} />
+          </div>,
+        ])}
+        {/* The text field covers its left part, so both listen. */}
+        <div ref={rest} className="notepad-rest" aria-hidden onMouseDown={startLine} />
         <textarea
+          ref={field}
           aria-label="Notes and calculations"
           data-first-focus
           spellCheck={false}
           value={page}
+          onMouseDown={startLine}
           onChange={(event) => notepad.write(event.target.value)}
-          onSelect={({ currentTarget: field }) =>
-            notepad.line.set(field.value.slice(0, field.selectionStart).split('\n').length - 1)
+          onSelect={({ currentTarget }) =>
+            notepad.line.set(
+              currentTarget.value.slice(0, currentTarget.selectionStart).split('\n').length - 1,
+            )
           }
         />
       </div>
@@ -39,43 +75,167 @@ export function NotepadPanel() {
   );
 }
 
-function Result({ line, result }: { line: number; result: LineResult | undefined }) {
+interface ResultProps {
+  line: number;
+  result: LineResult | undefined;
+  solveFor(line: number, name: string): void;
+}
+
+function Result({ line, result, solveFor }: ResultProps) {
+  switch (result?.kind) {
+    case 'value':
+      return <Value line={line} result={result} />;
+    case 'formula':
+      return <Formula line={line} result={result} />;
+    case 'choice':
+      return <Choice names={result.names} choose={(name) => solveFor(line, name)} />;
+    case 'check':
+      return <Remark text={result.text}>{result.isEqual ? 'equal' : 'not equal'}</Remark>;
+    case 'problem':
+      return <Remark text={result.text}>{result.mark}</Remark>;
+    default:
+      return null;
+  }
+}
+
+function Remark({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <Tooltip title={text} side="left">
+      <span className="notepad-remark">{children}</span>
+    </Tooltip>
+  );
+}
+
+/** The text cursor stays where it is when a button beside the text is pressed. */
+const keepFocus = (event: MouseEvent) => event.preventDefault();
+
+function Value({ line, result }: { line: number; result: ValueResult }) {
+  const { valueInHand } = useBench();
+  const text = formatResult(result.quantity);
+  const { dragged, onPointerDown, wasDragged } = useValueDrag(
+    valueInHand,
+    copyText(result.quantity),
+  );
+  const fraction = result.isFraction ? formatFraction(result.quantity) : null;
+  const also = result.others?.map((other) => formatResult(other)).join(' or ');
+  const description = [
+    result.reading && `${result.reading}.`,
+    also && `${also} solves it too.`,
+    'Drag it onto a part, or click here and then on the label of a part.',
+  ];
+  return (
+    <>
+      <CopyButton
+        line={line}
+        text={text}
+        description={description.filter(Boolean).join(' ')}
+        onPointerDown={onPointerDown}
+        isClick={() => !wasDragged.current}
+        isDragged={dragged !== null}
+      >
+        {result.name && <span className="notepad-aside">{result.name} =</span>}
+        {fraction && <span className="notepad-aside">{fraction} =</span>}
+        <span className="notepad-value">{text}</span>
+      </CopyButton>
+      {dragged && <Ghost text={text} {...dragged} />}
+    </>
+  );
+}
+
+function Formula({ line, result }: { line: number; result: ResultOf<'formula'> }) {
+  return (
+    <CopyButton
+      line={line}
+      text={result.text}
+      description={[result.text, ...(result.others ?? [])].join(' or ')}
+    >
+      <span className="notepad-value">{result.text}</span>
+    </CopyButton>
+  );
+}
+
+interface CopyButtonProps {
+  line: number;
+  text: string;
+  description: string;
+  onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void;
+  isClick?: () => boolean;
+  isDragged?: boolean;
+  children: ReactNode;
+}
+
+function CopyButton({
+  line,
+  text,
+  description,
+  isClick,
+  isDragged,
+  children,
+  ...events
+}: CopyButtonProps) {
+  const [isExplained, setExplained] = useState(false);
   const notepad = notepadFor(useBench());
   const copied = useObservable(notepad.copied) === line;
   const current = useObservable(notepad.line) === line;
   const shortcut = useShortcut('notepad.copy');
-  if (result?.kind === 'problem') {
-    return (
-      <div className="notepad-result">
-        <Tooltip title={result.text} side="left">
-          <span className="notepad-problem">{result.mark}</span>
-        </Tooltip>
-      </div>
-    );
-  }
-  if (result?.kind !== 'value') return <div className="notepad-result" />;
-  const text = formatResult(result.quantity);
   return (
-    <div className="notepad-result">
-      <Tooltip
-        title={copied ? 'Copied' : 'Copy'}
-        description="Paste it into a value in the inspector, or on the bench with a part selected."
-        shortcut={current ? shortcut : undefined}
-        side="left"
+    <Tooltip
+      title={copied ? 'Copied' : 'Copy'}
+      description={description}
+      shortcut={current ? shortcut : undefined}
+      side="left"
+      open={isExplained && !isDragged}
+      onOpenChange={setExplained}
+    >
+      <button
+        type="button"
+        className="lb-reading"
+        aria-label={`Copy ${text}`}
+        data-copied={copied || undefined}
+        onMouseDown={keepFocus}
+        onClick={() => {
+          if (isClick?.() ?? true) notepad.copy(line);
+        }}
+        {...events}
       >
+        {copied && <Check aria-hidden />}
+        {children}
+      </button>
+    </Tooltip>
+  );
+}
+
+/** What a formula without values can be turned around for. */
+function Choice({ names, choose }: { names: string[]; choose(name: string): void }) {
+  return (
+    <span className="notepad-choice">
+      solve for
+      {names.map((name) => (
         <button
+          key={name}
           type="button"
-          className="lb-reading"
-          aria-label={`Copy ${text}`}
-          data-copied={copied || undefined}
-          // The text cursor stays where it is.
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => notepad.copy(line)}
+          aria-label={`Solve for ${name}`}
+          onMouseDown={keepFocus}
+          onClick={() => choose(name)}
         >
-          {copied && <Check aria-hidden />}
-          <span>{text}</span>
+          {name}
         </button>
-      </Tooltip>
-    </div>
+      ))}
+    </span>
+  );
+}
+
+/** The value at the pointer while it is dragged. */
+function Ghost({ text, x, y, taking }: DraggedValue & { text: string }) {
+  return createPortal(
+    <div
+      className="notepad-ghost"
+      style={{ left: x, top: y }}
+      data-fits={taking ? taking.fits : undefined}
+    >
+      {text}
+      {taking && <span>{taking.fits ? `to ${taking.part}` : `not for ${taking.part}`}</span>}
+    </div>,
+    document.body,
   );
 }
