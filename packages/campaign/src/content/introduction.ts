@@ -164,7 +164,7 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'current',
-          text: 'Between 9 and 11 mA flows through the LED',
+          text: 'The current through the LED is about 10 mA (9 to 11 mA).',
           loop: ledLoop,
           test: 'on',
           measure: { quantity: 'mean', signal: { kind: 'current', into: 'led.anode' } },
@@ -176,7 +176,7 @@ export const introduction: Skill[] = [
       bonuses: [
         {
           id: 'exact',
-          text: 'Get within 2 % of 10 mA',
+          text: 'The current through the LED is almost exactly 10 mA (9.8 to 10.2 mA).',
           reward: 5,
           goals: [
             {
@@ -224,7 +224,7 @@ export const introduction: Skill[] = [
     parts: ['potentiometer'],
     challenge: {
       brief:
-        'The device on the right needs 3 V, and all you have is 9 V. **Give it 3 V, within 5 %, whether it works or rests.**\n\nThe device takes some current itself. Watch what that does to your voltage.',
+        'The device on the right needs 3 V, and all you have is 9 V. **Bring the 9 V down to 3 V for it.**\n\nTwo resistors do that. You will put them in and work out how large they have to be.',
       lesson:
         'Two resistors between 9 V and ground carry the same current, so each takes a share of the voltage that matches its share of the resistance. This is a **voltage divider**: V = 9 V × R2 ÷ (R1 + R2).\n\nThat formula is only right while nothing is connected. The device is a third resistor beside R2, which pulls the voltage down. This is called **loading**, and it is behind many puzzles in audio, such as why a guitar sounds dull through the wrong input.\n\nA **potentiometer** is a divider with a movable middle. Every volume knob is one.',
       hints: [
@@ -278,7 +278,7 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'voltage',
-          text: 'The device gets between 2.85 and 3.15 V',
+          text: 'When the device is on, it gets about 3 V (2.85 to 3.15 V).',
           test: 'on',
           measure: {
             quantity: 'mean',
@@ -290,7 +290,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'rest',
-          text: 'And still does when it rests and takes a third less current',
+          text: 'On standby, the device takes a third less current. It still gets about 3 V (2.85 to 3.15 V).',
           test: 'rest',
           measure: {
             quantity: 'mean',
@@ -304,7 +304,7 @@ export const introduction: Skill[] = [
       bonuses: [
         {
           id: 'thrifty',
-          text: 'Take less than 1.5 mA from the battery',
+          text: 'The battery gives less than 1.5 mA.',
           reward: 5,
           goals: [
             {

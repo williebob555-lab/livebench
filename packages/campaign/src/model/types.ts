@@ -129,6 +129,8 @@ export interface Sum {
   read?: string;
   /** The standard value to take, in the unit of the result. One of the solutions uses it. */
   choose?: number;
+  /** Answers that a likely mix-up leads to, and what was left out. */
+  slips?: { value: number; says: string }[];
   /** A goal that measures the same. Tests hold the formula against the simulation. */
   measuredBy?: Prediction;
 }
@@ -156,7 +158,11 @@ export interface Guide {
   again: Exercise;
 }
 
-/** Everything but `why` is left out where a step does not need it. It is shown in this order. */
+/**
+ * Everything but `why` is left out where a step does not need it. It is shown in this order, one
+ * thing to do at a time. In texts, '{r1}' stands for a part of the solution. It becomes the name on
+ * the learner's bench, or what the part is for as long as it is not there.
+ */
 export interface GuideStep {
   /**
    * The step of the theory that says more about this. Its sum is the one to fill in, unless `sum`

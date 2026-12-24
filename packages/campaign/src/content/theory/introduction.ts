@@ -91,6 +91,16 @@ export const introduction: Record<string, TheoryStep[]> = {
           I: [0.01, 'A', 'the current that you want'],
         },
         choose: 680,
+        slips: [
+          {
+            value: 900,
+            says: '9 V ÷ 10 mA makes 900 Ω. That would be right if the resistor had all 9 V, but the LED takes 2 V of them first.',
+          },
+          {
+            value: 200,
+            says: 'Those are the 2 V of the LED. The resistor has the rest of the 9 V.',
+          },
+        ],
       },
       use: 'Connect it between the battery and the LED. Resistors come in standard values, and 680 Ω is the closest one in most kits.',
     },
@@ -180,6 +190,12 @@ export const introduction: Record<string, TheoryStep[]> = {
           V_out: [3, 'V', 'what the device needs'],
         },
         choose: 1800,
+        slips: [
+          {
+            value: 2000,
+            says: 'Without the device, 2 kΩ would be right. But the device takes some current as well, and that also comes down through the upper resistor.',
+          },
+        ],
       },
       use: 'Put 1.8 kΩ on top and 1 kΩ below, with the device at the middle.',
     },

@@ -22,6 +22,38 @@ export const AGAIN = 'again';
 
 export const guideOf = (skill: Skill): Guide | undefined => guides[skill.id];
 
+const ways = new Map<string, Guide | undefined>();
+
+/**
+ * What the panel leads through: the steps that do something on the bench. What there is to
+ * understand and to calculate belongs to the lessons.
+ */
+export function wayOf(skill: Skill): Guide | undefined {
+  if (!ways.has(skill.id)) {
+    const guide = guideOf(skill);
+    ways.set(skill.id, guide && { ...guide, steps: guide.steps.filter(isOnTheBench) });
+  }
+  return ways.get(skill.id);
+}
+
+const isOnTheBench = ({ take, change, act, watch, yours }: GuideStep): boolean =>
+  [take, change, act, watch, yours].some((each) => each !== undefined);
+
+/** Close enough to go on. What there is to buy is about this far apart. */
+const ANSWER = 0.12;
+
+/** Whether a value answers a sum, or else what a likely mix-up left out. */
+export function judgeAnswer(
+  sum: Sum,
+  exact: number,
+  value: number,
+): { isRight: boolean; says?: string } {
+  const isAbout = (other: number, within: number) => Math.abs(value / other - 1) < within;
+  const slip = sum.slips?.find((each) => isAbout(each.value, 0.02));
+  if (slip) return { isRight: false, says: slip.says };
+  return { isRight: isAbout(exact, ANSWER) || isAbout(sum.choose ?? exact, 0.02) };
+}
+
 export const theoryOf = (skill: Skill, step: GuideStep): TheoryStep | undefined =>
   theory[skill.id]?.find(({ id }) => id === step.id);
 

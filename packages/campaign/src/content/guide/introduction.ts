@@ -27,7 +27,7 @@ export const introduction: Record<string, Guide> = {
       {
         id: 'lamp',
         title: 'Two numbers give you the third',
-        why: 'The lamp is made for 9 V and 0.9 W. **Power is voltage times current**, so these two already decide how much current flows.',
+        why: 'The lamp is made for 9 V and 0.9 W. **Power is voltage times current.** If you know two of them, you know the third.',
         byHand: true,
         watch: {
           about: 'Through the lamp',
@@ -85,10 +85,15 @@ export const introduction: Record<string, Guide> = {
     steps: [
       {
         id: 'share',
-        title: 'Who gets how much?',
-        why: 'An LED on its own would burn, so a resistor goes in line. Start with a careful **2.2 kΩ**. Battery, resistor and LED form one loop, and the two parts have to share the 9 V.',
-        take: [{ part: 'r', as: 'for the LED', at: { x: 8, y: -6 }, params: { resistance: 2200 } }],
-        act: 'Resistor and LED have to share one path.',
+        title: 'Protect the LED',
+        why: 'On its own, the LED would burn. A resistor in the same loop holds the current back. Start with a careful 2.2 kΩ.',
+        take: [{ part: 'r', as: 'resistor', at: { x: 8, y: -6 }, params: { resistance: 2200 } }],
+        act: 'One end goes to the battery’s plus.',
+        yours: {
+          wires: [['r.b', 'led.anode']],
+          ask: 'The other end of {r} is still free. Where does it go, so that the current flows through {r} **and then through the LED**?',
+          because: 'There is one path now, so the same current flows through both.',
+        },
         watch: {
           about: 'Across the LED',
           signal: ledLoop.keeper.signal,
@@ -96,26 +101,12 @@ export const introduction: Record<string, Guide> = {
           loop: ledLoop,
           far: 'Is the resistor in the loop, and does the LED point down, toward the battery’s minus?',
         },
-        yours: {
-          wires: [['r.b', 'led.anode']],
-          ask: 'One end of the resistor hangs on the battery’s plus. Where does the other end go, so that the LED gets **the same current**?',
-          because:
-            'There is one path now, so whatever goes through the resistor goes through the LED too.',
-        },
       },
       {
         id: 'fixed',
-        title: 'Who takes the rest?',
-        why: 'Now less than half the resistance, 1 kΩ. More than twice the current will flow. The question is who gives way.',
-        guess: {
-          question: 'What will the LED keep with 1 kΩ?',
-          options: ['More than twice as much', 'Almost the same', 'Less than half'],
-          right: 1,
-          because:
-            '**The LED takes its share first**, nearly the same at any current. The resistor gets what is left. So you always know the voltage across the resistor before you choose it.',
-        },
+        title: 'Let more current through',
+        why: 'With less resistance, the LED gets brighter. Watch how the two share the 9 V: the LED **keeps nearly the same voltage**, and the resistor gets the rest.',
         change: { part: 'r', params: { resistance: 1000 } },
-        act: 'Swap the value, and compare the two shares with those from before.',
         watch: {
           about: 'Across the LED',
           signal: ledLoop.keeper.signal,
@@ -124,25 +115,14 @@ export const introduction: Record<string, Guide> = {
         },
       },
       {
-        id: 'led',
-        title: 'What is left for the resistor?',
-        why: 'Your LED keeps 1.7 to 1.8 V. For a red one, people calculate with **a round 2 V**. That is close enough, because the resistor has most of the 9 V anyway.',
-      },
-      {
         id: 'resistor',
-        title: 'Let the resistor set the current',
-        why: 'The current through a resistor is **its own voltage** divided by its resistance. Its own voltage is what the LED leaves over, not the whole 9 V.',
+        title: 'Find the right resistor',
+        why: 'You want 10 mA. The LED takes about 2 V of the 9 V, and the resistor gets the rest.',
         change: { part: 'r', params: { resistance: 680 } },
-        act: 'Give your resistor this value.',
-      },
-      {
-        id: 'check',
-        title: 'Predict it, then look',
-        why: 'You wanted 700 Ω and took 680 Ω, because that is a value you can buy. Less resistance holds back less, so expect **a little more** than 10 mA.',
         watch: {
           about: 'Through the LED',
-          signal: { kind: 'current', into: 'led.anode' },
-          expect: 7 / 680,
+          signal: ledLoop.current,
+          expect: 0.0105,
           goal: 'current',
           far: 'Is the resistor in the loop, and does the LED point down, toward the battery’s minus?',
         },
@@ -178,57 +158,37 @@ export const introduction: Record<string, Guide> = {
   'split-the-voltage': {
     steps: [
       {
-        id: 'divider',
-        title: 'Two resistors share the voltage',
-        why: 'The same current flows through both, so each takes **the share of the voltage that matches its share of the resistance**. The device needs 3 of the 9 V. That leaves twice as much for R1 as for R2.',
+        id: 'row',
+        title: 'Put two resistors in a row',
+        why: 'The device sits between them. The upper one takes part of the 9 V, and the device gets what is left. Start with two equal ones.',
         take: [
           {
             part: 'r1',
-            as: 'the upper resistor',
+            as: 'upper resistor',
             at: { x: 7, y: -6 },
             name: 'R1',
-            params: { resistance: 2000 },
+            params: { resistance: 1000 },
           },
-          { part: 'r2', as: 'the lower resistor', at: { x: 12, y: 0 }, rotation: 90, name: 'R2' },
+          { part: 'r2', as: 'lower resistor', at: { x: 12, y: 0 }, rotation: 90, name: 'R2' },
         ],
-        act: 'R1 starts at the battery’s plus, and R2 ends at ground.',
+        act: 'The upper one starts at the battery’s plus. The lower one stands beside the device, down to ground.',
+        yours: {
+          wires: [['r1.b', 'load.a']],
+          ask: '{r1} still has a free end. Where does it go, so that the device sits **between the two resistors**?',
+          because: 'Above this point is {r1}. Below it are {r2} and the device.',
+        },
         watch: {
           about: 'At the device',
           signal: voltage('load.a', 'load.b'),
-          expect: 3,
-          goal: 'voltage',
-          near: 'Too little, and not by chance. The next step finds out why.',
-          far: 'Both resistors have to meet at the top of the device, the 1 kΩ at the bottom.',
-        },
-        yours: {
-          wires: [['r1.b', 'load.a']],
-          ask: 'R2 lies beside the device. Where does the free end of R1 go, so that the device gets **its share** of the 9 V?',
-          because:
-            'Above this point R1 takes its share, and below it R2 takes the rest. The device sits right there.',
-        },
-      },
-      {
-        id: 'loading',
-        title: 'Why is it less than 3 V?',
-        why: 'Your formula was right for two resistors. But there are three parts on the bench.',
-        guess: {
-          question: 'Where does the missing voltage go?',
-          options: [
-            'The battery is too weak',
-            'The device takes current too, beside R2',
-            'Resistors are never exact',
-          ],
-          right: 1,
-          because:
-            'The device is a second way down, beside R2. **Two ways together resist less than one**, so the lower half is smaller than you thought. This is called loading.',
+          expect: 4.3,
+          far: 'Both resistors have to meet at the top of the device.',
         },
       },
       {
         id: 'upper',
-        title: 'Count the device in',
-        why: 'The divider formula still holds. Put in what is really there: the lower half is R2 and the device together.',
+        title: 'Bring it down to 3 V',
+        why: 'Equal resistors share the 9 V about equally, and that is too much for the device. {r1} has to take more, so it has to be larger. {r2} stays at 1 kΩ.',
         change: { part: 'r1', params: { resistance: 1800 } },
-        act: 'Give the upper resistor this value, and look again.',
         watch: {
           about: 'At the device',
           signal: voltage('load.a', 'load.b'),

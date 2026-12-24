@@ -1,18 +1,27 @@
 import { catalog } from '@livebench/catalog';
 import { useBench } from '@livebench/module';
 import { Button, Dialog, formatQuantity, IconButton, useObservable } from '@livebench/ui';
-import { Flame, GraduationCap, Pin, PinOff, Play, RotateCcw, Volume2 } from 'lucide-react';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { type CheckState, GOALS_PIN, type Winnings } from '../campaign.ts';
+import { Flame, GraduationCap, Pin, PinOff, RotateCcw, Volume2 } from 'lucide-react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { type CheckState, goalsCard, type Winnings } from '../campaign.ts';
 import { type DestroyedPart, hasListening, type Obstacle } from '../model/check.ts';
-import { guideOf } from '../model/guide.ts';
+import { guideOf, theoryOf, wayOf } from '../model/guide.ts';
 import type { Challenge, Debrief, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
-import { GoalList } from './goals.tsx';
+import { GoalList, Miss, TestButton } from './goals.tsx';
 import { Again, GuideSection, isAgainOpen, useOpenStep } from './guide.tsx';
 import { formatMoney } from './money.tsx';
 import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
+import { Background } from './theory.tsx';
 
 /** Beside the bench: what to build, whether it works, and help on the way. */
 export function ChallengePanel() {
@@ -38,16 +47,19 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
   const check = useObservable(campaign.check);
   const { bonuses } = useObservable(campaign.progress);
   const guided = useObservable(campaign.guided);
-  const bench = useBench();
-  const pinned = useObservable(useMemo(() => bench.pins.isPinned(GOALS_PIN), [bench]));
   const [celebrated, setCelebrated] = useState<Winnings | null>(null);
-  const outdated = check.kind === 'done' && check.outdated;
+  const [idea, setIdea] = useState(false);
+  // Read, and put aside to go on.
+  const [read, setRead] = useState<CheckState | null>(null);
   const winnings = check.kind === 'done' ? check.winnings : null;
-  const following = campaign.following(skill);
+  const isSolved = campaign.isSolved(skill);
+  const says = check.kind !== 'idle' && check.kind !== 'running' && testId(check) !== testId(read);
+  // While the panel is there, the card on the bench would say the same once more.
+  useEffect(() => campaign.coverGoals(), [campaign]);
   return (
     <div className="challenge lb-paper">
-      <div className="challenge-scroll">
-        <header className="challenge-title">
+      <header className="challenge-head">
+        <div className="challenge-title">
           <h2>{skill.title}</h2>
           <IconButton
             title="Restart this challenge"
@@ -56,60 +68,41 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
           >
             <RotateCcw />
           </IconButton>
-        </header>
-        <Prose text={challenge.brief} />
-        <GuideSection skill={skill} challenge={challenge} />
-        {challenge.tip && (
-          <aside className="challenge-tip">
-            <h3 className="lb-section-title">On the bench</h3>
-            <Prose text={challenge.tip} />
-          </aside>
-        )}
-
-        <section data-outdated={outdated || undefined}>
-          <header className="goals-title">
-            <h3 className="lb-section-title">Goals</h3>
-            <IconButton
-              title={pinned ? 'Take the goals off the bench' : 'Pin the goals to the bench'}
-              description="Keeps them in a corner of the bench, also while another panel is open."
-              aria-pressed={pinned}
-              onClick={() => bench.pins.toggle(GOALS_PIN)}
-            >
-              {pinned ? <PinOff /> : <Pin />}
-            </IconButton>
-          </header>
+          <IconButton title="Skill tree" onClick={() => campaign.show('tree', skill.id)}>
+            <GraduationCap />
+          </IconButton>
+        </div>
+        <section
+          aria-labelledby="challenge-goals"
+          data-outdated={(check.kind === 'done' && check.outdated) || undefined}
+        >
+          <div className="goals-title">
+            <h3 id="challenge-goals" className="lb-section-title">
+              Goals
+            </h3>
+            <GoalsCardSwitch />
+            <TestButton />
+          </div>
           <GoalList skill={skill} challenge={challenge} />
         </section>
-
-        <Outcome check={check} />
-        {campaign.isSolved(skill) && (
-          <>
-            <Again skill={skill} />
-            <DebriefSection debrief={challenge.debrief} />
-            <Button onClick={() => campaign.goOn(skill)}>
-              {following.length === 1 ? `Next: ${following[0]?.title}` : 'Choose what’s next'}
-            </Button>
-          </>
+      </header>
+      <div className="challenge-scroll">
+        {says ? (
+          <Outcome
+            skill={skill}
+            challenge={challenge}
+            check={check}
+            onRead={() => setRead(check)}
+          />
+        ) : isSolved ? (
+          <Solved skill={skill} challenge={challenge} />
+        ) : guided ? (
+          <GuideSection skill={skill} challenge={challenge} onHelp={() => setIdea(true)} />
+        ) : (
+          <OnYourOwn skill={skill} challenge={challenge} />
         )}
-        {challenge.listen && <Listen />}
-        {!guided && <Hints key={skill.id} hints={challenge.hints} />}
-        <details className="challenge-lesson">
-          <summary>The idea behind it</summary>
-          <Prose text={challenge.lesson} />
-        </details>
+        <More skill={skill} challenge={challenge} idea={idea} onIdea={setIdea} />
       </div>
-      <footer>
-        <Button
-          variant="primary"
-          disabled={check.kind === 'running'}
-          onClick={() => campaign.runCheck()}
-        >
-          <Play aria-hidden /> {check.kind === 'running' ? 'Testing…' : 'Test my circuit'}
-        </Button>
-        <Button onClick={() => campaign.show('tree', skill.id)}>
-          <GraduationCap aria-hidden /> Skill tree
-        </Button>
-      </footer>
       {winnings && winnings !== celebrated && (
         <Celebration
           winnings={winnings}
@@ -121,76 +114,251 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
   );
 }
 
-function Outcome({ check }: { check: CheckState }) {
+function GoalsCardSwitch() {
   const campaign = useCampaign();
-  const skill = useObservable(campaign.current);
-  const openStep = useOpenStep(skill);
-  const { at } = useObservable(campaign.way);
-  if (check.kind === 'obstacle') {
-    return (
-      <div className="outcome" data-tone="problem">
-        <p>{explainObstacle(check.obstacle)}</p>
-        {check.obstacle.kind === 'missing-given' && (
-          <Button onClick={() => campaign.restoreGivenParts()}>Put them back</Button>
-        )}
+  const { settings } = useBench();
+  const card = useObservable(useMemo(() => settings.watch(goalsCard), [settings]));
+  return (
+    <IconButton
+      title={card ? 'Take the goals off the bench' : 'Pin the goals to the bench'}
+      description="Pinned, they show in a corner of the bench while another panel covers this one."
+      aria-pressed={card !== null}
+      onClick={() => campaign.wantGoalsCard(card === null)}
+    >
+      {card ? <PinOff /> : <Pin />}
+    </IconButton>
+  );
+}
+
+/** The same test stays the same when the circuit changes after it. */
+const testId = (check: CheckState | null) => (check?.kind === 'done' ? check.result : check);
+
+function OnYourOwn({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
+  const campaign = useCampaign();
+  return (
+    <section className="guide">
+      <Prose text={challenge.brief} />
+      <div className="now">
+        <h4>
+          <span className="now-label">Now</span> Build a circuit that meets the goals.
+        </h4>
+        <Button variant="primary" onClick={() => campaign.runCheck()}>
+          Test my circuit
+        </Button>
       </div>
+      <Hints key={skill.id} hints={challenge.hints} />
+      <Button variant="quiet" onClick={() => campaign.setGuided(true)}>
+        Show me the way
+      </Button>
+    </section>
+  );
+}
+
+function Solved({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
+  const campaign = useCampaign();
+  useObservable(campaign.progress);
+  const check = useObservable(campaign.check);
+  const following = campaign.following(skill);
+  return (
+    <section className="guide">
+      <div className="now">
+        <h4>You have solved this one.</h4>
+        <Button variant="primary" onClick={() => campaign.goOn(skill)}>
+          {following.length === 1 ? `Next: ${following[0]?.title}` : 'Choose what’s next'}
+        </Button>
+      </div>
+      {check.kind === 'done' && check.result.passed && (
+        <Miss skill={skill} challenge={challenge} check={check} />
+      )}
+      <Again skill={skill} />
+      <DebriefSection debrief={challenge.debrief} />
+    </section>
+  );
+}
+
+interface MoreProps {
+  skill: Skill;
+  challenge: Challenge;
+  /** Whether the idea is unfolded. */
+  idea: boolean;
+  onIdea(open: boolean): void;
+}
+
+/** Everything that is good to know and not needed right now. */
+function More({ skill, challenge, idea, onIdea }: MoreProps) {
+  const campaign = useCampaign();
+  const guided = useObservable(campaign.guided);
+  const { at } = useObservable(campaign.way);
+  const step = wayOf(skill)?.steps[at];
+  const about = useRef<HTMLDetailsElement>(null);
+  const theory = guided && step && theoryOf(skill, step);
+  return (
+    <div className="more">
+      {challenge.listen && <Listen />}
+      {challenge.tip && (
+        <details>
+          <summary>How do I do that on the bench?</summary>
+          <Prose text={challenge.tip} />
+        </details>
+      )}
+      <details
+        ref={about}
+        open={idea}
+        onToggle={(event) => {
+          onIdea(event.currentTarget.open);
+          if (event.currentTarget.open) about.current?.scrollIntoView({ block: 'start' });
+        }}
+      >
+        <summary>The idea behind it</summary>
+        <Prose text={challenge.lesson} />
+        {theory && <Background step={theory} />}
+      </details>
+      {guided && !campaign.isSolved(skill) && (
+        <Button variant="quiet" onClick={() => campaign.setGuided(false)}>
+          I’ll do it on my own
+        </Button>
+      )}
+    </div>
+  );
+}
+
+interface OutcomeProps {
+  skill: Skill;
+  challenge: Challenge;
+  check: CheckState;
+  /** On to what there is to do. */
+  onRead(): void;
+}
+
+/** What the test says, and what to do about it. */
+function Outcome({ skill, challenge, check, onRead }: OutcomeProps) {
+  const campaign = useCampaign();
+  const openStep = useOpenStep(skill);
+  const guided = useObservable(campaign.guided);
+  const { at } = useObservable(campaign.way);
+  const back = (
+    <Button variant="quiet" onClick={onRead}>
+      {guided ? 'Back to the step' : 'Back'}
+    </Button>
+  );
+  const again = (
+    <Button variant="primary" onClick={() => campaign.runCheck()}>
+      Test again
+    </Button>
+  );
+  if (check.kind === 'obstacle') {
+    const isMissing = check.obstacle.kind === 'missing-given';
+    return (
+      <Says tone="problem" title="The test cannot start yet">
+        <p>{explainObstacle(check.obstacle)}</p>
+        {isMissing ? (
+          <Button
+            variant="primary"
+            onClick={() => {
+              campaign.restoreGivenParts();
+              onRead();
+            }}
+          >
+            Put them back
+          </Button>
+        ) : (
+          again
+        )}
+        {back}
+      </Says>
     );
   }
   if (check.kind === 'failed') {
     return (
-      <div className="outcome" data-tone="problem">
+      <Says tone="problem" title="The test did not work">
         <p>{check.message}</p>
-      </div>
+        {again}
+        {back}
+      </Says>
     );
   }
   if (check.kind !== 'done') return null;
-  const { result, outdated, cost, broken } = check;
-  const advice = (skill && guideOf(skill)?.broken) ?? {};
-  if (outdated) {
-    return <p className="outcome">You have changed the circuit since this test.</p>;
-  }
+  const { result, cost, broken } = check;
   if (result.error) {
     return (
-      <div className="outcome" data-tone="problem">
+      <Says tone="problem" title="The test did not work">
         <p>{result.error.message}</p>
-      </div>
+        {again}
+        {back}
+      </Says>
     );
   }
   if (result.destroyed.length > 0) {
+    const advice = guideOf(skill)?.broken ?? {};
     return (
-      <div className="outcome" data-tone="danger">
+      <Says tone="danger" title="Something would burn">
         {result.destroyed.map((part) => (
           <p key={part.part}>
             <Flame aria-hidden /> {explainFailure(part, part.given ? undefined : advice[part.type])}
           </p>
         ))}
         {cost > 0 && <p>New parts cost {formatMoney(cost)}.</p>}
-      </div>
+        {again}
+        {back}
+      </Says>
     );
   }
-  if (!result.passed && openStep !== null) {
+  if (result.passed) {
     return (
-      <div className="outcome" data-tone="problem">
+      <>
+        {broken > 0 && <p>It works. The broken parts on your bench have been replaced.</p>}
+        <Solved skill={skill} challenge={challenge} />
+      </>
+    );
+  }
+  if (openStep !== null) {
+    return (
+      <Says tone="problem" title="Not finished yet">
         <p>
           A connection is still open, so the test cannot say much yet. Step {openStep + 1} asks
           where it goes.
         </p>
-        {at !== openStep && (
-          <Button onClick={() => campaign.goTo(openStep)}>Go to step {openStep + 1}</Button>
-        )}
-      </div>
+        <Button
+          variant="primary"
+          onClick={() => {
+            if (at !== openStep) campaign.goTo(openStep);
+            onRead();
+          }}
+        >
+          Go to step {openStep + 1}
+        </Button>
+      </Says>
     );
   }
-  return result.passed ? (
-    <p className="outcome" data-tone="good">
-      It works. Every goal is met.
-      {broken > 0 && ' The broken parts on your bench have been replaced.'}
-    </p>
-  ) : broken > 0 ? (
-    <p className="outcome">
-      The test used fresh parts. The bench still has broken ones, so it can show something else.
-    </p>
-  ) : null;
+  return (
+    <Says tone="problem" title="Not there yet">
+      <Miss skill={skill} challenge={challenge} check={check} />
+      {broken > 0 && (
+        <p>
+          The test used fresh parts. The bench still has broken ones, so it can show something else.
+        </p>
+      )}
+      {again}
+      {back}
+    </Says>
+  );
+}
+
+function Says({
+  tone,
+  title,
+  children,
+}: {
+  tone: 'problem' | 'danger';
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="outcome" data-tone={tone} role="status">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
 }
 
 const list = new Intl.ListFormat('en', { type: 'conjunction' });
@@ -352,7 +520,9 @@ function Celebration({ winnings, again, onClose }: CelebrationProps) {
             <Button
               onClick={() => {
                 onClose();
-                document.getElementById('campaign-again')?.scrollIntoView({ block: 'start' });
+                const again = document.getElementById('campaign-again');
+                again?.setAttribute('open', '');
+                again?.scrollIntoView({ block: 'start' });
               }}
             >
               Try other numbers
