@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0
+## 0.5.1
 
 - With mains in a circuit, the colors of the low-voltage wires stay readable. The legend says "or
   more" when a voltage is far above its scale.
