@@ -1,17 +1,70 @@
+import { useBench } from '@livebench/module';
 import { Button, Tooltip, useObservable } from '@livebench/ui';
-import { Check, Circle, Gift, Lock, RotateCcw, Star } from 'lucide-react';
+import { BookOpen, Check, Circle, Gift, Lock, RotateCcw, Star } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { equipment, paths, rules, skillById } from '../content/index.ts';
 import { AGAIN, guideOf } from '../model/guide.ts';
+import { lessonKey, lessonsFor, type TreeLesson } from '../model/lessons.ts';
 import { bonusKey, skillState } from '../model/progress.ts';
 import type { Skill } from '../model/types.ts';
-import { useCampaign } from './context.ts';
+import { useCampaign, useTreeLessons } from './context.ts';
 import { formatMoney } from './money.tsx';
 import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
 
+/** Everything about what is selected on the skill tree, and the way into it. */
+export function Details() {
+  const selected = useObservable(useCampaign().selected);
+  const lesson = useTreeLessons().find(({ id }) => lessonKey(id) === selected);
+  return lesson ? <LessonDetails lesson={lesson} /> : <SkillDetails />;
+}
+
+function LessonDetails({ lesson }: { lesson: TreeLesson }) {
+  const { lessons } = useBench();
+  const campaign = useCampaign();
+  const helps = lesson.for.flatMap((id) => skillById.get(id) ?? []);
+  return (
+    <aside className="skill" key={lesson.id}>
+      <div className="skill-scroll">
+        <p className="skill-path">Lesson</p>
+        <h2>{lesson.title}</h2>
+        <p className="skill-summary">{lesson.summary}</p>
+        <p>{lessonNote(lesson)}</p>
+        <section>
+          <h3 className="lb-section-title">Helps you with</h3>
+          <ul className="skill-links">
+            {helps.map((skill) => (
+              <li key={skill.id}>
+                <Button variant="quiet" onClick={() => campaign.selected.set(skill.id)}>
+                  {skill.title}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <footer>
+        <Button variant="primary" onClick={() => lessons.open(lesson.id)}>
+          <BookOpen aria-hidden />
+          {lesson.done === lesson.steps
+            ? 'Read it again'
+            : lesson.done > 0
+              ? 'Continue the lesson'
+              : 'Open the lesson'}
+        </Button>
+      </footer>
+    </aside>
+  );
+}
+
+function lessonNote({ done, steps }: TreeLesson): string {
+  if (done === steps) return 'You have done all of its steps.';
+  if (done > 0) return `You have done ${done} of its ${steps} steps.`;
+  return `It has ${steps} short steps. It is open at any time, and no challenge requires it.`;
+}
+
 /** Everything about the selected skill, and the way into its challenge. */
-export function SkillDetails() {
+function SkillDetails() {
   const campaign = useCampaign();
   const progress = useObservable(campaign.progress);
   const selected = useObservable(campaign.selected);
@@ -20,6 +73,7 @@ export function SkillDetails() {
   const path = paths.find(({ id }) => id === skill.path);
   const gift = equipment.find(({ id }) => id === skill.gift);
   const { challenge } = skill;
+  const lessons = lessonsFor(skill, useTreeLessons());
   return (
     <aside
       className="skill"
@@ -64,6 +118,28 @@ export function SkillDetails() {
                   </span>
                 </li>
               )}
+            </ul>
+          </section>
+        )}
+        {lessons.length > 0 && (
+          <section>
+            <h3 className="lb-section-title">Lessons that help</h3>
+            <ul className="skill-links">
+              {lessons.map((lesson) => (
+                <li key={lesson.id}>
+                  <Button
+                    variant="quiet"
+                    onClick={() => campaign.selected.set(lessonKey(lesson.id))}
+                  >
+                    {lesson.done === lesson.steps ? (
+                      <Check aria-hidden />
+                    ) : (
+                      <BookOpen aria-hidden />
+                    )}
+                    {lesson.title}
+                  </Button>
+                </li>
+              ))}
             </ul>
           </section>
         )}

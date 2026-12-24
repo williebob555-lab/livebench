@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.2
+
+- The lessons are on the skill tree, as paper tags tied to the challenge that uses their idea first. They are open at any time. A ring on the tag fills with the steps you have done, and a tick shows a finished lesson.
+- Beside the tree, a lesson shows which challenges it helps with, and a challenge shows its lessons.
+- A lesson opened from the skill tree leads back to it.
+
 ## 0.9.1
 
 - The challenge window is new. The goals are at the top, and below them is the one thing to do now. Everything else is folded away.

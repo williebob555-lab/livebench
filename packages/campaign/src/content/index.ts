@@ -8,6 +8,7 @@ import { salvage } from './salvage.ts';
 import { speakers } from './speakers.ts';
 import { tone } from './tone.ts';
 
+export { lessonPlaces } from './lessons.ts';
 export { paths } from './paths.ts';
 export { partPrice, rules } from './rules.ts';
 export { equipment } from './shop.ts';

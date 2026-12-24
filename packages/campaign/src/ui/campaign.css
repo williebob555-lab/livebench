@@ -121,6 +121,17 @@
   padding: var(--space-4);
   overflow-y: auto;
 }
+.skill-links {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  justify-items: start;
+  gap: var(--space-1);
+}
+.skill-links .lb-button {
+  padding-inline: 0;
+}
 .skill-path {
   color: var(--ink-3);
   font-size: var(--text-sm);

@@ -1,6 +1,6 @@
 import type { Point } from '@livebench/catalog';
-import { paths, skillById, skills } from '../../content/index.ts';
-import type { Skill } from '../../model/types.ts';
+import { lessonPlaces, paths, skillById, skills } from '../../content/index.ts';
+import type { LessonPlace, Skill } from '../../model/types.ts';
 
 /** Where the introduction ends and all paths begin. */
 export const CENTRE: Point = { x: 0, y: 0 };
@@ -11,6 +11,9 @@ const MARGIN = 4;
 /** Half the width and height of the picture of a skill. */
 export const pictureSize = (skill: Skill): Point =>
   typeof skill.picture === 'string' ? { x: 2.5, y: 2.05 } : { x: 2, y: 1.45 };
+
+/** Half the width and height of the paper tag of a lesson. */
+export const TAG: Point = { x: 2.3, y: 0.7 };
 
 const introduction = skills.filter((skill) => skill.path === null);
 export const lastStep = introduction.at(-1) as Skill;
@@ -138,7 +141,19 @@ export function wayTo(skill: Skill, passed: ReadonlySet<string>): Wire[] {
   return [];
 }
 
-const all = [CENTRE, ...skills.map((skill) => skill.at), ...paths.map((path) => path.sign)];
+/** The string that ties the tag of a lesson to its skill. It starts at the hole in the tag. */
+export function stringOf({ at, for: [first] }: LessonPlace): { hole: Point; end: Point } {
+  const to = skillById.get(first)?.at ?? at;
+  const side = to.x < at.x ? -1 : 1;
+  return { hole: { x: at.x + side * (TAG.x - 0.28), y: at.y }, end: to };
+}
+
+const all = [
+  CENTRE,
+  ...skills.map((skill) => skill.at),
+  ...paths.map((path) => path.sign),
+  ...lessonPlaces.map((lesson) => lesson.at),
+];
 const min = (axis: 'x' | 'y') => Math.min(...all.map((p) => p[axis])) - MARGIN;
 const max = (axis: 'x' | 'y') => Math.max(...all.map((p) => p[axis])) + MARGIN;
 

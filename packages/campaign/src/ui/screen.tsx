@@ -6,7 +6,7 @@ import { useCampaign } from './context.ts';
 import { formatMoney } from './money.tsx';
 import { ResetQuestion } from './reset.tsx';
 import { Shop } from './shop.tsx';
-import { SkillDetails } from './skill-details.tsx';
+import { Details } from './skill-details.tsx';
 import { SkillTree } from './skill-tree.tsx';
 
 /** The campaign's own page: the skill tree and the shop. */
@@ -58,7 +58,7 @@ export function CampaignScreen() {
       {view === 'tree' ? (
         <div className="campaign-body">
           <SkillTree />
-          <SkillDetails />
+          <Details />
         </div>
       ) : (
         <Shop />
