@@ -1,19 +1,22 @@
 import { type PartDefinition, partKey } from '@livebench/catalog';
 import { compileNetlist, type Part, type Problem, type Wire } from '@livebench/document';
-
+import { handleOf } from '@livebench/formula';
 import { useBench, useSetting, useShortcut } from '@livebench/module';
 import { Button, Segmented, useObservable } from '@livebench/ui';
 import { BookOpenText, ChevronRight, TriangleAlert } from 'lucide-react';
 
 import { useEffect, useMemo, useState } from 'react';
 import { partOfDevice } from '../editor.ts';
+import { terminalReference } from '../live/references.ts';
 import type { SteadyReading } from '../live/steady.ts';
 import { ownedParts } from '../settings.ts';
 import { bridgedParts } from '../wiring/boards.ts';
 import { useDocument, useEditor, useLive, useSteady } from './hooks.ts';
+import { voltageAcross } from './hover-card.tsx';
 import { ParamForm } from './param-form.tsx';
 import { PartPicture } from './part-symbol.tsx';
 import { RealValues } from './real-values.tsx';
+import { Reference } from './reference.tsx';
 import { TruthTableSection } from './truth-table.tsx';
 
 /** Everything about what is selected: readings now, settings, and how it works. */
@@ -192,11 +195,11 @@ function PartFailure({ part }: { part: Part }) {
 }
 
 /** A mean, and below it the alternating part if there is one. */
-function ReadingCell({ reading }: { reading: SteadyReading | undefined }) {
+function ReadingCell({ reading, name }: { reading: SteadyReading | undefined; name: string }) {
   if (!reading) return <td>–</td>;
   return (
     <td>
-      {reading.mean}
+      <Reference name={name}>{reading.mean}</Reference>
       {reading.swing !== undefined && (
         <small title="How strongly it swings around that, as an RMS value">{reading.swing}</small>
       )}
@@ -205,6 +208,7 @@ function ReadingCell({ reading }: { reading: SteadyReading | undefined }) {
 }
 
 function PartReadings({ part, definition }: { part: Part; definition: PartDefinition }) {
+  const editor = useEditor();
   const live = useLive();
   const steady = useSteady();
   if (!live || definition.board || definition.simulation.kind === 'none') return null;
@@ -212,6 +216,8 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
   if (!(part.id in readings.circuit.document.parts)) return null;
   const power = readings.part(frame, part.id, 'power');
   const temperature = readings.part(frame, part.id, 'temperature');
+  const across = voltageAcross(editor, part.id, live);
+  const handle = handleOf(part.name);
   return (
     <section>
       <h3 className="lb-section-title">Right now</h3>
@@ -234,9 +240,11 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
                   {terminal.label}
                 </th>
                 <ReadingCell
+                  name={terminalReference(part, terminal.id, 'V')}
                   reading={voltage && steady.reading(`${terminal.id} V`, voltage, 'V')}
                 />
                 <ReadingCell
+                  name={terminalReference(part, terminal.id, 'I')}
                   reading={current && steady.reading(`${terminal.id} A`, current, 'A')}
                 />
               </tr>
@@ -245,10 +253,20 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
         </tbody>
       </table>
       <dl className="ws-facts">
+        {across !== null && (
+          <>
+            <dt>Voltage across</dt>
+            <dd>
+              <Reference name={`${handle}.V`}>{steady.number('across', across, 'V')}</Reference>
+            </dd>
+          </>
+        )}
         {power && (
           <>
             <dt>Power</dt>
-            <dd>{steady.number('power', power.mean, 'W')}</dd>
+            <dd>
+              <Reference name={`${handle}.P`}>{steady.number('power', power.mean, 'W')}</Reference>
+            </dd>
           </>
         )}
         {temperature && (

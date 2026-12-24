@@ -10,13 +10,22 @@ import {
   readWave,
   standardValues,
 } from '@livebench/catalog';
-import { type Part, setParam } from '@livebench/document';
+import {
+  formulaOf,
+  linkProblem,
+  type Part,
+  setParam,
+  settingsOf,
+  unlink,
+} from '@livebench/document';
 import { useBench } from '@livebench/module';
 import { Button, formatQuantity, NumberField, Switch, Tooltip, useObservable } from '@livebench/ui';
-import { Lock } from 'lucide-react';
+import { Link, Lock } from 'lucide-react';
 import { useRef } from 'react';
+import { isFormula } from '../editor.ts';
 import { inSentence } from '../labels.ts';
-import { useEditor } from './hooks.ts';
+import { useDocument, useEditor } from './hooks.ts';
+import { Reference } from './reference.tsx';
 
 /** Editors for a part's parameters, made from its definition. */
 export function ParamForm({
@@ -90,9 +99,7 @@ export function ParamForm({
       )}
       {params.map((param) => (
         <div className="ws-param" key={param.id}>
-          <Tooltip title={param.label} description={param.help} side="left">
-            <span>{param.label}</span>
-          </Tooltip>
+          <ParamName part={part} param={param} />
           {part.preset !== undefined && !access.fixed(part.id, param.id) && (
             <button
               type="button"
@@ -117,6 +124,55 @@ export function ParamForm({
         </div>
       ))}
     </div>
+  );
+}
+
+/** What a setting is called. A number can be taken from here into the notepad or another part. */
+function ParamName({ part, param }: { part: Part; param: ParamDefinition }) {
+  const name = settingsOf(part).find((setting) => setting.param.id === param.id)?.name;
+  if (name === undefined) {
+    return (
+      <Tooltip title={param.label} description={param.help} side="left">
+        <span>{param.label}</span>
+      </Tooltip>
+    );
+  }
+  return (
+    <span>
+      <Reference name={name} help={param.help}>
+        {param.label}
+      </Reference>
+    </span>
+  );
+}
+
+/** What a setting follows, with a way to end that. */
+function LinkNote({ part, param }: { part: Part; param: NumberParam }) {
+  const editor = useEditor();
+  const document = useDocument();
+  const formula = document ? formulaOf(document, part.id, param.id) : undefined;
+  if (!document || formula === undefined) return null;
+  const problem = linkProblem(document, part.id, param.id);
+  return (
+    <span className="ws-link" data-problem={problem ? '' : undefined}>
+      <Link aria-hidden="true" />
+      <span title={problem}>
+        Follows {formula}
+        {problem && `. ${problem}`}
+      </span>
+      <button
+        type="button"
+        title="Keep this value and stop following"
+        onClick={() =>
+          editor.store?.edit(`Unlink ${part.name} ${inSentence(param.label)}`, (draft) => {
+            const target = draft.parts[part.id];
+            if (target) unlink(target, param.id);
+          })
+        }
+      >
+        Unlink
+      </button>
+    </span>
   );
 }
 
@@ -222,6 +278,7 @@ function NumberEditor({
   slider: readonly [number, number] | undefined;
 }) {
   const editor = useEditor();
+  const document = useDocument();
   const gesture = useRef<ReturnType<NonNullable<typeof editor.store>['gesture']> | null>(null);
   const [low, high] = slider ?? [param.min, param.max];
   const isLog = param.scale === 'log' && low > 0;
@@ -265,8 +322,24 @@ function NumberEditor({
         min={param.min}
         max={param.max}
         scale={param.scale}
-        onChange={(next) => editor.setPartParam(part.id, param.id, next)}
+        onChange={(next) => {
+          // The same number typed over a formula has to end it too.
+          if (next !== value) editor.setPartParam(part.id, param.id, next);
+          else {
+            editor.store?.edit(`Change ${part.name}`, (draft) => {
+              const target = draft.parts[part.id];
+              if (target) unlink(target, param.id);
+            });
+          }
+        }}
+        formula={{
+          text: document ? formulaOf(document, part.id, param.id) : undefined,
+          isFormula,
+          accepts: (text) => 'value' in editor.readFormula(part.id, param, text),
+          onChange: (text) => editor.setFormula(part.id, param, text),
+        }}
       />
+      <LinkNote part={part} param={param} />
     </span>
   );
 }

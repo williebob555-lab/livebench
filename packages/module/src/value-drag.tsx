@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Taking, ValueInHand } from './value-in-hand.ts';
+import type { References } from './references.ts';
+import type { ScreenPoint, Taking, ValueInHand } from './value-in-hand.ts';
 
 /** Pixels the pointer may move before a press becomes a drag. */
 const SLOP = 4;
@@ -11,8 +12,20 @@ export interface DraggedValue {
   taking: Taking | null;
 }
 
-/** Lets a value be dragged from an element onto a part. Shorter presses stay clicks. */
-export function useValueDrag(hand: ValueInHand, text: string) {
+/** What a value is called, for places that take its name and not its number. */
+interface Named {
+  references: References;
+  name: string;
+}
+
+const isOverNotepad = ({ clientX, clientY }: ScreenPoint): boolean =>
+  document.elementFromPoint(clientX, clientY)?.closest('[data-takes-references]') != null;
+
+/**
+ * Lets a value be dragged from an element onto a part, and one with a name into the notepad too.
+ * Shorter presses stay clicks.
+ */
+export function useValueDrag(hand: ValueInHand, value: string | (() => string), named?: Named) {
   const [dragged, setDragged] = useState<DraggedValue | null>(null);
   const stop = useRef<(() => void) | null>(null);
   /** The click that the browser still sends after a drag is not meant as one. */
@@ -26,6 +39,7 @@ export function useValueDrag(hand: ValueInHand, text: string) {
     const controller = new AbortController();
     const { signal } = controller;
     let isDragging = false;
+    const text = typeof value === 'string' ? value : value();
     const end = () => {
       controller.abort();
       stop.current = null;
@@ -43,13 +57,17 @@ export function useValueDrag(hand: ValueInHand, text: string) {
         hand.copied.set(null);
         element.setPointerCapture(event.pointerId);
       }
-      setDragged({ x, y, taking: hand.taker?.over(text, event) ?? null });
+      const isForNotepad = named !== undefined && isOverNotepad(event);
+      const taking = isForNotepad ? { part: 'the notepad', fits: true } : null;
+      setDragged({ x, y, taking: taking ?? hand.taker?.over(text, event) ?? null });
     };
     const release = (event: PointerEvent) => {
       const { taker } = hand;
       const wasDragging = isDragging;
       end();
-      if (wasDragging) taker?.drop(text, event);
+      if (!wasDragging) return;
+      if (named && isOverNotepad(event)) named.references.insert(named.name);
+      else taker?.drop(text, event);
     };
     const giveUp = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !isDragging) return;

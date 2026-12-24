@@ -1,6 +1,6 @@
+import { copyText, formatFraction, formatResult, quantityOf } from '@livebench/formula';
 import { expect, test } from 'vitest';
-import { calculate } from './calculate.ts';
-import { copyText, formatFraction, formatResult } from './format.ts';
+import { calculate, type PartValues } from './calculate.ts';
 
 /** What stands beside the last line of a page. */
 function last(page: string): string {
@@ -276,4 +276,50 @@ test('a calculation is read out with the parentheses it needs', () => {
   expect(result?.kind === 'value' && result.reading).toBe('5 − (2 + 1)');
   const [root] = calculate('x^3 = -8');
   expect(root?.kind === 'value' && root.reading).toBe('x = −8^(1/3)');
+});
+
+/** A bench with an LED at 2.01 V behind a resistor. */
+const bench: PartValues = {
+  read: (name) => {
+    const quantity = {
+      'LED1.V': quantityOf(2.01, 'V'),
+      'R1.R': quantityOf(680, 'Ω'),
+      'V.V': quantityOf(9, 'V'),
+      'Q1.base.V': quantityOf(-0.65, 'V'),
+    }[name];
+    if (quantity) return { quantity };
+    return /\d\./.test(name) ? { problem: `There is no ${name}.` } : null;
+  },
+};
+
+test.each([
+  ['LED1.V', '2.01 V'],
+  ['(9 V - LED1.V) / 10mA', '699 Ω'],
+  ['Vf = LED1.V\nIf = 10mA\nR = (9V - Vf) / If', '699 Ω'],
+  ['(9V - LED1.V) / R1.R', '10.2794 mA'],
+  ['9V = LED1.V + I * R1.R', '10.2794 mA'],
+  ['9V = LED1.V + 10mA * R', '699 Ω'],
+  ['2 V.V', '18 V'],
+  ['2R1.R || R1.R', '453.333 Ω'],
+  ['√(LED1.V²)', '2.01 V'],
+  ['-Q1.base.V', '650 mV'],
+  ['drop: V.V - LED1.V', '6.99 V'],
+  // The page has a name of its own that is part of a reference.
+  ['V = 5\nV + LED1.V', '7.01 V'],
+  ['LED9.V', 'LED9.V?'],
+  ['x = LED9.V * 2', 'LED9.V?'],
+  ['see fig.a', ''],
+  ['fig.a', ''],
+  ['LED1.V is what is left', ''],
+])('uses values of parts in %j', (page, result) => {
+  const found = calculate(page, bench).at(-1);
+  const text = found?.kind === 'value' ? formatResult(found.quantity) : undefined;
+  const mark = found?.kind === 'problem' ? found.mark : '';
+  expect((text ?? mark).replaceAll('\u202f', ' ')).toBe(result);
+});
+
+test('compares with a value of a part, and never asks for it', () => {
+  expect(calculate('LED1.V = 2V', bench)[0]).toMatchObject({ kind: 'check', isEqual: false });
+  expect(calculate('V = I * R1.R', bench)[0]).toMatchObject({ kind: 'choice', names: ['I'] });
+  expect(calculate('V = I * R1.R for I', bench)[0]).toMatchObject({ text: 'I = V / R1.R' });
 });

@@ -1,6 +1,7 @@
 import type { BenchModule } from '@livebench/module';
 import { commands } from './commands.ts';
 import { gestures } from './gestures.ts';
+import { CircuitReferences } from './live/references.ts';
 import { BenchPanel } from './panels/bench-panel.tsx';
 import { InspectorPanel } from './panels/inspector-panel.tsx';
 import { PartsPanel } from './panels/parts-panel.tsx';
@@ -37,4 +38,5 @@ export const workspaceModule: BenchModule = {
   ],
   commands,
   gestures: [...gestures],
+  start: (context) => new CircuitReferences(context).start(),
 };

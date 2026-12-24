@@ -1,6 +1,17 @@
 import { useState } from 'react';
 import { formatQuantity, parseQuantity } from './quantity.ts';
 
+/** For a field that also takes formulas. What they mean is for its owner to know. */
+export interface FormulaInput {
+  /** The one that the value comes from now. */
+  text?: string | undefined;
+  isFormula(text: string): boolean;
+  /** Whether it can be used here. */
+  accepts(text: string): boolean;
+  /** Also called for one that cannot be used, to say why. */
+  onChange(text: string): void;
+}
+
 interface NumberFieldProps {
   label: string;
   /** In SI base units. */
@@ -10,6 +21,7 @@ interface NumberFieldProps {
   max?: number;
   scale?: 'linear' | 'log';
   onChange(value: number): void;
+  formula?: FormulaInput;
 }
 
 /**
@@ -24,17 +36,24 @@ export function NumberField({
   max = Number.POSITIVE_INFINITY,
   scale = 'linear',
   onChange,
+  formula,
 }: NumberFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const parsed = draft === null ? value : parseQuantity(draft, unit);
-  const valid = parsed !== null && parsed >= min && parsed <= max;
+  const inRange = parsed !== null && parsed >= min && parsed <= max;
+  const isFormula = draft !== null && parsed === null && formula?.isFormula(draft) === true;
+  const valid = inRange || (isFormula && formula.accepts(draft));
+  const written = formula?.text === undefined ? undefined : `= ${formula.text}`;
 
   const commit = () => {
-    if (draft !== null && valid && parsed !== value) onChange(parsed);
     setDraft(null);
+    if (draft === null || draft === written) return;
+    if (isFormula) formula.onChange(draft);
+    // A number in place of a formula counts also if it is the same number.
+    else if (inRange && (parsed !== value || written !== undefined)) onChange(parsed);
   };
   const nudge = (direction: 1 | -1) => {
-    const base = valid ? parsed : value;
+    const base = inRange ? parsed : value;
     const size = Math.abs(base) || (scale === 'log' && min > 0 ? min : 1);
     const step = 10 ** (Math.floor(Math.log10(size) + 1e-9) - 1);
     const next = Number((base + direction * step).toPrecision(12));
@@ -50,7 +69,10 @@ export function NumberField({
         spellCheck={false}
         value={draft ?? formatQuantity(value, unit, 4)}
         onChange={(event) => setDraft(event.target.value)}
-        onFocus={(event) => event.target.select()}
+        onFocus={({ target }) => {
+          if (written === undefined) target.select();
+          else setDraft(written);
+        }}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key === 'Enter') commit();

@@ -23,6 +23,11 @@ export interface Part {
   model?: string;
   /** Values the user set, in SI base units. */
   params: Record<string, ParamValue>;
+  /**
+   * Formulas for some of the `params`, which follow the settings of other parts. '2 * {r1/resistance}'
+   * has the part's id in it, so it survives a new name. `params` always has the result.
+   */
+  links?: Record<string, string>;
   /** On a breadboard, where it is its real package with real pins and not a symbol. */
   onBoard?: boolean;
   /** Width on the bench in grid units, for parts with a front panel. Their `at` is the top left. */

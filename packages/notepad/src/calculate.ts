@@ -1,18 +1,36 @@
-import { type Expression, evaluate, namesIn, partsOf } from './expression.ts';
-import { formatResult } from './format.ts';
-import { type Context, NotACalculation, parse, type Reading, unitOf } from './parse.ts';
 import {
   add,
   CalculationError,
+  type Context,
+  type Equation,
+  type Expression,
+  evaluate,
+  formatResult,
+  holds,
+  isClose,
   isPure,
+  isReference,
+  NotACalculation,
   nameOf,
+  namesIn,
+  parse,
+  partsOf,
   pure,
   type Quantity,
+  type Reading,
   sameUnit,
-} from './quantity.ts';
-import { simplify } from './simplify.ts';
-import { type Equation, holds, isClose, solve, withoutUnits } from './solve.ts';
-import { write } from './write.ts';
+  simplify,
+  solve,
+  unitOf,
+  withoutUnits,
+  write,
+} from '@livebench/formula';
+
+/** Where references such as 'LED1.V' get their values. */
+export interface PartValues {
+  /** The value, or why there is none. Null if it is not about a part at all, but only text. */
+  read(name: string): { quantity: Quantity } | { problem: string } | null;
+}
 
 export type LineResult =
   /** Only text, or a calculation that is still being typed. */
@@ -59,7 +77,7 @@ const MOST_PASSES = 40;
  * Lines without an empty one in between belong together, and their values go before all others, so
  * that several problems on one page can use the same letters.
  */
-export function calculate(text: string): LineResult[] {
+export function calculate(text: string, parts: PartValues = { read: () => null }): LineResult[] {
   const lines = text.split('\n');
   let block = 0;
   const blocks = lines.map((line) => (line.trim() ? block : ++block));
@@ -72,6 +90,7 @@ export function calculate(text: string): LineResult[] {
         found,
         known.filter((definition) => definition.line > index),
         ({ line }) => blocks[line] === blocks[index],
+        parts,
       );
       const { result, defines } = readLine(line, scope);
       if (defines) found.push({ line: index, ...defines });
@@ -110,12 +129,15 @@ class Scope {
 
   /** Names with a value that is written down among the lines around it. */
   readonly #near = new Set<string>();
+  readonly #parts: PartValues;
 
   constructor(
     above: Definition[],
     below: Definition[],
     isNear: (definition: Definition) => boolean,
+    parts: PartValues,
   ) {
+    this.#parts = parts;
     const isFar = (definition: Definition) => !isNear(definition);
     // The later ones replace the earlier ones.
     const order = [
@@ -133,11 +155,30 @@ class Scope {
   }
 
   isGivenNear(name: string): boolean {
-    return this.#near.has(name);
+    return this.#near.has(name) || (isReference(name) && this.values.has(name));
+  }
+
+  /** Looks up what the calculation takes from parts. Says so if there is nothing to be had. */
+  readParts(...expressions: Expression[]): void {
+    for (const name of unique(expressions.flatMap(namesIn))) {
+      const found = isReference(name) && !this.values.has(name) ? this.#parts.read(name) : null;
+      if (!found) continue;
+      if ('quantity' in found) {
+        this.values.set(name, found.quantity);
+        continue;
+      }
+      const error = new CalculationError(found.problem);
+      error.mark = `${name}?`;
+      throw error;
+    }
   }
 
   context(letters?: ReadonlySet<string>): Context {
-    return { known: this.values, above: this.above, ...(letters && { letters }) };
+    const known = {
+      has: (name: string) =>
+        this.values.has(name) || (isReference(name) && this.#parts.read(name) !== null),
+    };
+    return { known, above: this.above, ...(letters && { letters }) };
   }
 }
 
@@ -158,7 +199,7 @@ function readLine(line: string, scope: Scope): Read {
       : readEquation(left, right, scope);
   } catch (error) {
     if (error instanceof CalculationError) {
-      return { result: { kind: 'problem', mark: '?', text: error.message } };
+      return { result: { kind: 'problem', mark: error.mark, text: error.message } };
     }
     if (error instanceof NotACalculation) return { result: NOTE };
     throw error;
@@ -167,6 +208,7 @@ function readLine(line: string, scope: Scope): Read {
 
 function calculated(source: string, scope: Scope): LineResult {
   const reading = parse(source, scope.context());
+  if (!reading.isSentence) scope.readParts(reading.expression);
   const [unknown] = unknownIn(reading.expression, scope);
   if (unknown === undefined) return resultOf(reading, scope);
   if (reading.isSentence || !reading.hasOperator) return NOTE;
@@ -212,6 +254,7 @@ function readEquation(leftSource: string, rightSource: string, scope: Scope): Re
   // '2 R' is only 2 Ω where nothing says that R is a name.
   let { left, right } = read(wanted ? new Set([wanted]) : undefined);
   if (left.isSentence || right.isSentence) return { result: NOTE };
+  scope.readParts(left.expression, right.expression);
   const target = NAME.test(leftSource.trim()) ? leftSource.trim() : null;
 
   // Where the lines around it give all but one, that one is asked for, whatever it is elsewhere.
@@ -257,7 +300,9 @@ function readEquation(leftSource: string, rightSource: string, scope: Scope): Re
     return { result: { kind: 'choice', names: unknown.filter((name) => name !== target) } };
   }
   const solved = [...solvedIn(equation.left, scope), ...solvedIn(equation.right, scope)];
-  const candidates = [unknown, unique(solved), names].find(({ length }) => length > 0) ?? [];
+  // What a part says cannot be asked for, only compared with.
+  const own = names.filter((name) => !isReference(name));
+  const candidates = [unknown, unique(solved), own].find(({ length }) => length > 0) ?? [];
   const [only] = candidates;
   if (candidates.length === 1 && only !== undefined) return solveFor(only, equation, scope);
   if (names.length === 0) {

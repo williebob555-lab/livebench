@@ -148,7 +148,7 @@ const HINTS: Record<PartControl['kind'], string> = {
 };
 
 /** For parts with two terminals, the mean voltage from the first to the second. */
-function voltageAcross(
+export function voltageAcross(
   editor: Editor,
   id: string,
   live: ReturnType<typeof useLive>,

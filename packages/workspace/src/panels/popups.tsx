@@ -145,7 +145,9 @@ function ValuePopup({ popup }: { popup: Open<'value'> }) {
   /** Enter can also be the key that opened this, and then its release comes here. */
   const entered = useRef(false);
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>('.lb-number input, select, button')?.focus();
+    form.current
+      ?.querySelector<HTMLElement>('.lb-number input, select, button:not(.ws-reference)')
+      ?.focus();
   }, []);
   if (!part || !definition) return null;
   const main = definition.params.filter((param) => definition.label?.includes(param.id));

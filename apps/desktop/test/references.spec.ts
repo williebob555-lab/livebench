@@ -1,0 +1,181 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, test } from './app.ts';
+
+const FOLDER = 'data/bench/Campaign';
+
+const shot = async (page: Page, name: string) => {
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}.png`) });
+};
+
+/** Finds a part with the pointer, whose card says what is under it, and selects it. */
+async function select(page: Page, name: string): Promise<void> {
+  const box = await page.locator('.ws-canvas canvas').boundingBox();
+  if (!box) throw new Error('There is no bench');
+  const card = page.locator('.ws-hover strong');
+  const isFound = async () =>
+    (await card.isVisible()) && /^[^:,]+/.exec((await card.textContent()) ?? '')?.[0] === name;
+  for (let y = 0.2; y < 0.9; y += 0.04) {
+    for (let x = 0.1; x < 0.95; x += 0.03) {
+      await page.mouse.move(box.x + box.width * x, box.y + box.height * y);
+      if (!(await isFound())) continue;
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+      return;
+    }
+  }
+  throw new Error(`There is no ${name} on the bench`);
+}
+
+test('the notepad calculates with the voltage that is really across the LED', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  const events = [{ id: 'a', at: 0, kind: 'passed', skill: 'close-the-loop', reward: 15 }];
+  await writeFile(
+    join(progress, 'laptop.json'),
+    JSON.stringify({ format: 'livebench-campaign', version: 1, events }),
+  );
+  const first = await launch();
+  await first.page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await first.page.getByRole('button', { name: 'Go to the bench' }).click();
+  await expect(first.page.getByRole('heading', { name: 'Goals' })).toBeVisible();
+  await first.electron.close();
+  const path = join(folder, FOLDER, 'Set the current.livebench');
+  const circuit = JSON.parse(await readFile(path, 'utf8'));
+  circuit.parts.r = {
+    id: 'r',
+    type: 'resistor',
+    name: 'R1',
+    at: { x: 8, y: -4 },
+    rotation: 0,
+    mirrored: false,
+    params: { resistance: 2200 },
+  };
+  const wire = (id: string, from: string[], to: string[]) => {
+    const [a, b] = [from, to].map(([part, terminal]) => ({ part, terminal }));
+    circuit.wires[id] = { id, from: a, to: b, via: [] };
+  };
+  wire('w1', ['battery', 'plus'], ['r', 'a']);
+  wire('w2', ['r', 'b'], ['led', 'anode']);
+  await writeFile(path, JSON.stringify(circuit));
+
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await page.getByText('Inspector', { exact: true }).click();
+  await select(page, 'LED');
+
+  // Written by hand, with help.
+  await page.keyboard.press('Control+e');
+  const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
+  await notes.fill('');
+  await page.keyboard.type('R = (9V - LED.');
+  const offers = page.getByRole('listbox', { name: 'Values of the part' });
+  await shot(page, 'suggestions');
+  await expect(offers.getByRole('option').first()).toContainText(
+    /LED\.V\s*Voltage across\s*1\.\d+.V/,
+  );
+  await page.keyboard.press('Enter');
+  await expect(offers).toBeHidden();
+  await page.keyboard.type(') / 10mA');
+  await expect(notes).toHaveValue('R = (9V - LED.V) / 10mA');
+  const result = page.getByRole('button', { name: /^Copy 7\d\d.Ω$/ });
+  await expect(result).toBeVisible();
+  const before = await result.textContent();
+
+  // By pointing at the reading, on a line of its own.
+  await page.keyboard.press('Enter');
+  const across = page.locator('.ws-facts').getByRole('button').first();
+  await across.click();
+  await expect(notes).toHaveValue('R = (9V - LED.V) / 10mA\nLED.V');
+  await expect(page.getByRole('button', { name: /^Copy 1\.\d+.V$/ })).toBeVisible();
+  await page.keyboard.type(' = 5V');
+  await expect(page.getByText('not equal')).toBeVisible();
+  await notes.fill('R = (9V - LED.V) / 10mA');
+
+  // With another current, the LED has another voltage, and the result follows.
+  // On a small screen, the notepad lies over the resistor.
+  await page.keyboard.press('Control+e');
+  await select(page, 'R1 resistor');
+  await page.keyboard.press('Control+e');
+  const resistance = page.locator('.ws-inspector').getByRole('textbox', { name: 'Resistance' });
+  await resistance.fill('330');
+  await resistance.press('Enter');
+  await expect.poll(() => result.textContent()).not.toBe(before);
+  await shot(page, 'live');
+
+  // In the setting of a part it is the number of this moment, and the part does not chase it.
+  await resistance.fill('(9V - LED.V) / 10mA');
+  await resistance.press('Enter');
+  await expect(page.getByText('LED.V is measured and changes')).toBeVisible();
+  await expect(resistance).toHaveValue(/^7\d\d(\.\d)?.Ω$/);
+  await expect(page.getByText('Follows')).toBeHidden();
+  await shot(page, 'number-of-this-moment');
+
+  // Kept as a number, it no longer moves.
+  await page.getByRole('button', { name: 'Keep the number of LED.V' }).click();
+  await expect(notes).toHaveValue(/^R = \(9V - 1\.\d+ V\) \/ 10mA$/);
+  await page.keyboard.press('Control+z');
+  await expect(notes).toHaveValue('R = (9V - LED.V) / 10mA');
+});
+
+test('a setting follows another part', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  const canvas = page.locator('.ws-canvas canvas');
+  await expect(canvas).toBeVisible();
+  const places = { R1: { x: 120, y: 300 }, R2: { x: 120, y: 450 } };
+  for (const position of Object.values(places)) {
+    await canvas.dblclick({ position });
+    await page.keyboard.type('resistor');
+    await page.keyboard.press('Enter');
+  }
+  const inspector = page.locator('.ws-inspector');
+  const resistance = inspector.getByRole('textbox', { name: 'Resistance' });
+  const name = inspector.getByRole('textbox', { name: 'Name', exact: true });
+  await expect(name).toHaveValue('R2');
+
+  await resistance.fill('=2*R1');
+  await resistance.press('Enter');
+  await expect(inspector.getByText('Follows 2*R1.R')).toBeVisible();
+  await canvas.click({ position: places.R1 });
+  await expect(name).toHaveValue('R1');
+  await resistance.fill('4k7');
+  await resistance.press('Enter');
+  await canvas.click({ position: places.R2 });
+  await expect(name).toHaveValue('R2');
+  await expect(resistance).toHaveValue(/^9\.4.kΩ$/);
+  await shot(page, 'link');
+
+  // The formula is there to change, and one that cannot work says why.
+  await resistance.click();
+  await expect(resistance).toHaveValue('= 2*R1.R');
+  await resistance.fill('= R2 + 5');
+  await expect(resistance).toHaveAttribute('aria-invalid', 'true');
+  await resistance.press('Enter');
+  await expect(page.getByText('follow each other in a circle')).toBeVisible();
+  await expect(resistance).toHaveValue(/^9\.4.kΩ$/);
+  await inspector.getByRole('button', { name: 'Unlink' }).click();
+  await expect(inspector.getByText('Follows')).toBeHidden();
+  await expect(resistance).toHaveValue(/^9\.4.kΩ$/);
+
+  // Dragged by its name onto the other part.
+  const from = await inspector
+    .getByRole('button', { name: 'Resistance', exact: true })
+    .boundingBox();
+  const bench = await canvas.boundingBox();
+  if (!from || !bench) throw new Error('There is nothing to drag');
+  await page.mouse.move(from.x + 10, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bench.x + places.R1.x, bench.y + places.R1.y, { steps: 5 });
+  await expect(page.locator('.lb-value-ghost')).toContainText('to R1');
+  await page.mouse.up();
+  await canvas.click({ position: places.R1 });
+  await expect(name).toHaveValue('R1');
+  await expect(inspector.getByText('Follows R2.R')).toBeVisible();
+  await expect(resistance).toHaveValue(/^9\.4.kΩ$/);
+});

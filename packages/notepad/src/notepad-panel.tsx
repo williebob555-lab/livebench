@@ -1,6 +1,7 @@
+import { copyText, formatFraction, formatResult } from '@livebench/formula';
 import { DraggedValueGhost, useBench, useShortcut, useValueDrag } from '@livebench/module';
-import { Tooltip, useObservable } from '@livebench/ui';
-import { Check } from 'lucide-react';
+import { formatQuantity, Tooltip, useObservable } from '@livebench/ui';
+import { Activity, Check } from 'lucide-react';
 import {
   type CSSProperties,
   type MouseEvent,
@@ -10,16 +11,16 @@ import {
   useState,
 } from 'react';
 import type { LineResult, ValueResult } from './calculate.ts';
-import { copyText, formatFraction, formatResult } from './format.ts';
 import { notepadFor } from './notepad.ts';
+import { Suggestions, useSuggestions } from './suggestions.tsx';
 import './notepad.css';
 
 type ResultOf<Kind extends LineResult['kind']> = Extract<LineResult, { kind: Kind }>;
 
 /** Types into the field as the user would, so that undo in it takes this back too. */
-function type(field: HTMLTextAreaElement, at: number, text: string): void {
+function type(field: HTMLTextAreaElement, from: number, to: number, text: string): void {
   field.focus();
-  field.setSelectionRange(at, at);
+  field.setSelectionRange(from, to);
   if (text) document.execCommand('insertText', false, text);
 }
 
@@ -28,12 +29,27 @@ export function NotepadPanel() {
   const context = useBench();
   const notepad = notepadFor(context);
   const page = useObservable(notepad.page);
+  useObservable(notepad.partsVersion);
   useObservable(context.valueInHand.copied);
   const incoming = notepad.incoming();
   const { results } = notepad;
   const field = useRef<HTMLTextAreaElement>(null);
   const rest = useRef<HTMLDivElement>(null);
   const lines = page.split('\n');
+  const suggestions = useSuggestions(page, (from, to, text) => {
+    if (field.current) type(field.current, from, to, text);
+  });
+
+  useEffect(() => {
+    const text = field.current;
+    if (!text) return undefined;
+    notepad.field = { type: (from, to, inserted) => type(text, from, to, inserted) };
+    const { cursor } = notepad;
+    if (cursor !== null) text.setSelectionRange(cursor, cursor);
+    return () => {
+      notepad.field = null;
+    };
+  }, [notepad]);
 
   /** Below the last line, a click begins a new one. */
   const startLine = (event: MouseEvent<HTMLElement>) => {
@@ -42,7 +58,8 @@ export function NotepadPanel() {
     event.preventDefault();
     // The browser sends no click after the text has changed below the pointer.
     notepad.stopWaiting();
-    type(field.current, page.length, `${lines.at(-1)?.trim() ? '\n' : ''}${incoming ?? ''}`);
+    const text = `${lines.at(-1)?.trim() ? '\n' : ''}${incoming ?? ''}`;
+    type(field.current, page.length, page.length, text);
   };
   /** The press before this click has already moved the text cursor there. */
   const putIncoming = () => {
@@ -53,7 +70,7 @@ export function NotepadPanel() {
     const before = /[\p{L}\d=]$/u.test(page.slice(0, at)) ? ' ' : '';
     const after = /^[\p{L}\d]/u.test(page.slice(at)) ? ' ' : '';
     notepad.stopWaiting();
-    type(target, at, `${before}${incoming}${after}`);
+    type(target, at, at, `${before}${incoming}${after}`);
   };
   const isWaiting = incoming !== null;
   useEffect(() => {
@@ -69,11 +86,11 @@ export function NotepadPanel() {
     if (!field.current) return;
     const end = lines.slice(0, line + 1).join('\n').length;
     const spaces = /\s*$/.exec(lines[line] ?? '')?.[0].length ?? 0;
-    type(field.current, end - spaces, ` for ${name}`);
+    type(field.current, end - spaces, end - spaces, ` for ${name}`);
   };
 
   return (
-    <div className="notepad lb-paper" data-waiting={isWaiting || undefined}>
+    <div className="notepad lb-paper" data-takes-references data-waiting={isWaiting || undefined}>
       <div className="notepad-lines" style={{ '--count': lines.length } as CSSProperties}>
         {lines.map((line, index) => [
           // Invisible, below the text field: as high as the line is there, also when it wraps.
@@ -81,6 +98,7 @@ export function NotepadPanel() {
             {line || '\u200b'}
           </div>,
           <div key={`result ${index}`} className="notepad-result">
+            <Measured line={index} text={line} />
             <Result line={index} result={results[index]} solveFor={solveFor} />
           </div>,
         ])}
@@ -101,14 +119,20 @@ export function NotepadPanel() {
           onMouseDown={startLine}
           onClick={putIncoming}
           // Whoever types on has other plans than to put the copied value here.
-          onKeyDown={() => notepad.stopWaiting()}
+          onKeyDown={(event) => {
+            notepad.stopWaiting();
+            suggestions.onKeyDown(event);
+          }}
           onChange={(event) => notepad.write(event.target.value)}
-          onSelect={({ currentTarget }) =>
-            notepad.line.set(
-              currentTarget.value.slice(0, currentTarget.selectionStart).split('\n').length - 1,
-            )
-          }
+          onBlur={() => suggestions.setCursor(null)}
+          onSelect={({ currentTarget }) => {
+            const { selectionStart, selectionEnd, value } = currentTarget;
+            notepad.cursor = selectionStart;
+            suggestions.setCursor(selectionStart === selectionEnd ? selectionStart : null);
+            notepad.line.set(value.slice(0, selectionStart).split('\n').length - 1);
+          }}
         />
+        <Suggestions {...suggestions} />
       </div>
       {incoming !== null && (
         <p className="notepad-waiting" role="status">
@@ -140,6 +164,33 @@ function Result({ line, result, solveFor }: ResultProps) {
     default:
       return null;
   }
+}
+
+/** Says that a line moves with the bench, and stops it on request. */
+function Measured({ line, text }: { line: number; text: string }) {
+  const notepad = notepadFor(useBench());
+  const values = notepad.measuredIn(text);
+  if (values.length === 0) return null;
+  const list = values.map(
+    ({ name, label, value, unit }) => `${name} is ${formatQuantity(value, unit)} (${label}).`,
+  );
+  return (
+    <Tooltip
+      title="Measured on the bench"
+      description={`${list.join(' ')} It follows the moment that the bench shows. Click to keep the number.`}
+      side="left"
+    >
+      <button
+        type="button"
+        className="notepad-measured"
+        aria-label={`Keep the number of ${values.map(({ name }) => name).join(', ')}`}
+        onMouseDown={keepFocus}
+        onClick={() => notepad.holdMeasured(line)}
+      >
+        <Activity aria-hidden />
+      </button>
+    </Tooltip>
+  );
 }
 
 function Remark({ text, children }: { text: string; children: ReactNode }) {

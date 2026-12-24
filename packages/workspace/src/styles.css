@@ -986,6 +986,7 @@ button.ws-pinned-tool {
   text-align: right;
 }
 .ws-readings td {
+  padding: 3px 0;
   vertical-align: top;
 }
 .ws-readings td small {
@@ -1049,6 +1050,7 @@ button.ws-pinned-tool {
 }
 .ws-facts dd {
   margin: 0;
+  text-align: right;
 }
 .ws-params {
   display: grid;
@@ -1104,6 +1106,59 @@ button.ws-pinned-tool {
   flex: 1;
   min-width: 4rem;
   accent-color: var(--ink-2);
+}
+.ws-number:has(.ws-link) {
+  flex-wrap: wrap;
+}
+.ws-link {
+  display: flex;
+  flex: 1 1 100%;
+  gap: var(--space-1);
+  align-items: baseline;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.ws-link > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ws-link[data-problem] {
+  color: var(--danger);
+}
+.ws-link svg {
+  flex: none;
+  align-self: center;
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.ws-link button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+}
+.ws-link button:hover {
+  color: var(--ink);
+}
+
+/* Looks like the text that it is, until the pointer is on it. */
+.ws-reference {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline transparent;
+  text-underline-offset: 3px;
+  cursor: grab;
+  touch-action: none;
+}
+.ws-reference:hover,
+.ws-reference:focus-visible {
+  color: var(--accent);
+  text-decoration-color: currentcolor;
 }
 .ws-inherited {
   min-height: var(--control-height);
