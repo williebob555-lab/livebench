@@ -53,9 +53,10 @@ export class Notepad {
     if (result?.kind !== 'value' && result?.kind !== 'formula') return;
     const isValue = result.kind === 'value';
     const text = isValue ? copyText(result.quantity) : plainText(result.text);
-    await navigator.clipboard.writeText(text);
-    // The next click on a part's label puts it there.
+    // The next click on a part's label puts it there. That click can come before the clipboard is
+    // written.
     this.#context.valueInHand.copied.set(isValue ? text : null);
+    await navigator.clipboard.writeText(text);
     this.copied.set(line);
     window.clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => this.copied.set(null), 1500);

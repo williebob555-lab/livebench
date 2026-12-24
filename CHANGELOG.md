@@ -3,6 +3,7 @@
 ## 0.7.0
 
 - Three challenges with the component tester: find the legs of a transistor without print, measure a capacitor whose value has worn off, and set up an amplifier by the gain that you measured.
+- A result copied from the notepad stops waiting when you click the bare bench, however quickly you do.
 
 ## 0.6.1
 
