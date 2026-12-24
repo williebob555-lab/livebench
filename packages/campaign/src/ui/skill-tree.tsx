@@ -2,13 +2,14 @@ import type { Point } from '@livebench/catalog';
 import { useBench, Wheel, ZOOM_GLIDE } from '@livebench/module';
 import { IconButton, useObservable } from '@livebench/ui';
 import { Maximize, Minus, Plus } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type FocusEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { skillById, skills } from '../content/index.ts';
+import { lessonKey, lessonState } from '../model/lessons.ts';
 import { skillState } from '../model/progress.ts';
-import { useCampaign } from './context.ts';
+import { useCampaign, useTreeLessons } from './context.ts';
 import { Arrival } from './map/arrival.ts';
 import { type Camera, closeUp, limited, overview, type View, zoomedAt } from './map/camera.ts';
-import { CENTRE, pictureSize } from './map/layout.ts';
+import { CENTRE, pictureSize, TAG } from './map/layout.ts';
 import { groundKey, type MapScene, paintGround, paintLife } from './map/paint.ts';
 
 /** Width of the data sheet with its margin, as in campaign.css. */
@@ -17,6 +18,14 @@ const SHEET = 372;
 const UNIT = 32;
 const DRAG_THRESHOLD = 4;
 
+/** A place on the map, given in grid units. */
+const boxOf = (left: number, top: number, width: number, height: number) => ({
+  left: left * UNIT,
+  top: top * UNIT,
+  width: width * UNIT,
+  height: height * UNIT,
+});
+
 /**
  * The skills as real parts on a bench, wired up from the battery in the middle. They are painted on
  * canvases. Each skill also has a transparent button above it, for the pointer, the keyboard and
@@ -24,7 +33,8 @@ const DRAG_THRESHOLD = 4;
  */
 export function SkillTree() {
   const campaign = useCampaign();
-  const { controls } = useBench();
+  const { controls, lessons: library } = useBench();
+  const lessons = useTreeLessons();
   const progress = useObservable(campaign.progress);
   const chosen = useObservable(campaign.selected);
   const selected = chosen ?? campaign.next().id;
@@ -42,8 +52,8 @@ export function SkillTree() {
   const zooming = useRef<{ scale: number; around: Point } | null>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const arrival = useRef<{ show: Arrival; since: number } | null>(null);
-  const latest = useRef({ progress, selected, hovered, focused });
-  latest.current = { progress, selected, hovered, focused };
+  const latest = useRef({ progress, lessons, selected, hovered, focused });
+  latest.current = { progress, lessons, selected, hovered, focused };
 
   const place = useCallback((next: Camera) => {
     camera.current = limited(next, view.current);
@@ -93,7 +103,11 @@ export function SkillTree() {
         const show = new Arrival(news.skill, news.opened, campaign.progress.get());
         arrival.current = { show, since: performance.now() };
       }
-      const start = news?.skill ?? skillById.get(latest.current.selected);
+      const { selected, lessons } = latest.current;
+      const start =
+        news?.skill ??
+        skillById.get(selected) ??
+        lessons.find(({ id }) => lessonKey(id) === selected);
       // Between the centre and the skill, so that both the way and the goal are in sight.
       const at = start ? { x: start.at.x / 2, y: start.at.y / 2 } : CENTRE;
       place(closeUp(at, view.current));
@@ -207,6 +221,24 @@ export function SkillTree() {
     });
   };
 
+  /** What all buttons above the map have in common. */
+  const placeOn = (key: string, at: Point) => ({
+    type: 'button' as const,
+    'aria-pressed': key === selected,
+    onPointerEnter: () => setHovered(key),
+    onPointerLeave: () => setHovered(null),
+    onFocus: (event: FocusEvent<HTMLButtonElement>) => {
+      if (!event.currentTarget.matches(':focus-visible')) return;
+      setFocused(key);
+      reveal(at);
+    },
+    onBlur: () => setFocused(null),
+    onClick: () => {
+      campaign.selected.set(key);
+      reveal(at);
+    },
+  });
+
   return (
     <div
       className="map"
@@ -243,36 +275,26 @@ export function SkillTree() {
       <div className="map-places" ref={layer}>
         {skills.map((skill) => {
           const size = pictureSize(skill);
-          const width = 2 * size.x + 0.4;
-          const height = 2 * size.y + 1.1;
+          const [width, height] = [2 * size.x + 0.4, 2 * size.y + 1.1];
           return (
             <button
               key={skill.id}
-              type="button"
-              aria-pressed={skill.id === selected}
+              {...placeOn(skill.id, skill.at)}
               aria-label={`${skill.title}, ${skillState(skill, progress)}`}
-              style={{
-                left: (skill.at.x - width / 2) * UNIT,
-                top: (skill.at.y - size.y) * UNIT,
-                width: width * UNIT,
-                height: height * UNIT,
-              }}
-              onPointerEnter={() => setHovered(skill.id)}
-              onPointerLeave={() => setHovered(null)}
-              onFocus={(event) => {
-                if (!event.currentTarget.matches(':focus-visible')) return;
-                setFocused(skill.id);
-                reveal(skill.at);
-              }}
-              onBlur={() => setFocused(null)}
-              onClick={() => {
-                campaign.selected.set(skill.id);
-                reveal(skill.at);
-              }}
+              style={boxOf(skill.at.x - width / 2, skill.at.y - size.y, width, height)}
               onDoubleClick={() => campaign.open(skill)}
             />
           );
         })}
+        {lessons.map((lesson) => (
+          <button
+            key={lesson.id}
+            {...placeOn(lessonKey(lesson.id), lesson.at)}
+            aria-label={`Lesson: ${lesson.title}, ${lessonState(lesson)}`}
+            style={boxOf(lesson.at.x - TAG.x, lesson.at.y - TAG.y, 2 * TAG.x, 2 * TAG.y)}
+            onDoubleClick={() => library.open(lesson.id)}
+          />
+        ))}
       </div>
       <div className="map-tools">
         <IconButton title="Zoom out" side="top" onClick={() => zoom(1 / 1.3)}>

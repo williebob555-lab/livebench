@@ -86,6 +86,7 @@ export class App implements BenchContext {
   readonly insights: BenchContext['insights'];
   readonly pictures: BenchContext['pictures'];
   readonly dataSheets: BenchContext['dataSheets'];
+  readonly lessons: BenchContext['lessons'];
   readonly displays: BenchContext['displays'];
   readonly devices: BenchContext['devices'];
   readonly pinnable: BenchContext['pinnable'];
@@ -116,6 +117,12 @@ export class App implements BenchContext {
       open: (type, preset) => sheets?.open(this, type, preset),
     };
     this.settings = new SettingsStore(desktop.initialSettings, desktop.setSetting);
+    const lessons = modules.find((module) => module.lessons)?.lessons;
+    this.lessons = {
+      all: lessons?.all ?? [],
+      reached: lessons?.reached(this) ?? new Observable({}),
+      open: (id) => lessons?.open(this, id),
+    };
     this.displays = Object.assign({}, ...modules.map((module) => module.displays));
     this.devices = Object.assign({}, ...modules.map((module) => module.devices));
     const pinnable = modules.flatMap((module) => module.pins ?? []);

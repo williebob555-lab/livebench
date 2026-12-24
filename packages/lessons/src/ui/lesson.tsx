@@ -1,5 +1,5 @@
 import { useBench, useSetting } from '@livebench/module';
-import { Button, useObservable } from '@livebench/ui';
+import { Button } from '@livebench/ui';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { isSettled, solve } from '../circuit.ts';
@@ -9,11 +9,12 @@ import type { Lesson, Line, Step, View } from '../types.ts';
 import { Figure } from './figure.tsx';
 import { Inline, MathText, Prose } from './math.tsx';
 import { Question } from './question.tsx';
+import { useWayBack } from './way-back.ts';
 
 /** One lesson, over the whole window: the circuit on one side, the reasoning on the other. */
 export function LessonPage({ lesson }: { lesson: Lesson }) {
-  const { settings, circuit, showScreen } = useBench();
-  const hasCircuit = useObservable(circuit) !== null;
+  const { settings } = useBench();
+  const back = useWayBack();
   const [reached, setReached] = useSetting(settings, reachedSetting);
   const answered = Math.min(reached[lesson.id] ?? 0, lesson.steps.length);
   // A finished lesson starts at its beginning, to be read again.
@@ -25,9 +26,9 @@ export function LessonPage({ lesson }: { lesson: Lesson }) {
         <Button variant="quiet" onClick={() => openLesson.set(null)}>
           <ArrowLeft aria-hidden /> All lessons
         </Button>
-        {hasCircuit && (
-          <Button variant="quiet" onClick={() => showScreen(null)}>
-            Back to the bench
+        {back.isWork && (
+          <Button variant="quiet" onClick={back.go}>
+            {back.title}
           </Button>
         )}
         <h1>{lesson.title}</h1>
@@ -144,8 +145,7 @@ function Lines({ lines, known }: { lines: Line[]; known: number }) {
 }
 
 function Ending({ lesson }: { lesson: Lesson }) {
-  const { circuit, showScreen } = useBench();
-  const hasCircuit = useObservable(circuit) !== null;
+  const back = useWayBack();
   const following = lessons[lessons.indexOf(lesson) + 1];
   const last = lesson.steps.at(-1);
   return (
@@ -163,14 +163,14 @@ function Ending({ lesson }: { lesson: Lesson }) {
           ))}
         </ol>
         <footer className="lesson-ways">
-          {hasCircuit && (
-            <Button variant="primary" onClick={() => showScreen(null)}>
-              Back to the bench
+          {back.isWork && (
+            <Button variant="primary" onClick={back.go}>
+              {back.title}
             </Button>
           )}
           {following && (
             <Button
-              variant={hasCircuit ? 'normal' : 'primary'}
+              variant={back.isWork ? 'normal' : 'primary'}
               onClick={() => openLesson.set(following.id)}
             >
               Next: {following.title} <ArrowRight aria-hidden />

@@ -16,6 +16,15 @@ export interface Path {
   color: string;
 }
 
+/** Where a lesson lies on the skill tree. Lessons are always open, and no skill requires one. */
+export interface LessonPlace {
+  /** Its id in the lessons module. */
+  id: string;
+  at: Point;
+  /** The skills that use its idea, by id. */
+  for: [string, ...string[]];
+}
+
 export interface PartPicture {
   type: string;
   preset?: string;
