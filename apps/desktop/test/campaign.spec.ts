@@ -40,7 +40,7 @@ test('a solved challenge pays, unlocks the next one and is remembered', async ({
 
   const { page } = await launch();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   // The bench runs the same circuit live.
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByLabel('Time in the circuit')).toHaveText(/^[1-9].*\ss$/);
@@ -118,7 +118,7 @@ test('a burnt part is replaced by passing, and the circuit is saved without aski
 
   const { page } = await launch();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByText('LED burned out.')).toBeVisible();
   await page.getByRole('button', { name: 'Test my circuit' }).click();
@@ -244,7 +244,7 @@ test('the skill tree works with the keyboard, and the goals stay in view with th
   await page.getByRole('button', { name: 'Take the goals off the bench' }).click();
   await expect(card).toBeHidden();
   await page.getByRole('button', { name: 'Skill tree' }).last().click();
-  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('button', { name: 'Pin the goals to the bench' })).toBeVisible();
   await expect(card).toBeHidden();
 });
@@ -295,4 +295,46 @@ test('a step of the theory is worked out, remembered and used on the bench', asy
       return texts.join();
     })
     .toContain('"studied"');
+});
+
+test('the bench of a challenge has the settings that it is tested with', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  await writeFile(join(progress, 'x.json'), log('close-the-loop', 'set-the-current'));
+  const first = await launch();
+  await first.page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await first.page.getByRole('button', { name: 'Go to the bench' }).click();
+  await expect(first.page.getByRole('heading', { name: 'Goals' })).toBeVisible();
+  await first.electron.close();
+
+  // As an older version left it, where every setting could be changed.
+  const path = join(folder, FOLDER, 'Split the voltage.livebench');
+  const circuit = JSON.parse(await readFile(path, 'utf8'));
+  circuit.parts.load.params.resistance = 470;
+  await writeFile(path, JSON.stringify(circuit));
+
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('Device has its own values again')).toBeVisible();
+  await page.keyboard.press('Control+s');
+  await expect
+    .poll(async () => JSON.parse(await readFile(path, 'utf8')).parts.load.params.resistance)
+    .toBe(10_000);
+  await page.getByText('Inspector', { exact: true }).click();
+  const bench = page.locator('.ws-canvas canvas');
+  const box = await bench.boundingBox();
+  if (!box) throw new Error('There is no bench');
+  // The device stands on the right. Its exact place depends on the size of the window.
+  const note = page.getByText('The test uses the same Device');
+  for (let y = 0.3; y < 0.75 && !(await note.isVisible()); y += 0.04) {
+    for (let x = 0.6; x < 0.95 && !(await note.isVisible()); x += 0.02) {
+      await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+    }
+  }
+  await expect(note).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Resistance slider' })).toHaveCount(0);
 });

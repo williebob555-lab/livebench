@@ -1,16 +1,19 @@
 import type { BenchContext, Setting } from '@livebench/module';
 import { Observable } from '@livebench/ui';
 import { calculate, type LineResult } from './calculate.ts';
-import { copyText } from './format.ts';
+import { copyText, plainText } from './format.ts';
 
 export const NOTEPAD_PANEL = 'notepad';
 
 const pageSetting: Setting<string> = {
   key: 'notepad.page',
   default: `Low-pass filter
+cut-off: 1/(2π R C)
 R = 10k
 C = 100n
-cut-off: 1/(2π R C)
+
+Current through a resistor
+9V = I * 470Ω
 
 Two in parallel
 10k || 4k7
@@ -47,8 +50,12 @@ export class Notepad {
 
   async copy(line: number): Promise<void> {
     const result = this.results[line];
-    if (result?.kind !== 'value') return;
-    await navigator.clipboard.writeText(copyText(result.quantity));
+    if (result?.kind !== 'value' && result?.kind !== 'formula') return;
+    const isValue = result.kind === 'value';
+    const text = isValue ? copyText(result.quantity) : plainText(result.text);
+    await navigator.clipboard.writeText(text);
+    // The next click on a part's label puts it there.
+    this.#context.valueInHand.copied.set(isValue ? text : null);
     this.copied.set(line);
     window.clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => this.copied.set(null), 1500);

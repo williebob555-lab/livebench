@@ -78,19 +78,55 @@ export class CircuitSession {
     await this.#load(() => this.#desktop.files.openPath(path), path);
   }
 
-  /** `path` is relative to the LiveBench folder. Null if the user cancelled or it failed. */
+  /**
+   * `path` is relative to the LiveBench folder. Null if the user cancelled or it failed. With
+   * `restart`, a circuit that is there moves to the "Older versions" folder.
+   */
   async openOrCreate(
     path: string,
     create: () => CircuitDocument,
+    { restart = false } = {},
   ): Promise<'opened' | 'created' | null> {
     if (!(await this.leave())) return null;
+    // A save that is under way would put the old circuit back.
+    await this.#saving;
     let created = false;
+    let earlier: string | undefined;
     const isOpen = await this.#load(async () => {
-      const file = await this.#desktop.files.openOrCreate(path, serializeDocument(create()));
+      const file = await this.#desktop.files.openOrCreate(
+        path,
+        serializeDocument(create()),
+        restart,
+      );
       created = file.created ?? false;
+      earlier = file.earlier;
       return file;
     });
+    if (earlier) {
+      const kept = earlier;
+      this.#notify({
+        tone: 'info',
+        title: 'You have a new bench for this challenge',
+        detail: 'Your earlier circuit is kept in the "Older versions" folder.',
+        action: { label: 'Open the earlier one', run: () => this.openPath(kept) },
+      });
+    }
     return isOpen ? (created ? 'created' : 'opened') : null;
+  }
+
+  /** Puts away the circuits of challenges that were begun before this run of the campaign. */
+  async retireChallenges(run: number): Promise<void> {
+    const mark = this.#circuit.get()?.get().campaign;
+    if (mark && (mark.run ?? 0) < run) {
+      if (!(await this.leave())) throw new Error('The open challenge could not be closed.');
+      await this.#saving;
+      this.#show(null, null);
+    }
+    try {
+      await this.#desktop.folder.retireChallenges(run);
+    } catch (error) {
+      throw new Error(explainFileError(error));
+    }
   }
 
   /** Returns false if the user cancelled or the file could not be written. */

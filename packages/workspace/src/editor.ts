@@ -65,6 +65,7 @@ import {
 import { type Box, documentBox, LEAVES, partBox, samePoint, snap } from './wiring/geometry.ts';
 import { labelBoxes } from './wiring/label-places.ts';
 import { contactAt, parkLead, putLead } from './wiring/leads.ts';
+import { type Pull, pullOut } from './wiring/pulling.ts';
 import { Router } from './wiring/routing.ts';
 
 /** What is about to be put on the bench: a new part, or a copied piece of a circuit. */
@@ -91,6 +92,8 @@ interface Move {
   joins: boolean;
   /** How they were turned on the way. */
   turns: Turn[];
+  /** They were pulled out of their wires, and this is what becomes of those. */
+  pull: Pull | undefined;
 }
 
 export type Mode =
@@ -240,31 +243,38 @@ export class Editor {
     this.view?.hold(new Set([...ids, ...riders(document, this.catalog, ids)]), by);
   }
 
-  previewMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
+  previewMove(ids: ReadonlySet<string>, by: Point, joins: boolean, pull?: Pull): void {
+    if (!this.#move) this.#fresh.clear();
     const turns = this.#move?.turns ?? [];
-    const moved = this.preview((draft) => this.#carry(draft, ids, by, turns));
+    const move: Move = { ids, by, joins, turns, pull };
+    const moved = this.preview((draft) => void this.#carry(draft, move));
     if (!moved) return;
-    this.#move = { ids, by, joins, turns };
+    this.#move = move;
     const changes = by.x !== 0 || by.y !== 0 || turns.length > 0;
     this.#showLandings(moved, ids, joins && changes);
   }
 
-  commitMove(ids: ReadonlySet<string>, by: Point, joins: boolean): void {
+  commitMove(ids: ReadonlySet<string>, by: Point, joins: boolean, pull?: Pull): void {
     const turns = this.#move?.turns ?? [];
     this.clearPreview();
     if (by.x === 0 && by.y === 0 && turns.length === 0) return;
-    this.store?.edit(`Move ${this.describe(ids)}`, (draft) => {
-      this.#carry(draft, ids, by, turns);
+    let isPulled = true;
+    const verb = pull ? 'Pull out' : 'Move';
+    this.store?.edit(`${verb} ${this.describe(ids)}`, (draft) => {
+      isPulled = this.#carry(draft, { ids, by, joins, turns, pull });
       if (joins) connectLandings(draft, this.catalog, this.#landings(draft, ids));
+    });
+    if (isPulled) return;
+    this.context.notify({
+      tone: 'info',
+      title: 'The wires were left open',
+      detail: 'More than two connections ended here, so you decide which of them belong together.',
     });
   }
 
-  #carry(
-    draft: CircuitDocument,
-    ids: ReadonlySet<string>,
-    by: Point,
-    turns: readonly Turn[],
-  ): void {
+  /** Returns false if wires were to be joined and it is not clear which. */
+  #carry(draft: CircuitDocument, { ids, by, turns, pull }: Move): boolean {
+    const isPulled = !pull || pullOut(draft, this.catalog, ids, pull, (key) => this.#freshId(key));
     moveItems(draft, this.catalog, ids, by);
     for (const turn of turns) this.#turn(draft, ids, turn);
     const [id] = ids;
@@ -272,6 +282,7 @@ export class Editor {
       const { x, y } = towardsHoles(draft, this.catalog, id);
       if (x !== 0 || y !== 0) moveItems(draft, this.catalog, ids, { x, y });
     }
+    return isPulled;
   }
 
   /** Plugs a new part in, moved a little if it only fits there. */
@@ -680,9 +691,9 @@ export class Editor {
   /** Turns what is being placed or dragged. Returns false if nothing is. */
   #turnInHand(turn: Turn): boolean {
     if (this.#move) {
-      const { ids, by, joins, turns } = this.#move;
+      const { ids, by, joins, turns, pull } = this.#move;
       turns.push(turn);
-      this.previewMove(ids, by, joins);
+      this.previewMove(ids, by, joins, pull);
       return true;
     }
     const mode = this.mode.get();
@@ -700,12 +711,13 @@ export class Editor {
     this.#joinSoon();
   }
 
-  remove(): void {
+  remove(pull?: Pull): void {
     const ids = this.selection;
     if (ids.size === 0) return;
-    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) =>
-      removeAndSettle(draft, this.catalog, ids),
-    );
+    this.store?.edit(`Delete ${this.describe(ids)}`, (draft) => {
+      if (pull) pullOut(draft, this.catalog, ids, pull);
+      removeAndSettle(draft, this.catalog, ids);
+    });
     this.select([]);
   }
 
@@ -722,12 +734,15 @@ export class Editor {
   }
 
   /** The selection is held over the parts list: shows the circuit as it would be without it. */
-  offerReturn(): void {
+  offerReturn(pull?: Pull): void {
     if (this.returning.get()) return;
     const ids = this.selection;
     this.returning.set(ids);
     this.view?.hold(null);
-    this.preview((draft) => removeAndSettle(draft, this.catalog, ids));
+    this.preview((draft) => {
+      if (pull) pullOut(draft, this.catalog, ids, pull);
+      removeAndSettle(draft, this.catalog, ids);
+    });
   }
 
   /** Lets the selected wires, or all wires of the selected parts, find a new path. */
@@ -753,6 +768,7 @@ export class Editor {
       ...fragment.notes.map((note) => note.text),
     ].join(', ');
     this.canPaste.set(true);
+    this.context.valueInHand.copied.set(null);
     // Whatever was copied last is what gets pasted, whether it was parts or a value.
     navigator.clipboard
       .writeText(this.#clipboardText)
@@ -769,7 +785,8 @@ export class Editor {
     const text = await navigator.clipboard.readText().catch(() => '');
     const part = this.valued;
     const isValue = text !== this.#clipboardText && looksLikeValue(text);
-    if (part && isValue) this.#pasteValue(part, text.trim());
+    this.context.valueInHand.copied.set(null);
+    if (part && isValue) this.pasteValue(part.id, text.trim());
     else if (this.#clipboard) {
       this.beginPlacing({ kind: 'fragment', fragment: this.#clipboard });
     } else if (part) {
@@ -781,12 +798,30 @@ export class Editor {
     }
   }
 
-  #pasteValue(part: Part, text: string): void {
-    const numbers = mainNumbers(this.catalog.get(part.type));
-    for (const { id, unit, min, max } of numbers) {
+  /** The setting of a part that takes this value, or undefined if none does. */
+  settingFor(id: string, text: string): { param: string; value: number } | undefined {
+    const part = this.document?.parts[id];
+    for (const { id: param, unit, min, max } of mainNumbers(this.catalog.get(part?.type ?? ''))) {
+      if (this.fixed(id, param)) continue;
       const value = parseQuantity(text, unit);
-      if (value === null || value < min || value > max) continue;
-      this.setPartParam(part.id, id, value);
+      if (value !== null && value >= min && value <= max) return { param, value };
+    }
+    return undefined;
+  }
+
+  /** Puts a value such as '4.7 kΩ' into a part, or says why it does not fit. */
+  pasteValue(id: string, text: string): void {
+    const part = this.document?.parts[id];
+    if (!part) return;
+    const setting = this.settingFor(id, text);
+    if (setting) {
+      this.setPartParam(id, setting.param, setting.value);
+      return;
+    }
+    const numbers = mainNumbers(this.catalog.get(part.type));
+    const reason = numbers[0] && this.fixed(id, numbers[0].id);
+    if (reason) {
+      this.context.notify({ tone: 'info', title: `${part.name} stays as it is`, detail: reason });
       return;
     }
     const [first] = numbers;
@@ -880,8 +915,14 @@ export class Editor {
 
   // Parts
 
+  /** Why a setting cannot be changed here, or null. Without `param`, the type of the part. */
+  fixed(part: string, param?: string): string | null {
+    return this.context.access.get().fixed(part, param);
+  }
+
   /** Makes it a certain real part, or a generic one. */
   setPreset(id: string, preset: string | undefined): void {
+    if (this.fixed(id)) return;
     const name = this.document?.parts[id]?.name ?? '';
     this.store?.edit(`Change ${name} type`, (draft) => {
       const target = draft.parts[id];
@@ -898,6 +939,7 @@ export class Editor {
 
   /** Swaps an instrument for another model. Cables that fit both stay where they are. */
   setModel(id: string, model: string): void {
+    if (this.fixed(id)) return;
     const name = this.document?.parts[id]?.name ?? '';
     this.store?.edit(`Change ${name} model`, (draft) => {
       const target = draft.parts[id];
@@ -931,7 +973,7 @@ export class Editor {
 
   setPartParam(part: string, param: string, value: number | string | boolean): void {
     const target = this.document?.parts[part];
-    if (!target || target.params[param] === value) return;
+    if (!target || target.params[param] === value || this.fixed(part, param)) return;
     const label = this.catalog
       .get(target.type)
       ?.params.find((candidate) => candidate.id === param)?.label;
@@ -948,7 +990,7 @@ export class Editor {
     const definition = part && this.catalog.get(part.type);
     if (others.length > 0 || this.mode.get().kind !== 'select' || definition?.face)
       return undefined;
-    return mainNumbers(definition).length > 0 ? part : undefined;
+    return mainNumbers(definition).some((param) => !this.fixed(id, param.id)) ? part : undefined;
   }
 
   /** Opens the value of the selected part, next to it. */

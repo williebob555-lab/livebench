@@ -72,14 +72,14 @@ jobs:
 
   # Beside the installers and not before them, so that a release does not wait for one after the other.
   app:
-    name: App (${{ matrix.system }})
+    name: App (${{ matrix.system }}, ${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { system: linux, os: ubuntu-latest }
-          - { system: windows, os: windows-latest }
-    runs-on: ${{ matrix.os }}
+        system: [linux, windows]
+        # What needs the mouse pointer or the speakers for itself has a machine of its own.
+        part: [app, bench]
+    runs-on: ${{ matrix.system == 'linux' && 'ubuntu-latest' || 'windows-latest' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -89,10 +89,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sh scripts/test-sound-server.sh
-          sh scripts/with-sound-server.sh xvfb-run -a pnpm test:app
+          sh scripts/with-sound-server.sh xvfb-run -a pnpm test:app:${{ matrix.part }}
       - name: Test the app
         if: runner.os == 'Windows'
-        run: pnpm test:app
+        run: pnpm test:app:${{ matrix.part }}
       - name: Show what was on the screen
         if: failure()
         shell: bash
@@ -100,7 +100,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: failed-app-tests-${{ matrix.system }}
+          name: failed-app-tests-${{ matrix.system }}-${{ matrix.part }}
           path: apps/desktop/test-results
 
   fedora:

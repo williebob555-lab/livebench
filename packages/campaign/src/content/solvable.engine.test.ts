@@ -1,9 +1,11 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { catalog } from '@livebench/catalog';
+import { type CircuitDocument, compileNetlist, type Part, terminalKey } from '@livebench/document';
 import type { TrialReport } from '@livebench/protocol';
 import { describe, expect, test } from 'vitest';
 import { applySolution, gradeReport, prepareCheck, startingCircuit } from '../model/check.ts';
+import { conditionsOf, restoreSettings } from '../model/given.ts';
 import { calculate } from '../model/theory.ts';
 import type { Challenge, Skill, Solution, TerminalName } from '../model/types.ts';
 import { skillById, skills } from './index.ts';
@@ -24,6 +26,10 @@ const core: { runTrial(args: string): Promise<{ ok: boolean; json: string }> } =
 async function attempt(skill: Skill, challenge: Challenge, solution?: Solution) {
   const document = startingCircuit(skill, challenge, catalog);
   if (solution) applySolution(document, solution, catalog);
+  return check(challenge, document);
+}
+
+async function check(challenge: Challenge, document: CircuitDocument) {
   const prepared = prepareCheck(document, challenge, catalog, () => true);
   if ('kind' in prepared) throw new Error(`Cannot be checked: ${prepared.kind}`);
   const reply = await core.runTrial(JSON.stringify(prepared.trial));
@@ -39,6 +45,41 @@ test('an LED without a resistor burns out', async () => {
   });
   expect(result.passed).toBe(false);
   expect(result.destroyed).toMatchObject([{ part: 'led', given: true }]);
+});
+
+test('a given part that was changed is put back, so that bench and test agree', async () => {
+  const skill = skillById.get('split-the-voltage') as Skill;
+  const challenge = skill.challenge as Challenge;
+  const document = startingCircuit(skill, challenge, catalog);
+  applySolution(document, challenge.solutions.goals, catalog);
+  const load = document.parts.load as Part;
+  load.params.resistance = 470;
+  /** What the wire at the device shows on the bench, whatever the test thinks. */
+  const onBench = async () => {
+    const { netlist, terminalNets } = compileNetlist(document, catalog);
+    const net = (terminal: string) => terminalNets.get(terminalKey('load', terminal)) ?? -1;
+    const signal = { kind: 'voltage', plus: net('a'), minus: net('b') };
+    const run = {
+      id: 'live',
+      set: [],
+      begin: 'power_on',
+      settle: 0.01,
+      window: 0.01,
+      actions: [],
+      measures: [{ id: 'v', quantity: 'mean', signal }],
+    };
+    const reply = await core.runTrial(JSON.stringify({ netlist, runs: [run] }));
+    return Number((JSON.parse(reply.json) as TrialReport).runs[0]?.values.v);
+  };
+  const tested = async () => (await check(challenge, document)).goals.voltage?.value ?? Number.NaN;
+
+  expect(Math.abs((await onBench()) - (await tested()))).toBeGreaterThan(1);
+  expect(conditionsOf(challenge, 'on', document, catalog)).toMatchObject([
+    { part: 'Device', tested: 10_000, bench: 470 },
+  ]);
+  expect(restoreSettings(document, challenge, catalog)).toEqual(['Device']);
+  expect(await onBench()).toBeCloseTo(await tested(), 3);
+  expect(conditionsOf(challenge, 'on', document, catalog)).toEqual([]);
 });
 
 /** The solution as if somebody had forgotten these parts, or the wires at these terminals. */

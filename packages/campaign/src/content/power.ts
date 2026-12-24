@@ -221,7 +221,11 @@ export const power: Skill[] = [
           { x: 0, y: 0 },
           { frequency: 50, amplitude: 17, output_resistance: 1 },
         ),
-        resistor('load', 'Load', { x: 26, y: 0 }, { resistance: 1000, power_rating: 1 }),
+        {
+          ...resistor('load', 'Load', { x: 26, y: 0 }, { resistance: 1000, power_rating: 1 }),
+          // One of the things to try next.
+          adjustable: ['resistance'],
+        },
         ground({ x: 26, y: 4 }),
       ],
       wired: [

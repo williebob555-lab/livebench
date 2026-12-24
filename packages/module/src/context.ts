@@ -18,6 +18,7 @@ import type {
 import type { MusicFiles } from './music.ts';
 import type { Pins } from './pins.ts';
 import type { SettingsStore } from './settings.ts';
+import type { ValueInHand } from './value-in-hand.ts';
 
 export interface Notice {
   tone: 'info' | 'problem';
@@ -84,6 +85,8 @@ export interface BenchContext {
   /** What the open circuit may use. Set by the campaign, read by everything that offers parts. */
   access: Observable<BenchAccess>;
   settings: SettingsStore;
+  /** A value that is being dragged onto a part, or was just copied for one. */
+  valueInHand: ValueInHand;
   /** Which key or mouse gesture does what, as the user has it. */
   controls: Controls;
   /** Small files that modules share between devices through the LiveBench folder. */
@@ -117,9 +120,19 @@ export interface BenchContext {
   showScreen(id: string | null): void;
   /**
    * Opens a circuit file below the LiveBench folder, with forward slashes in its path, and creates
-   * it first if there is none. Resolves to null if the user cancelled or it was not possible.
+   * it first if there is none. Resolves to null if the user cancelled or it was not possible. With
+   * `restart`, one that is there moves to the "Older versions" folder, and the user is told.
    */
-  openCircuit(path: string, create: () => CircuitDocument): Promise<'opened' | 'created' | null>;
+  openCircuit(
+    path: string,
+    create: () => CircuitDocument,
+    options?: { restart?: boolean },
+  ): Promise<'opened' | 'created' | null>;
+  /**
+   * Moves the circuits of challenges from before this run of the campaign to the "Older versions"
+   * folder. If one of them is open, it is saved and closed first. Circuits of the user's own stay.
+   */
+  retireChallenges(run: number): Promise<void>;
   /**
    * Opens a prepared circuit as a new one that has not been saved. Resolves to false if the user
    * cancelled.

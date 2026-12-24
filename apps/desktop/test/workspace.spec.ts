@@ -188,6 +188,46 @@ test('a part can be turned while it is dragged', async ({ launch }) => {
   await expect(inspector).toContainText('R1: B is not connected');
 });
 
+test('a part is pulled out of its wires, which stay open or join', async ({ launch }) => {
+  const { page } = await launch();
+  const bench = await openBench(page);
+  const inspector = page.locator('.ws-inspector');
+  for (const x of [-7, 0, 7]) await bench.add('resistor', x, -3);
+  await bench.drag([-5, -3], [-2, -3]);
+  await bench.drag([2, -3], [5, -3]);
+  await page.keyboard.press('Escape');
+  const isOpen = (end: string) =>
+    expect(inspector, `${end} is open`).toContainText(`${end} is not connected`);
+  const isConnected = (end: string) =>
+    expect(inspector, `${end} is connected`).not.toContainText(`${end} is not connected`);
+  await isConnected('R2: A');
+
+  await page.keyboard.down('Alt');
+  await bench.drag([0, -3], [0, 3]);
+  await page.keyboard.up('Alt');
+  await page.keyboard.press('Escape');
+  await isOpen('R2: A');
+  await isOpen('R2: B');
+  // A wire runs where the part was.
+  await bench.click(0, -3);
+  await expect(inspector.getByRole('heading', { name: 'Wire' })).toBeVisible();
+
+  // One step back, and everything is as it was.
+  await page.keyboard.press('Control+z');
+  await isConnected('R2: A');
+  await isConnected('R2: B');
+
+  await page.keyboard.down('Control');
+  await bench.drag([0, -3], [0, 3]);
+  await page.keyboard.up('Control');
+  await page.keyboard.press('Escape');
+  await isOpen('R2: A');
+  await bench.click(0, -3);
+  await expect(inspector).toContainText('3 parts on the bench');
+  await page.keyboard.press('Control+z');
+  await isConnected('R2: A');
+});
+
 test('the drag that moves the view can be changed', async ({ launch }) => {
   const { page } = await launch();
   const bench = await openBench(page);

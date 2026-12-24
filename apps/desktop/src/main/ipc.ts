@@ -115,20 +115,24 @@ export function registerApi(services: Services): void {
   ipcMain.handle('files:open-path', async (_event, path: string) =>
     files.open(await keeper.present(path)),
   );
-  ipcMain.handle('files:open-or-create', async (_event, relative: string, text: string) => {
-    await keeper.mustBeThere();
-    const path = resolve(folder.root, relative);
-    if (!folder.contains(path) || !isCircuitPath(path)) {
-      throw new Error('This is not a circuit in the LiveBench folder.');
-    }
-    try {
-      return await files.open(path);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      await files.save(path, text);
-      return { ...(await files.open(path)), created: true };
-    }
-  });
+  ipcMain.handle(
+    'files:open-or-create',
+    async (_event, relative: string, text: string, restart: boolean) => {
+      await keeper.mustBeThere();
+      const path = resolve(folder.root, relative);
+      if (!folder.contains(path) || !isCircuitPath(path)) {
+        throw new Error('This is not a circuit in the LiveBench folder.');
+      }
+      const earlier = restart ? await folder.setAside(path) : null;
+      try {
+        return await files.open(path);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        await files.save(path, text);
+        return { ...(await files.open(path)), created: true, ...(earlier && { earlier }) };
+      }
+    },
+  );
   ipcMain.handle('files:save', async (_event, request: SaveRequest) => {
     let path = request.path;
     let replace = false;
@@ -187,6 +191,10 @@ export function registerApi(services: Services): void {
   // Folders are moved in another window.
   window.on('focus', () => keeper.check());
   ipcMain.handle('folder:set-aside', (_event, path: string) => folder.setAside(path));
+  ipcMain.handle('folder:retire-challenges', async (_event, run: number) => {
+    await keeper.mustBeThere();
+    await folder.retireChallenges(run);
+  });
   ipcMain.handle('folder:rename', (_event, from: string, to: string) => folder.rename(from, to));
   ipcMain.on('folder:reveal', () => shell.openPath(folder.root));
 

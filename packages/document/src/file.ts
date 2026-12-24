@@ -109,7 +109,11 @@ function validate(file: Record<string, unknown>): void {
   if (typeof file.id !== 'string' || typeof file.title !== 'string') damaged('it has no title');
   if (
     file.campaign !== undefined &&
-    !(isRecord(file.campaign) && typeof file.campaign.skill === 'string')
+    !(
+      isRecord(file.campaign) &&
+      typeof file.campaign.skill === 'string' &&
+      (file.campaign.run === undefined || Number.isSafeInteger(file.campaign.run))
+    )
   ) {
     damaged('its campaign entry is unreadable');
   }

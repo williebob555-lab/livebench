@@ -94,3 +94,129 @@ test('the notepad keeps its page and its place', async ({ launch }) => {
     'Order more 10k resistors',
   );
 });
+
+test('the notepad solves equations and starts a line where it is clicked', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  await page.keyboard.press('Control+e');
+  const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
+  await notes.fill('5=I(10)');
+  await expect(page.getByRole('button', { name: /^Copy 500.mA$/ })).toHaveText(/I =\s*500.mA/);
+
+  // Below the last line, a click begins a new one, and only one.
+  const box = await notes.boundingBox();
+  if (!box) throw new Error('The notepad is not visible');
+  await page.mouse.click(box.x + 60, box.y + box.height - 10);
+  await page.keyboard.type('V=IR');
+  await expect(notes).toHaveValue('5=I(10)\nV=IR');
+  await page.mouse.click(box.x + box.width + 30, box.y + box.height - 10);
+  await page.mouse.click(box.x + 60, box.y + box.height - 10);
+  await page.keyboard.type('1/3 + 1/6');
+  await expect(notes).toHaveValue('5=I(10)\nV=IR\n1/3 + 1/6');
+  await expect(page.getByRole('button', { name: 'Copy 0.5' })).toHaveText(/1\/2 =\s*0\.5/);
+
+  // I is known from above, so V and R are open.
+  await page.getByRole('button', { name: 'Solve for R' }).click();
+  await expect(notes).toHaveValue('5=I(10)\nV=IR for R\n1/3 + 1/6');
+  await expect(page.getByRole('button', { name: 'Copy R = V / I' })).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(notes).toHaveValue('5=I(10)\nV=IR\n1/3 + 1/6');
+});
+
+test('a result is dragged onto a part, or put on its label with a click', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  const canvas = page.locator('.ws-canvas canvas');
+  await expect(canvas).toBeVisible();
+  // Below where the notepad opens, also on a small screen.
+  await canvas.dblclick({ position: { x: 120, y: 450 } });
+  await page.keyboard.type('resistor');
+  await page.keyboard.press('Enter');
+  const resistance = page.locator('.ws-inspector').getByRole('textbox', { name: 'Resistance' });
+  await expect(resistance).toBeVisible();
+  const before = await resistance.inputValue();
+  await page.keyboard.press('Control+e');
+  const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
+  await notes.fill('9V = I * 470Ω\n9V / 2mA\n3 * 820ohm');
+  const bench = await canvas.boundingBox();
+  if (!bench) throw new Error('The bench is not visible');
+
+  // The name stands above the part. It is looked for with a value in the hand.
+  const ghost = page.locator('.notepad-ghost');
+  const take = async (name: RegExp) => {
+    const from = await page.getByRole('button', { name }).boundingBox();
+    if (!from) throw new Error(`There is no result ${name}`);
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+  };
+  const part = { x: bench.x + 120, y: bench.y + 450 };
+  await take(/^Copy 4\.5.kΩ$/);
+  await page.mouse.move(part.x, part.y, { steps: 4 });
+  await expect(ghost).toContainText('to R1');
+  await page.screenshot({ path: join(process.env.SHOTS ?? '/tmp', 'drag.png') });
+  let label = 0;
+  for (let up = 80; up > 16 && !label; up -= 4) {
+    await page.mouse.move(part.x, part.y - up);
+    if ((await ghost.textContent())?.includes('R1')) label = up - 4;
+  }
+  expect(label).toBeGreaterThan(20);
+
+  // Escape gives it up.
+  await page.keyboard.press('Escape');
+  await expect(ghost).toBeHidden();
+  await page.mouse.up();
+  await expect(resistance).toHaveValue(before);
+
+  await take(/^Copy 4\.5.kΩ$/);
+  await page.mouse.move(part.x, part.y - label, { steps: 4 });
+  await page.mouse.up();
+  await expect(resistance).toHaveValue(/^4\.5.kΩ$/);
+  // Letting go is not a click, so nothing waits for the next one.
+  await expect(page.locator('.ws-mode')).toBeHidden();
+
+  // A current is not a resistance.
+  await take(/^Copy 19\.1489.mA$/);
+  await page.mouse.move(part.x, part.y, { steps: 4 });
+  await expect(ghost).toContainText('not for R1');
+  await page.mouse.up();
+  await expect(page.getByText('19.1489 mA does not fit R1')).toBeVisible();
+  await expect(resistance).toHaveValue(/^4\.5.kΩ$/);
+
+  // Click to copy, click to paste. The next click on the label is an ordinary one again.
+  await page.getByRole('button', { name: /^Copy 2\.46.kΩ$/ }).click();
+  await expect(page.locator('.ws-mode')).toContainText('Click the label of a part');
+  await page.mouse.click(part.x, part.y - label);
+  await expect(resistance).toHaveValue(/^2\.46.kΩ$/);
+  await expect(page.locator('.ws-mode')).toBeHidden();
+  await canvas.focus();
+  await page.keyboard.press('Control+z');
+  await expect(resistance).toHaveValue(/^4\.5.kΩ$/);
+  await page.mouse.click(part.x, part.y - label);
+  await page.mouse.click(part.x, part.y);
+  await expect(resistance).toHaveValue(/^4\.5.kΩ$/);
+
+  // A click on the empty bench ends the waiting.
+  await page.getByRole('button', { name: /^Copy 2\.46.kΩ$/ }).click();
+  await page.mouse.click(part.x + 150, part.y);
+  await expect(page.locator('.ws-mode')).toBeHidden();
+});
+
+test('the notepad cannot be dragged under the timeline or off the screen', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  await page.keyboard.press('Control+e');
+  const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
+  await expect(notes).toBeFocused();
+  const area = await page.locator('.panels').boundingBox();
+  const title = await page.locator('.dv-tab').filter({ hasText: 'Notepad' }).boundingBox();
+  if (!area || !title) throw new Error('The notepad is not visible');
+  await page.mouse.move(title.x + title.width + 30, title.y + title.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 20, area.y + area.height + 80, { steps: 5 });
+  await page.mouse.up();
+  const box = await page.locator('.dv-resize-container').boundingBox();
+  if (!box) throw new Error('The notepad is gone');
+  expect(box.x).toBeGreaterThanOrEqual(area.x);
+  expect(box.x).toBeLessThan(title.x);
+  expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
+});

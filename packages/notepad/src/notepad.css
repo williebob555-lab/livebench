@@ -1,6 +1,5 @@
 .notepad {
   --line-height: 1.75rem;
-  --results: 7.5rem;
 
   height: 100%;
   padding-top: var(--space-1);
@@ -9,12 +8,9 @@
 .notepad-lines {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--results);
-  align-content: start;
+  grid-template-columns: minmax(0, 1fr) fit-content(52%);
+  grid-template-rows: repeat(var(--count), auto) minmax(calc(3 * var(--line-height)), 1fr);
   min-height: 100%;
-
-  /* Room to click and write below the last line. */
-  padding-bottom: var(--line-height);
 }
 
 /* The text field lies exactly over these, so both need the same type, width and wrapping. */
@@ -39,8 +35,11 @@
 }
 .notepad textarea {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(100% - var(--results));
+
+  /* All rows of the first column. */
+  grid-column: 1 / 2;
+  inset: 0;
+  width: 100%;
   height: 100%;
   overflow: hidden;
   border: 0;
@@ -54,11 +53,22 @@
   display: flex;
   align-items: end;
   justify-content: end;
-  min-width: 0;
+  min-width: 6.5rem;
   padding-right: var(--space-2);
 }
+
+/* Empty lines to click on, ruled like the others. */
+.notepad-rest {
+  grid-column: 1 / -1;
+  background: repeating-linear-gradient(
+    transparent 0 calc(var(--line-height) - 1px),
+    var(--line) calc(var(--line-height) - 1px) var(--line-height)
+  );
+  cursor: text;
+}
+
 .notepad-result button,
-.notepad-problem {
+.notepad-remark {
   max-width: 100%;
   height: calc(var(--line-height) - 5px);
   padding: 0 var(--space-2);
@@ -78,6 +88,16 @@
   color: var(--accent);
   font-size: var(--text-lg);
   font-weight: 600;
+  touch-action: none;
+}
+.notepad-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.notepad-aside {
+  flex: none;
+  color: var(--ink-2);
+  font-weight: 400;
 }
 .notepad-result button:hover {
   background: var(--control-hover);
@@ -90,8 +110,51 @@
   width: 0.875rem;
   height: 0.875rem;
 }
-.notepad-problem {
+.notepad-remark,
+.notepad-choice {
   color: var(--ink-3);
+}
+.notepad-choice {
+  display: flex;
+  align-items: center;
+  height: var(--line-height);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.notepad-choice button {
+  margin: 0;
+  padding: 0 var(--space-1);
+}
+.notepad-choice button:first-of-type {
+  margin-left: var(--space-1);
+}
+
+.notepad-ghost {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--frame);
+  box-shadow: var(--shadow);
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+
+  /* Beside the pointer, so that the label below it stays readable. */
+  translate: 0.875rem 0.875rem;
+}
+.notepad-ghost span {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.notepad-ghost[data-fits='true'] span {
+  color: var(--good);
+}
+.notepad-ghost[data-fits='false'] span {
+  color: var(--danger);
 }
 
 .notepad-open {

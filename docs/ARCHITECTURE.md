@@ -293,7 +293,15 @@ have their screens. `BenchContext.pins` puts cards up and takes them down.
 
 **Values travel as text** such as `4.7 kΩ` on the system's clipboard. The notepad writes them, number
 fields read them, and Paste on the bench puts one into the selected part. Copying parts writes
-their names there, so that whatever was copied last is what gets pasted.
+their names there, so that whatever was copied last is what gets pasted. `BenchContext.valueInHand` is the
+shorter way: a result is dragged onto a part or its label, or a click on a label takes the one that
+was just copied. The bench registers itself there as the taker, and stops waiting for that click after
+Escape, a click on the bare bench, or when a tool such as wire drawing starts.
+
+**The notepad's algebra** is a tree (`expression.ts`) with exact fractions beside the numbers.
+`solve.ts` turns an equation around for one name, `simplify.ts` and `write.ts` make it readable. A
+formula without values is tried out with numbers before it is shown, and a solution is put back into
+its equation, so that a wrong one becomes a '?' and not a result.
 
 ### The timeline
 
@@ -339,6 +347,9 @@ campaign if its document has `campaign`. All others are free of rules.
   their own (`ui/map/builds.ts`). A test keeps pictures, names and wires
   out of each other's way. Transparent
   buttons above the canvas serve the pointer, keyboard and screen readers.
+- **Progress** is a log per device (`model/progress.ts`). A reset begins a new run, whose number is
+  on every later event and challenge circuit. Only the newest run counts, so a reset also holds for
+  a device that was offline. Circuits of earlier runs move to "Older versions".
 - **Locking** goes through `BenchContext.access`, which the campaign sets for the open circuit.
   Whatever offers parts asks `access.part(type)`, and instruments ask `access.limits(type)`. Parts
   already in a circuit keep working. Without a campaign circuit, everything is available.

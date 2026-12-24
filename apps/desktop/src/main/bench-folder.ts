@@ -116,13 +116,32 @@ export class BenchFolder {
     return { path: this.#chosen, missing: false, circuits };
   }
 
-  /** Moves a file out of the way without deleting it. */
-  async setAside(path: string): Promise<void> {
+  /** Moves a file out of the way without deleting it. Returns its new place, or null without one. */
+  async setAside(path: string): Promise<string | null> {
     this.#mustOwn(path);
     const folder = join(this.root, SET_ASIDE);
     await mkdir(folder, { recursive: true });
-    await rename(path, await freePath(join(folder, basename(path))));
+    const place = await freePath(join(folder, basename(path)));
+    try {
+      await rename(path, place);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw error;
+    }
     this.#onChange();
+    return place;
+  }
+
+  /**
+   * Sets aside the circuits of challenges that were begun before this run of the campaign. What
+   * else the user keeps beside them stays.
+   */
+  async retireChallenges(run: number): Promise<void> {
+    const files = await this.#list(join(this.root, CAMPAIGN), 0).catch(() => []);
+    for (const { path } of files) {
+      const begunIn = await runOf(path);
+      if (begunIn !== null && begunIn < run) await this.setAside(path);
+    }
   }
 
   async rename(from: string, to: string): Promise<void> {
@@ -222,6 +241,16 @@ async function sameCircuit(a: string, b: string): Promise<boolean> {
     return (await id(a)) === (await id(b));
   } catch {
     return false;
+  }
+}
+
+/** The run of the campaign that a challenge belongs to, or null if the circuit is none. */
+async function runOf(path: string): Promise<number | null> {
+  try {
+    const { campaign } = JSON.parse(await readFile(path, 'utf8'));
+    return campaign ? (campaign.run ?? 0) : null;
+  } catch {
+    return null;
   }
 }
 

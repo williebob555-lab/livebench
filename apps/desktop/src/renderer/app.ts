@@ -18,6 +18,7 @@ import {
   type SaveFileRequest,
   type ScreenContribution,
   SettingsStore,
+  ValueInHand,
 } from '@livebench/module';
 import { Observable, type Readable } from '@livebench/ui';
 import { CORE_PORT_MESSAGE, type DesktopApi, type UpdateState } from '../shared/api.ts';
@@ -89,6 +90,7 @@ export class App implements BenchContext {
   readonly devices: BenchContext['devices'];
   readonly pinnable: BenchContext['pinnable'];
   readonly pins: Pins;
+  readonly valueInHand = new ValueInHand();
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
@@ -250,8 +252,12 @@ export class App implements BenchContext {
     else this.showScreen(null);
   };
 
-  readonly openCircuit = (path: string, create: () => CircuitDocument) =>
-    this.session.openOrCreate(path, create);
+  readonly openCircuit = (
+    path: string,
+    create: () => CircuitDocument,
+    options?: { restart?: boolean },
+  ) => this.session.openOrCreate(path, create, options);
+  readonly retireChallenges = (run: number): Promise<void> => this.session.retireChallenges(run);
   readonly startCircuit = (document: CircuitDocument): Promise<boolean> =>
     this.session.begin(document);
   readonly chooseFile = (request: FileRequest): Promise<string | null> =>
@@ -299,13 +305,16 @@ export class App implements BenchContext {
     const draw = this.settings.watch(partDrawSetting);
     const send = () => {
       if (this.core.status.get() !== 'ready') return;
+      // A challenge is tested with exact parts, so its bench has them too.
+      const strays = real.get() && !this.circuit.get()?.get().campaign;
       this.core
-        .request('circuit.setSpread', { draw: real.get() ? draw.get() : null })
+        .request('circuit.setSpread', { draw: strays ? draw.get() : null })
         .catch((error) => console.error('The parts were not exchanged', error));
     };
     this.core.status.subscribe(send);
     real.subscribe(send);
     draw.subscribe(send);
+    this.circuit.subscribe(send);
     send();
   }
 

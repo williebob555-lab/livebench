@@ -13,9 +13,11 @@ import {
   restoreGiven,
   startingCircuit,
 } from './model/check.ts';
+import { type Condition, conditionsOf, restoreSettings } from './model/given.ts';
 import {
   bonusKey,
   type CampaignEvent,
+  latestRun,
   ownedEquipment,
   type Progress,
   parseLog,
@@ -24,7 +26,7 @@ import {
   stepKey,
   summarize,
 } from './model/progress.ts';
-import type { Equipment, Skill } from './model/types.ts';
+import type { Challenge, Equipment, Skill } from './model/types.ts';
 
 export const TREE_SCREEN = 'campaign.tree';
 export const CHALLENGE_PANEL = 'campaign.challenge';
@@ -46,6 +48,16 @@ const unsavedEvents: Setting<string> = {
   accepts: (value): value is string => typeof value === 'string',
 };
 
+/**
+ * The run that this computer knew of last. It tells when another device has reset the campaign, and
+ * which run it is while the LiveBench folder cannot be read.
+ */
+const knownRun: Setting<number> = {
+  key: 'campaign.run',
+  default: 0,
+  accepts: (value): value is number => Number.isSafeInteger(value) && Number(value) >= 0,
+};
+
 /** What passing brought, for celebrating it. */
 export interface Winnings {
   skill: Skill;
@@ -63,6 +75,8 @@ export type CheckState =
   | {
       kind: 'done';
       result: CheckResult;
+      /** Where a test had other settings than the bench, by test. */
+      conditions: Record<string, Condition[]>;
       /** The circuit has been changed since. */
       outdated: boolean;
       cost: number;
@@ -83,6 +97,8 @@ export class Campaign {
   /** The skill shown beside the tree. */
   readonly selected = new Observable<string | null>(null);
   readonly view = new Observable<'tree' | 'shop'>('tree');
+  /** The user is being asked whether to begin the campaign again. */
+  readonly askingReset = new Observable(false);
   readonly check = new Observable<CheckState>({ kind: 'idle' });
   /** The skill that the open circuit belongs to. */
   readonly current = new Observable<Skill | null>(null);
@@ -92,6 +108,9 @@ export class Campaign {
   #news: Winnings | null = null;
   #own: CampaignEvent[] = [];
   #others: CampaignEvent[] = [];
+  /** How often the campaign has been reset. */
+  #run: number;
+  #stopWatching = () => {};
   /** What the last test was given. */
   #tested: string | null = null;
   /** Counts circuits and edits, so that a late result is not mistaken for a current one. */
@@ -99,26 +118,16 @@ export class Campaign {
 
   constructor(bench: BenchContext) {
     this.#bench = bench;
+    this.#run = bench.settings.get(knownRun);
   }
 
   start(): () => void {
-    let stopWatching = () => {};
-    const follow = () => {
-      stopWatching();
-      const store = this.#bench.circuit.get();
-      const skill = store?.get().campaign?.skill;
-      this.current.set((skill && skillById.get(skill)) || null);
-      this.#revision += 1;
-      this.check.set({ kind: 'idle' });
-      stopWatching = store?.subscribe(() => this.#edited()) ?? (() => {});
-      this.#updateAccess();
-    };
     const stops = [
-      this.#bench.circuit.subscribe(follow),
+      this.#bench.circuit.subscribe(() => this.#follow()),
       this.#bench.logs.onChange(() => this.#load()),
-      () => stopWatching(),
+      () => this.#stopWatching(),
     ];
-    follow();
+    this.#follow();
     this.#load();
     return () => {
       for (const stop of stops) stop();
@@ -152,22 +161,39 @@ export class Campaign {
     this.#bench.showScreen(TREE_SCREEN);
   }
 
-  /** Opens the circuit of a challenge, or puts the starting parts on a new bench. */
-  async open(skill: Skill): Promise<void> {
+  /** Passed, and not being solved once more. Only then its conclusions are on show. */
+  isSolved(skill: Skill): boolean {
+    const { passed, replaying } = this.progress.get();
+    return passed.has(skill.id) && !replaying.has(skill.id);
+  }
+
+  /** Its circuit has been opened before, so there is something to continue. */
+  wasBegun(skill: Skill): boolean {
+    const { begun, passed, studied } = this.progress.get();
+    return (
+      begun.has(skill.id) ||
+      passed.has(skill.id) ||
+      [...studied].some((key) => key.startsWith(`${skill.id}/`))
+    );
+  }
+
+  /**
+   * Opens the circuit of a challenge, or puts the starting parts on a new bench. With `restart` it
+   * always does the latter, and the earlier circuit moves to the "Older versions" folder.
+   */
+  async open(skill: Skill, { restart = false } = {}): Promise<void> {
     const { challenge } = skill;
     if (!challenge || this.stateOf(skill) === 'locked') return;
-    if (this.current.get()?.id !== skill.id) {
+    if (restart || this.current.get()?.id !== skill.id) {
+      // One from before a reset can still arrive from another device.
+      if (this.#run > 0 && !(await this.#retireCircuits())) return;
       const opened = await this.#bench.openCircuit(
         `Campaign/${skill.title.replace(/[:?]/g, '')}.livebench`,
-        () => startingCircuit(skill, challenge, catalog),
+        () => startingCircuit(skill, challenge, catalog, this.#run),
+        { restart },
       );
       if (!opened) return;
-      const progress = this.progress.get();
-      const wasBegun =
-        progress.begun.has(skill.id) ||
-        progress.passed.has(skill.id) ||
-        [...progress.studied].some((key) => key.startsWith(`${skill.id}/`));
-      if (opened === 'created' && wasBegun) {
+      if (opened === 'created' && !restart && this.wasBegun(skill)) {
         this.#bench.notify({
           tone: 'info',
           title: `"${skill.title}" starts afresh`,
@@ -175,11 +201,14 @@ export class Campaign {
             'Its circuit was no longer in your LiveBench folder. What you have earned stays yours.',
         });
       }
-      if (!progress.begun.has(skill.id)) this.#record({ kind: 'begun', skill: skill.id });
+      const { begun, passed } = this.progress.get();
+      if (!begun.has(skill.id)) this.#record({ kind: 'begun', skill: skill.id });
+      if (restart && passed.has(skill.id)) this.#record({ kind: 'restarted', skill: skill.id });
     }
     this.#bench.circuit
       .get()
       ?.edit('Use better instruments', (draft) => upgradeInstruments(draft, this.owned()));
+    this.#restoreSettings(challenge);
     this.#bench.showScreen(null);
     if (!this.#bench.settings.get(goalsShown)) {
       this.#bench.settings.set(goalsShown, true);
@@ -187,6 +216,24 @@ export class Campaign {
     }
     // The bench has to be on screen before it can show a panel.
     setTimeout(() => this.#bench.showPanel(CHALLENGE_PANEL));
+  }
+
+  /** Begins the campaign again from nothing. Resolves to false if that was not possible. */
+  async reset(): Promise<boolean> {
+    if (!this.ready.get()) return false;
+    const run = this.#run + 1;
+    if (!(await this.#retireCircuits(run))) return false;
+    this.#news = null;
+    this.selected.set(null);
+    this.#record({ kind: 'reset', run });
+    // Closing the open challenge has led to the start screen.
+    this.show('tree');
+    this.#bench.notify({
+      tone: 'info',
+      title: 'Your campaign starts from the beginning',
+      detail: 'Your earlier challenge circuits are in the "Older versions" folder.',
+    });
+    return true;
   }
 
   buy(item: Equipment): void {
@@ -224,6 +271,8 @@ export class Campaign {
     const store = this.#bench.circuit.get();
     if (!skill?.challenge || !store || this.check.get().kind === 'running') return;
     const { challenge } = skill;
+    // Undo, or a file from an older version, can have brought other values back.
+    this.#restoreSettings(challenge);
     const document = store.get();
     const access = this.#bench.access.get();
     const prepared = prepareCheck(document, challenge, catalog, (t) => access.part(t).available);
@@ -241,12 +290,18 @@ export class Campaign {
       const cost = this.#charge(skill, result);
       this.#bench.cues.give(result.passed ? 'passed' : 'notPassed');
       const winnings = result.passed ? this.#reward(skill, result) : null;
+      if (result.passed && this.progress.get().replaying.has(skill.id)) {
+        this.#record({ kind: 'repeated', skill: skill.id });
+      }
       const broken = this.#bench.status.get()?.failures ?? [];
       if (result.passed) await this.#replace(broken.map(({ device }) => device));
       if (this.#bench.circuit.get() !== store) return;
       this.check.set({
         kind: 'done',
         result,
+        conditions: Object.fromEntries(
+          challenge.tests.map(({ id }) => [id, conditionsOf(challenge, id, document, catalog)]),
+        ),
         broken: broken.length,
         outdated: revision !== this.#revision && this.#isOutdated(),
         cost,
@@ -265,6 +320,57 @@ export class Campaign {
       // A part can be gone or repaired by now, which is just as well.
       await this.#bench.core.request('circuit.repair', { device }).catch(() => {});
     }
+  }
+
+  /** Moves the circuits of challenges from before this run out of the way. */
+  async #retireCircuits(run = this.#run): Promise<boolean> {
+    try {
+      await this.#bench.retireChallenges(run);
+      return true;
+    } catch (error) {
+      this.#bench.notify({
+        tone: 'problem',
+        title: 'Your earlier challenge circuits could not be put away',
+        detail: error instanceof Error ? error.message : String(error),
+      });
+      return false;
+    }
+  }
+
+  /** The test uses the challenge's own values, so the bench must have them too. */
+  #restoreSettings(challenge: Challenge): void {
+    const store = this.#bench.circuit.get();
+    if (!store) return;
+    const names = restoreSettings(structuredClone(store.get()), challenge, catalog);
+    if (names.length === 0) return;
+    store.edit('Restore given settings', (draft) => {
+      restoreSettings(draft, challenge, catalog);
+    });
+    const list = new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
+    this.#bench.notify({
+      tone: 'info',
+      title: `${list} ${names.length === 1 ? 'has its' : 'have their'} own values again`,
+      detail:
+        'Changes to the parts of a challenge do not reach its test, so its readings could not match your bench.',
+    });
+  }
+
+  /** Whether the open circuit belongs to the campaign as it is now, and not to one before a reset. */
+  #isOfThisRun(): boolean {
+    const mark = this.#bench.circuit.get()?.get().campaign;
+    return mark !== undefined && (mark.run ?? 0) === this.#run;
+  }
+
+  /** Takes over the circuit that is open now. */
+  #follow(): void {
+    this.#stopWatching();
+    const store = this.#bench.circuit.get();
+    const skill = this.#isOfThisRun() && store?.get().campaign?.skill;
+    this.current.set((skill && skillById.get(skill)) || null);
+    this.#revision += 1;
+    this.check.set({ kind: 'idle' });
+    this.#stopWatching = store?.subscribe(() => this.#edited()) ?? (() => {});
+    this.#updateAccess();
   }
 
   #edited(): void {
@@ -357,9 +463,17 @@ export class Campaign {
       // Events recorded while reading are not in the file yet.
       this.#own = union(events, this.#own, unsaved);
       this.#others = others.flatMap((text) => parseLog(text) ?? []);
-      this.#update();
+      const known = this.#bench.settings.get(knownRun);
       this.ready.set(true);
+      this.#update();
       if (this.#own.length > events.length) this.#save();
+      if (this.#run > known && (await this.#retireCircuits()) && this.#own.length > 0) {
+        this.#bench.notify({
+          tone: 'info',
+          title: 'Your campaign was reset on another device',
+          detail: 'Your earlier challenge circuits are in the "Older versions" folder.',
+        });
+      }
     } catch (error) {
       this.#bench.notify({
         tone: 'problem',
@@ -373,7 +487,15 @@ export class Campaign {
     const at = Date.now();
     this.#own = [
       ...this.#own,
-      ...events.map((event) => ({ ...event, id: crypto.randomUUID(), at }) as CampaignEvent),
+      ...events.map(
+        (event) =>
+          ({
+            ...(this.#run > 0 && { run: this.#run }),
+            ...event,
+            id: crypto.randomUUID(),
+            at,
+          }) as CampaignEvent,
+      ),
     ];
     this.#update();
     this.#save();
@@ -398,15 +520,22 @@ export class Campaign {
   }
 
   #update(): void {
-    this.progress.set(summarize([...this.#others, ...this.#own], rules.startingMoney));
-    this.#updateAccess();
+    const events = [...this.#others, ...this.#own];
+    // Without the folder, this computer may not know of the last reset from its events alone.
+    const run = Math.max(latestRun(events), this.ready.get() ? 0 : this.#run);
+    const isNewRun = run !== this.#run;
+    this.#run = run;
+    if (isNewRun && this.ready.get()) this.#bench.settings.set(knownRun, run);
+    this.progress.set(summarize(events, rules.startingMoney));
+    if (isNewRun) this.#follow();
+    else this.#updateAccess();
   }
 
   #updateAccess(): void {
     const store: DocumentStore | null = this.#bench.circuit.get();
     const skill = this.current.get() ?? undefined;
     this.#bench.access.set(
-      store?.get().campaign
+      store && this.#isOfThisRun()
         ? campaignAccess(this.progress.get(), skill, {
             skills,
             paths,
