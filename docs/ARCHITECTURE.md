@@ -70,6 +70,7 @@ packages/
   examples/         ready-made circuits and their gallery. Each is an ordinary circuit file.
   datasheets/       data sheets of real parts, with their sources, and the panel that shows them.
   audio/            the audio parts' devices on the bench, sound settings, level meters.
+  lessons/          full-window pages that explain one idea each, apart from any challenge.
   notepad/          the calculator and notepad that floats above the bench.
 apps/desktop/       main, preload, renderer shell, packaging.
 ```
@@ -77,14 +78,14 @@ apps/desktop/       main, preload, renderer shell, packaging.
 Dependencies point one way only:
 
 ```
-apps/desktop ─► workspace, instruments, audio, campaign, datasheets, examples, notepad ─► module ─► ui, document ─► catalog ─► protocol
-workspace, campaign, audio, datasheets, examples ─► looks ─► ui, catalog
+apps/desktop ─► workspace, instruments, audio, campaign, datasheets, examples, lessons, notepad ─► module ─► ui, document ─► catalog ─► protocol
+workspace, campaign, audio, datasheets, examples, lessons ─► looks ─► ui, catalog
 bench-node ─► bench-session ─► bench-engine, bench-scope, bench-audio
 bench-node ─► bench-trial ─► bench-engine
 bench-node ─► bench-tester ─► bench-engine
 ```
 
-`workspace`, `instruments`, `audio`, `campaign`, `datasheets`, `examples` and `notepad` never import each other. They meet
+`workspace`, `instruments`, `audio`, `campaign`, `datasheets`, `examples`, `lessons` and `notepad` never import each other. They meet
 through the document, the protocol and the contribution API (section 8).
 
 ## 4. Circuit document (`packages/document`)
@@ -369,6 +370,22 @@ campaign if its document has `campaign`. All others are free of rules.
   device. Syncing the folder therefore cannot produce conflicting versions. Money is calculated
   from the logs, and buying or passing the same thing on two devices counts once.
 - Choices about the game, such as what a destroyed part costs, are in `content/rules.ts`.
+
+### Lessons
+
+`packages/lessons` holds pages that take one idea apart in steps. Anything can lead to one by running
+its command, such as `lessons.ohms-law`, and the lesson leads back to where it was opened.
+
+- **A step asks before it tells.** The learner commits to a prediction or works out a value, and only
+  then gets the reason. Every wrong choice says which idea it comes from, and where it helps, the
+  picture shows the circuit as that answer would have it. There is no slider to play with, because
+  watching a number change does not say why it does. Each step has one `insight` that it is there for.
+- **A formula comes last**, as the short form of what the learner has just done with numbers.
+- **The last step uses the idea in a circuit that looks different.**
+- **Height is voltage.** `ui/heights.tsx` draws a circuit to scale from `circuit.ts`, where every part
+  follows its own law at the voltage it is given. So a wrong voltage shows by itself that more current
+  arrives at a point than leaves it. `pnpm test:engine` holds all these circuits against the simulation.
+- `lessons.test.ts` works the answers out again from the circuits.
 
 ## 9. Design language
 

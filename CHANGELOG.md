@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+
+- Lessons are new: pages over the whole window that explain one idea each, apart from any challenge. The first three are "Volts, amps and ohms", "The LED and its resistor" and "Splitting a voltage". They are on the start screen and in the Help menu.
+- In a lesson, you answer first. Then the circuit shows the reason, and a wrong answer shows you what it would mean in the circuit.
+- The circuits in the lessons are drawn to scale, so that the height of a wire is its voltage.
+- A formula comes last, as the short form of what you have just worked out with numbers.
+
 ## 0.8.2
 
 - "Set the current" lets you compare two resistors first, so you see that the LED takes its share of the voltage and the resistor gets the rest.

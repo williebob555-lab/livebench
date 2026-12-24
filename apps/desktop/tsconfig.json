@@ -10,6 +10,7 @@
     { "path": "../../packages/campaign" },
     { "path": "../../packages/examples" },
     { "path": "../../packages/datasheets" },
+    { "path": "../../packages/lessons" },
     { "path": "../../packages/workspace" }
   ]
 }
