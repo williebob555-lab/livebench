@@ -1,0 +1,474 @@
+/* The list of lessons */
+.lessons {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.lessons > header {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+}
+.lessons-column {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-3) max(var(--space-6), calc((100vw - 62rem) / 2)) var(--space-12);
+  overflow-y: auto;
+}
+.lessons-lead {
+  max-width: 36rem;
+  margin: var(--space-2) 0 var(--space-6);
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+}
+.lessons-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-4);
+}
+.lessons-first {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.lesson-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lesson-card > span:not(.lesson-card-picture) {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  opacity: 0.85;
+}
+.lesson-card-picture {
+  position: relative;
+  width: 100%;
+  margin-bottom: var(--space-1);
+  aspect-ratio: 288 / 168;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bench);
+  color: var(--bench-ink);
+}
+.lesson-card-picture > .figure {
+  position: absolute;
+  inset: var(--space-2);
+  width: calc(100% - 2 * var(--space-2));
+  height: calc(100% - 2 * var(--space-2));
+}
+.lesson-card:hover > .lesson-card-picture {
+  border-color: var(--accent);
+}
+.lesson-card-state {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+.lesson-card-state svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* A lesson */
+.lesson {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.lesson-header {
+  display: flex;
+  flex: none;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-1) var(--space-4) var(--space-2) var(--space-3);
+}
+.lesson-header h1 {
+  flex: 1;
+  overflow: hidden;
+  font: 700 var(--text-xl) / 1.3 var(--font-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lesson-steps {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lesson-steps button {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--panel-sunken);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.lesson-steps button[data-done] {
+  background: var(--control);
+  color: var(--ink);
+}
+.lesson-steps button[aria-current] {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--on-action);
+}
+.lesson-steps button:disabled {
+  opacity: 0.55;
+}
+.lesson-steps svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.lesson-body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.45fr) minmax(23rem, 1fr);
+  gap: 10px;
+  min-height: 0;
+  margin: 0 10px 10px;
+}
+.lesson-stage {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bench);
+  box-shadow: var(--recess);
+  color: var(--bench-ink);
+}
+.lesson-suppose {
+  position: absolute;
+  bottom: var(--space-3);
+  left: 50%;
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  translate: -50% 0;
+}
+.lesson-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-6) var(--space-8);
+  overflow-y: auto;
+  border-radius: var(--radius-lg);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  user-select: text;
+}
+.lesson-page h2 {
+  font: 700 1.75rem / 1.2 var(--font-label);
+}
+.lesson-page p + p {
+  margin-top: 0;
+}
+.lesson-name sub {
+  font-size: 0.72em;
+  line-height: 0;
+}
+
+/* Calculations */
+.lesson-lines {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--panel-sunken);
+  list-style: none;
+}
+.lesson-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+.lesson-lines li > span:last-child:not(:first-child) {
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+.lesson-lines li[data-new] {
+  animation: lb-rise var(--settle);
+}
+.lesson-math {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+.lesson-math mark {
+  display: inline-flex;
+  align-items: center;
+  border-bottom: 2px solid var(--accent);
+  background: none;
+  color: inherit;
+}
+.lesson-sign {
+  margin: 0 0.3em;
+}
+.lesson-fraction {
+  display: inline-grid;
+  justify-items: center;
+}
+.lesson-fraction > span {
+  display: flex;
+  justify-content: center;
+  padding: 0 0.25em 0.1em;
+}
+.lesson-fraction > span + span {
+  align-self: stretch;
+  width: 100%;
+  padding: 0.1em 0.25em 0;
+  border-top: 1.5px solid currentcolor;
+}
+
+/* Questions */
+.lesson-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.lesson-question h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.lesson-options {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lesson-options button {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--control);
+  text-align: left;
+}
+.lesson-options button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--control-hover);
+}
+.lesson-options button:disabled:not([data-state]) {
+  opacity: 0.6;
+}
+.lesson-options button[data-state='right'] {
+  border: 2px solid var(--good);
+}
+.lesson-options button[data-state='wrong'] {
+  border: 2px solid var(--caution);
+}
+.lesson-options svg {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.lesson-options [data-state='right'] svg {
+  color: var(--good);
+}
+.lesson-options [data-state='wrong'] svg {
+  color: var(--caution);
+}
+.lesson-answer {
+  display: flex;
+  gap: var(--space-2);
+  --control-height: 2.25rem;
+}
+.lesson-answer .lb-number {
+  padding-right: var(--space-3);
+  font-size: var(--text-lg);
+}
+.lesson-reason {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--caution);
+  animation: lb-rise var(--settle);
+}
+.lesson-reason[data-right='true'] {
+  border-color: var(--good);
+}
+.lesson-insight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding-top: var(--space-4);
+  border-top: 2px solid var(--line-strong);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.lesson-insight .lb-button {
+  scroll-margin-bottom: var(--space-6);
+}
+.lesson-insights {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.lesson-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* In a narrow window, the page goes below the circuit. */
+@media (max-width: 60rem) {
+  .lesson-body {
+    grid-template: minmax(14rem, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
+  }
+}
+
+/* The circuit drawn to scale */
+.figure {
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+.figure text {
+  fill: currentcolor;
+}
+.figure-volt {
+  stroke: var(--bench-grid);
+  stroke-width: 1;
+}
+.figure-wire {
+  stroke-linecap: round;
+  stroke-width: 5;
+}
+.figure-dots circle {
+  fill: var(--wire-core);
+  stroke: var(--wire-edge);
+  stroke-width: 1;
+}
+.figure-joint {
+  fill: var(--bench);
+  stroke: currentcolor;
+  stroke-width: 3;
+}
+.figure-level,
+.figure-part,
+.figure-volts {
+  font-size: 18px;
+  font-weight: 600;
+}
+.figure-level,
+.figure-part,
+.figure-amps,
+.figure-volts,
+.figure-imbalance text {
+  paint-order: stroke;
+  stroke: var(--bench);
+  stroke-linejoin: round;
+  stroke-width: 5px;
+}
+.figure-amps {
+  font-size: 16px;
+}
+.figure-measure {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+.figure-imbalance text {
+  fill: var(--caution);
+  font-size: 16px;
+  font-weight: 600;
+}
+.figure-imbalance path {
+  fill: none;
+  stroke: var(--caution);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+.figure-light {
+  filter: blur(9px);
+}
+.figure-light[data-color='red'] {
+  fill: #ff4a3d;
+}
+.figure-light[data-color='green'] {
+  fill: #54e06a;
+}
+.figure-light[data-color='blue'] {
+  fill: #4d8dff;
+}
+.figure[data-small] text,
+.figure[data-small] .figure-measure,
+.figure[data-small] .figure-volt {
+  display: none;
+}
+.figure[data-small] .figure-wire {
+  stroke-width: 8;
+}
+
+/* The curve of an LED */
+.figure-axis {
+  font-size: 15px;
+}
+.figure-axis-line {
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+.figure-curve {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
+.figure-curve[data-kind='led'] {
+  stroke: var(--channel-4);
+}
+.figure-curve[data-kind='resistor'] {
+  stroke: var(--channel-1);
+}
+.figure text[data-kind='led'] {
+  fill: var(--channel-4);
+}
+.figure text[data-kind='resistor'] {
+  fill: var(--channel-1);
+}
+.figure-mark {
+  fill: var(--bench);
+  stroke: currentcolor;
+  stroke-width: 3;
+}
+.figure-band {
+  fill: currentcolor;
+  opacity: 0.16;
+}

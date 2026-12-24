@@ -25,6 +25,7 @@
     "@livebench/datasheets": "workspace:*",
     "@livebench/document": "workspace:*",
     "@livebench/instruments": "workspace:*",
+    "@livebench/lessons": "workspace:*",
     "@livebench/module": "workspace:*",
     "@livebench/notepad": "workspace:*",
     "@livebench/protocol": "workspace:*",
