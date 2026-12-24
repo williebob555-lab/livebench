@@ -1,5 +1,5 @@
 import type { BenchModule } from '@livebench/module';
-import { GraduationCap, Store } from 'lucide-react';
+import { GraduationCap, RotateCcw, Store } from 'lucide-react';
 import { Campaign, CHALLENGE_PANEL, GOALS_PIN, TREE_SCREEN } from './campaign.ts';
 import './ui/campaign.css';
 import { ChallengePanel } from './ui/challenge-panel.tsx';
@@ -44,6 +44,18 @@ export const campaign: BenchModule = {
       keywords: ['campaign', 'buy', 'money', 'upgrade'],
       menu: { name: 'View', group: 2 },
       run: (bench) => campaignOf(bench).show('shop'),
+    },
+    {
+      id: 'campaign.reset',
+      title: 'Reset campaign progress…',
+      description: 'Begins the campaign again from nothing. Circuits of your own stay.',
+      icon: RotateCcw,
+      keywords: ['restart', 'start over', 'clear', 'delete', 'skills'],
+      run: (bench) => {
+        const running = campaignOf(bench);
+        running.show('tree');
+        running.askingReset.set(true);
+      },
     },
   ],
   start: (bench) => {

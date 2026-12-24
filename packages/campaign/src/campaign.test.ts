@@ -58,6 +58,62 @@ describe('progress', () => {
   });
 });
 
+test('a passed challenge that is restarted is open until it is solved again', () => {
+  const again = (id: string, at: number, kind: 'restarted' | 'repeated'): CampaignEvent => ({
+    id,
+    at,
+    kind,
+    skill: 'set-the-current',
+  });
+  const during = summarize([pass('a', 1), again('r', 2, 'restarted')], 0);
+  expect(during.replaying.has('set-the-current')).toBe(true);
+  expect(during.passed.has('set-the-current')).toBe(true);
+  const after = summarize([pass('a', 1), again('r', 2, 'restarted'), again('s', 3, 'repeated')], 0);
+  expect(after.replaying.size).toBe(0);
+  expect(after.money).toBe(15);
+});
+
+describe('resetting progress', () => {
+  const reset = (id: string, at: number, run: number): CampaignEvent => ({
+    id,
+    at,
+    run,
+    kind: 'reset',
+  });
+
+  test('begins from nothing, and counts what is earned afterwards', () => {
+    const before = [pass('a', 1), pass('b', 2, 'split-the-voltage')];
+    expect(summarize([...before, reset('r', 3, 1)], 10)).toEqual(summarize([], 10));
+    const after = summarize([...before, reset('r', 3, 1), { ...pass('c', 4), run: 1 }], 10);
+    expect([...after.passed]).toEqual(['set-the-current']);
+    expect(after.money).toBe(25);
+  });
+
+  test('also clears what a device did that had not heard of it, whatever its clock says', () => {
+    const late = pass('late', 1000);
+    expect(summarize([reset('r', 3, 1), late], 0).passed.size).toBe(0);
+  });
+
+  test('on two devices at once is one reset', () => {
+    const progress = summarize(
+      [
+        reset('r', 3, 1),
+        { ...pass('a', 4), run: 1 },
+        reset('s', 5, 1),
+        { ...pass('b', 6, 'split-the-voltage'), run: 1 },
+      ],
+      0,
+    );
+    expect(progress.passed.size).toBe(2);
+  });
+
+  test('survives being saved', () => {
+    const events = [reset('r', 3, 1), { ...pass('a', 4), run: 1 }];
+    expect(parseLog(serializeLog(events))).toEqual(events);
+    expect(parseLog(serializeLog([{ ...pass('a', 4), run: 'x' } as never]))).toEqual([]);
+  });
+});
+
 describe('the skill tree', () => {
   const introduction = skills.filter((skill) => skill.path === null);
 

@@ -339,6 +339,9 @@ campaign if its document has `campaign`. All others are free of rules.
   their own (`ui/map/builds.ts`). A test keeps pictures, names and wires
   out of each other's way. Transparent
   buttons above the canvas serve the pointer, keyboard and screen readers.
+- **Progress** is a log per device (`model/progress.ts`). A reset begins a new run, whose number is
+  on every later event and challenge circuit. Only the newest run counts, so a reset also holds for
+  a device that was offline. Circuits of earlier runs move to "Older versions".
 - **Locking** goes through `BenchContext.access`, which the campaign sets for the open circuit.
   Whatever offers parts asks `access.part(type)`, and instruments ask `access.limits(type)`. Parts
   already in a circuit keep working. Without a campaign circuit, everything is available.

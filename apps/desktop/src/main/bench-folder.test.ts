@@ -97,6 +97,30 @@ test('setting a version aside keeps it, also when that name is taken', async () 
   expect((await folder.state()).circuits).toEqual([]);
 });
 
+test('puts away the challenges of earlier runs, and nothing else', async () => {
+  await folder.choose(shared);
+  const campaign = join(folder.root, 'Campaign');
+  await mkdir(join(campaign, 'Progress'), { recursive: true });
+  const challenge = (run?: number) => JSON.stringify({ id: 'c', campaign: { skill: 's', run } });
+  const files = {
+    [join(campaign, 'Old.livebench')]: challenge(),
+    [join(campaign, 'New.livebench')]: challenge(1),
+    [join(campaign, 'My own.livebench')]: circuit('mine'),
+    [join(campaign, 'Progress/laptop.json')]: '{}',
+    [inCircuits('Copy of a challenge.livebench')]: challenge(),
+  };
+  for (const [path, text] of Object.entries(files)) await writeFile(path, text);
+  await folder.retireChallenges(1);
+  expect((await readdir(campaign)).sort()).toEqual([
+    'My own.livebench',
+    'New.livebench',
+    'Progress',
+  ]);
+  expect(await readdir(join(campaign, 'Progress'))).toEqual(['laptop.json']);
+  expect(await readdir(join(folder.root, 'Circuits'))).toHaveLength(1);
+  expect(await readdir(join(folder.root, 'Older versions'))).toEqual(['Old.livebench']);
+});
+
 test('does not touch files outside the folder, or replace one by renaming', async () => {
   await folder.choose(shared);
   const outside = join(place, 'Private.livebench');

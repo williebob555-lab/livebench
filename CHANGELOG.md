@@ -1,5 +1,10 @@
 # Changelog
 
+## Next
+
+- A challenge that you have begun or passed offers a choice: continue your circuit, or restart with only the starting parts. Your earlier circuit is kept in "Older versions".
+- You can reset your campaign progress, at the top right of the skill tree. Your own circuits stay, and the circuits of challenges move to "Older versions". On a second computer that syncs the folder, install this version before you reset.
+
 ## 0.5.2
 
 - Pull a part out of its wires: hold Alt while you drag it, and the wires it was between become one.

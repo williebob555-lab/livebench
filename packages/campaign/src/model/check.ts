@@ -56,9 +56,9 @@ function placeGiven(draft: CircuitDocument, given: GivenPart, catalog: Catalog):
 }
 
 /** The bench as it looks when a challenge is opened for the first time. */
-export function startingCircuit(skill: Skill, challenge: Challenge, catalog: Catalog) {
+export function startingCircuit(skill: Skill, challenge: Challenge, catalog: Catalog, run = 0) {
   const document = createDocument(skill.title);
-  document.campaign = { skill: skill.id };
+  document.campaign = { skill: skill.id, ...(run > 0 && { run }) };
   restoreGiven(document, challenge, catalog);
   return document;
 }

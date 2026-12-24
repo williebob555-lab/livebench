@@ -13,7 +13,7 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
   const check = useObservable(campaign.check);
   const progress = useObservable(campaign.progress);
   const result = check.kind === 'done' ? check.result : null;
-  const wasPassed = progress.passed.has(skill.id) || null;
+  const isSolved = campaign.isSolved(skill);
   return (
     <ul className="goals">
       {challenge.goals.map((goal) => (
@@ -21,7 +21,7 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
           key={goal.id}
           text={goal.text}
           results={result ? [[result.goals[goal.id], goal.unit]] : []}
-          met={result ? (result.goals[goal.id]?.met ?? null) : wasPassed}
+          met={result ? (result.goals[goal.id]?.met ?? null) : isSolved || null}
         />
       ))}
       {challenge.bonuses.map((bonus) => (
@@ -41,7 +41,7 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
           met={
             result
               ? (result.bonuses[bonus.id]?.met ?? null)
-              : progress.bonuses.has(bonusKey(skill.id, bonus.id)) || null
+              : (isSolved && progress.bonuses.has(bonusKey(skill.id, bonus.id))) || null
           }
         />
       ))}

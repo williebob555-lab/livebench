@@ -40,7 +40,7 @@ test('a solved challenge pays, unlocks the next one and is remembered', async ({
 
   const { page } = await launch();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   // The bench runs the same circuit live.
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByLabel('Time in the circuit')).toHaveText(/^[1-9].*\ss$/);
@@ -118,7 +118,7 @@ test('a burnt part is replaced by passing, and the circuit is saved without aski
 
   const { page } = await launch();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByText('LED burned out.')).toBeVisible();
   await page.getByRole('button', { name: 'Test my circuit' }).click();
@@ -244,7 +244,7 @@ test('the skill tree works with the keyboard, and the goals stay in view with th
   await page.getByRole('button', { name: 'Take the goals off the bench' }).click();
   await expect(card).toBeHidden();
   await page.getByRole('button', { name: 'Skill tree' }).last().click();
-  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('button', { name: 'Pin the goals to the bench' })).toBeVisible();
   await expect(card).toBeHidden();
 });
