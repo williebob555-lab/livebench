@@ -10,6 +10,7 @@ export const battery: PartDefinition = {
   name: 'Battery',
   prefix: 'BT',
   category: 'power',
+  isSupply: true,
   keywords: ['cell', '9 v', 'supply', 'source', 'dc'],
   terminals,
   ...fromModel('battery', {
@@ -47,6 +48,7 @@ export const voltageSource: PartDefinition = {
   name: 'Ideal voltage source',
   prefix: 'V',
   category: 'power',
+  isSupply: true,
   keywords: ['dc', 'supply', 'rail', 'reference'],
   terminals,
   ...fromModel('voltage_source', {

@@ -3,16 +3,14 @@ import {
   type CircuitDocument,
   type Endpoint,
   endpointPosition,
-  mergeJunction,
   newId,
-  placedLeads,
   sameEndpoint,
   tidyJunctions,
-  type Wire,
 } from '@livebench/document';
 import { isBoard, riders } from './boards.ts';
 import { settleWires } from './edits.ts';
-import { endpointId, samePoint, simplifyPath, wirePath } from './geometry.ts';
+import { endpointId, simplifyPath, wirePath } from './geometry.ts';
+import { detach, itemOf, legsOf } from './legs.ts';
 import { Router } from './routing.ts';
 import { shareWay, wayOf, wiresOf } from './sharing.ts';
 
@@ -81,8 +79,6 @@ export function pullOut(
   return isJoined;
 }
 
-const itemOf = (end: Endpoint): string => ('junction' in end ? end.junction : end.part);
-
 /** The items by the group that wires between them make of them. */
 function groupsOf(document: CircuitDocument, ids: ReadonlySet<string>): Map<string, string> {
   const groups = new Map([...ids].map((id) => [id, id]));
@@ -93,61 +89,6 @@ function groupsOf(document: CircuitDocument, ids: ReadonlySet<string>): Map<stri
     for (const [id, group] of groups) if (group === other) groups.set(id, kept);
   }
   return groups;
-}
-
-/** Where wires lead from these items to the rest. */
-function legsOf(document: CircuitDocument, ids: ReadonlySet<string>) {
-  const legs = new Map<string, { near: Endpoint; wires: Wire[] }>();
-  for (const wire of Object.values(document.wires)) {
-    const starts = ids.has(itemOf(wire.from));
-    if (wire.plugged || starts === ids.has(itemOf(wire.to))) continue;
-    const near = starts ? wire.from : wire.to;
-    const key = endpointId(near);
-    const leg = legs.get(key) ?? { near: { ...near }, wires: [] };
-    leg.wires.push(wire);
-    legs.set(key, leg);
-  }
-  return legs;
-}
-
-/** Lets go of the wires at one leg. They stay together. Returns what they end on now. */
-function detach(
-  draft: CircuitDocument,
-  catalog: Catalog,
-  near: Endpoint,
-  wires: readonly Wire[],
-  at: Point,
-  id: string,
-): Endpoint | undefined {
-  draft.junctions[id] = { id, at: { ...at } };
-  let end: Endpoint = { junction: id };
-  /** What the leg touched directly. There is no wire to see, so none is left over. */
-  const touched: Endpoint[] = [];
-  for (const wire of wires) {
-    const isStart = sameEndpoint(wire.from, near);
-    const far = isStart ? wire.to : wire.from;
-    const there = endpointPosition(draft, catalog, far);
-    if (wire.via.length === 0 && there && samePoint(there, at)) {
-      touched.push({ ...far });
-      delete draft.wires[wire.id];
-      for (const { lead } of placedLeads(draft)) {
-        if (lead.on && 'wire' in lead.on && lead.on.wire === wire.id) lead.on = { ...far };
-      }
-    } else if (isStart) wire.from = { ...end };
-    else wire.to = { ...end };
-  }
-  const [first, ...others] = touched;
-  if (first && others.length === 0) {
-    mergeJunction(draft, id, first);
-    end = first;
-  } else {
-    // Several things that touched only this leg stay connected with each other.
-    for (const far of touched) {
-      const wire = { id: newId(), from: { ...end }, to: far, via: [] };
-      draft.wires[wire.id] = wire;
-    }
-  }
-  return end;
 }
 
 /** One end for each separate connection. Of several, the first. */
