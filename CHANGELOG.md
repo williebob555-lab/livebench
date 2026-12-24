@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+
+- If you pick another place for your LiveBench folder while a challenge is open, the challenge is
+  saved first and goes on in the new place. Before, the last change could stay behind in the old one.
+
 ## 0.5.0
 
 - A new main menu: a banner, a different running circuit each time you open the app, with switches you can flip, and challenges and ready-made circuits at the top.

@@ -45,6 +45,15 @@ test('brings campaign progress along without replacing what is there', async () 
   expect(await readdir(old)).toEqual(['laptop.jsonl']);
 });
 
+test('leaves files behind that are still being written', async () => {
+  const old = join(place, 'fallback/Campaign');
+  await mkdir(old, { recursive: true });
+  await writeFile(join(old, 'One.livebench'), circuit('one'));
+  await writeFile(join(old, 'One.livebench.0a1b2c3d.tmp'), circuit('half'));
+  const root = await folder.choose(shared);
+  expect(await readdir(join(root, 'Campaign'))).toEqual(['One.livebench']);
+});
+
 test('lists a challenge only while there are two versions of it', async () => {
   const challenges = join(await folder.choose(shared), 'Campaign/Circuits');
   await mkdir(challenges, { recursive: true });
