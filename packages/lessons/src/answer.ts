@@ -8,6 +8,12 @@ export function readAnswer(text: string, { unit }: Work): number | null {
   return parseQuantity(text, unit.base);
 }
 
+/** A value such as '0.002 A' as it is typed beside the unit mA: '2'. Null if it is something else. */
+export function inUnit(text: string, work: Work): string | null {
+  const value = readAnswer(text, work);
+  return value === null ? null : `${Number((value / work.unit.size).toPrecision(6))}`;
+}
+
 /** Room for rounding, such as 7.8 mA for 7.78 mA. */
 const isNear = (value: number, goal: number): boolean =>
   Math.abs(value - goal) <= 0.015 * Math.abs(goal);

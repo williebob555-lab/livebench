@@ -93,6 +93,8 @@ export class App implements BenchContext {
   readonly valueInHand = new ValueInHand();
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
+  /** The floating panel that is open beside a page other than the bench. */
+  readonly beside = new Observable<string | null>(null);
 
   /** What the core simulates. */
   readonly #running = new Observable<DocumentStore | null>(null);
@@ -351,10 +353,13 @@ export class App implements BenchContext {
       description: `Opens the ${panel.title} panel, or brings it to the front.`,
       menu: { name: 'View', group: 1 },
       ...panel.command,
-      enabled: () => this.circuit.get() !== null && this.screen.get() === null,
+      enabled: () =>
+        panel.placement === 'floating' ||
+        (this.circuit.get() !== null && this.screen.get() === null),
       run: () => {
-        if (panel.placement === 'floating') this.panelHost?.toggle(panel.id);
-        else this.showPanel(panel.id);
+        if (panel.placement !== 'floating') this.showPanel(panel.id);
+        else if (this.panelHost) this.panelHost.toggle(panel.id);
+        else this.beside.set(this.beside.get() === panel.id ? null : panel.id);
       },
     };
   }

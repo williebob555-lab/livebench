@@ -1,9 +1,9 @@
 import type { BenchModule } from '@livebench/module';
 import { NOTEPAD_PANEL, notepadFor } from './notepad.ts';
+import { NotepadButton } from './notepad-button.tsx';
 import { NotepadPanel } from './notepad-panel.tsx';
-import { NotepadStatus } from './notepad-status.tsx';
 
-/** A page for notes that calculates with component values, floating above the bench. */
+/** A page for notes that calculates with component values, at hand on every page. */
 export const notepadModule: BenchModule = {
   id: 'notepad',
   panels: [
@@ -29,12 +29,11 @@ export const notepadModule: BenchModule = {
       keywords: ['calculator', 'clipboard'],
       group: 'Notepad',
       shortcut: 'Mod+Enter',
-      enabled: (context) => context.circuit.get() !== null,
       run: (context) => {
         const notepad = notepadFor(context);
         return notepad.copy(notepad.line.get());
       },
     },
   ],
-  status: [{ id: 'notepad', side: 'right', component: NotepadStatus }],
+  tools: [{ id: 'notepad', component: NotepadButton }],
 };

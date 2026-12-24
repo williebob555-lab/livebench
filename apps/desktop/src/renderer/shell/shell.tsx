@@ -5,6 +5,7 @@ import type { App } from '../app.ts';
 import { CommandSearch } from './command-search.tsx';
 import { ControlsDialog } from './controls-dialog.tsx';
 import { Notices } from './notices.tsx';
+import { PageWithPanel } from './page-with-panel.tsx';
 import { PanelLayout } from './panel-layout.tsx';
 import { SettingsDialog } from './settings-dialog.tsx';
 import { StartScreen } from './start-screen.tsx';
@@ -33,7 +34,9 @@ export function Shell({ app }: { app: App }) {
           <div className="shell">
             <TitleBar />
             {screen ? (
-              <screen.component />
+              <PageWithPanel>
+                <screen.component />
+              </PageWithPanel>
             ) : circuit ? (
               <>
                 <PanelLayout key={circuit.get().id} />
@@ -41,7 +44,9 @@ export function Shell({ app }: { app: App }) {
                 <StatusBar />
               </>
             ) : (
-              <StartScreen />
+              <PageWithPanel>
+                <StartScreen />
+              </PageWithPanel>
             )}
           </div>
           {overlay === 'commands' && <CommandSearch onClose={closeOverlay} />}

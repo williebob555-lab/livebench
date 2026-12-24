@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.2
+
+- The notepad has a button at the top right of every page: the bench, challenges, lessons and the main menu.
+- In a lesson, the notepad opens beside the page and covers nothing. Drag a result to your answer, or click the result and then the answer field.
+
 ## 0.9.1
 
 - The challenge window is new. The goals are at the top, and below them is the one thing to do now. Everything else is folded away.
