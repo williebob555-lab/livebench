@@ -5,6 +5,8 @@
 - The lessons are on the skill tree, as paper tags tied to the challenge that uses their idea first. They are open at any time. A ring on the tag fills with the steps you have done, and a tick shows a finished lesson.
 - Beside the tree, a lesson shows which challenges it helps with, and a challenge shows its lessons.
 - A lesson opened from the skill tree leads back to it.
+- The notepad has a button at the top right of every page: the bench, challenges, lessons and the main menu.
+- In a lesson, the notepad opens beside the page and covers nothing. Drag a result to your answer, or click the result and then the answer field.
 
 ## 0.9.1
 

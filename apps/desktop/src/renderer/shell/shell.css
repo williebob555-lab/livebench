@@ -961,6 +961,45 @@ span.app-name::after {
   }
 }
 
+/* A page with a panel beside it */
+.page-with-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.beside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: clamp(18rem, 28vw, 26rem);
+  padding: 0 10px 10px 0;
+}
+.beside header {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+  height: 32px;
+}
+.beside h2 {
+  font: 600 var(--text-md) / 1 var(--font-label);
+  letter-spacing: 0.4px;
+}
+.beside-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55);
+}
+
 /* Keys and mouse */
 .controls-dialog {
   width: min(46rem, calc(100vw - 2rem));

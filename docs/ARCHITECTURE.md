@@ -274,6 +274,7 @@ interface BenchModule {
   commands?: CommandContribution[]; // menus, shortcuts and the command palette
   settings?: SettingsContribution[]; // a section on the settings page
   status?: StatusContribution[]; // items in the status bar
+  tools?: ToolContribution[]; // buttons in the title bar, on every page
   devices?: Record<string, DeviceContribution>; // screens and buttons of parts the bench draws
   pins?: PinContribution[]; // cards that can be pinned over the bench
 }
@@ -297,7 +298,11 @@ fields read them, and Paste on the bench puts one into the selected part. Copyin
 their names there, so that whatever was copied last is what gets pasted. `BenchContext.valueInHand` is the
 shorter way: a result is dragged onto a part or its label, or a click on a label takes the one that
 was just copied. The bench registers itself there as the taker, and stops waiting for that click after
-Escape, a click on the bare bench, or when a tool such as wire drawing starts.
+Escape, a click on the bare bench, or when a tool such as wire drawing starts. In a lesson, the open
+answer field is the taker.
+
+**A floating panel** floats only above the bench. On every other page it opens in a column beside the
+page (`page-with-panel.tsx`), so pages lay themselves out by their own width and not the window's.
 
 **The notepad's algebra** is a tree (`expression.ts`) with exact fractions beside the numbers.
 `solve.ts` turns an equation around for one name, `simplify.ts` and `write.ts` make it readable. A

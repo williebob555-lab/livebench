@@ -12,7 +12,7 @@
 .lessons-column {
   flex: 1;
   min-height: 0;
-  padding: var(--space-3) max(var(--space-6), calc((100vw - 62rem) / 2)) var(--space-12);
+  padding: var(--space-3) max(var(--space-6), calc((100% - 62rem) / 2)) var(--space-12);
   overflow-y: auto;
 }
 .lessons-lead {
@@ -80,6 +80,9 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
+
+  /* The notepad beside it takes some of the window. */
+  container: lesson / inline-size;
 }
 .lesson-header {
   display: flex;
@@ -308,6 +311,14 @@
   gap: var(--space-2);
   --control-height: 2.25rem;
 }
+.lesson-answer .lb-number[data-taking='true'] {
+  border-color: var(--good);
+  box-shadow: 0 0 0 2px var(--good);
+}
+.lesson-answer .lb-number[data-taking='false'] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px var(--danger);
+}
 .lesson-answer .lb-number {
   padding-right: var(--space-3);
   font-size: var(--text-lg);
@@ -347,7 +358,7 @@
 }
 
 /* In a narrow window, the page goes below the circuit. */
-@media (max-width: 60rem) {
+@container lesson (max-width: 50rem) {
   .lesson-body {
     grid-template: minmax(14rem, 2fr) minmax(0, 3fr) / minmax(0, 1fr);
   }

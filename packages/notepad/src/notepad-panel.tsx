@@ -108,7 +108,9 @@ function Remark({ text, children }: { text: string; children: ReactNode }) {
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
 function Value({ line, result }: { line: number; result: ValueResult }) {
-  const { valueInHand } = useBench();
+  const { valueInHand, circuit, screen } = useBench();
+  const hasBench = useObservable(circuit) !== null;
+  const isOnPage = useObservable(screen) !== null;
   const text = formatResult(result.quantity);
   const { dragged, onPointerDown, wasDragged } = useValueDrag(
     valueInHand,
@@ -120,7 +122,9 @@ function Value({ line, result }: { line: number; result: ValueResult }) {
   const description = [
     result.reading && `${result.reading}.`,
     also && `${also} solves it too.`,
-    'Drag it onto a part, or click here and then on the label of a part.',
+    hasBench && !isOnPage
+      ? 'Drag it onto a part, or click here and then on the label of a part.'
+      : 'In a lesson, drag it to your answer, or click here and then on the answer field.',
   ];
   return (
     <>

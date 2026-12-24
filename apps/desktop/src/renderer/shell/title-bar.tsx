@@ -12,6 +12,7 @@ import { UpdateButton } from './update-button.tsx';
 export function TitleBar() {
   const app = useApp();
   const circuit = useObservable(app.circuit);
+  const tools = app.modules.flatMap((module) => module.tools ?? []);
   return (
     <header className="title-bar">
       <div className="title-bar-left">
@@ -21,6 +22,9 @@ export function TitleBar() {
       <div className="title-bar-centre">{circuit && <CircuitTitle store={circuit} />}</div>
       <div className="title-bar-right">
         <UpdateButton />
+        {tools.map(({ id, component: Tool }) => (
+          <Tool key={id} />
+        ))}
         <button
           type="button"
           className="search-button"

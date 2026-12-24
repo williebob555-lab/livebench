@@ -1,9 +1,11 @@
-import { Button } from '@livebench/ui';
+import { useBench } from '@livebench/module';
+import { Button, useObservable } from '@livebench/ui';
 import { Check, X } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
-import { judge, readAnswer } from '../answer.ts';
+import { inUnit, judge, readAnswer } from '../answer.ts';
 import type { Choice, View, Work } from '../types.ts';
 import { Inline, MathText, Prose } from './math.tsx';
+import { useDroppedValue } from './use-dropped-value.ts';
 
 interface QuestionProps<T> {
   ask: T;
@@ -71,6 +73,16 @@ function Options({ ask, isAnswered, onAnswered, onSuppose }: QuestionProps<Choic
 function Answer({ ask, isAnswered, onAnswered }: QuestionProps<Work>) {
   const [text, setText] = useState('');
   const [reply, setReply] = useState<{ isRight: boolean; because: string } | null>(null);
+  const { copied } = useBench().valueInHand;
+  const waiting = useObservable(copied);
+  const { field, isOver } = useDroppedValue(
+    !isAnswered,
+    (value) => inUnit(value, ask) !== null,
+    (value) => {
+      const taken = inUnit(value, ask);
+      if (taken !== null) setText(taken);
+    },
+  );
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const value = readAnswer(text, ask);
@@ -90,13 +102,14 @@ function Answer({ ask, isAnswered, onAnswered }: QuestionProps<Work>) {
   return (
     <>
       <form className="lesson-answer" onSubmit={submit}>
-        <span className="lb-number">
+        <span ref={field} className="lb-number" data-taking={isOver ?? undefined}>
           <input
             aria-label={`Your answer in ${ask.unit.name}`}
             autoComplete="off"
             spellCheck={false}
             readOnly={isAnswered}
             value={isAnswered ? text || solution : text}
+            placeholder={waiting !== null && !isAnswered ? (inUnit(waiting, ask) ?? '') : ''}
             onChange={(event) => setText(event.target.value)}
           />
           <span>{ask.unit.name}</span>

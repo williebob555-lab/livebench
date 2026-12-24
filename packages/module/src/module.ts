@@ -15,6 +15,8 @@ export interface BenchModule {
   gestures?: GestureContribution[];
   settings?: SettingsContribution[];
   status?: StatusContribution[];
+  /** What has to be at hand everywhere: buttons in the title bar, which is above every page. */
+  tools?: ToolContribution[];
   /**
    * Live front panels, by part type. The bench shows one for every such part, in a box with the
    * size and aspect ratio of the part's `face` in the catalog. The panel fills that box. A press
@@ -87,7 +89,7 @@ export interface PanelContribution {
   /**
    * Where it appears in the default layout. The user can move it anywhere afterwards. A floating
    * one is closed at first, and its command also closes it again. When it opens, the text cursor
-   * goes to its element with `data-first-focus`.
+   * goes to its element with `data-first-focus`. Away from the bench, it opens beside the page.
    */
   placement: 'centre' | 'left' | 'right' | 'below' | 'closed' | 'floating';
   /** Where a closed panel opens, next to the centre. Below it if this is left out. */
@@ -175,6 +177,11 @@ export interface GestureContribution {
 export interface SettingsContribution {
   id: string;
   title: string;
+  component: ComponentType;
+}
+
+export interface ToolContribution {
+  id: string;
   component: ComponentType;
 }
 
