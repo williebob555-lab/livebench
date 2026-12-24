@@ -5,7 +5,7 @@ type Unit = 'V' | 'A' | 'W' | '°C';
 
 /** Smaller than this is what is left over from calculating, or too little to learn from. */
 const FLOOR: Record<Unit, number> = { V: 1e-5, A: 1e-9, W: 1e-9, '°C': 0 };
-const DIGITS = 3;
+export const DIGITS = 3;
 /** Part of the last digit by which a value has to move before the number changes. */
 const HOLD = 0.7;
 /** How much of a small change is taken over at each look. */
@@ -31,12 +31,17 @@ export function formatFixed(value: number, unit: Unit): string {
 }
 
 /** One number on a display that a person can read while the value behind it moves. */
-class SteadyNumber {
+export class SteadyNumber {
   #average: number | undefined;
   #shown = 0;
   #rested = 0;
 
   show(value: number, unit: Unit): string {
+    return formatFixed(this.hold(value, unit), unit);
+  }
+
+  /** The number that is shown, before it is rounded. */
+  hold(value: number, unit: Unit): number {
     const clean = Math.abs(value) < FLOOR[unit] ? 0 : value;
     const before = this.#average;
     const isNew =
@@ -48,7 +53,7 @@ class SteadyNumber {
     if (isNew || hasSettled || Math.abs(this.#average - this.#shown) > HOLD * digit) {
       this.#shown = this.#average;
     }
-    return formatFixed(this.#shown, unit);
+    return this.#shown;
   }
 }
 

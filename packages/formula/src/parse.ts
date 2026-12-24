@@ -20,6 +20,7 @@ import {
   type Suffix,
   type Unit,
 } from './quantity.ts';
+import { REFERENCE } from './reference.ts';
 
 /** The letters that everyone uses for these quantities. */
 const LETTERS: Record<string, Unit> = {
@@ -49,6 +50,8 @@ const PRODUCTS = /^(IR|RI|IV|VI|UI|IU|CR|CL|CV|CU|LI|IRt|VIt|IVt|[fω]?(RC|LC)|[
 export class NotACalculation extends Error {}
 
 const NAME = /^[\p{L}_][\p{L}\d_]*/u;
+/** A word behind a number that goes on with a dot is a part, as in '2 R.V', and no unit. */
+const BEHIND = /^(\s*)(\p{L}[\p{L}\d_]*)(?!\.\p{L}|[\p{L}\d_])/u;
 
 export interface Reading {
   expression: Expression;
@@ -110,12 +113,16 @@ function tokenize(source: string, context: Context): Token[] {
     const sign = before?.kind === 'symbol' ? before.symbol : '';
     const ratio = sign === '^' || sign === '/' ? null : readFraction(rest, context);
     const found = ratio ?? readNumber(rest, context, sign === '^');
+    const reference = REFERENCE.exec(rest)?.[0];
     const name = NAME.exec(rest)?.[0];
     if (found) {
       // Two numbers in a row are not a calculation: '2N3904', '100 uF 25 V'.
       if (before?.kind === 'number') throw new NotACalculation();
       tokens.push({ kind: 'number', quantity: found.quantity, isFraction: ratio !== null });
       take(found.length);
+    } else if (reference) {
+      tokens.push({ kind: 'name', name: reference });
+      take(reference.length);
     } else if (name) {
       // '2πRC' is written without a space.
       const first = name.length > 1 && name.startsWith('π') ? 'π' : name;
@@ -156,8 +163,8 @@ function readFraction(text: string, context: Context): Found | null {
   const under = BigInt(bottom);
   const value = fraction(BigInt(whole) * under + BigInt(top), under);
   if (!value) return null;
-  const [spaced = '', word = ''] = /^\s+(\p{L}[\p{L}\d_]*)/u.exec(text.slice(all.length)) ?? [];
-  const suffix = word ? readSuffix(word) : null;
+  const [spaced = '', space, word = ''] = BEHIND.exec(text.slice(all.length)) ?? [];
+  const suffix = space && word ? readSuffix(word) : null;
   if (!suffix?.unit || meansName(word, suffix, text.slice(all.length), context)) {
     return { quantity: precisely(value), length: all.length };
   }
@@ -182,7 +189,7 @@ function readNumber(text: string, context: Context, isExponent: boolean): Found 
     );
   if (!plain) return null;
   const [all, digits = '', exponent = '0'] = plain;
-  const [spaced = '', word = ''] = /^\s*(\p{L}[\p{L}\d_]*)/u.exec(text.slice(all.length)) ?? [];
+  const [spaced = '', , word = ''] = BEHIND.exec(text.slice(all.length)) ?? [];
   const suffix = word === '' ? null : readSuffix(word);
   // An exponent has no unit: 'I^2 R' is I² times R.
   const isUnit = suffix && !isExponent && !meansName(word, suffix, text.slice(all.length), context);
@@ -245,7 +252,7 @@ const VALUE_ONLY = /^\s*[-+−]?[\d.,/\s]+\p{L}+\s*$/u;
 
 /** Whether the word is also in the formula without a number before it. */
 const standsAlone = (word: string, source: string): boolean =>
-  [...source.matchAll(/(\d\s*)?(?<![\p{L}\d_])[\p{L}_][\p{L}\d_]*/gu)].some(
+  [...source.matchAll(/(\d\s*)?(?<![\p{L}\d_.])[\p{L}_][\p{L}\d_]*/gu)].some(
     ([found, number]) => number === undefined && found === word,
   );
 

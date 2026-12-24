@@ -2,5 +2,5 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist" },
   "include": ["src"],
-  "references": [{ "path": "../ui" }, { "path": "../module" }]
+  "references": [{ "path": "../ui" }, { "path": "../formula" }, { "path": "../module" }]
 }

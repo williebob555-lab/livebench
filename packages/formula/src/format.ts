@@ -1,4 +1,4 @@
-import { formatQuantity } from '@livebench/ui';
+import { formatQuantity } from '@livebench/ui/quantity';
 import { isPure, nameOf, type Quantity } from './quantity.ts';
 
 /** How a result is shown: '4.7 kΩ', '123552', or '1.91489 m' where the unit is not known. */

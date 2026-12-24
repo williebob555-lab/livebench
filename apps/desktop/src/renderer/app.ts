@@ -15,6 +15,7 @@ import {
   type Notice,
   type PanelContribution,
   Pins,
+  References,
   type SaveFileRequest,
   type ScreenContribution,
   SettingsStore,
@@ -92,6 +93,7 @@ export class App implements BenchContext {
   readonly pinnable: BenchContext['pinnable'];
   readonly pins: Pins;
   readonly valueInHand = new ValueInHand();
+  readonly references = new References();
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
   /** The floating panel that is open beside a page other than the bench. */

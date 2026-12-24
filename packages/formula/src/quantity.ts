@@ -12,7 +12,10 @@ export interface Quantity {
 }
 export type Unit = readonly [volt: number, ampere: number, second: number];
 
-export class CalculationError extends Error {}
+export class CalculationError extends Error {
+  /** Short enough to stand beside the line, where a question mark says too little. */
+  mark = '?';
+}
 
 const PURE: Unit = [0, 0, 0];
 
