@@ -2,7 +2,7 @@
   "name": "livebench",
   "productName": "LiveBench",
   "desktopName": "livebench.desktop",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "A virtual electronics test bench for learning, specialised in audio",
   "author": "LiveBench",
   "homepage": "https://github.com/williebob555-lab/livebench",
