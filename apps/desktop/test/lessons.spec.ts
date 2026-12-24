@@ -4,7 +4,7 @@ test('a lesson explains a wrong answer, goes on after the right one and is kept'
   launch,
 }) => {
   const first = await launch();
-  await first.page.getByRole('button', { name: /^Splitting a voltage/ }).click();
+  await first.command('Lesson: Splitting a voltage');
   await first.page.getByRole('button', { name: 'Each gets half, 5 V' }).click();
   await expect(first.page.getByRole('status')).toContainText('More leaves than arrives');
   await first.page.getByRole('button', { name: 'Let it go' }).click();
@@ -24,6 +24,7 @@ test('a lesson explains a wrong answer, goes on after the right one and is kept'
   await first.electron.close();
 
   const second = await launch();
+  await second.page.getByRole('button', { name: /^All \d+ lessons/ }).click();
   await second.page.getByRole('button', { name: /^Splitting a voltage.*Step 3 of 8/ }).click();
   await expect(second.page.getByRole('heading', { level: 2 })).toHaveText(
     'Then find the voltage between them',
@@ -60,4 +61,16 @@ test('a lesson on the skill tree opens there, leads back and keeps its steps', a
   await expect(details.getByRole('heading', { name: 'Split the voltage' })).toBeVisible();
   await details.getByRole('button', { name: 'Splitting a voltage' }).click();
   await expect(details.getByRole('button', { name: 'Continue the lesson' })).toBeVisible();
+});
+
+test('every lesson opens and shows its picture', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: /^All \d+ lessons/ }).click();
+  const titles = await page.locator('.lesson-card > strong').allTextContents();
+  for (const title of titles) {
+    await page.getByRole('button', { name: new RegExp(`^${title}`) }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await expect(page.locator('.lesson-stage .figure')).toBeVisible();
+    await page.getByRole('button', { name: 'All lessons' }).click();
+  }
 });

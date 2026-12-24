@@ -66,3 +66,8 @@ export function CopyValueInFigure({ text }: { text: string }) {
     </CopyTooltip>
   );
 }
+
+/** What is still asked for stands there as '?'. */
+export function FigureValue({ text, isCopyable }: { text: string; isCopyable: boolean }) {
+  return isCopyable && !text.includes('?') ? <CopyValueInFigure text={text} /> : text;
+}

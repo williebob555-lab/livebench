@@ -5,7 +5,7 @@ import type { FigurePart } from '../circuit.ts';
 
 interface Subject {
   type: string;
-  params: Record<string, number>;
+  params: Record<string, number | boolean>;
   preset?: string;
 }
 
@@ -73,6 +73,16 @@ export function PartPicture({ subject, unit }: { subject: Subject; unit: number 
 export function subjectOf(part: FigurePart): Subject {
   if (part.kind === 'led') return { type: 'led', params: {}, preset: part.color };
   if (part.kind === 'sensor') return { type: 'photoresistor', params: {} };
+  if (part.kind === 'lamp') {
+    return { type: 'lamp', params: { voltage: part.volts, power: part.watts } };
+  }
+  if (part.kind === 'switch') return { type: 'switch', params: { closed: part.isClosed } };
+  if (part.kind === 'capacitor') {
+    const type = part.farads > 1e-6 ? 'electrolytic-capacitor' : 'capacitor';
+    return { type, params: { capacitance: part.farads } };
+  }
+  if (part.kind === 'regulator') return { type: 'regulator', params: {} };
+  if (part.kind === 'gap') throw new Error('A gap has no picture');
   // The bands of a resistor would give away what the learner has to find.
   return { type: 'resistor', params: { resistance: part.unknown ? 0 : part.ohms } };
 }

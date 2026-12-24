@@ -33,17 +33,20 @@ export function MathText({ source, isPlain = false }: { source: string } & Plain
         const inner = read(']');
         at += 1;
         nodes.push(<mark key={key}>{inner}</mark>);
-      } else if (!isPlain && valueAt(source, at)) {
+      } else if (valueAt(source, at)) {
         const value = valueAt(source, at);
         at += value.length;
-        nodes.push(<CopyValue key={key} text={value} />);
+        nodes.push(isPlain ? value : <CopyValue key={key} text={value} />);
       } else {
-        const [piece = ''] = /^(?:[A-Z]_\w+| [=+−×] |[^{}|[\]])/.exec(source.slice(at)) ?? [];
+        const [piece = ''] = /^(?:[A-Za-z]_\w+| [=+−×] |[^{}|[\]])/.exec(source.slice(at)) ?? [];
         if (!piece) throw new Error(`Cannot read "${source.slice(at)}" in "${source}"`);
         at += piece.length;
         // After a number, V is volts.
         const isName =
-          piece.includes('_') || (/[VIR]/.test(piece) && !/\d $/.test(source.slice(0, key)));
+          piece.includes('_') ||
+          (/^[VIRPCTft]$/.test(piece) &&
+            !/(?:\d |[a-zA-Z])$/.test(source.slice(0, key)) &&
+            !/^[a-zA-Z]/.test(source.slice(at)));
         const isSign = piece.length === 3 && piece.startsWith(' ');
         nodes.push(
           isSign ? (
@@ -67,7 +70,7 @@ export function MathText({ source, isPlain = false }: { source: string } & Plain
   );
 }
 
-const VALUE = String.raw`\d+(?:\.\d+)?[ \u00a0][mkµ]?(?:V|A|Ω)(?![a-z_])`;
+const VALUE = String.raw`\d+(?:\.\d+)?[ \u00a0][nµmkM]?(?:V|A|Ω|W|F|Hz|s)(?![a-z_])`;
 const valueAt = (source: string, at: number): string =>
   /[\d.]/.test(source[at - 1] ?? '')
     ? ''
@@ -91,13 +94,15 @@ export function Name({ name }: { name: string }) {
 
 /** Keeps a number and its unit on one line. */
 const keepUnits = (text: string): string =>
-  text.replace(/(\d) (?=[mkµ]?(?:V|A|Ω)(?![a-z]))/g, '$1\u00a0');
+  text.replace(/(\d) (?=(?:[nµmkM]?(?:V|A|Ω|W|F|Hz|s)(?![a-z])|%))/g, '$1\u00a0');
 
 const withNames = (text: string): ReactNode[] =>
-  text.split(/(?<![\p{L}\d_\u00a0])([A-Z]_[a-zA-Z\d]+|[VIR](?![\p{L}\d_]))/u).map((piece, index) =>
-    // Pieces of a fixed text never change places.
-    index % 2 === 1 ? <Name key={`${index} ${piece}`} name={piece} /> : piece,
-  );
+  text
+    .split(/(?<![\p{Ll}\p{Lu}\d_\u00a0’]|\d )([A-Za-z]_[a-zA-Z\d]+|Δ?[VIRPCTft](?![\p{L}\d_’]))/u)
+    .map((piece, index) =>
+      // Pieces of a fixed text never change places.
+      index % 2 === 1 ? <Name key={`${index} ${piece}`} name={piece} /> : piece,
+    );
 
 const withValues = (text: string, isPlain: boolean): ReactNode[] =>
   isPlain

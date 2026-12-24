@@ -24,8 +24,20 @@ const views = lessons.flatMap(({ id, steps }) =>
 );
 
 const device = (id: string, part: FigurePart, nets: [number, number]) => {
-  if (part.kind !== 'led') {
-    return { id, model: 'resistor', nets, params: { resistance: part.ohms } };
+  switch (part.kind) {
+    case 'resistor':
+    case 'sensor':
+      return { id, model: 'resistor', nets, params: { resistance: part.ohms } };
+    case 'lamp':
+      return { id, model: 'lamp', nets, params: { voltage: part.volts, power: part.watts } };
+    case 'switch':
+      return { id, model: 'switch_spst', nets, params: { closed: part.isClosed ? 1 : 0 } };
+    case 'gap':
+      return { id, model: 'resistor', nets, params: { resistance: 1e9 } };
+    case 'capacitor':
+    case 'regulator':
+      // One moment, or one load: what matters is what is left for the others.
+      return { id, model: 'voltage_source', nets, params: { voltage: part.volts } };
   }
   const led = catalog.get('led');
   if (!led) throw new Error('There is no LED in the catalog');
