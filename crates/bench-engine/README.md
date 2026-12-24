@@ -79,7 +79,8 @@ moving through time. Run them with `--release`.
   comparators work at any voltage, not only within the range the sheet allows.
 - Op-amps and regulators are behavioural: right in gain, bandwidth, slew rate,
   clipping, current limits and supply current, but without internal transistors.
-- A capacitor that fails becomes a plain resistor; parts do not affect their
+- What is left of a burnt part is open, or a short that melts open at 400 °C.
+  A capacitor that fails becomes a plain resistor; parts do not affect their
   neighbours by heat.
 - Logic switches without delay: propagation times, input capacitance and the
   supply current of switching are left out. A ring of gates that never settles

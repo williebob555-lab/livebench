@@ -521,3 +521,57 @@ fn fast_sines_keep_their_size_and_frequency_at_live_settings() {
         assert!((b / a - 0.5f64.sqrt()).abs() < 0.015, "{f} Hz: {}", b / a);
     }
 }
+
+/// A transistor that shorts between a strong supply and ground.
+fn shorting() -> Netlist {
+    Netlist::new()
+        .with("V", "voltage_source", &[1, 0], &[("voltage", 24.0)])
+        .with("RC", "resistor", &[1, 2], &[("resistance", 0.5), ("power_rating", 1e4)])
+        .with("RB", "resistor", &[1, 3], &[("resistance", 220.0), ("power_rating", 10.0)])
+        .with_part("Q", "npn", "2N3904", &[2, 3, 0], &[])
+}
+
+#[test]
+fn a_shorted_part_melts_open_instead_of_heating_without_limit() {
+    let mut sim = Simulation::new(&shorting(), Config::live(48_000.0, 4)).unwrap();
+    let (mut hottest, mut most) = (0.0f64, 0.0f64);
+    let mut shorted = false;
+    for _ in 0..500 {
+        sim.advance(10e-3).unwrap();
+        hottest = hottest.max(sim.state("Q", "temperature").unwrap());
+        let i = sim.current("Q", 0).unwrap();
+        most = most.max(i);
+        shorted |= sim.failures().len() == 1 && i > 1.0;
+    }
+    assert!(shorted && most > 1.0, "never shorted: {most} A at most");
+    assert!((350.0..500.0).contains(&hottest), "{hottest} °C");
+    assert!(sim.current("Q", 0).unwrap().abs() < 1e-3);
+    assert!(sim.state("Q", "damage").unwrap() == 1.0 && sim.failures().len() == 1);
+
+    // Replays exactly, stays open when something else changes, and works again after a repair.
+    let there = sim.state("Q", "temperature").unwrap();
+    sim.seek(0.05).unwrap();
+    sim.seek(5.0).unwrap();
+    assert_eq!(there, sim.state("Q", "temperature").unwrap());
+    let changed = shorting().with("X", "resistor", &[1, 0], &[]);
+    sim.set_netlist(&changed).unwrap();
+    sim.advance(0.01).unwrap();
+    assert!(sim.current("Q", 0).unwrap().abs() < 1e-3);
+    // The fresh one does not last long here either, so look at once.
+    sim.repair("Q").unwrap();
+    sim.advance(20e-6).unwrap();
+    assert!(sim.current("Q", 0).unwrap() > 0.05 && sim.failures().is_empty());
+}
+
+#[test]
+fn a_shorted_part_that_stays_cool_goes_on_conducting() {
+    // The load limits the current, so the short hardly warms up.
+    let n = Netlist::new()
+        .with("V", "voltage_source", &[1, 0], &[("voltage", 400.0)])
+        .with("R", "resistor", &[1, 2], &[("resistance", 4e3), ("power_rating", 100.0)])
+        .with_part("D", "diode", "1N4148", &[0, 2], &[]);
+    let mut sim = Simulation::new(&n, Config::live(48_000.0, 4)).unwrap();
+    sim.advance(5.0).unwrap();
+    assert_eq!(sim.failures().len(), 1);
+    assert!(sim.current("R", 0).unwrap() > 0.09);
+}

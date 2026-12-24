@@ -42,7 +42,7 @@ fn it_resonates_where_its_data_say() {
         .with("R1", "resistor", &[1, 2], &[("resistance", 50.0)])
         .with_part("X", "crystal", "10 MHz", &[2, 3], &[])
         .with("R2", "resistor", &[3, 0], &[("resistance", 50.0)]);
-    let sim = Simulation::new(&net, Config::default()).unwrap();
+    let sim = Simulation::new(&net, live()).unwrap();
     let series = 10e6 / (1.0 + CM / (C0 + 20e-12)).sqrt();
     let parallel = series * (1.0 + CM / C0).sqrt();
     let r = sim.frequency_response("G", (3, 0), &[series, parallel, 9e6]).unwrap();
@@ -63,7 +63,7 @@ fn it_rings_as_long_as_its_losses_allow() {
         )
         .with("R1", "resistor", &[1, 2], &[("resistance", 50.0)])
         .with_part("X", "crystal", "10 MHz", &[2, 0], &[]);
-    let mut sim = Simulation::new(&net, Config::default()).unwrap();
+    let mut sim = Simulation::new(&net, live()).unwrap();
     sim.advance(10e-6).unwrap();
     let first = sim.state("X", "swing").unwrap();
     let time = 100e-6;
@@ -78,7 +78,7 @@ fn it_rings_as_long_as_its_losses_allow() {
 #[test]
 fn oscillators_start_by_themselves_at_the_printed_frequency() {
     let net = transistor_oscillator("10 MHz", 2.2e3, 40e-12);
-    let mut sim = Simulation::new(&net, Config::default()).unwrap();
+    let mut sim = Simulation::new(&net, live()).unwrap();
     sim.advance(2e-3).unwrap();
     let level = middle(&mut sim, 2, 4e-7);
     let measured = frequency(&mut sim, 2, level, 20e-6);
@@ -88,7 +88,7 @@ fn oscillators_start_by_themselves_at_the_printed_frequency() {
 #[test]
 fn it_replays_exactly() {
     let net = transistor_oscillator("10 MHz", 1e3, 40e-12);
-    let mut sim = Simulation::new(&net, Config::default()).unwrap();
+    let mut sim = Simulation::new(&net, live()).unwrap();
     sim.advance(0.4e-3).unwrap();
     let at = sim.time();
     let there = (sim.voltage(2).unwrap(), sim.state("X", "swing").unwrap());
@@ -104,7 +104,7 @@ fn a_crystal_without_a_supply_shows_nothing() {
         .with_part("X", "crystal", "16 MHz", &[1, 2], &[])
         .with("R1", "resistor", &[1, 0], &[("resistance", 1e6)])
         .with("R2", "resistor", &[2, 0], &[("resistance", 1e6)]);
-    let config = Config { noise: false, ..Config::default() };
+    let config = Config { noise: false, ..live() };
     let mut sim = Simulation::new(&net, config).unwrap();
     sim.advance(0.1).unwrap();
     assert!(sim.voltage(1).unwrap().abs() < 1e-9);

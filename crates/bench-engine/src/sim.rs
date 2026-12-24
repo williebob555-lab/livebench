@@ -281,7 +281,14 @@ fn break_parts(
             });
         }
     }
-    let remains = remains(&c, |id| failures.iter().any(|f| f.device == id));
+    let mut remains = remains(&c, |id| failures.iter().any(|f| f.device == id));
+    for (d, info) in c.devices.iter().enumerate().filter(|(d, _)| c.failed[*d]) {
+        if s.damage[d] >= solver::BURNT_OPEN
+            && let Some(left) = remains.get_mut(&info.id)
+        {
+            left.shorts.clear();
+        }
+    }
     let netlist = current_netlist(s);
     let mut index = |id: &str| ports.iter().position(|p| p.0 == id).unwrap_or(usize::MAX);
     let mut next = Circuit::compile(&netlist, &remains, &mut index, c.spread)?;
@@ -289,6 +296,7 @@ fn break_parts(
     let next = Arc::new(next);
     let mut state = s.migrate(Arc::clone(&next)).map_err(|e| factor_error(&next, e))?;
     state.failures = Arc::new(failures);
+    state.damage.iter_mut().for_each(|d| *d = d.min(1.0));
     *s = state;
     Ok(())
 }
