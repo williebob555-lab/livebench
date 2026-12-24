@@ -64,7 +64,10 @@ function isolate(side: Expression, other: Expression, name: string): Expression[
       const power = exponent.kind === 'number' ? exponent.quantity.value : 0;
       if (Math.abs(power) > 1 && Math.abs(power % 2) === 1) {
         // The cube root of a negative number, which only works on the positive one.
-        const opposite = product(number(-1), raise(product(number(-1), other), 1 / power));
+        const opposite = product(
+          number(-1),
+          raise(product(number(-1), other), simplify(raise(exponent, -1))),
+        );
         const second = isolate(base, opposite, name);
         return found && second && [...found, ...second];
       }

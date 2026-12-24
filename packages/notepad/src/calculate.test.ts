@@ -238,7 +238,13 @@ test('a letter after a number and a space is a name wherever a formula has it', 
   expect(beside('t = 5 R C')).toEqual(['for R, C?']);
   expect(beside('C = 1u\n1/(2 f C)')[1]).toBe('f?');
   expect(beside('G = 2 R / (R + S) for S')).toEqual(['S = R (2 − G) / G']);
+  expect(beside('10 = 2 R*I\nI = 1')[0]).toBe('R = 5 Ω');
+  expect(beside('V = 2 R * I for I')).toEqual(['I = V / (2 · R)']);
+  expect(beside('C = 1u\n1/(2f C)')[1]).toBe('f?');
+  expect(beside('9 = 47R * I')).toEqual(['I = 191.489 mA']);
+  expect(beside('P = 9 V * I\nI = 2')[0]).toBe('18 W');
   // It could be either.
+  expect(beside('10 = 2R I\nI = 1')[0]).toBe('?');
   expect(beside('x = 3 + 2 V\nV = 5')[0]).toBe('?');
 });
 
@@ -268,4 +274,6 @@ test('percentages and logarithms work as on a calculator', () => {
 test('a calculation is read out with the parentheses it needs', () => {
   const [result] = calculate('5 - (2 + 1)');
   expect(result?.kind === 'value' && result.reading).toBe('5 − (2 + 1)');
+  const [root] = calculate('x^3 = -8');
+  expect(root?.kind === 'value' && root.reading).toBe('x = −8^(1/3)');
 });
