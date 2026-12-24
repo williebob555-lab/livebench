@@ -411,7 +411,10 @@ has it. `lessons.test.ts` beside it checks that no tag covers anything.
 - **Height is voltage.** `ui/heights.tsx` draws a circuit to scale from `circuit.ts`, where every part
   follows its own law at the voltage it is given. So a wrong voltage shows by itself that more current
   arrives at a point than leaves it. `pnpm test:engine` holds all these circuits against the simulation.
-- `lessons.test.ts` works the answers out again from the circuits.
+- **An area is a product.** Power is volts times amps and charge is volts times farads, so
+  `ui/blocks.tsx` draws them as blocks and tanks to scale. Waves (`ui/traces.tsx`), the pure waves in a
+  wave (`ui/partials.tsx`) and filters (`ui/filter.tsx`) are calculated from the numbers in the lesson.
+- `lessons.test.ts` works the answers out again from the pictures.
 
 ## 9. Design language
 

@@ -29,6 +29,11 @@
 .lessons-first {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.lessons-home {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
 .lesson-card {
   display: flex;
   flex-direction: column;
@@ -470,6 +475,9 @@
 .figure-light[data-color='blue'] {
   fill: #4d8dff;
 }
+.figure-light[data-color='lamp'] {
+  fill: #ffd27a;
+}
 .figure[data-small] text,
 .figure[data-small] .figure-measure,
 .figure[data-small] .figure-volt {
@@ -513,4 +521,73 @@
 .figure-band {
   fill: currentcolor;
   opacity: 0.16;
+}
+
+/* Waves, blocks and filters */
+.figure [data-channel='1'] {
+  --channel: var(--channel-1);
+}
+.figure [data-channel='2'] {
+  --channel: var(--channel-2);
+}
+.figure [data-channel='3'] {
+  --channel: var(--channel-3);
+}
+.figure [data-channel='4'] {
+  --channel: var(--channel-4);
+}
+.figure text[data-channel] {
+  fill: var(--channel);
+}
+.figure-zero {
+  stroke: currentcolor;
+  stroke-width: 1.5;
+}
+.figure-trace {
+  fill: none;
+  stroke: var(--channel, currentcolor);
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
+.figure-trace[data-thin] {
+  stroke-width: 2;
+}
+.figure-pen path {
+  stroke: var(--channel);
+  stroke-dasharray: 3 5;
+  stroke-width: 1.5;
+}
+.figure-pen circle {
+  fill: var(--channel);
+}
+.figure-level-line {
+  stroke: currentcolor;
+  stroke-dasharray: 8 6;
+  stroke-width: 1.5;
+}
+.figure-bar {
+  fill: var(--channel);
+}
+.figure-block {
+  fill: var(--voltage-positive);
+}
+.figure-tank {
+  fill: none;
+  stroke: currentcolor;
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
+.figure-plain {
+  fill: none;
+  stroke: var(--voltage-zero);
+}
+.figure-asked {
+  font-size: 72px;
+  font-weight: 600;
+  opacity: 0.6;
+}
+.figure text.figure-area {
+  fill: var(--bench);
+  font-size: 17px;
+  font-weight: 700;
 }

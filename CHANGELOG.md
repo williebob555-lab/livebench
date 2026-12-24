@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- Six new lessons complete the introduction: "A way there and back", "A voltage that moves", "How pure is a wave", "What a capacitor does", "Where a filter begins" and "Power and heat". They are on the skill tree and in the list of lessons.
+- Lessons have new pictures: waves that move as the voltage does, the pure waves inside a bent one, a capacitor that fills like a tank, power as the area of a block, and how much of each note a filter leaves.
+- The start screen shows the next three lessons that you have not finished, and a button for all of them.
+
 ## 0.9.4
 
 - Use the values of parts by name in the notepad: `(9V - LED1.V) / 10mA` calculates with the voltage that is really across LED1. Type the name of a part and the notepad offers all that you can use of it.

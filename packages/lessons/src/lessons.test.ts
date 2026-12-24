@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { judge, readAnswer } from './answer.ts';
-import { ampsThrough, type HeightsView, isSettled, ledVolts, solve } from './circuit.ts';
+import { ampsThrough, isSettled, ledVolts, solve } from './circuit.ts';
 import { lessons } from './content/index.ts';
-import type { Step, Work } from './types.ts';
+import type { Step, TracesView, Work } from './types.ts';
+import { shareLeft } from './ui/filter.tsx';
 
 const steps = lessons.flatMap((lesson) => lesson.steps.map((step) => ({ lesson, step })));
 const works = steps.flatMap(({ lesson, step }) =>
@@ -47,10 +48,51 @@ describe.each(works)('$name', ({ step, ask }) => {
   });
 });
 
-/** The quantity that the step asks for, in the circuit that it ends with. */
-function resultIn({ answered, id }: Step, ask: Work): number {
-  const view = answered.view as HeightsView;
+/** Steps whose picture does not show the number that is asked for. */
+const RESULTS: Record<string, () => number> = {
+  // One microfarad at 100 Hz.
+  reactance: () => 1 / (2 * Math.PI * 100 * 1e-6),
+};
+
+function extremes({ traces, span }: TracesView): [number, number] {
+  const values = Array.from({ length: 2001 }, (_, i) => traces[0]?.at((i / 2000) * span) ?? 0);
+  return [Math.min(...values), Math.max(...values)];
+}
+
+/** The quantity that the step asks for, in the picture that it ends with. */
+function resultIn({ view: before, answered, id }: Step, ask: Work): number {
+  const { view } = answered;
+  if (view.kind === 'traces') {
+    const [from, to] = extremes(view);
+    if (id === 'ride') return from;
+    if (id === 'triangle') return (to - from) / 2;
+    const period = view.marks?.find(({ kind }) => kind === 'time');
+    if (period?.kind !== 'time') return RESULTS[id]?.() ?? Number.NaN;
+    const length = period.to - period.from;
+    const wave = view.traces[0]?.at ?? (() => 0);
+    expect(wave(0.001 + length)).toBeCloseTo(wave(0.001), 6);
+    return id === 'count' ? 1 / length : length;
+  }
+  if (view.kind === 'partials') {
+    const [tone = 0, ...harmonics] = view.peaks;
+    return (100 * Math.hypot(...harmonics)) / tone;
+  }
+  if (view.kind === 'filter') {
+    return id === 'choose' ? view.farads : shareLeft(view, 1e5);
+  }
+  if (view.kind === 'blocks') {
+    const volts = view.items[0]?.volts ?? 0;
+    // The current of the clock, and how far it lets the capacitor sink.
+    if (id === 'clock' && before.kind === 'blocks') {
+      return (((before.items[0]?.volts ?? 0) - volts) * 1e-3) / 2e-3;
+    }
+    return volts;
+  }
+  if (view.kind !== 'heights') return Number.NaN;
   const { amps, levels } = solve(view);
+  if (id === 'open') return (levels[1] ?? 0) - (levels[2] ?? 0);
+  if (view.zeroAt !== undefined) return -(levels[view.zeroAt] ?? 0);
+  if (ask.unit.base === 'W') return (amps[0] ?? 0) * ((levels[0] ?? 0) - (levels[1] ?? 0));
   if (ask.unit.base === 'A') return amps[0] ?? 0;
   if (ask.unit.base === 'V') return levels[1] ?? 0;
   const index = { inside: 1, two: 2, flipped: 1 }[id] ?? 0;
@@ -74,4 +116,26 @@ test('an answer can be typed with or without its unit', () => {
     Array(5).fill(0.002),
   );
   expect(readAnswer('two', ask)).toBeNull();
+});
+
+test('the tanks hold what has flowed in', () => {
+  for (const { step } of steps) {
+    for (const { view } of [step, step.answered]) {
+      if (view.kind !== 'blocks' || view.of !== 'charge') continue;
+      for (const { volts, width, label = '' } of view.items) {
+        const [, milliamps, seconds] = /^([\d.]+) mA for ([\d.]+) s$/.exec(label) ?? [];
+        if (!milliamps) continue;
+        expect(volts * width).toBeCloseTo((Number(milliamps) / 1000) * Number(seconds), 9);
+      }
+    }
+  }
+});
+
+test('the two parts of the corner make up the whole at every moment', () => {
+  const step = steps.find(({ step }) => step.id === 'corner')?.step;
+  if (step?.answered.view.kind !== 'traces') throw new Error('The corner needs its waves');
+  const [whole, resistor, capacitor] = step.answered.view.traces;
+  for (const t of [0, 0.001, 0.0023]) {
+    expect((resistor?.at(t) ?? 0) + (capacitor?.at(t) ?? 0)).toBeCloseTo(whole?.at(t) ?? 9, 9);
+  }
 });

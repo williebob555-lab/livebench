@@ -1,11 +1,10 @@
 import { type BenchContext, useBench, useSetting } from '@livebench/module';
 import { Button, useObservable } from '@livebench/ui';
 import { ArrowLeft, Check } from 'lucide-react';
-import type { HeightsView } from '../circuit.ts';
 import { lessons } from '../content/index.ts';
 import { LESSONS_SCREEN, openedFrom, openLesson, reachedSetting } from '../state.ts';
-import type { Lesson } from '../types.ts';
-import { Heights } from './heights.tsx';
+import type { Lesson, View } from '../types.ts';
+import { Figure } from './figure.tsx';
 import { LessonPage } from './lesson.tsx';
 import { useWayBack } from './way-back.ts';
 
@@ -47,14 +46,22 @@ function Shelf() {
   );
 }
 
-/** On the start screen. */
+/** On the start screen: the next lessons that are not finished. */
 export function LessonsHome() {
   const bench = useBench();
+  const [reached] = useSetting(bench.settings, reachedSetting);
+  const ahead = lessons.filter(({ id, steps }) => (reached[id] ?? 0) < steps.length);
+  const shown = (ahead.length ? ahead : lessons).slice(0, 3);
   return (
     <section>
-      <h2 className="lb-section-title">Lessons</h2>
+      <header className="lessons-home">
+        <h2 className="lb-section-title">Lessons</h2>
+        <Button variant="quiet" onClick={() => showLesson(bench, null)}>
+          All {lessons.length} lessons
+        </Button>
+      </header>
       <div className="lessons-row lessons-first">
-        {lessons.map((lesson) => (
+        {shown.map((lesson) => (
           <Card key={lesson.id} lesson={lesson} onOpen={() => showLesson(bench, lesson.id)} />
         ))}
       </div>
@@ -70,7 +77,7 @@ function Card({ lesson, onOpen }: { lesson: Lesson; onOpen(): void }) {
   return (
     <button type="button" className="lesson-card" onClick={onOpen}>
       <span className="lesson-card-picture">
-        <Heights view={coverOf(lesson)} isSmall />
+        <Figure view={coverOf(lesson)} isSmall />
       </span>
       <strong>{lesson.title}</strong>
       <span>{lesson.summary}</span>
@@ -89,10 +96,10 @@ function Card({ lesson, onOpen }: { lesson: Lesson; onOpen(): void }) {
   );
 }
 
-/** The first complete circuit of the lesson. */
-function coverOf({ steps }: Lesson): HeightsView {
-  for (const { answered } of steps) {
-    if (answered.view.kind === 'heights') return answered.view;
-  }
-  throw new Error('A lesson needs a circuit');
+/** The first picture that is no curve, because a curve says little without its text. */
+function coverOf({ steps }: Lesson): View {
+  const views = steps.map(({ answered }) => answered.view);
+  const view = views.find(({ kind }) => kind !== 'curve') ?? views[0];
+  if (!view) throw new Error('A lesson needs a picture');
+  return view;
 }
