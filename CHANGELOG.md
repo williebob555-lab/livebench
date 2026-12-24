@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- The LiveBench folder that you choose is remembered even if you close the app right after choosing it.
+
 ## 0.10.0
 
 - Six new lessons complete the introduction: "A way there and back", "A voltage that moves", "How pure is a wave", "What a capacitor does", "Where a filter begins" and "Power and heat". They are on the skill tree and in the list of lessons.

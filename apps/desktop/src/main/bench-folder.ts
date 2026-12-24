@@ -79,7 +79,7 @@ export class BenchFolder {
 
   /**
    * Uses `picked` if it is a LiveBench folder, and otherwise makes one inside it. Everything made
-   * before comes along. Returns the folder.
+   * before comes along. Returns the folder. The caller saves the choice before it tells the window.
    */
   async choose(picked: string): Promise<string> {
     const before = this.root;
@@ -99,7 +99,6 @@ export class BenchFolder {
     }
     this.#chosen = root;
     this.#watch();
-    this.#onChange();
     return root;
   }
 

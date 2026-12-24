@@ -25,11 +25,13 @@ let place: string;
 let root: string;
 let open: { folder: BenchFolder; files: CircuitFiles; logs: DeviceLogFiles }[];
 let saved: string;
+let events: string[];
 
 beforeEach(async () => {
   place = await realpath(await mkdtemp(join(tmpdir(), 'livebench-')));
   root = join(place, 'Sync/Electronics/LiveBench');
   open = [];
+  events = [];
   await put(join(root, 'Circuits/Amp.livebench'), 'amp');
   await put(join(root, 'Campaign/Close the loop.livebench'), 'loop');
   await put(join(root, PROGRESS, `${DEVICE}.json`), 'progress');
@@ -49,7 +51,7 @@ async function put(path: string, text: string): Promise<void> {
 }
 
 function start(chosen = root) {
-  const folder = new BenchFolder(chosen, join(place, 'fallback'), () => {});
+  const folder = new BenchFolder(chosen, join(place, 'fallback'), () => events.push('announced'));
   const files = new CircuitFiles(join(place, 'data'), {
     used: () => {},
     replaced: () => {},
@@ -66,11 +68,23 @@ function start(chosen = root) {
     places: async () => [],
     onRoot: (path) => {
       saved = path;
+      events.push('saved');
     },
-    onChange: () => {},
+    onChange: () => events.push('announced'),
   });
   return { folder, files, logs, keeper };
 }
+
+test('saves the choice of a folder before anything else hears of it', async () => {
+  const { files, keeper } = start();
+  const moved = files.moved.bind(files);
+  files.moved = async (from, to) => {
+    events.push('files moved');
+    await moved(from, to);
+  };
+  await keeper.use(join(place, 'Sync'));
+  expect(events).toEqual(['saved', 'files moved', 'announced']);
+});
 
 test('finds a folder that was moved while the app was closed', async () => {
   const { files } = start();

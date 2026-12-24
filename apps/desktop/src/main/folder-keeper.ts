@@ -79,6 +79,8 @@ export class FolderKeeper {
     const isGone = !(await folder.exists());
     await logs.settled();
     const to = await folder.choose(picked);
+    // At once, because the app can be closed while the rest is still being done.
+    this.#options.onRoot(to);
     this.#wasThere = true;
     this.#found = null;
     if (from !== to) {
@@ -88,7 +90,6 @@ export class FolderKeeper {
       // Two moves before the window has heard of the first are one to it.
       this.#moved = { from: this.#moved?.from ?? from, to, byItself };
     }
-    this.#options.onRoot(to);
     logs.setRoot(to);
     this.#options.onChange();
   }
