@@ -58,6 +58,18 @@ export const gestures = [
     id: 'workspace.moveFreely',
     title: 'Move without connecting',
     description: 'Hold it while you drop a part, and it does not connect to what it touches.',
+    defaults: ['Shift'],
+  },
+  {
+    id: 'workspace.pullOut',
+    title: 'Pull out of the wires',
+    description: 'Hold it while you pick up a part, and its wires stay behind with open ends.',
+    defaults: ['Mod'],
+  },
+  {
+    id: 'workspace.pullOutJoin',
+    title: 'Pull out and join the wires',
+    description: 'Hold it while you pick up a part, and the wires it was between become one.',
     defaults: ['Alt'],
   },
 ] as const satisfies readonly GestureContribution[];

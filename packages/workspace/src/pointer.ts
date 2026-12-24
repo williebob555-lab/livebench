@@ -26,6 +26,7 @@ import {
   snap,
   wirePath,
 } from './wiring/geometry.ts';
+import type { Pull } from './wiring/pulling.ts';
 
 /** Pixels the pointer may move before a press becomes a drag. */
 const SLOP = 4;
@@ -246,11 +247,11 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
   };
 
   /** Lets things be put back into the parts list, which removes them from the bench. */
-  const returnable = (drag: Drag): Drag => ({
+  const returnable = (drag: Drag, pull?: Pull): Drag => ({
     ...drag,
     move: (at, event) => {
       if (editor.isInBay(event)) {
-        editor.offerReturn();
+        editor.offerReturn(pull);
         return;
       }
       drag.move(at, event);
@@ -263,7 +264,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
         return;
       }
       editor.clearPreview();
-      editor.remove();
+      editor.remove(pull);
     },
     cancel: () => {
       editor.returning.set(null);
@@ -271,7 +272,14 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     },
   });
 
-  const moveSelection = (start: Point): Drag => {
+  /** Whether parts taken with this press come out of their wires. */
+  const pullOf = (event: MouseEvent): Pull | undefined => {
+    if (event.button !== 0) return undefined;
+    if (does('workspace.pullOut', event)) return 'open';
+    return does('workspace.pullOutJoin', event) ? 'join' : undefined;
+  };
+
+  const moveSelection = (start: Point, pull: Pull | undefined): Drag => {
     const document = editor.document;
     // Wires follow the parts and junctions they are attached to.
     const ids = new Set([...editor.selection].filter((id) => !(id in (document?.wires ?? {}))));
@@ -284,11 +292,12 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
         // Coming back from the parts list, the picture has to be made anew.
         if (!samePoint(next, by) || !joins || editor.returning.get()) {
           by = next;
-          editor.previewMove(ids, by, joins);
+          editor.previewMove(ids, by, joins, pull);
         }
         editor.hold(ids, { x: at.x - start.x - by.x, y: at.y - start.y - by.y });
       },
-      end: (at, event) => editor.commitMove(ids, offset(at), !does('workspace.moveFreely', event)),
+      end: (at, event) =>
+        editor.commitMove(ids, offset(at), !does('workspace.moveFreely', event), pull),
       cancel: () => editor.clearPreview(),
     };
   };
@@ -456,7 +465,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     if (hit.kind === 'lead') {
       return moveLead(hit.id, hit.terminal);
     }
-    if (hit.kind === 'control') {
+    const pull = pullOf(pressed.event);
+    if (hit.kind === 'control' && !pull) {
       const sliding = slideControl(hit.id, hit.control, start);
       if (sliding) return sliding;
     }
@@ -469,7 +479,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     if (!editor.selection.has(hit.id)) editor.select([hit.id]);
     return hit.kind === 'wire' && editor.selection.size === 1
       ? returnable(slideWire(hit.id, start))
-      : returnable(moveSelection(start));
+      : returnable(moveSelection(start, pull), pull);
   };
 
   const click = (hit: Hit | undefined, at: Point, event: PointerEvent) => {
@@ -555,7 +565,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     }
     if (hit?.kind === 'terminal') {
       drag = startWire({ kind: 'end', end: hit.end, at: hit.at });
-    } else if (hit?.kind === 'control') {
+    } else if (hit?.kind === 'control' && !pullOf(event)) {
       drag = pushButton(hit.id, hit.control);
     }
   };

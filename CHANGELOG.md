@@ -8,6 +8,13 @@
 - Click below the last line of the notepad to start a new one.
 - Drag a result from the notepad onto a part or its label to change its value, or click the result and then the label.
 
+## 0.5.2
+
+- Pull a part out of its wires: hold Alt while you drag it, and the wires it was between become one.
+  Hold Ctrl, and they stay behind with open ends. A part between more than two connections leaves
+  its wires open either way.
+- "Move without connecting" is on Shift now. All three keys can be changed under "Keys and mouse".
+
 ## 0.5.1
 
 - With mains in a circuit, the colors of the low-voltage wires stay readable. The legend says "or
