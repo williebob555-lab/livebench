@@ -3,6 +3,7 @@ import { campaign } from '@livebench/campaign';
 import { dataSheets } from '@livebench/datasheets';
 import { examplesModule } from '@livebench/examples';
 import { instruments } from '@livebench/instruments';
+import { lessonsModule } from '@livebench/lessons';
 import type { BenchModule } from '@livebench/module';
 import { notepadModule } from '@livebench/notepad';
 import { workspaceModule } from '@livebench/workspace';
@@ -13,6 +14,7 @@ export const modules: BenchModule[] = [
   instruments,
   audioModule,
   campaign,
+  lessonsModule,
   examplesModule,
   dataSheets,
   notepadModule,
