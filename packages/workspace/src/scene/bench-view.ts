@@ -15,7 +15,7 @@ import type { Frame } from '@livebench/protocol';
 import { type CanvasPalette, readCanvasPalette } from '@livebench/ui';
 import { Application, Container, Sprite, Text } from 'pixi.js';
 import { gripOf, handlePosition } from '../hit.ts';
-import { FlowClock, type Motion, type Scales, ScaleTracker } from '../live/flow.ts';
+import { FlowClock, type Motion, type Scales, ScaleTracker, VoltageScale } from '../live/flow.ts';
 import { type Level, levelsOf } from '../live/logic.ts';
 import { LiveReadings, type Reading, swingOf } from '../live/readings.ts';
 import { SteadyReadings } from '../live/steady.ts';
@@ -165,7 +165,7 @@ export class BenchView {
   readonly #motions = new Map<string, Motion>();
   readonly #tagTexts = new Map<number, Text>();
   readonly #clock = new FlowClock();
-  readonly #voltagePeak = new ScaleTracker(VOLTAGE_FLOOR);
+  readonly #voltageScale = new VoltageScale(VOLTAGE_FLOOR);
   readonly #currentPeak = new ScaleTracker(CURRENT_FLOOR);
 
   /** In front of the parts that lie on the bench. */
@@ -384,7 +384,7 @@ export class BenchView {
     this.#nextReadings = null;
     this.#readings = live && new LiveReadings(live, this.#catalog);
     this.#frame = null;
-    this.#voltagePeak.reset();
+    this.#voltageScale.reset();
     this.#currentPeak.reset();
     this.#clearTags();
     this.#applyFrame(0);
@@ -1143,8 +1143,8 @@ export class BenchView {
         if (start) {
           row.start = start.mean / fullVoltage;
           row.end = (end ?? start).mean / fullVoltage;
-          row.startSwing = swingOf(start) / fullVoltage;
-          row.endSwing = swingOf(end ?? start) / fullVoltage;
+          row.startSwing = Math.min(1, swingOf(start) / fullVoltage);
+          row.endSwing = Math.min(1, swingOf(end ?? start) / fullVoltage);
         }
         if (current && this.#options.current) {
           this.#clock.advance(row.motion, current, fullCurrent, sense);
@@ -1203,8 +1203,6 @@ export class BenchView {
   }
 
   #updateScales(frame: Frame, readings: LiveReadings, seconds: number): void {
-    let voltage = 0;
-    for (const value of frame.netRms) if (value > voltage) voltage = value;
     let current = 0;
     for (const row of this.#rows) {
       if (row.source.kind !== 'conductor') continue;
@@ -1212,10 +1210,17 @@ export class BenchView {
       if (reading) current = Math.max(current, reading.rms);
     }
     const scales = {
-      voltage: this.#voltagePeak.update(voltage, seconds),
+      ...this.#voltageScale.update(frame.netRms, seconds),
       current: this.#currentPeak.update(current, seconds),
     };
-    if (scales.voltage === this.scales.voltage && scales.current === this.scales.current) return;
+    const { voltage, current: before, isExceeded = false } = this.scales;
+    if (
+      scales.voltage === voltage &&
+      scales.current === before &&
+      scales.isExceeded === isExceeded
+    ) {
+      return;
+    }
     this.scales = scales;
     this.onScales(scales);
   }

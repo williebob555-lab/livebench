@@ -58,7 +58,7 @@ export function labelSides(part: Part, definition: PartDefinition): readonly Lab
     const free: LabelSide[] = [];
     if (!used.some((x) => x > 0)) free.push('right');
     if (!used.some((x) => x < 0)) free.push('left');
-    return [...free, 'around-left', 'around-right'];
+    return [...free, 'around-left', 'around-right', 'above', 'below'];
   }
   return height > width
     ? ['right', 'left', 'right-high', 'right-low', 'left-high', 'left-low']
