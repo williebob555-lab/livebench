@@ -5,8 +5,10 @@ import type { Challenge, Solution } from '../../model/types.ts';
 import { skillById, skills } from '../index.ts';
 import { theory } from './index.ts';
 
-test('every challenge has steps, and no step lacks a challenge', () => {
-  const written = skills.filter(({ challenge }) => challenge).map(({ id }) => id);
+test('every challenge without a lesson has steps, and no step lacks a challenge', () => {
+  const written = skills
+    .filter(({ challenge }) => challenge && !challenge.recall)
+    .map(({ id }) => id);
   expect(Object.keys(theory).sort()).toEqual(written.sort());
 });
 

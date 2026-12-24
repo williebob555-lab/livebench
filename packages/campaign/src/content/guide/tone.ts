@@ -7,11 +7,6 @@ export const tone: Record<string, Guide> = {
   'take-the-edge-off': {
     steps: [
       {
-        id: 'capacitor',
-        title: 'A way out for the hiss',
-        why: 'For slow waves, a capacitor is a wall. For fast ones it is nearly a wire. So from the signal to ground, it leads away what is **high** and leaves the rest alone.',
-      },
-      {
         id: 'resistor',
         title: 'Give it something to work against',
         why: 'On its own, the capacitor loses against a strong player. A resistor in front makes the two a divider. Where both are equally strong lies the **corner**. Put it between the music and the hiss.',
@@ -26,11 +21,6 @@ export const tone: Record<string, Guide> = {
           because:
             'Behind the resistor, the two are a divider. In front of it, the player would simply push the hiss past the capacitor.',
         },
-      },
-      {
-        id: 'left',
-        title: 'Predict what is left of the hiss',
-        why: 'Far above the corner, ten times the frequency leaves a tenth. The hiss lies twenty times above it.',
       },
     ],
     meaning: {
@@ -64,11 +54,6 @@ export const tone: Record<string, Guide> = {
   'clear-the-mud': {
     steps: [
       {
-        id: 'resistor',
-        title: 'Know what is there already',
-        why: 'Now the low end has to go, so the capacitor stands **in line** and the resistor goes to ground. But the recorder has 10 kΩ to ground too, beside yours. The filter only sees both together.',
-      },
-      {
         id: 'capacitor',
         title: 'Hold back the slow waves',
         why: 'A slow wave leaves the capacitor time to charge up and push back. Put the corner between the rumble at 50 Hz and the voice.',
@@ -83,11 +68,6 @@ export const tone: Record<string, Guide> = {
           because:
             'Behind the capacitor, slow waves lose most of their voltage before they get here. In front of it, the resistor would change nothing.',
         },
-      },
-      {
-        id: 'left',
-        title: 'Predict what is left of the rumble',
-        why: 'Below the corner, half the frequency leaves about half of the signal. The rumble lies seven times below it.',
       },
     ],
     meaning: {
@@ -121,11 +101,6 @@ export const tone: Record<string, Guide> = {
   'find-the-note': {
     steps: [
       {
-        id: 'coil',
-        title: 'A way out for the low end',
-        why: 'A **coil** is the opposite of a capacitor: nearly a wire for slow waves, and a wall for fast ones. From the signal to ground it leads the motor away.',
-      },
-      {
         id: 'capacitor',
         title: 'Balance the two at one note',
         why: 'Beside it, a capacitor leads the fan away. At just one frequency, both resist equally, and what one takes the other gives back. There, nothing is led away. This is **resonance**.',
@@ -139,7 +114,7 @@ export const tone: Record<string, Guide> = {
             rotation: 90,
           },
         ],
-        act: 'Nobody sells 2.53 µF. Side by side, 2.2 and 0.33 µF add up to it.',
+        act: 'At 1 kHz, the 10 mH need 2.53 µF beside them. Nobody sells that, but side by side, 2.2 and 0.33 µF add up to it.',
       },
       {
         id: 'resistor',
@@ -152,11 +127,6 @@ export const tone: Record<string, Guide> = {
           ask: 'The resistor starts at the player. Where does it lead, so that coil and capacitors **decide** what gets through?',
           because: 'Now everything has to pass the point where they lead away the rest.',
         },
-      },
-      {
-        id: 'left',
-        title: 'Predict what is left of the motor',
-        why: 'At the note itself everything passes. Q says how quickly it falls on both sides. The motor lies two octaves below the flute.',
       },
     ],
     meaning: {
@@ -221,11 +191,6 @@ export const tone: Record<string, Guide> = {
           because:
             'The wiper moves, and with it the length of the way to end A. Between A and B, the resistance never changes.',
         },
-      },
-      {
-        id: 'dark',
-        title: 'Predict the other end',
-        why: 'All the way down, the knob is a wire, and only the filter from the first step is left.',
       },
     ],
     meaning: {
@@ -294,11 +259,6 @@ export const tone: Record<string, Guide> = {
         why: 'For the lowest notes, the larger capacitor is nearly a wire. So the slope resistor and the Bass knob form a divider. More resistance in the knob means more bass.',
         take: [{ part: 'c2', as: 'from the slope resistor to Bass', at: { x: 7, y: -11 } }],
         act: 'It ends where Treble and Bass meet. The wiper of Bass is joined to its end B.',
-      },
-      {
-        id: 'middle',
-        title: 'Middle: off the ground',
-        why: 'In the middle, both capacitors are nearly wires. Only the small Middle knob keeps the signal off the ground, with the slope resistor above it.',
       },
     ],
     meaning: {

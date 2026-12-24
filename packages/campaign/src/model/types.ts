@@ -57,11 +57,19 @@ export interface Skill {
   challenge?: Challenge;
 }
 
+export interface Recall {
+  /** The lesson to open, by its id in the lessons module. */
+  lesson: string;
+  text: string;
+}
+
 export interface Challenge {
   /** What to build and why it matters. Paragraphs, with **bold** for the key terms. */
   brief: string;
-  /** The idea behind it, for reading before, during or after. Same format. */
-  lesson: string;
+  /** What its lesson teaches, in a sentence or two. The challenge itself teaches nothing anew. */
+  recall?: Recall;
+  /** The idea behind it, for reading aside, as long as no lesson teaches it. Same format. */
+  lesson?: string;
   /** Shown one at a time, from a nudge to nearly the answer. */
   hints: string[];
   /** How to do something on the bench that this challenge needs for the first time. */
@@ -122,11 +130,7 @@ export interface Sum {
   formula?: string;
   gives: [meaning: string, unit: string];
   /** Everything in the formula, by name, in the order in which to list it. In SI units. */
-  /** The places to fill in while being guided. Default: the first two. */
-  ask?: string[];
   known: Record<string, [value: number, unit: string, meaning: string]>;
-  /** The number that the learner reads off an instrument and types in. */
-  read?: string;
   /** The standard value to take, in the unit of the result. One of the solutions uses it. */
   choose?: number;
   /** A goal that measures the same. Tests hold the formula against the simulation. */
@@ -142,32 +146,34 @@ export interface Prediction {
 }
 
 /**
- * The way through a challenge, one short step at a time. It asks for what matters, which number
- * belongs where and what will happen, and does the arithmetic itself, so that thinking is quicker
- * than trying values.
+ * The way through a challenge, one short step at a time. Each step does something on the bench:
+ * what there is to understand and to calculate belongs to the lessons.
  */
 export interface Guide {
+  /** None where a lesson teaches the idea. */
   steps: GuideStep[];
   /** What a measured value says about the circuit, by goal: '<goal>' or '<bonus>/<goal>'. */
   meaning: Record<string, Meaning>;
   /** What to look at first if a part that the learner has added burns, by its type. */
   broken?: Record<string, string>;
   /** The same idea with other numbers, once the challenge is passed. */
-  again: Exercise;
+  again?: Exercise;
 }
 
-/** Everything but `why` is left out where a step does not need it. It is shown in this order. */
+/**
+ * Everything but `why` is left out where a step does not need it. It is shown in this order, one
+ * thing to do at a time. In texts, '{r1}' stands for a part of the solution. It becomes the name on
+ * the learner's bench, or what the part is for as long as it is not there.
+ */
 export interface GuideStep {
   /**
-   * The step of the theory that says more about this. Its sum is the one to fill in, unless `sum`
-   * says otherwise.
+   * The step of the theory that says more about this. If its sum ends in a value to `choose`, the
+   * learner is asked for it before the part is handed out.
    */
   id: string;
   title: string;
   /** What the part is there for, in two or three short sentences. */
   why: string;
-  /** Something to think about before the bench shows it. */
-  guess?: Guess;
   sum?: Sum | false;
   /** Parts to put on the bench now, ready with their values. */
   take?: Take[];
@@ -188,14 +194,6 @@ export interface Yours {
   /** What the connection has to achieve, without naming the place. */
   ask: string;
   /** Why it belongs there, for when it is laid. */
-  because: string;
-}
-
-export interface Guess {
-  question: string;
-  options: string[];
-  /** Index of the right option. */
-  right: number;
   because: string;
 }
 
@@ -228,8 +226,6 @@ export interface Watch {
   near?: string;
   /** What to look at first if it is far off. */
   far?: string;
-  /** Also shows how source, keeper and resistor share the voltage. */
-  loop?: Loop;
 }
 
 export interface Meaning {

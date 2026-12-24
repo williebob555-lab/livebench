@@ -28,20 +28,10 @@ export const logic: Record<string, Guide> = {
   'a-gate-decides': {
     steps: [
       {
-        id: 'gate',
-        title: 'One rule: not both',
-        why: 'A gate knows only high (1) and low (0). The output of a **NAND** is low if both inputs are high, and high in all other cases.',
-        guess: {
-          question: 'Cable in, switch off: what does a NAND say?',
-          options: ['High', 'Low', 'Something in between'],
-          right: 0,
-          because: 'Only two highs make it low. That is just the opposite of what the light needs.',
-        },
-      },
-      {
         id: 'inverter',
         title: 'Turn the answer around',
-        why: 'Join both inputs of a second NAND, and it can only say the opposite: 1 becomes 0, and 0 becomes 1. "Not both", turned around, is "both".',
+        why: 'The first NAND says "not both": it is low only when cable and switch are high. You want the opposite, so a second NAND has to turn the answer around.',
+        act: 'The cable goes to 1A, and the switch to 1B.',
         yours: {
           wires: [
             ['chip.1y', 'chip.2a'],
@@ -56,7 +46,7 @@ export const logic: Record<string, Guide> = {
         title: 'And now the light',
         why: 'A high output is close to 5 V, and the LED keeps 2.1 V. A resistor takes the rest and sets the current.',
         take: [{ part: 'r', as: 'in line with the light', at: { x: 31, y: -2 } }],
-        act: 'Cable and switch go to 1A and 1B, 1Y to both 2A and 2B, and 2Y through the resistor to the light. Try both toggles.',
+        act: '2Y goes through the resistor to the light.',
       },
     ],
     meaning: {
@@ -99,17 +89,6 @@ export const logic: Record<string, Guide> = {
   'a-clock-you-can-hear': {
     steps: [
       {
-        id: 'inverter',
-        title: 'An inverter that chases itself',
-        why: 'Its output fills a capacitor at its own input. At 2.7 V the output turns low and empties it again, until 1.6 V. The gap between the two limits is called **hysteresis**.',
-        guess: {
-          question: 'What would happen if both limits were the same?',
-          options: ['It would stop halfway', 'It would run faster forever', 'Nothing would change'],
-          right: 0,
-          because: 'The capacitor needs a distance to travel. That distance is the gap.',
-        },
-      },
-      {
         id: 'tone',
         title: 'The trip decides the note',
         why: 'The larger resistor and capacitor are, the longer one trip takes, and the lower the note is. For this chip, one full wave takes about 0.9 × R × C.',
@@ -130,11 +109,6 @@ export const logic: Record<string, Guide> = {
           ask: 'The resistor starts at the output. Where does it lead, so that the inverter **chases itself**?',
           because: 'The output fills and empties the capacitor, and the input watches it.',
         },
-      },
-      {
-        id: 'check',
-        title: 'Predict the note',
-        why: 'You took a standard value, not the exact one. So the note is a little beside the A.',
       },
     ],
     meaning: {
@@ -169,11 +143,6 @@ export const logic: Record<string, Guide> = {
   },
   'one-press-one-step': {
     steps: [
-      {
-        id: 'flipflop',
-        title: 'Something that remembers',
-        why: 'A **flip-flop** copies D to Q at the moment when its clock rises, and then keeps it. /Q is the opposite. Lead /Q back to D, and it changes over at every press.',
-      },
       {
         id: 'debounce',
         title: 'One press is not one press',
@@ -248,11 +217,6 @@ export const logic: Record<string, Guide> = {
   'one-octave-down': {
     steps: [
       {
-        id: 'octave',
-        title: 'What is an octave?',
-        why: 'Our ears hear **ratios**. Half the frequency is one octave lower, whichever note you start from. An octave has twelve half steps.',
-      },
-      {
         id: 'flipflop',
         title: 'Count to two',
         why: 'The flip-flop changes over at every rising edge of the tone. It takes two edges for one full wave at its output. So the frequency is halved, without any tuning.',
@@ -308,22 +272,6 @@ export const logic: Record<string, Guide> = {
   'running-lights': {
     steps: [
       {
-        id: 'counter',
-        title: 'Count the beats',
-        why: 'The **counter** counts in twos. QA is worth 1, QB 2 and QC 4. Each further digit doubles the number of steps.',
-      },
-      {
-        id: 'decoder',
-        title: 'One number, one light',
-        why: 'The **decoder** reads the number and pulls just that one of its eight outputs low. All others stay high.',
-        guess: {
-          question: 'The counter shows C = 0, B = 1, A = 1. Which output is low?',
-          options: ['/Y2', '/Y3', '/Y6'],
-          right: 1,
-          because: 'B is worth 2 and A is worth 1, so the number is 3.',
-        },
-      },
-      {
         id: 'resistor',
         title: 'One resistor for all',
         why: 'Only one light is on at any moment, so all eight can share a resistor. The chosen output is low, and the current flows from 5 V through the light into it.',
@@ -353,11 +301,6 @@ export const logic: Record<string, Guide> = {
           because:
             'Each digit has the same worth on both chips. Swapped, the lights would jump back and forth.',
         },
-      },
-      {
-        id: 'speed',
-        title: 'Predict how often each light comes',
-        why: 'The test uses a faster beat than your bench, 80 Hz.',
       },
     ],
     meaning: {
@@ -528,11 +471,6 @@ export const logic: Record<string, Guide> = {
           because:
             'Threshold watches for full, and trigger for empty, both at the same capacitor. So it never stops.',
         },
-      },
-      {
-        id: 'notes',
-        title: 'Which notes?',
-        why: 'All twelve half steps of an octave have the same ratio. So count them from a note that you know. The melody is A, A, C, C, E, E, E and the high A.',
       },
       {
         id: 'knobs',

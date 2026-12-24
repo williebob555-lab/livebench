@@ -101,7 +101,7 @@ export const tone: Skill[] = [
       goals: [
         {
           id: 'music',
-          text: 'At 100 Hz, at least 90 % is left',
+          text: 'At 100 Hz, the amplifier input gets at least 90 % of the music’s voltage.',
           test: 'music',
           measure: { quantity: 'gain', input: source, output, frequency: 100 },
           min: 0.9,
@@ -109,7 +109,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'hiss',
-          text: 'At 10 kHz, at most 10 % is left',
+          text: 'At 10 kHz, the amplifier input gets at most 10 % of the voltage.',
           test: 'hiss',
           measure: { quantity: 'gain', input: source, output, frequency: 10_000 },
           max: 0.1,
@@ -119,7 +119,7 @@ export const tone: Skill[] = [
       bonuses: [
         {
           id: 'steep',
-          text: 'Leave at most 1 % at 10 kHz',
+          text: 'At 10 kHz, the amplifier input gets at most 1 % of the voltage.',
           reward: 10,
           goals: [
             {
@@ -242,7 +242,7 @@ export const tone: Skill[] = [
       goals: [
         {
           id: 'rumble',
-          text: 'At 50 Hz, at most 15 % is left',
+          text: 'At 50 Hz, the recorder gets at most 15 % of the voltage.',
           test: 'rumble',
           measure: { quantity: 'gain', input: source, output, frequency: 50 },
           max: 0.15,
@@ -250,7 +250,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'voice',
-          text: 'At 1 kHz, at least 85 % is left',
+          text: 'At 1 kHz, the recorder gets at least 85 % of the voltage.',
           test: 'voice',
           measure: { quantity: 'gain', input: source, output, frequency: 1000 },
           min: 0.85,
@@ -260,7 +260,7 @@ export const tone: Skill[] = [
       bonuses: [
         {
           id: 'steep',
-          text: 'Leave at most 3 % at 50 Hz',
+          text: 'At 50 Hz, the recorder gets at most 3 % of the voltage.',
           reward: 10,
           goals: [
             {
@@ -418,7 +418,7 @@ export const tone: Skill[] = [
       goals: [
         {
           id: 'note',
-          text: 'At 1 kHz, at least 70 % is left',
+          text: 'At 1 kHz, the flute’s note, the amplifier input gets at least 70 % of the voltage.',
           test: 'note',
           measure: { quantity: 'gain', input: source, output, frequency: 1000 },
           min: 0.7,
@@ -426,7 +426,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'motor',
-          text: 'At 250 Hz, at most 25 %',
+          text: 'At 250 Hz, the motor’s hum, the amplifier input gets at most 25 % of the voltage.',
           test: 'motor',
           measure: { quantity: 'gain', input: source, output, frequency: 250 },
           max: 0.25,
@@ -434,7 +434,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'fan',
-          text: 'At 4 kHz, at most 25 %',
+          text: 'At 4 kHz, the fan’s hiss, the amplifier input gets at most 25 % of the voltage.',
           test: 'fan',
           measure: { quantity: 'gain', input: source, output, frequency: 4000 },
           max: 0.25,
@@ -444,7 +444,7 @@ export const tone: Skill[] = [
       bonuses: [
         {
           id: 'sharp',
-          text: 'Be picky: at most 25 % at 800 Hz and at 1250 Hz',
+          text: 'Close to the note, at 800 Hz and at 1250 Hz, the amplifier input gets at most 25 % of the voltage.',
           reward: 10,
           goals: [
             {
@@ -569,7 +569,7 @@ export const tone: Skill[] = [
       goals: [
         {
           id: 'bright',
-          text: 'Knob up: at 5 kHz, at least 85 % is left',
+          text: 'With the knob up, at least 85 % of the guitar’s 5 kHz arrives at the amplifier input.',
           test: 'bright',
           measure: { quantity: 'gain', input: source, output, frequency: 5000 },
           min: 0.85,
@@ -577,7 +577,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'dark',
-          text: 'Knob down: at 5 kHz, at most 20 %',
+          text: 'With the knob down, at most 20 % of the 5 kHz arrives.',
           test: 'dark',
           measure: { quantity: 'gain', input: source, output, frequency: 5000 },
           max: 0.2,
@@ -585,7 +585,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'low-bright',
-          text: 'Knob up: at 100 Hz, at least 85 %',
+          text: 'With the knob up, at least 85 % of the 100 Hz arrives.',
           test: 'low-bright',
           measure: { quantity: 'gain', input: source, output, frequency: 100 },
           min: 0.85,
@@ -593,7 +593,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'low-dark',
-          text: 'Knob down: at 100 Hz, at least 85 %',
+          text: 'With the knob down, at least 85 % of the 100 Hz still arrives.',
           test: 'low-dark',
           measure: { quantity: 'gain', input: source, output, frequency: 100 },
           min: 0.85,
@@ -603,7 +603,7 @@ export const tone: Skill[] = [
       bonuses: [
         {
           id: 'half',
-          text: 'Make halfway really halfway: 40 to 60 % at 5 kHz',
+          text: 'With the knob halfway, 40 to 60 % of the 5 kHz arrives.',
           reward: 10,
           goals: [
             {
@@ -786,7 +786,7 @@ export const tone: Skill[] = [
       goals: [
         {
           id: 'treble-up',
-          text: 'Treble up: at 5 kHz, at least 60 % is left',
+          text: 'With Treble up, the next stage gets at least 60 % of the 5 kHz.',
           test: 'treble-up',
           measure: { quantity: 'gain', input: source, output, frequency: 5000 },
           min: 0.6,
@@ -794,7 +794,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'treble-down',
-          text: 'Treble down: at 5 kHz, at most 10 %',
+          text: 'With Treble down, the next stage gets at most 10 % of the 5 kHz.',
           test: 'treble-down',
           measure: { quantity: 'gain', input: source, output, frequency: 5000 },
           max: 0.1,
@@ -802,7 +802,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'bass-up',
-          text: 'Bass up: at 80 Hz, at least 25 %',
+          text: 'With Bass up, the next stage gets at least 25 % of the 80 Hz.',
           test: 'bass-up',
           measure: { quantity: 'gain', input: source, output, frequency: 80 },
           min: 0.25,
@@ -810,7 +810,7 @@ export const tone: Skill[] = [
         },
         {
           id: 'bass-down',
-          text: 'Bass down: at 80 Hz, at most 10 %',
+          text: 'With Bass down, the next stage gets at most 10 % of the 80 Hz.',
           test: 'bass-down',
           measure: { quantity: 'gain', input: source, output, frequency: 80 },
           max: 0.1,
@@ -820,7 +820,7 @@ export const tone: Skill[] = [
       bonuses: [
         {
           id: 'middle',
-          text: 'Make Middle work too: at 500 Hz, at least 9 % up and at most 5 % down',
+          text: 'Middle works on 500 Hz: at least 9 % arrives with the knob up, and at most 5 % with it down.',
           reward: 15,
           goals: [
             {

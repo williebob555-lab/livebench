@@ -279,7 +279,8 @@ export const power: Record<string, TheoryStep[]> = {
         'The TL431 compares its third leg with an exact 2.5 V inside. The knob and R2 divide the output, so the judge sees a fixed fraction of it. It corrects until that fraction is 2.5 V. So the ratio of two resistors sets the output, and nothing else does.',
       law: { name: 'Output of a TL431', formula: 'V_out = V_ref * (1 + R_1 / R_2)' },
       sum: {
-        question: 'Which R2 gives 12.6 V with the knob all the way up?',
+        question:
+          'Which resistor from the third leg to ground gives 12.6 V with the knob all the way up?',
         formula: 'R_2 = R_1 / (V_out / V_ref - 1)',
         gives: ['resistor from the third leg to ground', 'Ω'],
         known: {
@@ -316,7 +317,7 @@ export const power: Record<string, TheoryStep[]> = {
         'The power transistor carries the load current, and its base only needs a small part of it: the load current divided by β. One resistor from the raw supply feeds that base **and** the TL431, which takes away what is too much. The TL431 needs 1 mA to work at all.',
       law: { name: 'Feeding base and reference', formula: 'R = (V_C - V_B) / (I_K + I_B)' },
       sum: {
-        question: 'Which resistor feeds both, even at 12.6 V?',
+        question: 'Which resistor feeds the base and the judge, even at 12.6 V?',
         gives: ['feed resistor', 'Ω'],
         known: {
           V_C: [15.6, 'V', 'the raw supply in its dips'],

@@ -311,7 +311,7 @@ export const logic: Skill[] = [
       goals: [
         {
           id: 'both',
-          text: 'Both on: the light is on',
+          text: 'With the amplifier switched on and the cable plugged in, the light is on.',
           test: 'both',
           measure: {
             quantity: 'mean',
@@ -322,9 +322,9 @@ export const logic: Skill[] = [
         },
         ...(
           [
-            ['cable', 'Only the cable: dark'],
-            ['power', 'Only the switch: dark'],
-            ['none', 'Neither: dark'],
+            ['cable', 'With only the cable plugged in, the light is off.'],
+            ['power', 'With only the amplifier switched on, the light is off.'],
+            ['none', 'With neither of the two, the light is off.'],
           ] as const
         ).map(([id, text]) => ({
           id,
@@ -339,7 +339,7 @@ export const logic: Skill[] = [
         })),
         {
           id: 'gentle',
-          text: 'The light takes at most 15 mA',
+          text: 'The light takes at most 15 mA.',
           test: 'both',
           measure: { quantity: 'max', signal: { kind: 'current', into: 'led.anode' } },
           max: 0.015,
@@ -349,7 +349,7 @@ export const logic: Skill[] = [
       bonuses: [
         {
           id: 'tidy',
-          text: 'Leave no input of the chip open',
+          text: 'No input of the chip is left open.',
           reward: 5,
           goals: [
             {
@@ -440,7 +440,7 @@ export const logic: Skill[] = [
       goals: [
         {
           id: 'tone',
-          text: 'It plays between 400 and 480 Hz',
+          text: 'The tone at the amplifier input is between 400 and 480 Hz.',
           test: 'on',
           measure: { quantity: 'frequency', signal: output, level: 2.5 },
           min: 400,
@@ -449,7 +449,7 @@ export const logic: Skill[] = [
         },
         {
           id: 'swing',
-          text: 'It swings at least 4.5 V, from low to high',
+          text: 'The voltage at the amplifier input swings by at least 4.5 V, from low to high.',
           test: 'on',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 4.5,
@@ -459,7 +459,7 @@ export const logic: Skill[] = [
       bonuses: [
         {
           id: 'tuned',
-          text: 'Tune it: 437 to 443 Hz',
+          text: 'The tone is almost exactly 440 Hz (437 to 443 Hz).',
           reward: 10,
           goals: [
             {
@@ -527,7 +527,7 @@ export const logic: Skill[] = [
       goals: [
         {
           id: 'half',
-          text: 'Pressed ten times a second, it switches on five times',
+          text: 'The test presses the foot switch ten times a second. The effect turns on five times a second.',
           test: 'pressed',
           measure: { quantity: 'frequency', signal: output, level: 2.5 },
           min: 4.9,
@@ -536,7 +536,7 @@ export const logic: Skill[] = [
         },
         {
           id: 'even',
-          text: 'It is on for half of the time',
+          text: 'While it is pressed like that, the effect is on for half of the time.',
           test: 'pressed',
           measure: { quantity: 'mean', signal: output },
           min: 2.3,
@@ -547,7 +547,7 @@ export const logic: Skill[] = [
       bonuses: [
         {
           id: 'waking',
-          text: 'Always wake up with the effect off',
+          text: 'After the power comes on, the effect is off.',
           reward: 10,
           goals: [
             {
@@ -632,7 +632,7 @@ export const logic: Skill[] = [
       goals: [
         {
           id: 'high',
-          text: '880 Hz becomes 440 Hz',
+          text: 'When the guitar plays 880 Hz, “One octave down” gives 440 Hz.',
           test: 'high',
           measure: { quantity: 'frequency', signal: output, level: 2.5 },
           min: 439,
@@ -641,7 +641,7 @@ export const logic: Skill[] = [
         },
         {
           id: 'low',
-          text: '220 Hz becomes 110 Hz',
+          text: 'When the guitar plays 220 Hz, “One octave down” gives 110 Hz.',
           test: 'low',
           measure: { quantity: 'frequency', signal: output, level: 2.5 },
           min: 109.5,
@@ -650,7 +650,7 @@ export const logic: Skill[] = [
         },
         {
           id: 'swing',
-          text: 'It swings at least 4.5 V',
+          text: 'The voltage at “One octave down” swings by at least 4.5 V.',
           test: 'high',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 4.5,
@@ -660,7 +660,7 @@ export const logic: Skill[] = [
       bonuses: [
         {
           id: 'deep',
-          text: 'Add a second voice, two octaves down',
+          text: 'When the guitar plays 880 Hz, “Two octaves down” gives 220 Hz.',
           reward: 10,
           goals: [
             {
@@ -759,7 +759,7 @@ export const logic: Skill[] = [
       goals: [
         {
           id: 'each',
-          text: 'Each of the eight lights comes once in eight beats: 10 Hz from a beat of 80 Hz',
+          text: 'Each of the eight lights flashes once in eight beats. The test gives 80 beats a second, so each light flashes 10 times a second.',
           test: 'on',
           measure: forEachLight((light) => ({
             quantity: 'frequency',
@@ -773,7 +773,7 @@ export const logic: Skill[] = [
         },
         {
           id: 'alone',
-          text: 'Each is on for one beat only and dark most of the time',
+          text: 'Each light is on for one beat and off for the other seven.',
           test: 'on',
           measure: forEachLight((light) => ({
             quantity: 'mean',
@@ -787,7 +787,7 @@ export const logic: Skill[] = [
       bonuses: [
         {
           id: 'thrifty',
-          text: 'Take less than 4 mA from the supply',
+          text: 'The 5 V supply gives at most 4 mA.',
           reward: 10,
           goals: [
             {
@@ -856,7 +856,7 @@ export const logic: Skill[] = [
       goals: [
         {
           id: 'tone',
-          text: 'It plays 440 Hz, one sixteenth of the clock',
+          text: 'The tone at the amplifier input is 440 Hz (438 to 442 Hz), one sixteenth of the clock.',
           test: 'on',
           measure: { quantity: 'frequency', signal: output, level: 2.3 },
           min: 438,
@@ -865,7 +865,7 @@ export const logic: Skill[] = [
         },
         {
           id: 'soft',
-          text: 'With at most 18 % distortion, where a square wave has 46 %',
+          text: 'The distortion is at most 18 %. A square wave has 46 %.',
           test: 'on',
           measure: { quantity: 'distortion', signal: output, frequency: 440 },
           max: 0.18,
@@ -873,7 +873,7 @@ export const logic: Skill[] = [
         },
         {
           id: 'swing',
-          text: 'It swings at least 2 V',
+          text: 'The voltage at the amplifier input swings by at least 2 V from peak to peak.',
           test: 'on',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 2,
@@ -883,7 +883,7 @@ export const logic: Skill[] = [
       bonuses: [
         {
           id: 'sine',
-          text: 'Shape a sine: at most 2 % distortion',
+          text: 'The distortion is at most 2 %, so the wave is nearly a sine.',
           reward: 15,
           goals: [
             {
@@ -962,16 +962,16 @@ export const logic: Skill[] = [
       ],
       tests: [1, 3, 5, 8, 9].map(step),
       goals: [
-        { ...note(1, 220, 0.04), text: 'Step 1 is an A, 220 Hz' },
-        { ...note(3, 261.6, 0.04), text: 'Step 3 is a C, 262 Hz' },
-        { ...note(5, 329.6, 0.04), text: 'Step 5 is an E, 330 Hz' },
-        { ...note(8, 440, 0.04), text: 'Step 8 is the high A, 440 Hz' },
-        { ...note(9, 220, 0.04), text: 'Then it starts again with step 1' },
+        { ...note(1, 220, 0.04), text: 'Step 1 plays an A: 220 Hz, within 4 %.' },
+        { ...note(3, 261.6, 0.04), text: 'Step 3 plays a C: 262 Hz, within 4 %.' },
+        { ...note(5, 329.6, 0.04), text: 'Step 5 plays an E: 330 Hz, within 4 %.' },
+        { ...note(8, 440, 0.04), text: 'Step 8 plays the high A: 440 Hz, within 4 %.' },
+        { ...note(9, 220, 0.04), text: 'After step 8, step 1 plays again: 220 Hz, within 4 %.' },
       ],
       bonuses: [
         {
           id: 'in-tune',
-          text: 'Bring all four notes within 1 %, so that they sound in tune',
+          text: 'All four notes are within 1 %, so that they sound in tune.',
           reward: 20,
           goals: [
             note(1, 220, 0.01),

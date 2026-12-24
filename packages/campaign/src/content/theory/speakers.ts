@@ -319,7 +319,8 @@ export const speakers: Record<string, TheoryStep[]> = {
         'A phone gives 0.6 V from peak to peak, and the woofer should get at least 6 V, with some reserve. Two resistors in the feedback decide how much larger the output is.',
       law: { name: 'Non-inverting amplifier', formula: 'G = 1 + R_2 / R_1' },
       sum: {
-        question: 'With 1 kΩ for R1, which R2 gives fourteen?',
+        question:
+          '1 kΩ goes from the − input to ground. Which resistor from the output to the − input gives fourteen?',
         formula: 'R_2 = (G - 1) * R_1',
         gives: ['feedback resistor', 'Ω'],
         known: {

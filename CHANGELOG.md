@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.1
+
+- The challenge window is new. The goals are at the top, and below them is the one thing to do now. Everything else is folded away.
+- Every goal is a full sentence that says what is measured, where, and the range.
+- "Set the current" and "Split the voltage" say what to build and recall their lesson in a few words. "Open the lesson" takes you there, and "Back to the bench" brings you back.
+- The other challenges keep their optional steps until their lessons are written. A part is called by its name only once it is on the bench.
+- When nothing has been added yet, the test says so. Reasons for a missed goal are shorter in the first challenges.
+- The pinned goals show in their corner of the bench whenever another panel covers the challenge.
+
 ## 0.9.0
 
 - Lessons are new: pages over the whole window that explain one idea each, apart from any challenge. The first three are "Volts, amps and ohms", "The LED and its resistor" and "Splitting a voltage". They are on the start screen and in the Help menu.

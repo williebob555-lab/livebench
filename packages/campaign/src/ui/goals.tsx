@@ -1,15 +1,11 @@
-import { useBench } from '@livebench/module';
 import { Button, useObservable } from '@livebench/ui';
 import { Check, Circle, Play, Star, X } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { CHALLENGE_PANEL } from '../campaign.ts';
+import type { CheckState } from '../campaign.ts';
 import { type GoalResult, goalKey } from '../model/check.ts';
-import type { Condition } from '../model/given.ts';
 import { guideOf, meaningOf, predictionsOf } from '../model/guide.ts';
 import { bonusKey } from '../model/progress.ts';
-import type { Challenge, Goal, Skill } from '../model/types.ts';
+import type { Challenge, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
-import { NowOnTheWay, useOpenStep } from './guide.tsx';
 import { explainLoop, LoopShares } from './loop.tsx';
 import { formatMoney } from './money.tsx';
 import { formatMeasured, formatSetting, formatValue, keepUnits } from './text.tsx';
@@ -17,142 +13,158 @@ import { formatMeasured, formatSetting, formatValue, keepUnits } from './text.ts
 interface GoalListProps {
   skill: Skill;
   challenge: Challenge;
-  /** Only the goals and what was measured. Everything else is in the panel. */
-  compact?: boolean;
 }
 
 /** The goals and bonuses of a challenge, with what the last test measured. */
-export function GoalList({ skill, challenge, compact = false }: GoalListProps) {
+export function GoalList({ skill, challenge }: GoalListProps) {
   const campaign = useCampaign();
   const check = useObservable(campaign.check);
   const progress = useObservable(campaign.progress);
   const result = check.kind === 'done' ? check.result : null;
-  const conditions = check.kind === 'done' ? check.conditions : {};
   const isSolved = campaign.isSolved(skill);
-  const meaning = guideOf(skill)?.meaning ?? {};
-  // With a connection open, the values say nothing about the parts.
-  const isWhole = useOpenStep(skill) === null;
-  const isUsable =
-    !compact && isWhole && result !== null && result.destroyed.length === 0 && !result.error;
-  const { worked } = useObservable(campaign.way);
-  const predicted = predictionsOf(skill, worked);
-  const explain = (goal: Goal): string | undefined => {
-    const measured = isUsable ? result.goals[goal.id] : undefined;
-    if (!measured || measured.met) return undefined;
-    return (
-      (goal.loop && explainLoop(goal.loop, measured.loop)) ??
-      meaningOf(meaning[goal.id], measured.value, goal)
-    );
-  };
+  // They only count once the goals are met, so until then one line is enough.
+  const showBonuses = isSolved || result?.passed;
+  const { bonuses } = challenge;
   return (
     <ul className="goals">
       {challenge.goals.map((goal) => (
         <GoalRow
           key={goal.id}
           text={goal.text}
-          meaning={explain(goal)}
-          shares={
-            goal.loop &&
-            explain(goal) && (
-              <LoopShares loop={goal.loop} reading={result?.goals[goal.id]?.loop ?? null} />
-            )
-          }
-          conditions={compact ? [] : (conditions[goal.test] ?? [])}
-          predicted={compact ? undefined : predicted.get(goal.id)}
           results={result ? [[result.goals[goal.id], goal.unit]] : []}
           met={result ? (result.goals[goal.id]?.met ?? null) : isSolved || null}
         />
       ))}
-      {challenge.bonuses.map((bonus) => (
-        <GoalRow
-          key={bonus.id}
-          text={bonus.text}
-          meaning={
-            isUsable && result.passed
-              ? bonus.goals
-                  .map((goal) =>
-                    meaningOf(
-                      meaning[goalKey(goal, bonus.id)],
-                      result.bonuses[bonus.id]?.goals[goal.id]?.value ?? null,
-                      goal,
-                    ),
-                  )
-                  .find((text) => text !== undefined)
-              : undefined
-          }
-          conditions={
-            bonus.goals.length === 1 && !compact
-              ? (conditions[bonus.goals[0]?.test ?? ''] ?? [])
-              : []
-          }
-          bonus={
-            progress.bonuses.has(bonusKey(skill.id, bonus.id))
-              ? 'bonus earned'
-              : `bonus, ${formatMoney(bonus.reward)}`
-          }
-          results={
-            result
-              ? bonus.goals.map((goal) => [result.bonuses[bonus.id]?.goals[goal.id], goal.unit])
-              : []
-          }
-          met={
-            result
-              ? (result.bonuses[bonus.id]?.met ?? null)
-              : (isSolved && progress.bonuses.has(bonusKey(skill.id, bonus.id))) || null
-          }
-        />
-      ))}
+      {!showBonuses && bonuses.length > 0 && (
+        <li data-bonus>
+          <Star aria-hidden />
+          <em>{bonuses.length === 1 ? 'A bonus' : `${bonuses.length} bonuses`} once it works</em>
+        </li>
+      )}
+      {showBonuses &&
+        bonuses.map((bonus) => (
+          <GoalRow
+            key={bonus.id}
+            text={bonus.text}
+            bonus={
+              progress.bonuses.has(bonusKey(skill.id, bonus.id))
+                ? 'bonus earned'
+                : `bonus, ${formatMoney(bonus.reward)}`
+            }
+            results={
+              result
+                ? bonus.goals.map((goal) => [result.bonuses[bonus.id]?.goals[goal.id], goal.unit])
+                : []
+            }
+            met={
+              result
+                ? (result.bonuses[bonus.id]?.met ?? null)
+                : (isSolved && progress.bonuses.has(bonusKey(skill.id, bonus.id))) || null
+            }
+          />
+        ))}
     </ul>
   );
 }
 
-/** The goals as a card in a corner of the bench. */
+interface MissProps {
+  skill: Skill;
+  challenge: Challenge;
+  check: Extract<CheckState, { kind: 'done' }>;
+}
+
+/** What the first value that misses says about the circuit. One reason at a time is enough. */
+export function Miss({ skill, challenge, check: { result, conditions } }: MissProps) {
+  const meaning = guideOf(skill)?.meaning ?? {};
+  const { worked } = useObservable(useCampaign().way);
+  const candidates = result.passed
+    ? challenge.bonuses.flatMap((bonus) =>
+        bonus.goals.map((goal) => ({
+          goal,
+          text: bonus.text,
+          measured: result.bonuses[bonus.id]?.goals[goal.id],
+          key: goalKey(goal, bonus.id),
+        })),
+      )
+    : challenge.goals.map((goal) => ({
+        goal,
+        text: goal.text,
+        measured: result.goals[goal.id],
+        key: goalKey(goal),
+      }));
+  const missed = candidates.find(({ measured }) => measured && !measured.met);
+  if (!missed?.measured) return null;
+  const { goal, text, measured, key } = missed;
+  const { loop } = goal;
+  const reason =
+    (loop && explainLoop(loop, measured.loop)) ?? meaningOf(meaning[key], measured.value, goal);
+  const predicted = result.passed ? undefined : predictionsOf(skill, worked).get(goal.id);
+  return (
+    <div className="miss">
+      <h4>{keepUnits(text)}</h4>
+      <p className="lb-reading">
+        {readingOf(measured, goal.unit)}
+        {predicted !== undefined && `. You worked out ${formatValue(predicted, goal.unit)}.`}
+      </p>
+      {loop && <LoopShares loop={loop} reading={measured.loop ?? null} />}
+      {reason && <p>{keepUnits(reason)}</p>}
+      {(conditions[goal.test] ?? []).map(({ part, param, tested, bench }) => (
+        <p key={`${part} ${param.id}`} className="goal-condition">
+          Here, the test sets “{param.label}” of the {part} to {formatSetting(param, tested)}. On
+          your bench it is {formatSetting(param, bench)}.
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The goals as a card in a corner of the bench, for when another panel covers the challenge. */
 export function PinnedGoals() {
   const campaign = useCampaign();
   const skill = useObservable(campaign.current);
   const check = useObservable(campaign.check);
-  const bench = useBench();
   if (!skill?.challenge) return null;
   return (
     <div
       className="pinned-goals"
       data-outdated={(check.kind === 'done' && check.outdated) || undefined}
     >
-      <NowOnTheWay skill={skill} onOpen={() => bench.showPanel(CHALLENGE_PANEL)} />
-      <GoalList skill={skill} challenge={skill.challenge} compact />
-      <Button disabled={check.kind === 'running'} onClick={() => campaign.runCheck()}>
-        <Play aria-hidden /> {check.kind === 'running' ? 'Testing\u2026' : 'Test'}
-      </Button>
+      <GoalList skill={skill} challenge={skill.challenge} />
+      <TestButton />
     </div>
   );
 }
 
+/** `main` where there is nothing else to press. */
+export function TestButton({ main = false }: { main?: boolean }) {
+  const campaign = useCampaign();
+  const isRunning = useObservable(campaign.check).kind === 'running';
+  return (
+    <Button
+      variant={main ? 'primary' : undefined}
+      disabled={isRunning}
+      title="Measures your circuit and compares it with the goals"
+      onClick={() => campaign.runCheck()}
+    >
+      <Play aria-hidden /> {isRunning ? 'Testing\u2026' : 'Test'}
+    </Button>
+  );
+}
+
+const readingOf = (result: GoalResult, unit: string): string =>
+  result.cutShort
+    ? 'Not measured, because a part broke'
+    : `${result.place ?? 'Measured'}: ${formatMeasured(result.value, unit)}`;
+
 interface GoalRowProps {
   text: string;
-  /** What a value that misses the goal says about the circuit. */
-  meaning: string | undefined;
-  /** Where the voltage went, for a goal that knows its loop. */
-  shares?: ReactNode;
   bonus?: string;
   results: [GoalResult | undefined, unit: string][];
-  /** Settings of the test that the bench does not have. */
-  conditions: Condition[];
-  /** What the learner has worked out for it. */
-  predicted?: number | undefined;
   /** Before a test, what earlier ones have shown. Null if they have not. */
   met: boolean | null;
 }
 
-function GoalRow({
-  text,
-  meaning,
-  shares,
-  bonus,
-  results,
-  conditions,
-  predicted,
-  met,
-}: GoalRowProps) {
+function GoalRow({ text, bonus, results, met }: GoalRowProps) {
   const Icon = met === null ? (bonus ? Star : Circle) : met ? Check : X;
   return (
     <li data-met={met ?? undefined} data-bonus={bonus ? true : undefined}>
@@ -163,23 +175,10 @@ function GoalRow({
         {results.map(([result, unit]) =>
           result ? (
             <p key={unit} className="lb-reading">
-              {result.cutShort
-                ? 'Not measured, because a part broke'
-                : `${result.place ?? 'Measured'}: ${formatMeasured(result.value, unit)}`}
-              {predicted !== undefined &&
-                !result.cutShort &&
-                `. You worked out ${formatValue(predicted, unit)}.`}
+              {readingOf(result, unit)}
             </p>
           ) : null,
         )}
-        {shares}
-        {meaning && <p className="goal-meaning">{keepUnits(meaning)}</p>}
-        {conditions.map(({ part, param, tested, bench }) => (
-          <p key={`${part} ${param.id}`} className="goal-condition">
-            Here, the test sets “{param.label}” of the {part} to {formatSetting(param, tested)}. On
-            your bench it is {formatSetting(param, bench)}.
-          </p>
-        ))}
       </div>
     </li>
   );

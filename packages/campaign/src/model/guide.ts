@@ -22,6 +22,15 @@ export const AGAIN = 'again';
 
 export const guideOf = (skill: Skill): Guide | undefined => guides[skill.id];
 
+/** Close enough to go on. What there is to buy is about this far apart. */
+const ANSWER = 0.12;
+
+/** Whether a value answers a sum. */
+export function judgeAnswer(sum: Sum, exact: number, value: number): boolean {
+  const isAbout = (other: number, within: number) => Math.abs(value / other - 1) < within;
+  return isAbout(exact, ANSWER) || isAbout(sum.choose ?? exact, 0.02);
+}
+
 export const theoryOf = (skill: Skill, step: GuideStep): TheoryStep | undefined =>
   theory[skill.id]?.find(({ id }) => id === step.id);
 
@@ -33,49 +42,26 @@ export interface Token {
   key: string;
   value: number;
   unit: string;
-  /** What it is, or nothing where the learner has to know. */
-  about: string | null;
 }
 
 /**
  * The numbers to choose from. They lie in another order than in the formula, which is always the
  * same for the same sum.
  */
-export function tokensOf(sum: Sum, decoys: [number, string][] = []): Token[] {
+export function tokensOf(sum: Sum, decoys: [number, string][]): Token[] {
   const tokens: Token[] = [
-    ...Object.entries(sum.known).map(([key, [value, unit, about]]) => ({
-      key,
-      value,
-      unit,
-      about: decoys.length > 0 ? null : about,
-    })),
-    ...decoys.map(([value, unit], index) => ({ key: `decoy ${index}`, value, unit, about: null })),
+    ...Object.entries(sum.known).map(([key, [value, unit]]) => ({ key, value, unit })),
+    ...decoys.map(([value, unit], index) => ({ key: `decoy ${index}`, value, unit })),
   ];
   // Every second one first: enough to not simply go from left to right.
   return [...tokens.filter((_, i) => i % 2 === 1), ...tokens.filter((_, i) => i % 2 === 0)];
 }
-
-/**
- * The places that are left to the learner. In a step, the rest is filled in already, so that only
- * the part that matters takes a thought. The exercise at the end leaves all of them.
- */
-export const openPlaces = (sum: Sum, isExercise: boolean): string[] => {
-  const names = Object.keys(sum.known);
-  return isExercise ? names : (sum.ask ?? names.slice(0, 2));
-};
 
 /** Whether a token belongs into a place of the formula. */
 export const belongs = (sum: Sum, name: string, token: Token): boolean => {
   const [value, unit] = sum.known[name] ?? [];
   return token.value === value && token.unit === unit;
 };
-
-/** Nobody has to copy the last digit of what an instrument shows. */
-const READING = 0.05;
-
-/** Whether what was typed is the number that the instrument shows. */
-export const isReading = (sum: Sum, name: string, value: number): boolean =>
-  Math.abs(value / (sum.known[name]?.[0] ?? Number.NaN) - 1) < READING;
 
 /** Whether something else than this kind of quantity is asked for there. */
 export const isOtherKind = (sum: Sum, name: string, token: Token): boolean =>

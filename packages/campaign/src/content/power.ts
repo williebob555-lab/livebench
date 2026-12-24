@@ -113,7 +113,7 @@ export const power: Skill[] = [
       goals: [
         {
           id: 'positive',
-          text: 'The load never goes below −0.1 V',
+          text: 'The voltage at the load never goes below −0.1 V.',
           test: 'on',
           measure: {
             quantity: 'min',
@@ -124,7 +124,7 @@ export const power: Skill[] = [
         },
         {
           id: 'peak',
-          text: 'The peaks still reach at least 8 V',
+          text: 'The peaks at the load reach at least 8 V.',
           test: 'on',
           measure: {
             quantity: 'max',
@@ -137,7 +137,7 @@ export const power: Skill[] = [
       bonuses: [
         {
           id: 'both-halves',
-          text: 'Use both halves of the wave: at least 4.5 V on average',
+          text: 'The load gets at least 4.5 V on average. That takes both halves of the wave.',
           reward: 10,
           goals: [
             {
@@ -236,7 +236,7 @@ export const power: Skill[] = [
       goals: [
         {
           id: 'floor',
-          text: 'The load never falls below 12 V',
+          text: 'The voltage at the load never falls below 12 V.',
           test: 'on',
           measure: { quantity: 'min', signal: load },
           min: 12,
@@ -244,7 +244,7 @@ export const power: Skill[] = [
         },
         {
           id: 'ripple',
-          text: 'The ripple is at most 1.5 V',
+          text: 'The ripple at the load is at most 1.5 V from peak to peak.',
           test: 'on',
           measure: { quantity: 'peak_to_peak', signal: load },
           max: 1.5,
@@ -254,7 +254,7 @@ export const power: Skill[] = [
       bonuses: [
         {
           id: 'smooth',
-          text: 'Bring the ripple below 0.4 V',
+          text: 'The ripple at the load is at most 0.4 V from peak to peak.',
           reward: 10,
           goals: [
             {
@@ -376,7 +376,7 @@ export const power: Skill[] = [
       goals: [
         {
           id: 'low',
-          text: 'With 10 V in, the load gets 4.95 to 5.7 V',
+          text: 'When the supply gives 10 V, the load gets about 5 V (4.95 to 5.7 V).',
           test: 'low',
           measure: { quantity: 'mean', signal: load },
           min: 4.95,
@@ -385,7 +385,7 @@ export const power: Skill[] = [
         },
         {
           id: 'high',
-          text: 'With 14 V in, still 4.95 to 5.7 V',
+          text: 'When the supply gives 14 V, the load still gets about 5 V (4.95 to 5.7 V).',
           test: 'high',
           measure: { quantity: 'mean', signal: load },
           min: 4.95,
@@ -396,7 +396,7 @@ export const power: Skill[] = [
       bonuses: [
         {
           id: 'heavy',
-          text: 'Also manage 4.7 V with a load three times as heavy',
+          text: 'When the load takes three times the current, it still gets at least 4.7 V from a supply of 10 V.',
           reward: 10,
           goals: [
             {
@@ -507,7 +507,7 @@ export const power: Skill[] = [
       goals: [
         {
           id: 'asleep',
-          text: 'Asleep, it gets 4.9 to 5.1 V',
+          text: 'When the computer sleeps and takes 1 mA, it gets 4.9 to 5.1 V.',
           test: 'asleep',
           measure: { quantity: 'mean', signal: load },
           min: 4.9,
@@ -516,7 +516,7 @@ export const power: Skill[] = [
         },
         {
           id: 'busy',
-          text: 'Busy, it gets 4.9 to 5.1 V',
+          text: 'When the computer works and takes 100 mA, it gets 4.9 to 5.1 V.',
           test: 'busy',
           measure: { quantity: 'mean', signal: load },
           min: 4.9,
@@ -525,7 +525,7 @@ export const power: Skill[] = [
         },
         {
           id: 'ripple',
-          text: 'With at most 20 mV of ripple',
+          text: 'When the computer works, the ripple it sees is at most 20 mV from peak to peak.',
           test: 'busy',
           measure: { quantity: 'peak_to_peak', signal: load },
           max: 0.02,
@@ -535,7 +535,7 @@ export const power: Skill[] = [
       bonuses: [
         {
           id: 'calm',
-          text: 'Hold it just as still when the raw supply sags by 1.5 V',
+          text: 'When the rectified supply drops by 1.5 V, the ripple at the computer is still at most 20 mV from peak to peak.',
           reward: 10,
           goals: [
             {
@@ -656,7 +656,7 @@ export const power: Skill[] = [
       goals: [
         {
           id: 'up',
-          text: 'Knob up: at least 12 V, with a load of 100 Ω',
+          text: 'With the knob all the way up, a load of 100 Ω gets at least 12 V.',
           test: 'up',
           measure: { quantity: 'mean', signal: load },
           min: 12,
@@ -664,7 +664,7 @@ export const power: Skill[] = [
         },
         {
           id: 'ripple',
-          text: 'With at most 20 mV of ripple',
+          text: 'With the knob all the way up, the ripple at the load is at most 20 mV from peak to peak.',
           test: 'up',
           measure: { quantity: 'peak_to_peak', signal: load },
           max: 0.02,
@@ -672,7 +672,7 @@ export const power: Skill[] = [
         },
         {
           id: 'down',
-          text: 'Knob down: at most 3 V',
+          text: 'With the knob all the way down, the load gets 0.5 to 3 V.',
           test: 'down',
           measure: { quantity: 'mean', signal: load },
           min: 0.5,
@@ -681,7 +681,7 @@ export const power: Skill[] = [
         },
         {
           id: 'short',
-          text: 'Shorted: never more than 0.7 A, and nothing burns, however long it lasts',
+          text: 'With the output shorted, at most 0.7 A flows, and no part burns, however long it lasts.',
           test: 'short',
           measure: { quantity: 'max', signal: { kind: 'current', into: 'load.a' } },
           min: 0.01,
@@ -692,7 +692,7 @@ export const power: Skill[] = [
       bonuses: [
         {
           id: 'clean',
-          text: 'Bring the ripple below 2 mV',
+          text: 'With the knob all the way up, the ripple at the load is at most 2 mV from peak to peak.',
           reward: 15,
           goals: [
             {

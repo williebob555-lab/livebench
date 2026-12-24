@@ -1,6 +1,14 @@
 import { catalog } from '@livebench/catalog';
 import type { DocumentStore } from '@livebench/document';
-import { type BenchContext, CoreCommandError, fullAccess, type Setting } from '@livebench/module';
+import {
+  type BenchContext,
+  CORNERS,
+  CoreCommandError,
+  type Corner,
+  fullAccess,
+  type Pin,
+  type Setting,
+} from '@livebench/module';
 import { Observable, type Readable } from '@livebench/ui';
 import { equipment, partPrice, paths, rules, skillById, skills } from './content/index.ts';
 import { campaignAccess, upgradeInstruments } from './model/access.ts';
@@ -36,11 +44,12 @@ export const GOALS_PIN = 'campaign.goals';
 const LOG_KIND = 'Campaign/Progress';
 const DAMAGED_LOG_KIND = 'Campaign/Damaged progress';
 
-/** The goals are put up by themselves once, so that everyone knows of the card. */
-const goalsShown: Setting<boolean> = {
-  key: 'campaign.goalsShown',
-  default: false,
-  accepts: (value): value is boolean => typeof value === 'boolean',
+/** The card with the goals, or null for those who have closed it. */
+export const goalsCard: Setting<Pin | null> = {
+  key: 'campaign.goalsCard',
+  default: { id: GOALS_PIN, corner: 'top-left' },
+  accepts: (value): value is Pin | null =>
+    value === null || CORNERS.includes((value as Pin | undefined)?.corner as Corner),
 };
 
 /** Whether challenges lead the way step by step. Those who know their way switch it off. */
@@ -59,6 +68,8 @@ export interface Way {
   at: number;
   /** Ids of the steps that are worked out. */
   worked: ReadonlySet<string>;
+  /** Whether the learner has asked to be led. */
+  begun: boolean;
 }
 
 /** What was earned while the LiveBench folder could not be written, as a log. */
@@ -123,7 +134,7 @@ export class Campaign {
   /** The skill that the open circuit belongs to. */
   readonly current = new Observable<Skill | null>(null);
 
-  readonly way = new Observable<Way>({ at: 0, worked: new Set() });
+  readonly way = new Observable<Way>({ at: 0, worked: new Set(), begun: false });
   readonly guided: Readable<boolean>;
 
   readonly #bench: BenchContext;
@@ -134,6 +145,7 @@ export class Campaign {
   /** How often the campaign has been reset. */
   #run: number;
   #stopWatching = () => {};
+  #stopCard = () => {};
   /** What the last test was given. */
   #tested: string | null = null;
   /** Counts circuits and edits, so that a late result is not mistaken for a current one. */
@@ -248,17 +260,13 @@ export class Campaign {
       const { begun, passed } = this.progress.get();
       if (!begun.has(skill.id)) this.#record({ kind: 'begun', skill: skill.id });
       if (restart && passed.has(skill.id)) this.#record({ kind: 'restarted', skill: skill.id });
-      if (restart) this.way.set({ at: 0, worked: new Set() });
+      if (restart) this.way.set({ at: 0, worked: new Set(), begun: false });
     }
     this.#bench.circuit
       .get()
       ?.edit('Use better instruments', (draft) => upgradeInstruments(draft, this.owned()));
     this.#restoreSettings(challenge);
     this.#bench.showScreen(null);
-    if (!this.#bench.settings.get(goalsShown)) {
-      this.#bench.settings.set(goalsShown, true);
-      if (!this.#bench.pins.isPinned(GOALS_PIN).get()) this.#bench.pins.toggle(GOALS_PIN);
-    }
     // The bench has to be on screen before it can show a panel.
     setTimeout(() => this.#bench.showPanel(CHALLENGE_PANEL));
   }
@@ -287,6 +295,38 @@ export class Campaign {
     this.#bench.cues.give('bought');
   }
 
+  /** Whether the goals show on the bench while another panel covers the challenge. */
+  wantGoalsCard(isWanted: boolean): void {
+    this.#bench.settings.set(goalsCard, isWanted ? goalsCard.default : null);
+  }
+
+  /**
+   * Takes the card with the goals off the bench for as long as the challenge has a panel of its
+   * own on show. Ends when the result is called.
+   */
+  coverGoals(): () => void {
+    const { pins, settings } = this.#bench;
+    const find = () => pins.list.get().find(({ id }) => id === GOALS_PIN);
+    // Taking it off here is no wish to be without it.
+    this.#stopCard();
+    const card = find();
+    if (card) {
+      settings.set(goalsCard, card);
+      pins.close(GOALS_PIN);
+    }
+    return () => {
+      const wanted = settings.get(goalsCard);
+      if (!wanted || find()) return;
+      pins.toggle(GOALS_PIN);
+      pins.move(GOALS_PIN, wanted.corner);
+      if (wanted.width !== undefined) pins.change(GOALS_PIN, { width: wanted.width });
+      // Closed by hand, it stays away.
+      this.#stopCard = pins.list.subscribe(() => {
+        if (!find()) settings.set(goalsCard, null);
+      });
+    };
+  }
+
   /** Remembers that a step of the theory is done. */
   study(skill: Skill, step: string): void {
     if (this.progress.get().studied.has(stepKey(skill.id, step))) return;
@@ -299,7 +339,7 @@ export class Campaign {
 
   /** Shows another step of the way. */
   goTo(at: number): void {
-    this.way.set({ ...this.way.get(), at });
+    this.way.set({ ...this.way.get(), at, begun: true });
   }
 
   /** Remembers that a step of the way is worked out. */
@@ -509,6 +549,7 @@ export class Campaign {
     return {
       at: first < 0 ? Math.max(0, steps.length - 1) : first,
       worked: new Set(worked.map(({ id }) => id)),
+      begun: worked.length > 0,
     };
   }
 
@@ -605,7 +646,8 @@ export class Campaign {
       const known = this.#bench.settings.get(knownRun);
       this.ready.set(true);
       this.#update();
-      if (this.way.get().worked.size === 0) this.way.set(this.#wayFromStart());
+      const { worked, begun } = this.way.get();
+      if (worked.size === 0 && !begun) this.way.set(this.#wayFromStart());
       if (this.#own.length > events.length) this.#save();
       if (this.#run > known && (await this.#retireCircuits()) && this.#own.length > 0) {
         this.#bench.notify({

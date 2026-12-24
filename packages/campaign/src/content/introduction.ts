@@ -78,7 +78,7 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'lit',
-          text: 'The lamp is bright when the switch is closed',
+          text: 'With the switch closed, the lamp is bright (at least 60 %).',
           test: 'on',
           measure: {
             quantity: 'mean',
@@ -89,7 +89,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'dark',
-          text: 'The lamp is dark when the switch is open',
+          text: 'With the switch open, the lamp is dark.',
           test: 'off',
           measure: {
             quantity: 'max',
@@ -125,9 +125,11 @@ export const introduction: Skill[] = [
     gift: 'meter-basic',
     challenge: {
       brief:
-        'An LED takes as much current as it can get, and burns out. **Light it from the 9 V battery with about 10 mA.**\n\nIf you like, connect it directly first and watch. You can always rewind.',
-      lesson:
-        'Voltage pushes, resistance holds back, and current is the result: **I = V ÷ R**. This is Ohm\u2019s law, and you will use it for everything that follows.\n\nAn LED does not follow it. Below about 2 V hardly anything flows, and just above it the current shoots up. So the LED does not take what the resistor leaves over. It is the other way round: **the LED takes its 2 V first, and the resistor gets the rest**: 9 V − 2 V = 7 V. For 10 mA it needs 7 V ÷ 0.01 A = 700 Ω.\n\nResistors come in standard values. 680 Ω is the closest one, and it is close enough.',
+        'Battery, resistor and LED form one loop. **Choose the resistor so that about 10 mA flow through the LED.**',
+      recall: {
+        lesson: 'led-and-resistor',
+        text: 'The LED keeps about 2 V, whatever the resistor is. The resistor gets the rest, and **R = V ÷ I** tells you its value.',
+      },
       hints: [
         'The resistor and the LED share one loop, so the same current flows through both.',
         'The LED keeps about 2 V for itself. The resistor gets the remaining 7 V.',
@@ -164,7 +166,7 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'current',
-          text: 'Between 9 and 11 mA flows through the LED',
+          text: 'The current through the LED is about 10 mA (9 to 11 mA).',
           loop: ledLoop,
           test: 'on',
           measure: { quantity: 'mean', signal: { kind: 'current', into: 'led.anode' } },
@@ -176,7 +178,7 @@ export const introduction: Skill[] = [
       bonuses: [
         {
           id: 'exact',
-          text: 'Get within 2 % of 10 mA',
+          text: 'The current through the LED is almost exactly 10 mA (9.8 to 10.2 mA).',
           reward: 5,
           goals: [
             {
@@ -224,9 +226,11 @@ export const introduction: Skill[] = [
     parts: ['potentiometer'],
     challenge: {
       brief:
-        'The device on the right needs 3 V, and all you have is 9 V. **Give it 3 V, within 5 %, whether it works or rests.**\n\nThe device takes some current itself. Watch what that does to your voltage.',
-      lesson:
-        'Two resistors between 9 V and ground carry the same current, so each takes a share of the voltage that matches its share of the resistance. This is a **voltage divider**: V = 9 V × R2 ÷ (R1 + R2).\n\nThat formula is only right while nothing is connected. The device is a third resistor beside R2, which pulls the voltage down. This is called **loading**, and it is behind many puzzles in audio, such as why a guitar sounds dull through the wrong input.\n\nA **potentiometer** is a divider with a movable middle. Every volume knob is one.',
+        'The device needs 3 V, and the battery gives 9 V. **Add two resistors that bring it down to 3 V at the device.**\n\nOne goes from the battery’s plus to the device. The other goes beside the device, down to ground.',
+      recall: {
+        lesson: 'split-the-voltage',
+        text: 'Resistors in a row carry the same current, so the larger one gets more of the voltage. The device sits beside the lower one, and the two together have less resistance than either alone.',
+      },
       hints: [
         'Two resistors in a row, from 9 V to ground. The device connects to the middle.',
         'Without the device, 2 kΩ over 1 kΩ gives 3 V. With it, the voltage sinks a little, so make the upper resistor slightly smaller.',
@@ -278,7 +282,7 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'voltage',
-          text: 'The device gets between 2.85 and 3.15 V',
+          text: 'When the device is on, it gets about 3 V (2.85 to 3.15 V).',
           test: 'on',
           measure: {
             quantity: 'mean',
@@ -290,7 +294,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'rest',
-          text: 'And still does when it rests and takes a third less current',
+          text: 'On standby, the device takes a third less current. It still gets about 3 V (2.85 to 3.15 V).',
           test: 'rest',
           measure: {
             quantity: 'mean',
@@ -304,7 +308,7 @@ export const introduction: Skill[] = [
       bonuses: [
         {
           id: 'thrifty',
-          text: 'Take less than 1.5 mA from the battery',
+          text: 'The battery gives less than 1.5 mA.',
           reward: 5,
           goals: [
             {
@@ -431,7 +435,7 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'steady',
-          text: 'Less than 20 mV of steady voltage is left',
+          text: 'The amplifier input gets less than 20 mV of steady voltage.',
           test: 'middle',
           measure: {
             quantity: 'mean',
@@ -443,7 +447,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'middle',
-          text: 'At 1 kHz, at least 95 % of the music arrives',
+          text: 'At 1 kHz, the amplifier input gets at least 95 % of the player’s signal.',
           test: 'middle',
           measure: {
             quantity: 'gain',
@@ -456,7 +460,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'bass',
-          text: 'At 50 Hz, at least 70 % arrives',
+          text: 'At 50 Hz, the amplifier input gets at least 70 % of the player’s signal.',
           test: 'bass',
           measure: {
             quantity: 'gain',
@@ -469,7 +473,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'quick',
-          text: 'The steady part is gone 0.15 s after switching on, all but 50 mV',
+          text: 'The steady voltage falls below 50 mV within 0.15 s of switching on.',
           test: 'start',
           measure: {
             quantity: 'mean',
@@ -483,7 +487,7 @@ export const introduction: Skill[] = [
       bonuses: [
         {
           id: 'deep',
-          text: 'Keep 90 % even at 20 Hz, the lowest note we can hear',
+          text: 'At 20 Hz, the lowest note we can hear, the amplifier input gets at least 90 % of the player’s signal.',
           reward: 5,
           goals: [
             {

@@ -153,7 +153,8 @@ export const distortion: Record<string, TheoryStep[]> = {
         'While a note is quiet, the diodes are asleep, and this is the plain amplifier from "Gain you can trust". R2 and R1 set how much a quiet note is boosted.',
       law: { name: 'Non-inverting amplifier', formula: 'G = 1 + R_2 / R_1' },
       sum: {
-        question: 'With 2.2 kΩ for R1, which R2 gives a gain of 22?',
+        question:
+          '2.2 kΩ go from the − input to ground. Which resistor from the output to the − input gives a gain of 22?',
         formula: 'R_2 = (G - 1) * R_1',
         gives: ['resistor from the output to the − input', 'Ω'],
         known: {
@@ -355,7 +356,7 @@ export const distortion: Record<string, TheoryStep[]> = {
         'Drive takes the place of R2 between the output and the − input. At zero the gain is one, and the diodes across it never wake up. All the way up, the gain is large enough to push even a soft touch into the diodes.',
       law: { name: 'Non-inverting amplifier', formula: 'G = 1 + R_drive / R_1' },
       sum: {
-        question: 'Which R1 gives a gain of 107 with Drive up?',
+        question: 'Which resistor from the − input down gives a gain of 107 with Drive up?',
         formula: 'R_1 = R_drive / (G - 1)',
         gives: ['resistor at the − input', 'Ω'],
         known: {

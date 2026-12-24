@@ -7,11 +7,6 @@ export const speakers: Record<string, Guide> = {
   'save-the-tweeter': {
     steps: [
       {
-        id: 'tweeter',
-        title: 'What would the bass do to it?',
-        why: 'A **tweeter** is light and small. Bass heats its thin wire and pushes its dome far out, and you hear hardly any of it. At this volume, it survives. Four times the voltage would be sixteen times the power.',
-      },
-      {
         id: 'capacitor',
         title: 'Hold the bass back',
         why: 'A capacitor in line stops slow waves. The speaker itself is the resistor of this filter. Put the corner well above the bass and well below the treble.',
@@ -23,11 +18,6 @@ export const speakers: Record<string, Guide> = {
           because:
             'All that the tweeter gets has to come through the capacitor, and the bass does not.',
         },
-      },
-      {
-        id: 'left',
-        title: 'Predict what is left of the bass',
-        why: 'The wire of the coil has only 6.4 Ω, so the real corner lies a little higher than planned, near 1.4 kHz.',
       },
     ],
     meaning: {
@@ -61,11 +51,6 @@ export const speakers: Record<string, Guide> = {
   'what-a-speaker-asks': {
     steps: [
       {
-        id: 'speaker',
-        title: 'An 8 Ω speaker is not 8 Ω',
-        why: 'The voice coil is wire **and** a coil. For high notes the coil part adds up, so the speaker takes less and less current. Filters in front of it do not work as planned then.',
-      },
-      {
         id: 'capacitor',
         title: 'A mirror image of the coil',
         why: 'A second branch beside the speaker takes just what the speaker refuses. Its resistor equals the wire, and its capacitor opens as fast as the coil closes. This is a **Zobel network**.',
@@ -80,11 +65,6 @@ export const speakers: Record<string, Guide> = {
           because:
             'Side by side, both get the full voltage, and the amplifier sees the sum of their currents.',
         },
-      },
-      {
-        id: 'resistor',
-        title: 'Predict the current at high notes',
-        why: 'With the branch in place, the amplifier should see about 6.4 Ω at any note.',
       },
     ],
     meaning: {
@@ -146,11 +126,6 @@ export const speakers: Record<string, Guide> = {
             'Each way starts at the amplifier and takes its own part. Behind the capacitor, the bass would be gone.',
         },
       },
-      {
-        id: 'treble',
-        title: 'Predict the treble in the woofer',
-        why: 'Up there, the woofer is mostly a coil. Two coils in a row share the voltage like two resistors.',
-      },
     ],
     meaning: {
       'woofer-bass': {
@@ -192,11 +167,6 @@ export const speakers: Record<string, Guide> = {
   'push-and-pull': {
     steps: [
       {
-        id: 'speaker',
-        title: 'How much does the speaker want?',
-        why: 'A few ohms already mean a lot of current. The preamp has 47 Ω inside and could never deliver that.',
-      },
-      {
         id: 'transistors',
         title: 'One pushes, one pulls',
         why: 'Both transistors are followers. The NPN can only push, and the PNP can only pull, so each takes one half of the wave. On the way, each loses the voltage from its base to its emitter.',
@@ -226,19 +196,6 @@ export const speakers: Record<string, Guide> = {
           ask: 'The NPN pushes the speaker up from the plus supply. How does the PNP go, so that it **pulls down**?',
           because: 'It is the mirror image: emitter to the speaker, collector to the minus supply.',
         },
-      },
-      {
-        id: 'gap',
-        title: 'The gap in the middle',
-        why: 'Near zero, both transistors sleep, and the speaker gets nothing. This is **crossover distortion**. Look for the flat steps on the scope.',
-        guess: {
-          question: 'When does this gap disturb the most?',
-          options: ['In loud passages', 'In quiet passages', 'It is always the same'],
-          right: 1,
-          because:
-            'The gap has a fixed size. The smaller the wave, the larger the part that is missing.',
-        },
-        sum: false,
       },
     ],
     meaning: {
@@ -300,17 +257,23 @@ export const speakers: Record<string, Guide> = {
         take: [
           {
             part: 'r2',
-            as: 'brings the output back',
+            as: 'resistor from the output to the − input',
             name: 'R2',
             at: { x: 15, y: -12 },
             rotation: 180,
           },
-          { part: 'r1', as: 'from − to ground', name: 'R1', at: { x: 11, y: 0 }, rotation: 90 },
+          {
+            part: 'r1',
+            as: 'resistor from − to ground',
+            name: 'R1',
+            at: { x: 11, y: 0 },
+            rotation: 90,
+          },
         ],
-        act: 'R1 ends at ground.',
+        act: '{r1} ends at ground.',
         yours: {
           wires: [['q1.emitter', 'r2.a']],
-          ask: 'R2 shows the op-amp what comes out. Where does it start, so that the op-amp makes up for **the gap** of the transistors?',
+          ask: '{r2} shows the op-amp what comes out. Where does it start, so that the op-amp makes up for **the gap** of the transistors?',
           because: 'At the emitters, the op-amp sees the gap and jumps across it.',
         },
       },
@@ -324,11 +287,6 @@ export const speakers: Record<string, Guide> = {
           { part: 'lw', as: 'in line with the woofer', at: { x: 31, y: 0 } },
         ],
         act: 'The other ends of both speakers are at ground already.',
-      },
-      {
-        id: 'output',
-        title: 'Predict what the woofer gets',
-        why: 'For bass, the coil of the crossover is nearly a wire. So the whole output arrives.',
       },
     ],
     meaning: {
@@ -360,7 +318,7 @@ export const speakers: Record<string, Guide> = {
     },
     again: {
       story:
-        'A radio gives 0.5 V from peak to peak. Your 8 Ω speaker shall get 10 V from peak to peak, and R1 is 2.2 kΩ. Which R2 do you need?',
+        'A radio gives 0.5 V from peak to peak. Your 8 Ω speaker shall get 10 V from peak to peak, and R1, from the − input to ground, is 2.2 kΩ. Which R2 do you need from the output to the − input?',
       sum: {
         question: 'Which R2 makes 10 V of it?',
         formula: 'R_2 = (V_out / V_in - 1) * R_1',
