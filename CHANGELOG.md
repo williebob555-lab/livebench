@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.3
+
+- Click a value in a lesson, in the picture or in the text, to copy it. The next click in the notepad puts it at the cursor.
+
 ## 0.9.2
 
 - The lessons are on the skill tree, as paper tags tied to the challenge that uses their idea first. They are open at any time. A ring on the tag fills with the steps you have done, and a tick shows a finished lesson.

@@ -52,9 +52,9 @@ function Options({ ask, isAnswered, onAnswered, onSuppose }: QuestionProps<Choic
               >
                 <span>
                   {option.math ? (
-                    <MathText source={option.math} />
+                    <MathText source={option.math} isPlain />
                   ) : (
-                    <Inline text={option.text ?? ''} />
+                    <Inline text={option.text ?? ''} isPlain />
                   )}
                 </span>
                 {state === 'right' && <Check aria-label="right" />}
@@ -110,7 +110,10 @@ function Answer({ ask, isAnswered, onAnswered }: QuestionProps<Work>) {
             readOnly={isAnswered}
             value={isAnswered ? text || solution : text}
             placeholder={waiting !== null && !isAnswered ? (inUnit(waiting, ask) ?? '') : ''}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => {
+              copied.set(null);
+              setText(event.target.value);
+            }}
           />
           <span>{ask.unit.name}</span>
         </span>
@@ -128,7 +131,7 @@ function Reason({ isRight, text }: { isRight: boolean; text: string }) {
   return (
     <div className="lesson-reason" data-right={isRight} role="status">
       <strong>{isRight ? 'Right' : 'Not quite'}</strong>
-      <Prose text={text} />
+      <Prose text={text} isPlain={!isRight} />
     </div>
   );
 }

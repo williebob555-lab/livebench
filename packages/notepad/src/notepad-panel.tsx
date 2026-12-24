@@ -1,7 +1,14 @@
 import { DraggedValueGhost, useBench, useShortcut, useValueDrag } from '@livebench/module';
 import { Tooltip, useObservable } from '@livebench/ui';
 import { Check } from 'lucide-react';
-import { type CSSProperties, type MouseEvent, type ReactNode, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { LineResult, ValueResult } from './calculate.ts';
 import { copyText, formatFraction, formatResult } from './format.ts';
 import { notepadFor } from './notepad.ts';
@@ -18,8 +25,11 @@ function type(field: HTMLTextAreaElement, at: number, text: string): void {
 
 /** A page of lines. Each line that can be calculated has its result beside it. */
 export function NotepadPanel() {
-  const notepad = notepadFor(useBench());
+  const context = useBench();
+  const notepad = notepadFor(context);
   const page = useObservable(notepad.page);
+  useObservable(context.valueInHand.copied);
+  const incoming = notepad.incoming();
   const { results } = notepad;
   const field = useRef<HTMLTextAreaElement>(null);
   const rest = useRef<HTMLDivElement>(null);
@@ -30,8 +40,30 @@ export function NotepadPanel() {
     const top = rest.current?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
     if (event.button !== 0 || event.shiftKey || event.clientY < top || !field.current) return;
     event.preventDefault();
-    type(field.current, page.length, lines.at(-1)?.trim() ? '\n' : '');
+    // The browser sends no click after the text has changed below the pointer.
+    notepad.stopWaiting();
+    type(field.current, page.length, `${lines.at(-1)?.trim() ? '\n' : ''}${incoming ?? ''}`);
   };
+  /** The press before this click has already moved the text cursor there. */
+  const putIncoming = () => {
+    const target = field.current;
+    // Text that was just selected is not meant to be replaced.
+    if (incoming === null || !target || target.selectionStart !== target.selectionEnd) return;
+    const at = target.selectionStart;
+    const before = /[\p{L}\d=]$/u.test(page.slice(0, at)) ? ' ' : '';
+    const after = /^[\p{L}\d]/u.test(page.slice(at)) ? ' ' : '';
+    notepad.stopWaiting();
+    type(target, at, `${before}${incoming}${after}`);
+  };
+  const isWaiting = incoming !== null;
+  useEffect(() => {
+    if (!isWaiting) return;
+    const stop = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') notepad.stopWaiting();
+    };
+    window.addEventListener('keydown', stop);
+    return () => window.removeEventListener('keydown', stop);
+  }, [isWaiting, notepad]);
   /** Turns 'V = IR' into 'V = IR for I'. */
   const solveFor = (line: number, name: string) => {
     if (!field.current) return;
@@ -41,7 +73,7 @@ export function NotepadPanel() {
   };
 
   return (
-    <div className="notepad lb-paper">
+    <div className="notepad lb-paper" data-waiting={isWaiting || undefined}>
       <div className="notepad-lines" style={{ '--count': lines.length } as CSSProperties}>
         {lines.map((line, index) => [
           // Invisible, below the text field: as high as the line is there, also when it wraps.
@@ -53,7 +85,13 @@ export function NotepadPanel() {
           </div>,
         ])}
         {/* The text field covers its left part, so both listen. */}
-        <div ref={rest} className="notepad-rest" aria-hidden onMouseDown={startLine} />
+        <div
+          ref={rest}
+          className="notepad-rest"
+          aria-hidden
+          onMouseDown={startLine}
+          onClick={putIncoming}
+        />
         <textarea
           ref={field}
           aria-label="Notes and calculations"
@@ -61,6 +99,9 @@ export function NotepadPanel() {
           spellCheck={false}
           value={page}
           onMouseDown={startLine}
+          onClick={putIncoming}
+          // Whoever types on has other plans than to put the copied value here.
+          onKeyDown={() => notepad.stopWaiting()}
           onChange={(event) => notepad.write(event.target.value)}
           onSelect={({ currentTarget }) =>
             notepad.line.set(
@@ -69,6 +110,11 @@ export function NotepadPanel() {
           }
         />
       </div>
+      {incoming !== null && (
+        <p className="notepad-waiting" role="status">
+          Click where {incoming} goes.
+        </p>
+      )}
     </div>
   );
 }
