@@ -6,9 +6,6 @@
 - Lessons have new pictures: waves that move as the voltage does, the pure waves inside a bent one, a capacitor that fills like a tank, power as the area of a block, and how much of each note a filter leaves.
 - The start screen shows the next three lessons that you have not finished, and a button for all of them.
 - "Close the loop" and "Let the music through" now only recall their lessons and say what to build, as the other two introduction challenges do.
-
-## 0.9.4
-
 - Use the values of parts by name in the notepad: `(9V - LED1.V) / 10mA` calculates with the voltage that is really across LED1. Type the name of a part and the notepad offers all that you can use of it.
 - In the inspector, click a reading or the name of a setting to write it into the notepad, or drag it there.
 - What is measured follows the moment that the bench shows, also when you go back in time. A small wave marks such a line. Click it to keep the number of this moment.
