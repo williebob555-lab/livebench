@@ -72,7 +72,7 @@ export const speakers: Skill[] = [
     parts: ['loudspeaker', 'inductor'],
     challenge: {
       brief:
-        'A tweeter is light and quick, which makes it good at high notes. Bass would tear it apart. **Keep 100 Hz away from it, and let 5 kHz through.**',
+        'A tweeter is light and quick, which makes it good at high notes. Loud bass would destroy it. **Keep 100 Hz away from it, and let 5 kHz through.**',
       lesson:
         'A speaker is a coil in a magnet, glued to a cone. To the amplifier it looks like a resistor of a few ohms, though its real **impedance** changes with frequency. With so few ohms, the capacitor that blocks the bass has to be large: C = 1 ÷ (2π × 8 Ω × f).\n\nThis is half of a **crossover**, the circuit inside every two-way speaker. The other half is a coil in line with the woofer, which keeps the treble out.\n\nA capacitor alone lets a tenth of the signal through at a tenth of the corner frequency. Add a coil across the tweeter and it becomes a hundredth, because the coil shorts out what bass is left.',
       hints: [

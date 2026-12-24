@@ -82,7 +82,7 @@ export const salvage: Skill[] = [
         shown:
           'You found out what a nameless part is and put it to work. Nobody who can do that has to throw away a drawer full of old transistors.',
         tries: [
-          'Swap legs 1 and 2 and press the button. The light is weak, because the transistor works backwards. Let go, and it breaks: between base and emitter it can only take a few volts the wrong way round.',
+          'Swap legs 1 and 2 and start the circuit without touching the button. The transistor breaks at once: between base and emitter it can only take a few volts the wrong way round.',
           'Put one of your own transistors into the tester and compare the order of its legs with its data sheet.',
         ],
         real: 'Your LCR-T4 does the same with a real one. Make it a habit before you solder: a 2N3906 and an A1015 are both small PNP transistors, and their legs are in a different order.',

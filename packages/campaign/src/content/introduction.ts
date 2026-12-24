@@ -139,7 +139,7 @@ export const introduction: Skill[] = [
         tries: [
           'Swap the resistor for 330 Ω. The current doubles, but the light hardly looks twice as bright.',
           'Turn the LED around on this bench. Nothing burns, and nothing lights.',
-          'Make the LED blue. It keeps about 3 V for itself, so less is left for the resistor and the current drops.',
+          'Take a blue LED from the parts list and move the wires over to it. It keeps about 3 V for itself, so less is left for the resistor and the current drops.',
         ],
         real: 'The longer leg of an LED is its plus side. Get it right the first time: most LEDs are rated for only 5 V the wrong way round, and 9 V can damage them. Modern LEDs are bright at 2 to 5 mA already, so 1.5 kΩ or 2.2 kΩ on 9 V also works well.',
       },

@@ -170,10 +170,10 @@ export const tone: Record<string, Guide> = {
         high: 'The high end is not led away. The capacitors belong between the signal and ground, with a resistor in front of them. A larger one makes the filter pickier.',
       },
       'sharp/below': {
-        high: 'For this, Q has to be about 8. Raise the resistor, and take a coil with little resistance of its own.',
+        high: 'For this, Q has to be at least 9. Raise the resistor, and take a coil with little resistance of its own.',
       },
       'sharp/above': {
-        high: 'For this, Q has to be about 8. Raise the resistor, and take a coil with little resistance of its own.',
+        high: 'For this, Q has to be at least 9. Raise the resistor, and take a coil with little resistance of its own.',
       },
     },
     again: {

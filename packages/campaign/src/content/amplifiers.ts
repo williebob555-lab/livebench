@@ -61,7 +61,7 @@ export const amplifiers: Skill[] = [
         shown:
           'A few milliamps controlled a hundred. A microcontroller drives motors, relays and lamps in exactly this way.',
         tries: [
-          'Make the base resistor 100 kΩ. The transistor stays half open, the lamp is dim, and the transistor gets warm.',
+          'Make the base resistor 10 kΩ. The transistor stays half open, the lamp is dim, and the transistor gets warm.',
           'Read the voltage from collector to emitter while the lamp is on. It is close to zero, which is why so little is lost.',
         ],
         real: 'An S8050 and a 2N3904 look alike, but their legs can be in a different order. Check the data sheet or your component tester first. For a motor or a relay, add a diode across it, because its coil kicks back when you switch it off.',
@@ -392,7 +392,7 @@ export const amplifiers: Skill[] = [
           'Raise the pickup to 200 mV and watch the wave hit the top and the bottom.',
           'Swap the 2N3904 for another NPN. The gain hardly moves, because the resistors decide.',
         ],
-        real: 'Before you connect a signal, measure the collector. It should rest at 4 to 6 V. If it sits near 9 V or near zero, check the resistors at the base.',
+        real: 'Before you connect a signal, measure the collector. It should rest at 3 to 5 V. If it sits near 9 V or near zero, check the resistors at the base.',
       },
       listen: [{ signal: 'load.a', loudest: 1 }],
       given: [

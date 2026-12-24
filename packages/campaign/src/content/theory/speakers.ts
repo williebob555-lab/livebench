@@ -16,7 +16,7 @@ export const speakers: Record<string, TheoryStep[]> = {
           R: [6.4, 'Ω', 'wire of the coil'],
         },
       },
-      use: 'It could take that much as heat. But at 100 Hz its tiny dome would have to move further than it can. That breaks it, not the heat.',
+      use: 'That is little. But put in 16 V, for a loud amplifier: 20 W are more than the thin wire can take for long, and the dome moves almost four times as far, close to its limit.',
     },
     {
       id: 'capacitor',
