@@ -1,3 +1,5 @@
+import { type Fraction, fraction, plus, raised, times, toNumber } from './fraction.ts';
+
 /**
  * A number with its unit, as powers of volt, ampere and second. `null` stands for a value written
  * without its unit, such as '4k7': what it is multiplied with cannot be named either.
@@ -5,6 +7,8 @@
 export interface Quantity {
   value: number;
   unit: Unit | null;
+  /** The same value without rounding, as long as it is a fraction. */
+  exact?: Fraction | null;
 }
 export type Unit = readonly [volt: number, ampere: number, second: number];
 
@@ -12,10 +16,33 @@ export class CalculationError extends Error {}
 
 const PURE: Unit = [0, 0, 0];
 
-export const pure = (value: number): Quantity => ({ value, unit: PURE });
+export const pure = (value: number): Quantity => ({
+  value,
+  unit: PURE,
+  exact: Number.isSafeInteger(value) ? fraction(BigInt(value)) : null,
+});
+
+/** A value that is known exactly. */
+export const precisely = (exact: Fraction, unit: Unit | null = PURE): Quantity => ({
+  value: toNumber(exact),
+  unit,
+  exact,
+});
+
+/** Goes on exactly where both values allow it. */
+function join(
+  a: Quantity,
+  b: Quantity,
+  unit: Unit | null,
+  calculate: (a: number, b: number) => number,
+  exactly: (a: Fraction, b: Fraction) => Fraction | null,
+): Quantity {
+  const exact = a.exact && b.exact ? exactly(a.exact, b.exact) : null;
+  return exact ? precisely(exact, unit) : { value: calculate(a.value, b.value), unit, exact };
+}
 export const isPure = ({ unit }: Quantity): boolean => unit !== null && sameUnit(unit, PURE);
 
-const sameUnit = (a: Unit, b: Unit): boolean =>
+export const sameUnit = (a: Unit, b: Unit): boolean =>
   a.every((power, index) => Math.abs(power - (b[index] ?? 0)) < 1e-9);
 
 /** Units that can be typed, with other ways to write them. The first with a dimension names it. */
@@ -86,18 +113,13 @@ export function readSuffix(text: string): Suffix | null {
 export const nameOf = (unit: Unit): string | null =>
   sameUnit(unit, PURE) ? '' : (NAMED.find(([, named]) => sameUnit(named, unit))?.[0] ?? null);
 
-const combine = (a: Unit | null, b: Unit | null, sign: 1 | -1): Unit | null =>
-  a && b && [a[0] + sign * b[0], a[1] + sign * b[1], a[2] + sign * b[2]];
+const combine = (a: Unit | null, b: Unit | null): Unit | null =>
+  a && b && [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
-export const multiply = (a: Quantity, b: Quantity): Quantity => ({
-  value: a.value * b.value,
-  unit: combine(a.unit, b.unit, 1),
-});
+export const multiply = (a: Quantity, b: Quantity): Quantity =>
+  join(a, b, combine(a.unit, b.unit), (x, y) => x * y, times);
 
-export function divide(a: Quantity, b: Quantity): Quantity {
-  if (b.value === 0) throw new CalculationError('This divides by zero.');
-  return { value: a.value / b.value, unit: combine(a.unit, b.unit, -1) };
-}
+export const divide = (a: Quantity, b: Quantity): Quantity => multiply(a, power(b, pure(-1)));
 
 /** The unit of a sum. A number without a unit takes the other's, as in '9V - 0.7'. */
 function common(a: Quantity, b: Quantity): Unit | null {
@@ -112,19 +134,14 @@ function common(a: Quantity, b: Quantity): Unit | null {
   );
 }
 
-export const add = (a: Quantity, b: Quantity): Quantity => ({
-  value: a.value + b.value,
-  unit: common(a, b),
-});
-
-export const negate = ({ value, unit }: Quantity): Quantity => ({ value: -value, unit });
+export const add = (a: Quantity, b: Quantity): Quantity =>
+  join(a, b, common(a, b), (x, y) => x + y, plus);
 
 /** Two resistances side by side. */
 export function parallel(a: Quantity, b: Quantity): Quantity {
-  const unit = common(a, b);
-  if (a.value === 0 && b.value === 0) return { value: 0, unit };
-  if (a.value + b.value === 0) throw new CalculationError('This divides by zero.');
-  return { value: (a.value * b.value) / (a.value + b.value), unit };
+  const sum = add(a, b);
+  if (a.value === 0 && b.value === 0) return sum;
+  return { ...divide(multiply(a, b), sum), unit: sum.unit };
 }
 
 export function power(base: Quantity, exponent: Quantity): Quantity {
@@ -132,9 +149,13 @@ export function power(base: Quantity, exponent: Quantity): Quantity {
     throw new CalculationError('An exponent has to be a plain number.');
   }
   const by = exponent.value;
+  if (base.value === 0 && by < 0) throw new CalculationError('This divides by zero.');
   const { unit } = base;
-  return {
-    value: base.value ** by,
-    unit: unit && [unit[0] * by, unit[1] * by, unit[2] * by],
-  };
+  return join(
+    base,
+    exponent,
+    unit && [unit[0] * by, unit[1] * by, unit[2] * by],
+    (x, y) => x ** y,
+    raised,
+  );
 }

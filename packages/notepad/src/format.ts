@@ -13,5 +13,15 @@ export function formatResult(quantity: Quantity): string {
 }
 
 /** The same for the clipboard, in characters that every other program understands. */
-export const copyText = (quantity: Quantity): string =>
-  formatResult(quantity).replaceAll('\u202f', ' ').replaceAll('\u2212', '-');
+export const copyText = (quantity: Quantity): string => plainText(formatResult(quantity));
+
+export const plainText = (text: string): string =>
+  text.replaceAll('\u202f', ' ').replaceAll('\u2212', '-');
+
+/** '1/2', or '1 3/4' for more than a whole. Null for what is no fraction. */
+export function formatFraction({ exact }: Quantity): string | null {
+  if (!exact || exact.under === 1n) return null;
+  const size = exact.over < 0n ? -exact.over : exact.over;
+  const [whole, rest] = [size / exact.under, size % exact.under];
+  return `${exact.over < 0n ? '−' : ''}${whole > 0n ? `${whole} ` : ''}${rest}/${exact.under}`;
+}

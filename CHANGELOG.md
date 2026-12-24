@@ -1,12 +1,20 @@
 # Changelog
 
-## Next
+## 0.6.1
 
 - The test of a challenge and your bench now always measure the same circuit. Before, you could change the parts that a challenge gives you, such as the "Device" in "Split the voltage", while the test kept using the original ones, so its readings did not match your wires.
 - The settings of given parts are locked, except knobs, the notes of sources, and what a challenge is about. If a test uses another setting than your bench, such as another frequency, the reading says so.
 - "Restart this challenge" is beside the title of every challenge.
 - A challenge that you have begun or passed offers a choice: continue your circuit, or restart with only the starting parts. Your earlier circuit is kept in "Older versions".
 - You can reset your campaign progress, at the top right of the skill tree. Your own circuits stay, and the circuits of challenges move to "Older versions". On a second computer that syncs the folder, install this version before you reset.
+
+## 0.6.0
+
+- The notepad solves equations: 5=I(10) gives I = 500 mA, and "V=IR for I" gives I = V / R. For a formula with several unknowns, click the one you want.
+- A formula in the notepad can stand above the values it uses. Lines without an empty one in between belong together, so several problems can use the same letters.
+- Fractions in the notepad stay exact: type 1/3, 1 1/2 or ½, and the result shows as a fraction and as a decimal.
+- Click below the last line of the notepad to start a new one.
+- Drag a result from the notepad onto a part or its label to change its value, or click the result and then the label.
 
 ## 0.5.2
 

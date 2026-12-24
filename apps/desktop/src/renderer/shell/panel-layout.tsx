@@ -24,6 +24,9 @@ const ROOM_FOR_CENTRE = 640;
 const LEAST_FOR_CENTRE = 480;
 const DEFAULT_BELOW_HEIGHT = 300;
 const DEFAULT_FLOATING_HEIGHT = 310;
+const NARROWEST_FLOATING = 300;
+/** What stays free of the centre beside a floating panel. */
+const BESIDE_FLOATING = 160;
 
 /** The dockable panels of all modules. The user's arrangement is kept across restarts. */
 export function PanelLayout() {
@@ -234,9 +237,8 @@ function addPanel(
   const base = { id: panel.id, component: panel.id, title: panel.title };
   if (panel.placement === 'floating') {
     const { width, height, ...position } = app.settings.get(floatingSetting)[panel.id] ?? {
-      width: panel.size ?? DEFAULT_SIDE_WIDTH,
       height: DEFAULT_FLOATING_HEIGHT,
-      ...besideCentre(app, api),
+      ...besideCentre(app, api, panel.size ?? DEFAULT_SIDE_WIDTH),
     };
     api.addPanel({ ...base, floating: { width, height, position } });
     return;
@@ -318,11 +320,22 @@ function giveBackWidth(app: App, api: DockviewApi, id: string): void {
   group?.api.setSize({ width: widened.before });
 }
 
-/** At the right of the centre, below what lies in its corner. */
-function besideCentre(app: App, api: DockviewApi): { top: number; right: number } {
+/**
+ * At the right of the centre, below what lies in its corner. In a small window it is narrower, so
+ * that it does not cover the whole bench.
+ */
+function besideCentre(
+  app: App,
+  api: DockviewApi,
+  width: number,
+): { top: number; right: number; width: number } {
   const centre = app.panels.find((panel) => panel.placement === 'centre');
   const box = centre && api.getPanel(centre.id)?.view.content.element.getBoundingClientRect();
   const all = document.querySelector('.panels')?.getBoundingClientRect();
-  if (!box || !all) return { top: 48, right: 24 };
-  return { top: box.top - all.top + 72, right: all.right - box.right + 16 };
+  if (!box || !all) return { top: 48, right: 24, width };
+  return {
+    top: box.top - all.top + 72,
+    right: all.right - box.right + 16,
+    width: Math.min(width, Math.max(NARROWEST_FLOATING, box.width - BESIDE_FLOATING)),
+  };
 }

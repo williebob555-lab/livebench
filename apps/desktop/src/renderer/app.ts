@@ -18,6 +18,7 @@ import {
   type SaveFileRequest,
   type ScreenContribution,
   SettingsStore,
+  ValueInHand,
 } from '@livebench/module';
 import { Observable, type Readable } from '@livebench/ui';
 import { CORE_PORT_MESSAGE, type DesktopApi, type UpdateState } from '../shared/api.ts';
@@ -89,6 +90,7 @@ export class App implements BenchContext {
   readonly devices: BenchContext['devices'];
   readonly pinnable: BenchContext['pinnable'];
   readonly pins: Pins;
+  readonly valueInHand = new ValueInHand();
   readonly desktop: DesktopApi;
   panelHost: PanelHost | null = null;
 
