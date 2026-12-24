@@ -13,6 +13,7 @@ import {
   type WireTarget,
 } from './edits.ts';
 import { placedTerminals, samePoint, wirePath, withoutLoops } from './geometry.ts';
+import { type Pull, pullOut } from './pulling.ts';
 import { Router } from './routing.ts';
 import { shareWay, wiresOf } from './sharing.ts';
 
@@ -53,6 +54,26 @@ function connections(circuit: CircuitDocument): string {
     .join(' ');
 }
 
+/** What is to be connected once a part is pulled out of a circuit without a wire to itself. */
+function withoutPart(before: string, part: string, pull: Pull): string {
+  const isIts = (key: string) => key.startsWith(`${part}/`);
+  const groups = before.split(' ').map((group) => group.split(','));
+  const alone = groups
+    .flat()
+    .filter(isIts)
+    .map((key) => [key]);
+  const touched = groups.filter((group) => group.some(isIts));
+  const rest = groups.filter((group) => !group.some(isIts));
+  const left = touched
+    .map((group) => group.filter((key) => !isIts(key)))
+    .filter((group) => group.length > 0);
+  const joined = pull === 'join' && left.length === 2 ? [left.flat().sort()] : left;
+  return [...alone, ...rest, ...joined]
+    .map((group) => group.join())
+    .sort()
+    .join(' ');
+}
+
 const TYPES = ['resistor', 'capacitor', 'npn', 'led', 'battery', 'ground'];
 
 function buildRandomly(seed: number): void {
@@ -79,7 +100,7 @@ function buildRandomly(seed: number): void {
   const oneOf = (ids: string[]) => new Set(ids.filter(() => roll(3) === 0));
 
   for (let step = 0; step < 25; step += 1) {
-    const action = roll(5);
+    const action = roll(6);
     const wires = Object.values(circuit.wires).filter(({ plugged }) => !plugged);
     if (action <= 1) {
       const router = new Router(circuit, catalog);
@@ -102,6 +123,17 @@ function buildRandomly(seed: number): void {
         if (any) shareWay(circuit, catalog, any);
         expect(JSON.stringify(circuit.wires)).toBe(known);
       }
+    } else if (action === 5) {
+      const { id } = any(Object.values(circuit.parts));
+      const ofItself = wires.some(({ from, to }) =>
+        [from, to].every((end) => 'part' in end && end.part === id),
+      );
+      if (ofItself || catalog.get(circuit.parts[id]?.type ?? '')?.board) continue;
+      const before = connections(circuit);
+      const pull = roll(2) === 0 ? 'open' : 'join';
+      const isJoined = pullOut(circuit, catalog, new Set([id]), pull);
+      if (isJoined) expect(connections(circuit)).toBe(withoutPart(before, id, pull));
+      moveItems(circuit, catalog, new Set([id]), { x: roll(15) - 7, y: roll(15) - 7 });
     } else if (action === 4) {
       if (wires.length > 0) removeAndSettle(circuit, catalog, new Set([any(wires).id]));
     } else {
