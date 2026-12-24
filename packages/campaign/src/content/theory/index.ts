@@ -4,6 +4,7 @@ import { distortion } from './distortion.ts';
 import { introduction } from './introduction.ts';
 import { logic } from './logic.ts';
 import { power } from './power.ts';
+import { salvage } from './salvage.ts';
 import { speakers } from './speakers.ts';
 import { tone } from './tone.ts';
 
@@ -16,4 +17,5 @@ export const theory: Readonly<Record<string, readonly TheoryStep[]>> = {
   ...distortion,
   ...speakers,
   ...logic,
+  ...salvage,
 };

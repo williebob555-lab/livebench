@@ -6,6 +6,7 @@ import {
   type CompiledCircuit,
   compileNetlist,
   createDocument,
+  deviceId,
   type Endpoint,
   endpointPosition,
   type Part,
@@ -320,7 +321,17 @@ function resolve(
         const terminals = catalog.get(document.parts[part]?.type ?? '')?.terminals ?? [];
         const index = terminals.findIndex((candidate) => candidate.id === terminal);
         if (index < 0) throw new Error(`No terminal is called '${source.into}'`);
-        return { kind: 'current', device: part, terminal: index };
+        const inside = compiled.netlist.devices.find(({ id }) => id === part);
+        if (inside) return { kind: 'current', device: part, terminal: index };
+        // A part made of a single device has its terminals in another order.
+        const { simulation } = catalog.get(document.parts[part]?.type ?? '') ?? {};
+        const [device] = simulation?.kind === 'devices' ? simulation.devices({}) : [];
+        if (!device) throw new Error(`Nothing can be measured at '${source.into}'`);
+        return {
+          kind: 'current',
+          device: deviceId(part, device.id),
+          terminal: device.terminals.indexOf(terminal),
+        };
       }
       case 'power':
         return { kind: 'power', device: source.part };

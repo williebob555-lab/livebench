@@ -103,12 +103,12 @@ test('progress can be reset, also with a challenge open', async ({ launch, folde
   const dialog = first.page.getByRole('dialog');
   await expect(dialog).toContainText('1 skill');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  await expect(first.page.getByText('1 of 36 skills')).toBeVisible();
+  await expect(first.page.getByText('1 of 39 skills')).toBeVisible();
   expect(await circuitsIn(join(root, 'Campaign'))).toEqual([CIRCUIT]);
 
   await first.page.getByRole('button', { name: 'Reset progress…' }).click();
   await dialog.getByRole('button', { name: 'Reset progress' }).click();
-  await expect(first.page.getByText('0 of 36 skills')).toBeVisible();
+  await expect(first.page.getByText('0 of 39 skills')).toBeVisible();
   await expect(first.page.getByRole('button', { name: 'Start screen' })).toBeVisible();
   expect(await circuitsIn(join(root, 'Campaign'))).toEqual([]);
   expect(await circuitsIn(join(root, 'Older versions'))).toEqual([CIRCUIT]);
@@ -119,7 +119,7 @@ test('progress can be reset, also with a challenge open', async ({ launch, folde
 
   const { page } = await launch();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.getByText('0 of 36 skills')).toBeVisible();
+  await expect(page.getByText('0 of 39 skills')).toBeVisible();
   // What was begun after the reset stays.
   await expect(page.locator('.skill').getByRole('button', { name: 'Continue' })).toBeVisible();
   expect(await circuitsIn(join(root, 'Campaign'))).toEqual(['Close the loop.livebench']);
@@ -142,7 +142,7 @@ test('a reset on another device holds here, also for what it had not seen', asyn
   const late = { id: 'x', title: 'x', campaign: { skill: 'close-the-loop' }, parts: {} };
   await writeFile(join(root, 'Campaign/Close the loop.livebench'), JSON.stringify(late));
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.getByText('0 of 36 skills')).toBeVisible();
+  await expect(page.getByText('0 of 39 skills')).toBeVisible();
   await page.getByRole('button', { name: 'Go to the bench' }).click();
   await expect(page.getByRole('heading', { name: 'Goals' })).toBeVisible();
   expect(await parts(join(root, 'Campaign/Close the loop.livebench'))).toBeGreaterThan(0);

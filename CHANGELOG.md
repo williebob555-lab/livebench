@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0
+
+- Three challenges with the component tester: find the legs of a transistor without print, measure a capacitor whose value has worn off, and set up an amplifier by the gain that you measured.
+
 ## 0.6.1
 
 - The test of a challenge and your bench now always measure the same circuit. Before, you could change the parts that a challenge gives you, such as the "Device" in "Split the voltage", while the test kept using the original ones, so its readings did not match your wires.

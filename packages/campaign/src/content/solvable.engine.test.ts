@@ -7,7 +7,7 @@ import { describe, expect, test } from 'vitest';
 import { applySolution, gradeReport, prepareCheck, startingCircuit } from '../model/check.ts';
 import { conditionsOf, restoreSettings } from '../model/given.ts';
 import { calculate } from '../model/theory.ts';
-import type { Challenge, Skill, Solution } from '../model/types.ts';
+import type { Challenge, Skill, Solution, TerminalName } from '../model/types.ts';
 import { skillById, skills } from './index.ts';
 import { theory } from './theory/index.ts';
 
@@ -89,9 +89,29 @@ function without({ parts, wires }: Solution, forgotten: string): Solution {
   return { parts: others, wires: wires.filter((ends) => !ends.some(touches)) };
 }
 
+test.for([
+  ['which-leg-is-which', 'q.1', 'q.2'],
+  ['which-leg-is-which', 'q.2', 'q.3'],
+  ['made-to-measure', 'q.1', 'q.3'],
+] as const)('%s notices when %s and %s are swapped', async ([id, one, other]) => {
+  const skill = skillById.get(id) as Skill;
+  const challenge = skill.challenge as Challenge;
+  const swap = (name: TerminalName) => (name === one ? other : name === other ? one : name);
+  const { parts, wires } = challenge.solutions.goals;
+  const swapped = wires.map(([from, to]): Solution['wires'][number] => [swap(from), swap(to)]);
+  expect((await attempt(skill, challenge, { parts, wires: swapped })).passed).toBe(false);
+});
+
 describe.concurrent('notices what is missing', () => {
   test.for([
     ...['d1', 'd2', 'd3', 'd4', 'c', 'judge', 'limit'].map((part) => ['build-bench-supply', part]),
+    ['which-leg-is-which', 'rb'],
+    ['which-leg-is-which', 'q.1'],
+    ['which-leg-is-which', 'q.2'],
+    ['the-worn-print', 'r0'],
+    ['the-worn-print', 'worn.a'],
+    ['made-to-measure', 'rb'],
+    ['made-to-measure', 'q.3'],
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((light) => ['running-lights', `lights.k${light}`]),
   ] as [string, string][])('%s without %s', async ([id, forgotten], { expect }) => {
     const skill = skillById.get(id) as Skill;

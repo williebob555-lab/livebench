@@ -282,6 +282,8 @@ export interface PartDefinition {
   category: PartCategory;
   /** Extra words that should find this part in search. */
   keywords: string[];
+  /** Only comes with a challenge, so the parts list does not offer it. */
+  isUnlisted?: boolean;
   terminals: TerminalDefinition[];
   params: ParamDefinition[];
   symbol: SymbolDefinition;
