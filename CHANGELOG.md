@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- The notepad can no longer be dragged under the timeline or partly off the screen.
+
 ## 0.6.0
 
 - The notepad solves equations: 5=I(10) gives I = 500 mA, and "V=IR for I" gives I = V / R. For a formula with several unknowns, click the one you want.

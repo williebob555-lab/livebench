@@ -200,3 +200,23 @@ test('a result is dragged onto a part, or put on its label with a click', async 
   await page.mouse.click(part.x + 150, part.y);
   await expect(page.locator('.ws-mode')).toBeHidden();
 });
+
+test('the notepad cannot be dragged under the timeline or off the screen', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  await page.keyboard.press('Control+e');
+  const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
+  await expect(notes).toBeFocused();
+  const area = await page.locator('.panels').boundingBox();
+  const title = await page.locator('.dv-tab').filter({ hasText: 'Notepad' }).boundingBox();
+  if (!area || !title) throw new Error('The notepad is not visible');
+  await page.mouse.move(title.x + title.width + 30, title.y + title.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(area.x + 20, area.y + area.height + 80, { steps: 5 });
+  await page.mouse.up();
+  const box = await notes.boundingBox();
+  if (!box) throw new Error('The notepad is gone');
+  expect(box.x).toBeGreaterThanOrEqual(area.x);
+  expect(box.x).toBeLessThan(title.x);
+  expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
+});

@@ -92,6 +92,7 @@ export function PanelLayout() {
         components={components}
         onReady={onReady}
         floatingGroupDragHandle="tabbar"
+        floatingGroupBounds="boundedWithinViewport"
       />
     </main>
   );
