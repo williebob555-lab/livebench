@@ -36,6 +36,15 @@ export function transportCommands(
       run: () => transport.startOver(),
     },
     {
+      id: 'transport.runFromStart',
+      title: 'Run from the start',
+      description: 'Resets time to 0, as "Start over" does, and lets time run.',
+      icon: Play,
+      keywords: ['restart', 'again', 'power', 'switch', 'on'],
+      enabled,
+      run: () => transport.runFromStart(),
+    },
+    {
       id: 'transport.toggle',
       title: 'Run or pause',
       description: 'Lets time in the circuit run, or stops it where it is.',

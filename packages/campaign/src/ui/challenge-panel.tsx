@@ -122,6 +122,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
 
 function Outcome({ check }: { check: CheckState }) {
   const campaign = useCampaign();
+  const skill = useObservable(campaign.current);
   if (check.kind === 'obstacle') {
     return (
       <div className="outcome" data-tone="problem">
@@ -141,6 +142,7 @@ function Outcome({ check }: { check: CheckState }) {
   }
   if (check.kind !== 'done') return null;
   const { result, outdated, cost, broken } = check;
+  const advice = (skill && guideOf(skill)?.broken) ?? {};
   if (outdated) {
     return <p className="outcome">You have changed the circuit since this test.</p>;
   }
@@ -156,7 +158,7 @@ function Outcome({ check }: { check: CheckState }) {
       <div className="outcome" data-tone="danger">
         {result.destroyed.map((part) => (
           <p key={part.part}>
-            <Flame aria-hidden /> {explainFailure(part)}
+            <Flame aria-hidden /> {explainFailure(part)} {!part.given && advice[part.type]}
           </p>
         ))}
         {cost > 0 && <p>New parts cost {formatMoney(cost)}.</p>}

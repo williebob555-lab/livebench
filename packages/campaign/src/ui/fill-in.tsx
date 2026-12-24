@@ -2,7 +2,14 @@ import { DraggedValueGhost, useValueDrag, ValueInHand } from '@livebench/module'
 import { Button } from '@livebench/ui';
 import { type ReactNode, useMemo, useState } from 'react';
 import { evaluate, type Formula, namesIn } from '../model/formula.ts';
-import { belongs, isOtherKind, quantityOf, type Token, tokensOf } from '../model/guide.ts';
+import {
+  belongs,
+  isOtherKind,
+  openPlaces,
+  quantityOf,
+  type Token,
+  tokensOf,
+} from '../model/guide.ts';
 import type { Sum } from '../model/types.ts';
 import { Typeset, Value, Working } from './formula.tsx';
 import { formatValue, keepUnits, Name } from './text.tsx';
@@ -27,8 +34,16 @@ interface FillInProps {
 export function FillIn({ sum, formula, decoys, solved, onSolved, children }: FillInProps) {
   const { result, expression } = formula;
   const names = useMemo(() => namesIn(expression), [expression]);
-  const tokens = useMemo(() => tokensOf(sum, decoys), [sum, decoys]);
-  const [places, setPlaces] = useState<Places>({});
+  const tokens = useMemo(() => {
+    const asked = new Set(openPlaces(sum, decoys !== undefined));
+    return tokensOf(sum, decoys).filter(({ key }) => asked.has(key) || !(key in sum.known));
+  }, [sum, decoys]);
+  const [places, setPlaces] = useState<Places>(() => {
+    const asked = new Set(openPlaces(sum, decoys !== undefined));
+    const ready = tokensOf(sum, decoys).filter(({ key }) => key in sum.known && !asked.has(key));
+    return Object.fromEntries(ready.map((token) => [token.key, token]));
+  });
+  const [ready] = useState(() => new Set(Object.keys(places)));
   const [chosen, setChosen] = useState<string | null>(null);
   const [advice, setAdvice] = useState<ReactNode>(null);
   const active = chosen ?? names.find((name) => !places[name]) ?? null;
@@ -50,7 +65,11 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
     }
     // A number is in one place at a time.
     const moved = Object.entries(places).filter(([, other]) => other?.key !== token.key);
-    const next: Places = { ...Object.fromEntries(moved), [name]: token };
+    const next: Record<string, Token | undefined> = { ...Object.fromEntries(moved), [name]: token };
+    const open = names.filter((other) => !next[other]);
+    const left = tokens.filter(({ key }) => !Object.values(next).some((t) => t?.key === key));
+    // One number for one place is no question any more.
+    if (!decoys && open.length === 1 && left.length === 1) next[open[0] as string] = left[0];
     setPlaces(next);
     setChosen(null);
     if (names.some((other) => !next[other])) return setAdvice(null);
@@ -64,9 +83,15 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
       expression,
       Object.fromEntries(names.map((other) => [other, next[other]?.value ?? 0])),
     );
+    const outcome = Number.isFinite(got) && `That would give ${formatValue(got, unit)}. `;
+    if (decoys) {
+      // To say which one is wrong would let anyone find the answer by trying.
+      setAdvice(<>{outcome}Not every number is where it belongs. Read the story once more.</>);
+      return;
+    }
     setAdvice(
       <>
-        {Number.isFinite(got) && `That would give ${formatValue(got, unit)}. `}
+        {outcome}
         Look at <Name name={wrong} /> again. It stands for this:{' '}
         {keepUnits(sum.known[wrong]?.[2] ?? '')}.
       </>,
@@ -76,7 +101,8 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
 
   const place = (name: string) => {
     const token = places[name];
-    if (solved) return <Value value={values[name] ?? 0} unit={sum.known[name]?.[1] ?? ''} />;
+    if (solved || ready.has(name))
+      return <Value value={values[name] ?? 0} unit={sum.known[name]?.[1] ?? ''} />;
     return (
       <button
         type="button"
@@ -152,6 +178,7 @@ function TokenButton({ token, used, onPut }: TokenButtonProps) {
       if (name) onPut(name);
     },
     hold: () => {},
+    build: () => {},
     leave: () => {},
   };
   const { dragged, onPointerDown, wasDragged } = useValueDrag(hand, text);

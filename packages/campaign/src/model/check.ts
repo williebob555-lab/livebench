@@ -1,4 +1,4 @@
-import type { Catalog } from '@livebench/catalog';
+import { type Catalog, effectiveParams } from '@livebench/catalog';
 import {
   addPart,
   addWire,
@@ -26,6 +26,7 @@ import { pristinePart } from './given.ts';
 import type {
   Challenge,
   ChallengeSignal,
+  ChallengeTest,
   GivenPart,
   Goal,
   Listening,
@@ -236,7 +237,10 @@ export function prepareCheck(
       netlist: compiled.netlist,
       runs: challenge.tests.map((test) => ({
         id: test.id,
-        set: (test.set ?? []).map(({ part, param, value }) => ({ device: part, param, value })),
+        set: [
+          ...(test.set ?? []).map(({ part, param, value }) => ({ device: part, param, value })),
+          ...(test.vary ? varied(document, given, test.vary, catalog) : []),
+        ],
         begin: test.begin ?? 'settled',
         settle: test.settle,
         window: test.window,
@@ -250,6 +254,21 @@ export function prepareCheck(
       })),
     },
   };
+}
+
+/** The parts of the learner that have this setting, with another value for it. */
+function varied(
+  document: CircuitDocument,
+  given: ReadonlySet<string>,
+  { param, factor }: NonNullable<ChallengeTest['vary']>,
+  catalog: Catalog,
+) {
+  return Object.values(document.parts).flatMap((part) => {
+    const definition = catalog.get(part.type);
+    if (given.has(part.id) || definition?.simulation.kind !== 'model') return [];
+    const value = effectiveParams(definition, part)[param];
+    return typeof value === 'number' ? [{ device: part.id, param, value: value * factor }] : [];
+  });
 }
 
 /**

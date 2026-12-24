@@ -1,16 +1,15 @@
-import { catalog } from '@livebench/catalog';
+import { catalog, type PartDefinition } from '@livebench/catalog';
+import { addPart, addWire, type CircuitDocument } from '@livebench/document';
+import type { Assembly } from '@livebench/module';
 import { describe, expect, test } from 'vitest';
+import { startingCircuit } from '../../model/check.ts';
 import { namesIn, parseFormula } from '../../model/formula.ts';
 import { sumOf, theoryOf, tokensOf } from '../../model/guide.ts';
+import { helpWith, isDone } from '../../model/helping.ts';
 import { calculate, formulaOf } from '../../model/theory.ts';
-import type { Challenge, Goal, Skill, Solution, TerminalName } from '../../model/types.ts';
+import type { Challenge, Goal, GuideStep, Skill, TerminalName } from '../../model/types.ts';
 import { skillById } from '../index.ts';
 import { guides } from './index.ts';
-
-const partsOf = ({ solutions }: Challenge) =>
-  [solutions.goals, solutions.bonuses]
-    .filter((solution): solution is Solution => solution !== undefined)
-    .flatMap(({ parts }) => Object.values(parts));
 
 describe.for(Object.entries(guides))('%s', ([id, guide]) => {
   const skill = skillById.get(id) as Skill;
@@ -64,17 +63,49 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
     }
   });
 
-  test('hands out parts that the learner has and that solve the challenge', () => {
-    const own = new Set(partsOf(challenge).map(({ type }) => type));
-    for (const { type, preset, params } of guide.steps.flatMap(({ take = [] }) => take)) {
-      const definition = catalog.get(type);
-      expect(definition, type).toBeDefined();
-      expect(own, type).toContain(type);
-      if (preset) expect(definition?.presets?.map((p) => p.id)).toContain(preset);
-      for (const name of Object.keys(params ?? {})) {
-        expect(definition?.params?.map((p) => p.id)).toContain(name);
-      }
+  test('hands out every part of the solution once', () => {
+    const parts = guide.steps.flatMap(({ take = [] }) => take).map(({ part }) => part);
+    expect(parts.toSorted()).toEqual(Object.keys(challenge.solutions.goals.parts).toSorted());
+    for (const { change } of guide.steps) if (change) expect(parts).toContain(change.part);
+  });
+
+  test('builds the solution, whoever does it', () => {
+    const document = startingCircuit(skill, challenge, catalog);
+    for (const step of guide.steps) {
+      const { assembly, change } = helpWith(document, challenge, guide, step, catalog);
+      put(document, assembly);
+      const part = document.parts[change?.id ?? ''];
+      if (part) Object.assign(part.params, change?.params);
+      expect(isDone(helpWith(document, challenge, guide, step, catalog)), step.id).toBe(true);
     }
+    const last = guide.steps.at(-1) as GuideStep;
+    // The same by hand: parts have other ids, and what has no direction lies the other way round.
+    const own = startingCircuit(skill, challenge, catalog);
+    const { parts, wires } = challenge.solutions.goals;
+    const isEven = (name: string) =>
+      catalog
+        .get(parts[name]?.type ?? '')
+        ?.terminals.map(({ id }) => id)
+        .join() === 'a,b';
+    const pin = (name: TerminalName) => {
+      const dot = name.indexOf('.');
+      const [part, terminal] = [name.slice(0, dot), name.slice(dot + 1)];
+      if (!(part in parts)) return { part, terminal };
+      const turned = terminal === 'a' ? 'b' : 'a';
+      return { part: `my-${part}`, terminal: isEven(part) ? turned : terminal };
+    };
+    put(own, {
+      label: '',
+      parts: Object.entries(parts).map(([id, part]) => ({
+        ...part,
+        id: `my-${id}`,
+        at: { x: 0, y: 0 },
+      })),
+      wires: wires.map(([from, to]) => [pin(from), pin(to)]),
+    });
+    const help = helpWith(own, challenge, guide, last, catalog);
+    expect(isDone(help), JSON.stringify(help.assembly)).toBe(true);
+    expect([...help.present].toSorted()).toEqual(Object.keys(parts).toSorted());
   });
 
   test('explains every goal that can be missed, on the side where it can be', () => {
@@ -92,16 +123,33 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
     }
   });
 
-  test('watches places that are on the bench from the start', () => {
+  test('watches places that are there by then', () => {
+    const there = new Map(challenge.given.map(({ id, type }) => [id, type]));
     const exists = (name: TerminalName) => {
-      const [part, terminal] = name.split('.');
-      const type = challenge.given.find((given) => given.id === part)?.type ?? '';
-      return catalog.get(type)?.terminals.some((t) => t.id === terminal) ?? false;
+      const dot = name.indexOf('.');
+      const terminals = catalog.get(there.get(name.slice(0, dot)) ?? '')?.terminals;
+      return terminals?.some(({ id }) => id === name.slice(dot + 1)) ?? false;
     };
-    for (const { watch } of guide.steps) {
+    for (const { take = [], watch } of guide.steps) {
+      for (const { part } of take)
+        there.set(part, challenge.solutions.goals.parts[part]?.type ?? '');
       if (watch?.signal.kind === 'voltage') {
         expect(exists(watch.signal.plus) && exists(watch.signal.minus)).toBe(true);
       } else if (watch) expect(exists(watch.signal.into)).toBe(true);
+      if (watch?.goal) expect(challenge.goals.map(({ id }) => id)).toContain(watch.goal);
     }
   });
 });
+
+/** As the bench does it, only that it does not care where things lie. */
+function put(document: CircuitDocument, { parts, wires }: Assembly): void {
+  for (const { id, type, at, preset, params } of parts) {
+    const definition = catalog.get(type) as PartDefinition;
+    addPart(document, definition, at, {
+      id,
+      ...(preset !== undefined && { preset }),
+      ...(params && { params: { ...params } }),
+    });
+  }
+  for (const [from, to] of wires) addWire(document, from, to);
+}

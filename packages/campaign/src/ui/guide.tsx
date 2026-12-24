@@ -1,16 +1,26 @@
-import { nearestStandard, standardValues } from '@livebench/catalog';
+import { catalog, nearestStandard, standardValues } from '@livebench/catalog';
+import type { CircuitDocument } from '@livebench/document';
 import { DraggedValueGhost, useBench, useValueDrag } from '@livebench/module';
 import { Button, useObservable } from '@livebench/ui';
-import { Check, Flag, Hand, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Check, Hand, Play, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { rules } from '../content/rules.ts';
-import type { GoalResult } from '../model/check.ts';
-import { AGAIN, guideOf, isOnBench, readWatch, sumOf, theoryOf } from '../model/guide.ts';
+import {
+  AGAIN,
+  type FindPin,
+  guideOf,
+  judgeReading,
+  readWatch,
+  sumOf,
+  theoryOf,
+} from '../model/guide.ts';
+import { type Handout, handoutOf, helpWith, isDone } from '../model/helping.ts';
 import { bonusKey } from '../model/progress.ts';
-import { calculate, formulaOf, goalOf } from '../model/theory.ts';
+import { calculate, formulaOf } from '../model/theory.ts';
 import type {
   Challenge,
   Exercise,
+  Goal,
   Guess,
   Guide,
   GuideStep,
@@ -21,7 +31,7 @@ import type {
 import { useCampaign } from './context.ts';
 import { FillIn } from './fill-in.tsx';
 import { formatMoney } from './money.tsx';
-import { formatMeasured, formatValue, keepUnits, Prose, partName } from './text.tsx';
+import { formatValue, keepUnits, Prose, partName } from './text.tsx';
 import { Background } from './theory.tsx';
 
 interface Open {
@@ -70,49 +80,40 @@ export function GuideSection({ skill, challenge }: Open) {
               </button>
             </li>
           ))}
-          <li>
-            <button
-              type="button"
-              aria-current={step ? undefined : 'step'}
-              aria-label="Test"
-              title="Test"
-              onClick={() => campaign.goTo(steps.length)}
-            >
-              <Flag aria-hidden />
-            </button>
-          </li>
         </ol>
         <Button variant="quiet" onClick={() => campaign.setGuided(false)}>
           On my own
         </Button>
       </header>
-      {step ? (
+      {step && (
         <StepOnTheWay
           key={`${skill.id}/${step.id}`}
           skill={skill}
           challenge={challenge}
+          guide={guide}
           step={step}
           done={worked.has(step.id)}
-          next={steps[at + 1]?.title ?? 'Test it'}
-          onNext={() => campaign.goTo(at + 1)}
+          next={steps[at + 1]?.title}
+          onNext={() => (steps[at + 1] ? campaign.goTo(at + 1) : campaign.runCheck())}
         />
-      ) : (
-        <TestStep skill={skill} challenge={challenge} guide={guide} />
       )}
     </section>
   );
 }
 
 interface StepProps extends Open {
+  guide: Guide;
   step: GuideStep;
   done: boolean;
-  next: string;
+  /** Undefined for the last one, which leads to the test. */
+  next: string | undefined;
   onNext(): void;
 }
 
-function StepOnTheWay({ skill, challenge, step, done, next, onNext }: StepProps) {
+function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: StepProps) {
   const campaign = useCampaign();
-  const { title, why, guess, take = [], act, watch } = step;
+  const document = useDocument();
+  const { title, why, guess, take = [], change, act, watch, byHand } = step;
   const [isGuessed, setGuessed] = useState(done || !guess);
   const [isSolved, setSolved] = useState(done);
   const theory = theoryOf(skill, step);
@@ -123,6 +124,21 @@ function StepOnTheWay({ skill, challenge, step, done, next, onNext }: StepProps)
   useEffect(() => {
     if (showBench && !done) campaign.work(step);
   }, [showBench, done, campaign, step]);
+  const end = useRef<HTMLDivElement>(null);
+  const stage = `${isGuessed} ${isSolved}`;
+  const seen = useRef(stage);
+  useEffect(() => {
+    if (seen.current === stage) return;
+    seen.current = stage;
+    end.current?.scrollIntoView({ block: 'nearest' });
+  }, [stage]);
+  const help = useMemo(
+    () => (document ? helpWith(document, challenge, guide, step, catalog) : null),
+    [document, challenge, guide, step],
+  );
+  const hasWork = take.length > 0 || change !== undefined || watch !== undefined;
+  const canHelp = hasWork && !byHand && help !== null && !isDone(help);
+  const nextLabel = next ? `Next: ${next}` : 'Test it';
   const skip = (
     <Button variant="quiet" onClick={onNext}>
       Skip this step
@@ -149,8 +165,8 @@ function StepOnTheWay({ skill, challenge, step, done, next, onNext }: StepProps)
               value={calculate(theory ?? step, sum)}
               unit={sum.gives[1]}
               choose={sum.choose}
-              isTaken={take.some(({ params = {} }) =>
-                Object.values(params).includes(sum.choose ?? ''),
+              isTaken={take.some((each) =>
+                Object.values(handoutOf(challenge, each).params ?? {}).includes(sum.choose ?? ''),
               )}
             />
           )}
@@ -158,16 +174,35 @@ function StepOnTheWay({ skill, challenge, step, done, next, onNext }: StepProps)
       )}
       {showBench && (
         <>
-          {take.length > 0 && <Takes takes={take} challenge={challenge} />}
+          {take.length > 0 && help && (
+            <Takes takes={take} challenge={challenge} present={help.present} />
+          )}
           {act && <Prose text={act} />}
-          {watch && <Watching watch={watch} />}
-          <Button variant="primary" onClick={onNext}>
-            Next: {next}
+          {canHelp && (
+            <Button variant="primary" onClick={() => campaign.build(step)}>
+              {help.assembly.parts.length > 0
+                ? 'Put it in for me'
+                : help.change && help.assembly.wires.length === 0
+                  ? 'Change it for me'
+                  : 'Connect it for me'}
+            </Button>
+          )}
+          {watch && help && (
+            <Watching
+              find={help.find}
+              watch={watch}
+              goals={challenge.goals}
+              ready={help.assembly.parts.length === 0 && help.change === null}
+            />
+          )}
+          <Button variant={canHelp ? 'quiet' : 'primary'} onClick={onNext}>
+            {nextLabel}
           </Button>
         </>
       )}
       {theory && showBench && <Background step={theory} />}
       {!isGuessed && <div className="fill-help">{skip}</div>}
+      <div ref={end} />
     </div>
   );
 }
@@ -186,6 +221,8 @@ function GuessCard({ guess, done, onGuessed }: GuessCardProps) {
       <h4>{keepUnits(guess.question)}</h4>
       <ul>
         {guess.options.map((option, index) => {
+          // Once it is answered, only the answer and what was picked are worth the room.
+          if (picked !== null && index !== picked && index !== guess.right) return null;
           const isRight = picked !== null && index === guess.right;
           const isWrong = picked === index && !isRight;
           return (
@@ -255,29 +292,42 @@ function Nearest({ value, unit, choose, isTaken }: NearestProps) {
 }
 
 /** A value that shows on the part, such as '680 Ω'. */
-function valueText({ type, preset, params }: Take): string {
+function valueText({ type, preset, params }: Handout): string {
   const units: Record<string, string> = { resistance: 'Ω', capacitance: 'F', inductance: 'H' };
-  const values = Object.entries(params ?? {}).flatMap(([name, value]) =>
+  // An inductor also has a resistance, which is not what it is named after.
+  const main = params?.inductance === undefined ? params : { inductance: params.inductance };
+  const values = Object.entries(main ?? {}).flatMap(([name, value]) =>
     units[name] ? [formatValue(Number(value), units[name])] : [],
   );
   return [values.join(', ') || preset, partName(type).toLowerCase()].filter(Boolean).join(' ');
 }
 
-function Takes({ takes, challenge }: { takes: Take[]; challenge: Challenge }) {
-  const campaign = useCampaign();
+/** The open circuit as it is now. */
+function useDocument(): CircuitDocument | null {
   const store = useObservable(useBench().circuit);
   const subscribe = useCallback(
     (changed: () => void) => store?.subscribe(changed) ?? (() => {}),
     [store],
   );
-  const document = useSyncExternalStore(subscribe, () => store?.get() ?? null);
-  const given = new Set(challenge.given.map(({ id }) => id));
+  return useSyncExternalStore(subscribe, () => store?.get() ?? null);
+}
+
+interface TakesProps {
+  takes: Take[];
+  challenge: Challenge;
+  /** Those that are on the bench already. */
+  present: ReadonlySet<string>;
+}
+
+function Takes({ takes, challenge, present }: TakesProps) {
+  const campaign = useCampaign();
   return (
     <ul className="takes">
       {takes.map((take) => {
-        const isThere = document !== null && isOnBench(document, take, given);
+        const handout = handoutOf(challenge, take);
+        const isThere = present.has(take.part);
         return (
-          <li key={take.as}>
+          <li key={take.part}>
             <button
               type="button"
               data-there={isThere || undefined}
@@ -286,18 +336,18 @@ function Takes({ takes, challenge }: { takes: Take[]; challenge: Challenge }) {
                 if (event.button !== 0) return;
                 // Without capture the pointer reaches the bench.
                 event.currentTarget.releasePointerCapture?.(event.pointerId);
-                campaign.take(take, true);
+                campaign.take(handout, true);
               }}
               onDragStart={(event) => event.preventDefault()}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' && event.key !== ' ') return;
                 event.preventDefault();
-                campaign.take(take, false);
+                campaign.take(handout, false);
               }}
             >
               {isThere ? <Check aria-label="On the bench" /> : <Hand aria-hidden />}
-              <strong>{valueText(take)}</strong>
-              <span>{keepUnits(take.as)}</span>
+              <strong>{valueText(handout)}</strong>
+              <span>{keepUnits(take.name ? `${take.name}, ${take.as}` : take.as)}</span>
             </button>
           </li>
         );
@@ -306,40 +356,59 @@ function Takes({ takes, challenge }: { takes: Take[]; challenge: Challenge }) {
   );
 }
 
+/** Two seconds without a change count as settled. */
+const STEADY_READS = 8;
+
+const isStill = (values: (number | undefined)[]): boolean => {
+  const known = values.filter((value) => value !== undefined);
+  const [low, high] = [Math.min(...known), Math.max(...known)];
+  return known.length === values.length && high - low <= 0.01 * Math.max(high, -low);
+};
+
 /** Often enough to follow a knob, and slow enough to read. */
 const REFRESH = 250;
-/** Models are a little more exact than a formula, so a small difference is no mistake. */
-const CLOSE = 0.1;
+interface WatchingProps {
+  watch: Watch;
+  find: FindPin;
+  goals: readonly Goal[];
+  /** Whether everything that the step asks for is on the bench. Until then nothing is judged. */
+  ready: boolean;
+}
 
 /** What the running bench shows, beside what the learner worked out. */
-function Watching({ watch }: { watch: Watch }) {
-  const { core, live } = useBench();
+function Watching({ watch, find, goals, ready }: WatchingProps) {
+  const { core, live, runCommand } = useBench();
   const [value, setValue] = useState<number | undefined>();
   const [isRunning, setRunning] = useState(false);
+  /** Whether it has settled, as nobody should be told off while a capacitor still charges. */
+  const [isSteady, setSteady] = useState(false);
   useEffect(() => {
+    const recent: (number | undefined)[] = [];
     const read = () => {
       const [circuit, frame] = [live.get(), core.frame.get()];
       const started = frame !== null && frame.time > 0;
       setRunning(started);
-      setValue(circuit && started ? readWatch(watch, circuit, frame) : undefined);
+      const now = circuit && started ? readWatch(watch, circuit, frame, find) : undefined;
+      setValue(now);
+      recent.push(now);
+      if (recent.length > STEADY_READS) recent.shift();
+      setSteady(recent.length === STEADY_READS && isStill(recent));
     };
     read();
     const timer = setInterval(read, REFRESH);
     return () => clearInterval(timer);
-  }, [core, live, watch]);
+  }, [core, live, watch, find]);
   const { about, expect } = watch;
   const unit = watch.signal.kind === 'voltage' ? 'V' : 'A';
-  const isClose =
-    value !== undefined &&
-    expect !== undefined &&
-    (expect === 0 ? Math.abs(value) < 0.03 : Math.abs(Math.abs(value) / expect - 1) < CLOSE);
+  const judged = ready && value !== undefined ? judgeReading(watch, value, goals) : undefined;
+  const verdict = judged === 'good' || isSteady ? judged : undefined;
   return (
-    <dl className="watching" data-tone={isClose ? 'good' : undefined}>
+    <dl className="watching" data-tone={verdict === 'near' ? undefined : verdict}>
       <div>
         <dt>{about}</dt>
         <dd className="lb-reading">
           {value === undefined ? '–' : formatValue(expect ? Math.abs(value) : tidy(value), unit)}
-          {isClose && <Check aria-label="As expected" />}
+          {verdict === 'good' && <Check aria-label="As expected" />}
         </dd>
       </div>
       {expect !== undefined && (
@@ -348,61 +417,24 @@ function Watching({ watch }: { watch: Watch }) {
           <dd>{formatValue(Number(expect.toPrecision(3)), unit)}</dd>
         </div>
       )}
-      {!isRunning && <p>Press Run to see what your bench says.</p>}
+      {!isRunning && (
+        <Button onClick={() => runCommand('transport.toggle')}>
+          <Play aria-hidden /> Run and measure
+        </Button>
+      )}
+      {verdict === 'near' && watch.near && <p>{keepUnits(watch.near)}</p>}
+      {verdict === 'far' && (
+        <p role="status">
+          That does not match.{' '}
+          {keepUnits(watch.far ?? 'Follow the wires and compare them with the text above.')}
+        </p>
+      )}
     </dl>
   );
 }
 
 /** Less than anyone can measure is nothing. */
 const tidy = (value: number) => (Math.abs(value) < 1e-6 ? 0 : value);
-
-function TestStep({ skill, challenge, guide }: Open & { guide: Guide }) {
-  const campaign = useCampaign();
-  const check = useObservable(campaign.check);
-  const result = check.kind === 'done' && !check.outdated ? check.result : null;
-  const predictions = guide.steps.flatMap((step) => {
-    const sum = sumOf(skill, step);
-    const { measuredBy } = sum ?? {};
-    if (!sum || !measuredBy || measuredBy.bonus) return [];
-    const measured: GoalResult | undefined = result?.goals[measuredBy.goal];
-    const text = challenge.goals.find(({ id }) => id === measuredBy.goal)?.text ?? '';
-    return [
-      {
-        key: step.id,
-        text,
-        unit: goalOf(challenge, measuredBy)?.unit ?? '',
-        predicted: calculate(theoryOf(skill, step) ?? step, sum),
-        measured: measured?.value ?? null,
-      },
-    ];
-  });
-  return (
-    <div className="guide-step">
-      <h3>Test it</h3>
-      {predictions.map(({ key, text, unit, predicted, measured }) => (
-        <dl key={key} className="watching">
-          <p>{keepUnits(text)}</p>
-          <div>
-            <dt>You worked out</dt>
-            <dd>{formatValue(predicted, unit)}</dd>
-          </div>
-          <div>
-            <dt>The test measured</dt>
-            <dd className="lb-reading">
-              {measured === null ? '–' : formatMeasured(measured, unit)}
-            </dd>
-          </div>
-        </dl>
-      ))}
-      {!result?.passed && (
-        <p>
-          Press <strong>Test my circuit</strong> below. It runs your circuit and measures every
-          goal, as often as you like.
-        </p>
-      )}
-    </div>
-  );
-}
 
 /** One line for the card on the bench: where the learner is. Leads back to the step. */
 export function NowOnTheWay({ skill, onOpen }: { skill: Skill; onOpen(): void }) {
@@ -413,8 +445,10 @@ export function NowOnTheWay({ skill, onOpen }: { skill: Skill; onOpen(): void })
   if (!guided || steps.length === 0 || campaign.isSolved(skill)) return null;
   return (
     <button type="button" className="guide-now" onClick={onOpen}>
-      <span>{at < steps.length ? `Step ${at + 1} of ${steps.length}` : 'Last step'}</span>
-      <strong>{steps[at]?.title ?? 'Test it'}</strong>
+      <span>
+        Step {at + 1} of {steps.length}
+      </span>
+      <strong>{steps[at]?.title}</strong>
     </button>
   );
 }

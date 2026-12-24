@@ -232,7 +232,7 @@ test('the skill tree works with the keyboard, and the goals stay in view with th
   await page.getByRole('button', { name: 'Go to the bench' }).click();
 
   // The card is there without being asked for, and stays when the panel gives way.
-  const card = page.locator('.ws-pin').filter({ hasText: 'Between 8 and 12 mA' });
+  const card = page.locator('.ws-pin').filter({ hasText: 'Between 9 and 11 mA' });
   await expect(card).toBeVisible();
   await page.getByText('Inspector', { exact: true }).click();
   await expect(card).toBeVisible();
@@ -266,10 +266,8 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
     guide.getByRole('heading', { name: 'What is left for the resistor?' }),
   ).toBeVisible();
   await guide.getByRole('button', { name: '2 V', exact: true }).click();
-  await guide.getByRole('button', { name: '9 V', exact: true }).click();
   await expect(guide.getByText('That would give −7 V.')).toBeVisible();
-  await guide.getByRole('button', { name: '9 V', exact: true }).click();
-  await guide.getByRole('button', { name: '2 V', exact: true }).click();
+  await guide.getByRole('button', { name: '9 V', exact: true }).last().click();
   await expect(guide.getByRole('math')).toHaveAccessibleName('V_R = 7\u202fV');
   await guide.getByRole('button', { name: 'Next: Let the resistor set the current' }).click();
 
@@ -277,7 +275,6 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   await guide.getByRole('button', { name: '10 mA', exact: true }).click();
   await expect(guide.getByText(/is a voltage, and 10\smA is a current/)).toBeVisible();
   await guide.getByRole('button', { name: '7 V', exact: true }).click();
-  await guide.getByRole('button', { name: '10 mA', exact: true }).click();
   await expect(guide.getByText('The nearest that you can buy is')).toBeVisible();
 
   // The part is dragged from the step onto the bench, with its value.
@@ -294,12 +291,21 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   await page.mouse.up();
   await expect(part.getByLabel('On the bench')).toBeVisible();
 
-  // What is worked out stays so, and the way can be left.
+  // It is recognized, so only the wires are missing.
+  await guide.getByRole('button', { name: 'Connect it for me' }).click();
+  await expect(guide.getByRole('button', { name: /for me$/ })).toBeHidden();
+
+  // The bench shows what was worked out.
   await guide.getByRole('button', { name: 'Next: Predict it, then look' }).click();
-  await guide.getByRole('button', { name: 'Exactly 10 mA' }).click();
-  await expect(guide.getByText('Less resistance holds back less.')).toBeVisible();
+  await guide.getByRole('button', { name: '9 V', exact: true }).click();
+  await expect(guide.getByLabel('As expected')).toBeVisible();
+
+  // What is worked out stays so, and the way can be left.
   await guide.getByRole('button', { name: /^Step 2/ }).click();
   await expect(guide.getByRole('button', { name: /^Next/ })).toBeVisible();
+  await guide.getByRole('button', { name: /^Step 3/ }).click();
+  await guide.getByRole('button', { name: 'Test it' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Try it with other numbers' }).click();
   await guide.getByRole('button', { name: 'On my own' }).click();
   await expect(guide).toBeHidden();
   await expect(page.getByRole('button', { name: /^Give me a hint/ })).toBeVisible();

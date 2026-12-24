@@ -4,16 +4,23 @@ import { Check, Circle, Play, Star, X } from 'lucide-react';
 import { CHALLENGE_PANEL } from '../campaign.ts';
 import { type GoalResult, goalKey } from '../model/check.ts';
 import type { Condition } from '../model/given.ts';
-import { guideOf, meaningOf } from '../model/guide.ts';
+import { guideOf, meaningOf, predictionsOf } from '../model/guide.ts';
 import { bonusKey } from '../model/progress.ts';
 import type { Challenge, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { NowOnTheWay } from './guide.tsx';
 import { formatMoney } from './money.tsx';
-import { formatMeasured, formatSetting, inSentence, keepUnits } from './text.tsx';
+import { formatMeasured, formatSetting, formatValue, keepUnits } from './text.tsx';
+
+interface GoalListProps {
+  skill: Skill;
+  challenge: Challenge;
+  /** Only the goals and what was measured. Everything else is in the panel. */
+  compact?: boolean;
+}
 
 /** The goals and bonuses of a challenge, with what the last test measured. */
-export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
+export function GoalList({ skill, challenge, compact = false }: GoalListProps) {
   const campaign = useCampaign();
   const check = useObservable(campaign.check);
   const progress = useObservable(campaign.progress);
@@ -21,7 +28,9 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
   const conditions = check.kind === 'done' ? check.conditions : {};
   const isSolved = campaign.isSolved(skill);
   const meaning = guideOf(skill)?.meaning ?? {};
-  const isUsable = result !== null && result.destroyed.length === 0 && !result.error;
+  const isUsable = !compact && result !== null && result.destroyed.length === 0 && !result.error;
+  const { worked } = useObservable(campaign.way);
+  const predicted = predictionsOf(skill, worked);
   return (
     <ul className="goals">
       {challenge.goals.map((goal) => (
@@ -33,7 +42,8 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
               ? meaningOf(meaning[goal.id], result.goals[goal.id]?.value ?? null, goal)
               : undefined
           }
-          conditions={conditions[goal.test] ?? []}
+          conditions={compact ? [] : (conditions[goal.test] ?? [])}
+          predicted={compact ? undefined : predicted.get(goal.id)}
           results={result ? [[result.goals[goal.id], goal.unit]] : []}
           met={result ? (result.goals[goal.id]?.met ?? null) : isSolved || null}
         />
@@ -56,7 +66,9 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
               : undefined
           }
           conditions={
-            bonus.goals.length === 1 ? (conditions[bonus.goals[0]?.test ?? ''] ?? []) : []
+            bonus.goals.length === 1 && !compact
+              ? (conditions[bonus.goals[0]?.test ?? ''] ?? [])
+              : []
           }
           bonus={
             progress.bonuses.has(bonusKey(skill.id, bonus.id))
@@ -92,7 +104,7 @@ export function PinnedGoals() {
       data-outdated={(check.kind === 'done' && check.outdated) || undefined}
     >
       <NowOnTheWay skill={skill} onOpen={() => bench.showPanel(CHALLENGE_PANEL)} />
-      <GoalList skill={skill} challenge={skill.challenge} />
+      <GoalList skill={skill} challenge={skill.challenge} compact />
       <Button disabled={check.kind === 'running'} onClick={() => campaign.runCheck()}>
         <Play aria-hidden /> {check.kind === 'running' ? 'Testing\u2026' : 'Test'}
       </Button>
@@ -108,11 +120,13 @@ interface GoalRowProps {
   results: [GoalResult | undefined, unit: string][];
   /** Settings of the test that the bench does not have. */
   conditions: Condition[];
+  /** What the learner has worked out for it. */
+  predicted?: number | undefined;
   /** Before a test, what earlier ones have shown. Null if they have not. */
   met: boolean | null;
 }
 
-function GoalRow({ text, meaning, bonus, results, conditions, met }: GoalRowProps) {
+function GoalRow({ text, meaning, bonus, results, conditions, predicted, met }: GoalRowProps) {
   const Icon = met === null ? (bonus ? Star : Circle) : met ? Check : X;
   return (
     <li data-met={met ?? undefined} data-bonus={bonus ? true : undefined}>
@@ -126,14 +140,17 @@ function GoalRow({ text, meaning, bonus, results, conditions, met }: GoalRowProp
               {result.cutShort
                 ? 'Not measured, because a part broke'
                 : `${result.place ?? 'Measured'}: ${formatMeasured(result.value, unit)}`}
+              {predicted !== undefined &&
+                !result.cutShort &&
+                `. You worked out ${formatValue(predicted, unit)}.`}
             </p>
           ) : null,
         )}
         {meaning && <p className="goal-meaning">{keepUnits(meaning)}</p>}
         {conditions.map(({ part, param, tested, bench }) => (
           <p key={`${part} ${param.id}`} className="goal-condition">
-            Tested with {part}: {inSentence(param.label)} {formatSetting(param, tested)}. Your bench
-            has {formatSetting(param, bench)}.
+            Here, the test sets “{param.label}” of the {part} to {formatSetting(param, tested)}. On
+            your bench it is {formatSetting(param, bench)}.
           </p>
         ))}
       </div>

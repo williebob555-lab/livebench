@@ -69,7 +69,12 @@ export const inSentence = (label: string): string =>
 
 /** A share of one is written in percent. */
 export const formatValue = (value: number, unit: string): string => {
-  if (unit !== '%') return formatQuantity(value, unit);
+  if (unit !== '%') {
+    // As everybody says it: 0.7 V and 0.9 W, not 700 mV and 900 mW.
+    const isTenths = Math.abs(value) >= 0.0995 && Math.abs(value) < 0.9995;
+    if ((unit !== 'V' && unit !== 'W') || !isTenths) return formatQuantity(value, unit);
+    return `${Number(value.toPrecision(3)).toString().replace('-', '\u2212')}\u202f${unit}`;
+  }
   const percent = value * 100;
   const digits = percent === 0 || percent >= 10 ? 0 : percent >= 1 ? 1 : 2;
   return `${percent.toFixed(digits)}\u00a0%`;

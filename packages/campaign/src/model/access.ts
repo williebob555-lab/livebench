@@ -48,7 +48,8 @@ export function campaignAccess(
   current: Skill | undefined,
   { skills, paths, equipment, show }: World,
 ): BenchAccess {
-  const parts = new Set(current?.parts);
+  const later = new Set(current?.challenge?.later);
+  const parts = new Set(current?.parts.filter((part) => !later.has(part)));
   for (const skill of skills) {
     if (progress.passed.has(skill.id)) for (const part of skill.parts) parts.add(part);
   }

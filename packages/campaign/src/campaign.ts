@@ -15,6 +15,7 @@ import {
 } from './model/check.ts';
 import { type Condition, conditionsOf, restoreSettings } from './model/given.ts';
 import { AGAIN, guideOf } from './model/guide.ts';
+import { type Handout, helpWith } from './model/helping.ts';
 import {
   bonusKey,
   type CampaignEvent,
@@ -27,7 +28,7 @@ import {
   stepKey,
   summarize,
 } from './model/progress.ts';
-import type { Challenge, Equipment, GuideStep, Skill, Take } from './model/types.ts';
+import type { Challenge, Equipment, GuideStep, Skill } from './model/types.ts';
 
 export const TREE_SCREEN = 'campaign.tree';
 export const CHALLENGE_PANEL = 'campaign.challenge';
@@ -291,11 +292,44 @@ export class Campaign {
   }
 
   /** Hands out a part of the open challenge, ready with its values. */
-  take({ type, preset, params }: Take, withPointer: boolean): void {
+  take({ type, preset, params, name }: Handout, withPointer: boolean): void {
     this.#bench.valueInHand.taker?.hold(
-      { type, ...(preset !== undefined && { preset }), ...(params && { params }) },
+      {
+        type,
+        ...(preset !== undefined && { preset }),
+        ...(params && { params }),
+        ...(name !== undefined && { name }),
+      },
       withPointer,
     );
+  }
+
+  /** Does on the bench what a step asks for, as far as it is not done, and lets it run. */
+  build(step: GuideStep): void {
+    const skill = this.current.get();
+    const store = this.#bench.circuit.get();
+    const guide = skill && guideOf(skill);
+    if (!skill?.challenge || !guide || !store) return;
+    const { assembly, change } = helpWith(store.get(), skill.challenge, guide, step, catalog);
+    const { core, runCommand, valueInHand } = this.#bench;
+    // As on a real bench: switch off, change something, and switch on again. New parts have no
+    // charge yet, and put into a running circuit, they could send a jolt through the others.
+    const wasRunning = core.frame.get()?.playing ?? false;
+    if (wasRunning) runCommand('transport.toggle');
+    if (assembly.parts.length > 0 || assembly.wires.length > 0) {
+      valueInHand.taker?.build(assembly);
+      if (assembly.parts.length > 0) setTimeout(() => runCommand('workspace.fit'));
+    }
+    if (change) {
+      store.edit('Change a value', (draft) => {
+        const part = draft.parts[change.id];
+        if (part) Object.assign(part.params, change.params);
+      });
+    }
+    // The next step may ask what the bench shows, and then it should not have to be started first.
+    const next = guide.steps[guide.steps.indexOf(step) + 1];
+    const isWatched = step.watch !== undefined || next?.watch !== undefined;
+    runCommand(wasRunning || isWatched ? 'transport.runFromStart' : 'transport.startOver');
   }
 
   /** The exercise after a challenge pays once. */
@@ -442,7 +476,10 @@ export class Campaign {
         ? steps.filter((step) => studied.has(stepKey(skill.id, wayKey(step))))
         : [];
     const first = steps.findIndex((step) => !worked.includes(step));
-    return { at: first < 0 ? steps.length : first, worked: new Set(worked.map(({ id }) => id)) };
+    return {
+      at: first < 0 ? Math.max(0, steps.length - 1) : first,
+      worked: new Set(worked.map(({ id }) => id)),
+    };
   }
 
   #edited(): void {

@@ -14,13 +14,20 @@ export const introduction: Record<string, Guide> = {
           right: 1,
           because: 'Without a way back, nothing moves anywhere, not even a little.',
         },
-        act: 'Lay three wires: battery plus to the switch, switch to the lamp, and lamp back to the battery’s minus. Drag from one terminal to the next. Then press **Run**.',
-        watch: { about: 'Across the lamp', signal: voltage('lamp.a', 'lamp.b'), expect: 9 },
+        act: 'Lay three wires: battery plus to the switch, switch to the lamp, and lamp back to the battery’s minus. Drag from one terminal to the next.',
+        byHand: true,
+        watch: {
+          about: 'Across the lamp',
+          signal: voltage('lamp.a', 'lamp.b'),
+          expect: 9,
+          far: 'The lamp has to sit in one loop with the battery and the closed switch.',
+        },
       },
       {
         id: 'lamp',
         title: 'Two numbers give you the third',
         why: 'The lamp is made for 9 V and 0.9 W. **Power is voltage times current**, so these two already decide how much current flows.',
+        byHand: true,
         watch: {
           about: 'Through the lamp',
           signal: { kind: 'current', into: 'lamp.a' },
@@ -39,10 +46,12 @@ export const introduction: Record<string, Guide> = {
             'Without current, the lamp uses up nothing, so the full voltage waits at the gap. That is why an open switch in a wall can still hurt you.',
         },
         act: 'Click the switch to open it, and compare.',
+        byHand: true,
         watch: {
           about: 'Across the switch',
           signal: voltage('switch.a', 'switch.b'),
           expect: 9,
+          far: 'The switch is still closed, or it does not sit in the loop.',
         },
       },
     ],
@@ -82,24 +91,19 @@ export const introduction: Record<string, Guide> = {
         id: 'resistor',
         title: 'Let the resistor set the current',
         why: 'The current through a resistor is its voltage divided by its resistance. Resistor and LED share one loop, so the LED gets **the same current**.',
-        take: [{ type: 'resistor', params: { resistance: 680 }, as: 'for the LED' }],
-        act: 'Put it between the battery’s plus and the upper end of the LED. Then press **Run**.',
+        take: [{ part: 'r', as: 'for the LED', at: { x: 8, y: -6 } }],
+        act: 'It goes between the battery’s plus and the upper end of the LED.',
       },
       {
         id: 'check',
         title: 'Predict it, then look',
-        why: 'You wanted 700 Ω and took 680 Ω, because that is a value you can buy.',
-        guess: {
-          question: 'What does that do to the current?',
-          options: ['A little more than 10 mA', 'Exactly 10 mA', 'A little less than 10 mA'],
-          right: 0,
-          because:
-            'Less resistance holds back less. How much more is a matter of the same formula.',
-        },
+        why: 'You wanted 700 Ω and took 680 Ω, because that is a value you can buy. Less resistance holds back less, so expect **a little more** than 10 mA.',
         watch: {
           about: 'Through the LED',
           signal: { kind: 'current', into: 'led.anode' },
           expect: 7 / 680,
+          goal: 'current',
+          far: 'Is the resistor in the loop, and does the LED point down, toward the battery’s minus?',
         },
       },
     ],
@@ -109,8 +113,8 @@ export const introduction: Record<string, Guide> = {
         high: 'The resistance is too small. The resistor has 7 V across it, so divide them by the current that you want.',
       },
       'exact/current': {
-        low: 'Close. A slightly smaller resistance brings it up to 10 mA.',
-        high: 'Close. A slightly larger resistance brings it down to 10 mA. Two resistors in a row add up.',
+        low: 'Close. The LED keeps about 1.8 V, not exactly 2 V. Read it on the bench, and work out the resistance again with that.',
+        high: 'Close. The LED keeps about 1.8 V, not exactly 2 V. Read it on the bench, and work out the resistance again with that. Two resistors in a row add up.',
       },
     },
     again: {
@@ -135,13 +139,26 @@ export const introduction: Record<string, Guide> = {
       {
         id: 'divider',
         title: 'Two resistors share the voltage',
-        why: 'The same current flows through both, so each takes **the share of the voltage that matches its share of the resistance**. The device needs 3 of the 9 V.',
+        why: 'The same current flows through both, so each takes **the share of the voltage that matches its share of the resistance**. The device needs 3 of the 9 V. That leaves twice as much for R1 as for R2.',
         take: [
-          { type: 'resistor', params: { resistance: 2000 }, as: 'upper resistor, R1' },
-          { type: 'resistor', params: { resistance: 1000 }, as: 'lower resistor, R2' },
+          {
+            part: 'r1',
+            as: 'the upper resistor',
+            at: { x: 7, y: -6 },
+            name: 'R1',
+            params: { resistance: 2000 },
+          },
+          { part: 'r2', as: 'the lower resistor', at: { x: 12, y: 0 }, rotation: 90, name: 'R2' },
         ],
-        act: 'R1 from the battery’s plus to the top of the device, R2 from there to ground. Then press **Run**.',
-        watch: { about: 'At the device', signal: voltage('load.a', 'load.b'), expect: 3 },
+        act: 'R1 goes from the battery’s plus to the top of the device, and R2 from there to ground.',
+        watch: {
+          about: 'At the device',
+          signal: voltage('load.a', 'load.b'),
+          expect: 3,
+          goal: 'voltage',
+          near: 'Too little, and not by chance. The next step finds out why.',
+          far: 'Both resistors have to meet at the top of the device, the 1 kΩ at the bottom.',
+        },
       },
       {
         id: 'loading',
@@ -163,14 +180,24 @@ export const introduction: Record<string, Guide> = {
         id: 'upper',
         title: 'Count the device in',
         why: 'The divider formula still holds. Put in what is really there: the lower half is R2 and the device together.',
-        act: 'Change R1 to 1.8 kΩ: drag the value from here onto it. Then look again.',
-        watch: { about: 'At the device', signal: voltage('load.a', 'load.b'), expect: 3 },
+        change: { part: 'r1', params: { resistance: 1800 } },
+        act: 'Give the upper resistor this value, and look again.',
+        watch: {
+          about: 'At the device',
+          signal: voltage('load.a', 'load.b'),
+          expect: 3,
+          goal: 'voltage',
+        },
       },
     ],
     meaning: {
       voltage: {
         low: 'The upper resistor takes too large a share. Make it smaller, or the lower one larger. Do not forget the device: it lies beside the lower one and makes that half smaller.',
         high: 'The upper resistor takes too small a share. Make it larger. If you read almost 9 V, the lower resistor is not connected.',
+      },
+      rest: {
+        low: 'The upper resistor takes too large a share. Make it smaller, or the lower one larger.',
+        high: 'At rest the device takes less, and the voltage rises. It rises less with smaller resistors, because the device then matters less beside them.',
       },
       'thrifty/current': {
         high: 'The whole chain has too little resistance. For 1.5 mA from 9 V it needs more than 6 kΩ, with the device counted in.',
@@ -213,12 +240,14 @@ export const introduction: Record<string, Guide> = {
         id: 'corner',
         title: 'How large must it be?',
         why: 'The slower the wave, the harder it gets for the capacitor. With the 10 kΩ behind it, music fades below the **corner frequency**. You need 50 Hz, so put the corner a little lower.',
-        take: [{ type: 'capacitor', params: { capacitance: 4.7e-7 }, as: 'coupling capacitor' }],
-        act: 'Put it between the player and the amplifier input. Then press **Run**.',
+        take: [{ part: 'c', as: 'between player and amplifier', at: { x: 9, y: -6 } }],
+        act: 'It goes between the player and the amplifier input.',
         watch: {
           about: 'Steady voltage at the amplifier',
           signal: voltage('input.a', 'input.b'),
           expect: 0,
+          goal: 'steady',
+          far: 'The only way from the player to the amplifier has to lead through the capacitor.',
         },
       },
       {
@@ -237,6 +266,10 @@ export const introduction: Record<string, Guide> = {
       },
       bass: {
         low: 'The capacitor is too small. Its corner lies above the 50 Hz, where notes already fade. A larger one moves it down.',
+      },
+      quick: {
+        low: 'The capacitor is still charging. A smaller one is done sooner.',
+        high: 'The capacitor is still charging through the 10 kΩ, and the speaker would thump. A smaller one is done sooner. The bass wants a large one, so choose in between.',
       },
       'deep/deep': {
         low: 'The corner is still too close to 20 Hz. For 90 %, it has to lie below half of that.',

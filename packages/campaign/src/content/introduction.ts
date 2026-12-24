@@ -124,7 +124,7 @@ export const introduction: Skill[] = [
     gift: 'meter-basic',
     challenge: {
       brief:
-        'An LED takes as much current as it can get, and burns out. **Light it from the 9 V battery with about 10 mA.**\n\nGo ahead and connect it directly first. You can always rewind.',
+        'An LED takes as much current as it can get, and burns out. **Light it from the 9 V battery with about 10 mA.**\n\nIf you like, connect it directly first and watch. You can always rewind.',
       lesson:
         'Voltage pushes, resistance holds back, and current is the result: **I = V ÷ R**. This is Ohm\u2019s law, and you will use it for everything that follows.\n\nAn LED does not follow it. Below about 2 V hardly anything flows, and just above it the current shoots up. So let the LED have its 2 V and make a resistor deal with the rest: 9 V − 2 V = 7 V. For 10 mA it needs 7 V ÷ 0.01 A = 700 Ω.\n\nResistors come in standard values. 680 Ω is the closest one, and it is close enough.',
       hints: [
@@ -163,11 +163,11 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'current',
-          text: 'Between 8 and 12 mA flows through the LED',
+          text: 'Between 9 and 11 mA flows through the LED',
           test: 'on',
           measure: { quantity: 'mean', signal: { kind: 'current', into: 'led.anode' } },
-          min: 0.008,
-          max: 0.012,
+          min: 0.009,
+          max: 0.011,
           unit: 'A',
         },
       ],
@@ -222,20 +222,20 @@ export const introduction: Skill[] = [
     parts: ['potentiometer'],
     challenge: {
       brief:
-        'The device on the right needs 3 V, and all you have is 9 V. **Give it 3 V, within 5 %.**\n\nThe device takes some current itself. Watch what that does to your voltage.',
+        'The device on the right needs 3 V, and all you have is 9 V. **Give it 3 V, within 5 %, whether it works or rests.**\n\nThe device takes some current itself. Watch what that does to your voltage.',
       lesson:
         'Two resistors between 9 V and ground carry the same current, so each takes a share of the voltage that matches its share of the resistance. This is a **voltage divider**: V = 9 V × R2 ÷ (R1 + R2).\n\nThat formula is only right while nothing is connected. The device is a third resistor beside R2, which pulls the voltage down. This is called **loading**, and it is behind many puzzles in audio, such as why a guitar sounds dull through the wrong input.\n\nA **potentiometer** is a divider with a movable middle. Every volume knob is one.',
       hints: [
         'Two resistors in a row, from 9 V to ground. The device connects to the middle.',
         'Without the device, 2 kΩ over 1 kΩ gives 3 V. With it, the voltage sinks a little, so make the upper resistor slightly smaller.',
       ],
-      tip: 'Turn a potentiometer by dragging its handle. In the inspector you can type an exact value too.',
+      tip: 'Select a resistor, and you can type an exact value in the inspector.',
       debrief: {
         shown:
           'Two resistors set a voltage, and whatever you connect there changes it. The rule of thumb: let the divider carry at least ten times the current that the load takes.',
         tries: [
           'Make both resistors a hundred times larger. Without the device you still get 3 V. With it, almost nothing is left.',
-          'Replace both with a potentiometer and turn it while the circuit runs.',
+          'Replace both with a potentiometer, which is yours now. Drag its handle while the circuit runs.',
         ],
         real: 'Measure with your multimeter before and after you connect the load. A divider suits signals and settings. To power something, use a regulator, which you meet on the power path.',
       },
@@ -255,6 +255,7 @@ export const introduction: Skill[] = [
           at: { x: 18, y: 0 },
           rotation: 90,
           params: { resistance: 10_000 },
+          fixed: ['resistance'],
         },
         { id: 'ground', type: 'ground', role: 'Ground', at: { x: 0, y: 4 } },
       ],
@@ -262,12 +263,33 @@ export const introduction: Skill[] = [
         ['battery.minus', 'ground.gnd'],
         ['load.b', 'battery.minus'],
       ],
-      tests: [{ id: 'on', settle: 0.01, window: 0.01 }],
+      later: ['potentiometer'],
+      tests: [
+        { id: 'on', settle: 0.01, window: 0.01 },
+        {
+          id: 'rest',
+          set: [{ part: 'load', param: 'resistance', value: 15_000 }],
+          settle: 0.01,
+          window: 0.01,
+        },
+      ],
       goals: [
         {
           id: 'voltage',
           text: 'The device gets between 2.85 and 3.15 V',
           test: 'on',
+          measure: {
+            quantity: 'mean',
+            signal: { kind: 'voltage', plus: 'load.a', minus: 'load.b' },
+          },
+          min: 2.85,
+          max: 3.15,
+          unit: 'V',
+        },
+        {
+          id: 'rest',
+          text: 'And still does when it rests and takes a third less current',
+          test: 'rest',
           measure: {
             quantity: 'mean',
             signal: { kind: 'voltage', plus: 'load.a', minus: 'load.b' },
@@ -309,8 +331,8 @@ export const introduction: Skill[] = [
         },
         bonuses: {
           parts: {
-            r1: { type: 'resistor', params: { resistance: 6200 } },
-            r2: { type: 'resistor', params: { resistance: 4300 } },
+            r1: { type: 'resistor', params: { resistance: 4300 } },
+            r2: { type: 'resistor', params: { resistance: 2700 } },
           },
           wires: [
             ['battery.plus', 'r1.a'],
@@ -335,7 +357,7 @@ export const introduction: Skill[] = [
     gift: 'scope-pocket',
     challenge: {
       brief:
-        'A music player gives a signal that swings around 4.5 V. The amplifier behind it wants a swing around 0 V, because it would make the steady part bigger too, and push its speaker to one side. **Remove the steady part and keep the music, bass included.**',
+        'A music player gives a signal that swings around 4.5 V. The amplifier behind it wants a swing around 0 V, because it would make the steady part bigger too, and push its speaker to one side. **Remove the steady part and keep the music, bass included.** And do it quickly, or the speaker thumps when the player is switched on.',
       lesson:
         'A capacitor holds a voltage and only passes current while that voltage changes. The steady 4.5 V ends up across the capacitor, and the music rides through on top. Almost every audio device does this at its input and output, and calls it a **coupling capacitor**.\n\nIt is not equally open to all frequencies. The slower the change, the harder it gets. Together with the resistance behind it, the capacitor has a **corner frequency**, f = 1 ÷ (2π × R × C), below which the signal fades. Larger capacitor, deeper bass.\n\nYour first oscilloscope comes with this one. Put one probe on each side of the capacitor.',
       hints: [
@@ -391,6 +413,13 @@ export const introduction: Skill[] = [
           window: 0.1,
         },
         {
+          id: 'start',
+          set: [{ part: 'player', param: 'frequency', value: 1000 }],
+          begin: 'power_on',
+          settle: 0.15,
+          window: 0.01,
+        },
+        {
           id: 'deep',
           set: [{ part: 'player', param: 'frequency', value: 20 }],
           settle: 0.5,
@@ -435,6 +464,18 @@ export const introduction: Skill[] = [
           },
           min: 0.7,
           unit: '%',
+        },
+        {
+          id: 'quick',
+          text: 'The steady part is gone 0.15 s after switching on, all but 50 mV',
+          test: 'start',
+          measure: {
+            quantity: 'mean',
+            signal: { kind: 'voltage', plus: 'input.a', minus: 'input.b' },
+          },
+          min: -0.05,
+          max: 0.05,
+          unit: 'V',
         },
       ],
       bonuses: [

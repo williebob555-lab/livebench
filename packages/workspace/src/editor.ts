@@ -25,7 +25,7 @@ import {
   rotatePoint,
   tidyJunctions,
 } from '@livebench/document';
-import type { BenchContext, PartInHand } from '@livebench/module';
+import type { Assembly, BenchContext, PartInHand } from '@livebench/module';
 import { formatQuantity, Observable, parseQuantity } from '@livebench/ui';
 import type { Hit } from './hit.ts';
 import { inSentence } from './labels.ts';
@@ -35,6 +35,7 @@ import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
 import { plugIn, riders, stripsOf, towardsHoles } from './wiring/boards.ts';
+import { buildAssembly, nameIfFree } from './wiring/building.ts';
 import {
   areOnOneWire,
   drawWire,
@@ -78,6 +79,7 @@ export type Cargo =
       mirrored: boolean;
       preset?: string;
       params?: Record<string, ParamValue>;
+      name?: string;
     }
   | { kind: 'fragment'; fragment: Fragment; turns?: readonly Turn[] };
 
@@ -379,12 +381,13 @@ export class Editor {
 
   #put(draft: CircuitDocument, cargo: Cargo, pointer: Point): Set<string> {
     if (cargo.kind === 'part') {
-      const { definition, rotation, mirrored, preset, params } = cargo;
+      const { definition, rotation, mirrored, preset, params, name } = cargo;
       const kind = this.#kind(definition, preset);
       const at = originFor(definition, pointer, kind.model);
       const id = this.#freshId(definition.type);
       const options = { id, rotation, mirrored, ...kind, ...(params && { params }) };
       addPart(draft, definition, at, options);
+      nameIfFree(draft, id, name);
       this.#plugInNew(draft, id);
       return new Set([id]);
     }
@@ -450,7 +453,7 @@ export class Editor {
 
   /** Adds a part without the pointer: in the middle of the view, next to what is there. */
   /** Takes a part that is ready with its values, to be put down on the bench. */
-  holdNew({ type, preset, params }: PartInHand, withPointer: boolean): void {
+  holdNew({ type, preset, params, name }: PartInHand, withPointer: boolean): void {
     const definition = this.catalog.get(type);
     if (!definition) return;
     if (withPointer) {
@@ -460,8 +463,18 @@ export class Editor {
         ...cargo,
         ...(preset === undefined ? {} : { preset }),
         ...(params && { params }),
+        ...(name === undefined ? {} : { name }),
       });
     } else this.addAtFreeSpot(definition, preset, params);
+  }
+
+  /** Puts parts in and connects them, as one step to undo. */
+  build(assembly: Assembly): void {
+    if (!this.#mayAdd(assembly.parts.map(({ type }) => type))) return;
+    this.cancel();
+    this.store?.edit(assembly.label, (draft) =>
+      buildAssembly(draft, this.catalog, assembly, this.rightAngles),
+    );
   }
 
   addAtFreeSpot(definition: PartDefinition, preset?: string, params?: Part['params']): void {

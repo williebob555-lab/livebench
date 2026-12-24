@@ -1,9 +1,10 @@
 import { catalog } from '@livebench/catalog';
-import { type CircuitDocument, terminalKey } from '@livebench/document';
-import type { LiveCircuit } from '@livebench/module';
+import { terminalKey } from '@livebench/document';
+import type { LiveCircuit, PinOfPart } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { guides } from '../content/guide/index.ts';
 import { theory } from '../content/theory/index.ts';
+import { calculate } from './theory.ts';
 import type {
   Goal,
   Guide,
@@ -11,7 +12,7 @@ import type {
   Meaning,
   Skill,
   Sum,
-  Take,
+  TerminalName,
   TheoryStep,
   Watch,
 } from './types.ts';
@@ -54,6 +55,15 @@ export function tokensOf(sum: Sum, decoys: [number, string][] = []): Token[] {
   return [...tokens.filter((_, i) => i % 2 === 1), ...tokens.filter((_, i) => i % 2 === 0)];
 }
 
+/**
+ * The places that are left to the learner. In a step, the rest is filled in already, so that only
+ * the part that matters takes a thought. The exercise at the end leaves all of them.
+ */
+export const openPlaces = (sum: Sum, isExercise: boolean): string[] => {
+  const names = Object.keys(sum.known);
+  return isExercise ? names : (sum.ask ?? names.slice(0, 2));
+};
+
 /** Whether a token belongs into a place of the formula. */
 export const belongs = (sum: Sum, name: string, token: Token): boolean => {
   const [value, unit] = sum.known[name] ?? [];
@@ -79,35 +89,25 @@ const quantities: Record<string, string> = {
 };
 export const quantityOf = (unit: string): string => quantities[unit] ?? `a value in ${unit}`;
 
-/** Whether the bench has a part like this, apart from those that were there from the start. */
-export function isOnBench(document: CircuitDocument, take: Take, given: ReadonlySet<string>) {
-  const definition = catalog.get(take.type);
-  return Object.values(document.parts).some(
-    (part) =>
-      part.type === take.type &&
-      !given.has(part.id) &&
-      (take.preset === undefined ||
-        part.preset === take.preset ||
-        (part.preset === undefined && definition?.defaultPreset === take.preset)) &&
-      Object.entries(take.params ?? {}).every(([name, value]) =>
-        typeof value === 'number'
-          ? Math.abs(Number(part.params[name]) / value - 1) < 0.001
-          : part.params[name] === value,
-      ),
-  );
-}
+/** Where a terminal of the challenge or of its solution is on the bench. */
+export type FindPin = (name: TerminalName) => PinOfPart | undefined;
 
 /** What a frame shows at the place of a watch. Undefined if there is nothing to read. */
-export function readWatch(watch: Watch, live: LiveCircuit, frame: Frame): number | undefined {
+export function readWatch(
+  watch: Watch,
+  live: LiveCircuit,
+  frame: Frame,
+  find: FindPin,
+): number | undefined {
   const { signal } = watch;
   const read = (values: Float32Array, at: number) => values[at] ?? Number.NaN;
   let mean: number;
   let rms: number;
   if (signal.kind === 'voltage') {
     if (frame.netVoltages.length !== live.compiled.netCount) return undefined;
-    const net = (name: string) => {
-      const dot = name.indexOf('.');
-      return live.compiled.terminalNets.get(terminalKey(name.slice(0, dot), name.slice(dot + 1)));
+    const net = (name: TerminalName) => {
+      const pin = find(name);
+      return pin && live.compiled.terminalNets.get(terminalKey(pin.part, pin.terminal));
     };
     const [plus, minus] = [net(signal.plus), net(signal.minus)];
     if (plus === undefined || minus === undefined) return undefined;
@@ -116,8 +116,9 @@ export function readWatch(watch: Watch, live: LiveCircuit, frame: Frame): number
     rms = read(frame.netRms, plus);
     mean = watch.as === 'swing' ? read(frame.netMeans, plus) : mean;
   } else {
-    const dot = signal.into.indexOf('.');
-    const [part, terminal] = [signal.into.slice(0, dot), signal.into.slice(dot + 1)];
+    const pin = find(signal.into);
+    if (!pin) return undefined;
+    const { part, terminal } = pin;
     const type = live.document.parts[part]?.type ?? '';
     const index = catalog.get(type)?.terminals.findIndex(({ id }) => id === terminal) ?? -1;
     let position = 0;
@@ -149,4 +150,43 @@ export function meaningOf(
   if (!meaning || value === null) return undefined;
   if (min !== undefined && value < min) return meaning.low;
   return max !== undefined && value > max ? meaning.high : undefined;
+}
+
+/** How a reading compares with what was worked out. */
+export type Verdict = 'good' | 'near' | 'far';
+
+/** A tenth is what a formula may be off, because models are a little more exact. */
+const CLOSE = 0.1;
+
+/** Where a goal measures the same, its limits decide. */
+export function judgeReading(
+  { expect, goal: id }: Watch,
+  value: number,
+  goals: readonly Goal[],
+): Verdict | undefined {
+  if (expect === undefined) return undefined;
+  const isClose =
+    expect === 0 ? Math.abs(value) < 0.03 : Math.abs(Math.abs(value / expect) - 1) < CLOSE;
+  const goal = goals.find((each) => each.id === id);
+  if (!goal) return isClose ? 'good' : 'far';
+  const size = expect < 0 ? value : Math.abs(value);
+  const { min = -Infinity, max = Infinity } = goal;
+  if (size >= min && size <= max) return 'good';
+  return isClose ? 'near' : 'far';
+}
+
+/** What the learner has worked out so far for goals that the test measures, by goal. */
+export function predictionsOf(
+  skill: Skill,
+  worked: ReadonlySet<string>,
+): ReadonlyMap<string, number> {
+  const steps = guideOf(skill)?.steps ?? [];
+  return new Map(
+    steps.flatMap((step): [string, number][] => {
+      const sum = sumOf(skill, step);
+      const { measuredBy } = sum ?? {};
+      if (!sum || !measuredBy || measuredBy.bonus || !worked.has(step.id)) return [];
+      return [[measuredBy.goal, calculate(theoryOf(skill, step) ?? step, sum)]];
+    }),
+  );
 }
