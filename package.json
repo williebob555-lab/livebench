@@ -14,7 +14,9 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:engine": "vitest run --config vitest.engine.config.ts",
-    "test:app": "pnpm --filter livebench test:app"
+    "test:app": "pnpm --filter livebench test:app",
+    "test:app:app": "pnpm test:app --no-deps --project app",
+    "test:app:bench": "pnpm test:app --no-deps --project bench && pnpm test:app --no-deps --project listening"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
