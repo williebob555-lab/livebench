@@ -11,11 +11,6 @@ export const salvage: Record<string, Guide> = {
         act: 'Pull the transistor onto the socket, each leg on another number, and press the blue button. Write down what it says, then pull the transistor back.',
       },
       {
-        id: 'load',
-        title: 'What does it switch?',
-        why: 'The light already ends at ground, so the switch belongs on its **plus side**. That is the place of a PNP: emitter to plus, collector to the light. Its base wakes it up when it is pulled down.',
-      },
-      {
         id: 'base',
         title: 'A small current is enough',
         why: 'The button only has to carry the current of the base. A resistor sets it. Without one, the base would burn.',
@@ -93,11 +88,6 @@ export const salvage: Record<string, Guide> = {
             'Behind the capacitor, the two are a high-pass. In front of it, the resistor would change nothing.',
         },
       },
-      {
-        id: 'left',
-        title: 'Predict what is left at 1 kHz',
-        why: 'You took a standard value, so the corner lies at 970 Hz. At the corner itself, 71 % of the wave is left.',
-      },
     ],
     meaning: {
       corner: {
@@ -134,14 +124,15 @@ export const salvage: Record<string, Guide> = {
   'made-to-measure': {
     steps: [
       {
-        id: 'middle',
-        title: 'Where should it rest?',
-        why: 'The collector should rest in the middle, so that a wave has room both ways. Then the 2.2 kΩ on top take the other half of the supply, and that gives you the current.',
+        id: 'measure',
+        title: 'Read hFE with the tester',
+        why: 'Transistors of the same type differ a lot. **hFE** says how many times larger the collector current is than the base current. The tester shows it for this one.',
+        act: 'Pull the transistor onto the socket, each leg on another number, and press the blue button. Write down hFE and the legs, then pull the transistor back.',
       },
       {
         id: 'base',
-        title: 'Measure, then calculate',
-        why: 'Transistors of the same type differ a lot. **hFE** says how many times larger the collector current is than the base current. The tester shows it for this one.',
+        title: 'Let the collector rest in the middle',
+        why: 'With 2.05 mA through the 2.2 kΩ, the collector rests in the middle. The base needs hFE times less than that. The new resistor lets it in from the 9 V, and the base keeps 0.65 V of them.',
         sum: {
           question: 'Which resistor suits this transistor?',
           formula: 'R_B = (V - V_BE) * h_FE / I_C',
@@ -152,8 +143,6 @@ export const salvage: Record<string, Guide> = {
             h_FE: [274, '', 'as the tester shows it'],
             I_C: [0.00205, 'A', 'from the last step'],
           },
-          ask: ['h_FE', 'I_C'],
-          read: 'h_FE',
           choose: 1_100_000,
         },
         take: [
@@ -168,11 +157,6 @@ export const salvage: Record<string, Guide> = {
           goal: 'rest',
           far: 'Near 9 V, no current flows. Near 0 V, there is far too much. Compare the legs with what the tester shows.',
         },
-      },
-      {
-        id: 'rest',
-        title: 'Go through it backwards',
-        why: 'From the resistor to the base current, from there to the collector current, and on to the voltage. This is how you check any such circuit.',
       },
     ],
     meaning: {

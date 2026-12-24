@@ -7,11 +7,6 @@ export const amplifiers: Record<string, Guide> = {
   'small-moves-big': {
     steps: [
       {
-        id: 'lamp',
-        title: 'Start with what the lamp needs',
-        why: 'The lamp will sit between 12 V and the transistor. So whatever the lamp takes, the transistor has to let through.',
-      },
-      {
         id: 'transistor',
         title: 'A small current opens the way',
         why: 'A current into the **base** lets one up to β times larger flow from **collector** to **emitter**. β differs from one transistor to the next, so give the base three times the minimum. Then it opens fully, whatever you got.',
@@ -26,18 +21,7 @@ export const amplifiers: Record<string, Guide> = {
       {
         id: 'resistor',
         title: 'Protect the base',
-        why: 'From base to emitter, a transistor behaves like your LED, only with 0.7 V.',
-        guess: {
-          question: 'What happens if you connect 3.3 V to it directly?',
-          options: [
-            'It takes the 3 mA that it needs',
-            'It takes as much as it can get',
-            'Nothing, 3.3 V are not enough',
-          ],
-          right: 1,
-          because:
-            'Above 0.7 V the current shoots up. So a resistor has to take the rest of the voltage and set the current.',
-        },
+        why: 'From base to emitter, a transistor behaves like your LED, only with 0.7 V. Let 3 mA flow: that is three times the hundredth of the lamp’s 100 mA.',
         take: [{ part: 'r', as: 'base resistor', at: { x: 6, y: 3 } }],
         act: 'It goes between the control signal and the base.',
         watch: {
@@ -98,39 +82,32 @@ export const amplifiers: Record<string, Guide> = {
       {
         id: 'feedback',
         title: 'Two resistors set the gain',
-        why: 'Two resistors divide the output on its way to ground, R2 above and R1 below. A tenth of it arrives in their middle, and the op-amp gets to see that. This is **feedback**.',
+        why: 'Two resistors divide the output on its way to ground, one above and one below. A tenth of it arrives in their middle, and the op-amp gets to see that. This is **feedback**.',
         take: [
           {
             part: 'r2',
-            as: 'brings the output back',
+            as: 'resistor from the output to the − input',
             at: { x: 18, y: -14 },
             rotation: 180,
             name: 'R2',
           },
-          { part: 'r1', as: 'ends at ground', at: { x: 12, y: -4 }, rotation: 90, name: 'R1' },
+          { part: 'r1', as: 'resistor to ground', at: { x: 12, y: -4 }, rotation: 90, name: 'R1' },
         ],
-        act: 'R2 starts at the output, and R1 ends at ground.',
+        act: '{r2} starts at the output, and {r1} ends at ground.',
         yours: {
           wires: [
             ['r2.b', 'u.in-'],
             ['r1.a', 'u.in-'],
           ],
-          ask: 'The free ends of R1 and R2 meet at one of the two inputs. At which one does the op-amp **hold back** when the output is too high?',
+          ask: 'The free ends of {r1} and {r2} meet at one of the two inputs. At which one does the op-amp **hold back** when the output is too high?',
           because:
             'At the − input, too much output pulls it back down. At the + input, it would push itself up to the limit.',
         },
       },
       {
         id: 'output',
-        title: 'Predict the output',
-        why: 'You wanted 90 kΩ and took 91 kΩ.',
-        guess: {
-          question: 'How far off will the 2 V be?',
-          options: ['About 1 %', 'About 10 %', 'Hard to say, op-amps differ a lot'],
-          right: 0,
-          because:
-            'Only the ratio of the two resistors counts. What the op-amp itself does drops out, and that is why this gain can be trusted.',
-        },
+        title: 'See what comes out',
+        why: 'A gain of exactly ten takes 90 kΩ, and the nearest that you can buy is 91 kΩ. So the output is a little over 2 V.',
         watch: {
           about: 'At the recorder, from peak to peak',
           signal: output,
@@ -160,7 +137,7 @@ export const amplifiers: Record<string, Guide> = {
     },
     again: {
       story:
-        'A keyboard gives 0.5 V, and the next device wants 3.5 V. R1 stays at 10 kΩ, and the supplies stay at 9 V. Which R2?',
+        'A keyboard gives 0.5 V, and the next device wants 3.5 V. R1, from the − input to ground, stays at 10 kΩ, and the supplies stay at 9 V. Which R2 goes from the output to the − input?',
       sum: {
         question: 'Which R2 gives 3.5 V?',
         formula: 'R_2 = (V_out / V_in - 1) * R_1',
@@ -243,13 +220,6 @@ export const amplifiers: Record<string, Guide> = {
         id: 'coupling',
         title: 'Let the wave in and out',
         why: 'The base rests at about 1.6 V and the collector near 3.8 V. The pickup and the next stage must not disturb that.',
-        guess: {
-          question: 'What do you put between them?',
-          options: ['A wire', 'A resistor', 'A capacitor'],
-          right: 2,
-          because:
-            'It keeps the steady voltages apart and lets the wave through, as with your music player.',
-        },
         sum: false,
         take: [
           { part: 'in', as: 'from the pickup to the base', at: { x: 4, y: -14 } },
@@ -271,7 +241,7 @@ export const amplifiers: Record<string, Guide> = {
         take: [
           { part: 'bypass', as: 'a way around for the wave', at: { x: 23, y: -2 }, rotation: 90 },
         ],
-        act: 'About a fifth less than you worked out arrives, because the pickup loses some of its wave in its own 600 Ω.',
+        act: 'The next stage gets about 1.5 V. It would be more, but the pickup loses some of its wave in its own 600 Ω.',
         watch: {
           about: 'At the next stage, from peak to peak',
           signal: output,
@@ -331,18 +301,6 @@ export const amplifiers: Record<string, Guide> = {
   'push-harder': {
     steps: [
       {
-        id: 'source',
-        title: 'See the preamp give in',
-        why: 'The preamp makes a wave of 2 V from peak to peak, but it has 1 kΩ **inside**. The headphones have 100 Ω.',
-        guess: {
-          question: 'You connect them directly. How much arrives?',
-          options: ['All of it', 'About half', 'About a tenth'],
-          right: 2,
-          because:
-            'The 1 kΩ and the 100 Ω are a voltage divider again, and the larger share stays inside the preamp.',
-        },
-      },
-      {
         id: 'follower',
         title: 'Let the supply do the work',
         why: 'Take the output from the **emitter**, and it copies the base, 0.65 V lower. The current comes from the supply. The preamp only feeds the base, so the load looks β times lighter to it.',
@@ -363,7 +321,7 @@ export const amplifiers: Record<string, Guide> = {
         title: 'Keep the steady part out',
         why: 'The emitter rests at −0.65 V, which is bad for headphones. A capacitor blocks it. Against only 100 Ω, it has to be large, so take an electrolytic. Its **plus** goes to the headphones, because 0 V is more than −0.65 V.',
         take: [{ part: 'c', as: 'output capacitor', at: { x: 24, y: -4 }, rotation: 180 }],
-        act: 'In front of the 16 kΩ that you worked out, the preamp loses only a twentieth.',
+        act: 'The transistor makes the load look like 16 kΩ, so the preamp loses only a twentieth of its wave.',
         watch: {
           about: 'At the headphones, from peak to peak',
           signal: output,
@@ -470,47 +428,29 @@ export const amplifiers: Record<string, Guide> = {
         id: 'gain',
         title: 'Set the volume',
         why: 'The phone gives 1 V from peak to peak, and the goal is 3.6 V. A gain of 4 leaves a little to spare.',
-        guess: {
-          question: 'R1 goes to ground through a capacitor. What for?',
-          options: [
-            'It makes the gain larger',
-            'It keeps the steady 4.5 V from being amplified',
-            'It protects the op-amp',
-          ],
-          right: 1,
-          because:
-            'Four times 4.5 V would be 18 V, more than the battery has. With the capacitor, the steady part has a gain of one.',
-        },
         take: [
           {
             part: 'r2',
-            as: 'one end to the − input, the other stays open',
+            as: 'resistor at the − input',
             at: { x: 23, y: -23 },
             rotation: 180,
             name: 'R2',
           },
           {
             part: 'r1',
-            as: 'from the − input down',
+            as: 'resistor from the − input down',
             at: { x: 18, y: -7 },
             rotation: 90,
             name: 'R1',
           },
           { part: 'c1', as: 'from there to ground', at: { x: 18, y: -1 }, rotation: 90 },
         ],
-        act: 'The open end of R2 waits for the next step.',
+        act: 'The open end of {r2} waits for the next step.',
       },
       {
         id: 'transistors',
         title: 'Add the strength',
         why: 'An op-amp gives about 30 mA, and these headphones want twice that. So an **NPN** pushes while the wave is high, and a **PNP** pulls while it is low. Between the two is a gap of 1.3 V in which both of them sleep.',
-        guess: {
-          question: 'R2 brings the output back to the − input. From where?',
-          options: ['From the output of the op-amp', 'From the emitters of the transistors'],
-          right: 1,
-          because:
-            'Only there does the op-amp see the gap, and it jumps across it so fast that you cannot hear it.',
-        },
         take: [
           { part: 'q1', as: 'NPN, collector to the battery', at: { x: 30, y: -17 } },
           {
@@ -526,11 +466,11 @@ export const amplifiers: Record<string, Guide> = {
           about: 'At the emitters, at rest',
           signal: voltage('q1.emitter', 'ground.gnd'),
           expect: 4.5,
-          far: 'Both emitters have to meet, with the NPN above and the PNP below, and R2 goes from there to the − input.',
+          far: 'Both emitters have to meet, with the NPN above and the PNP below, and {r2} goes from there to the − input.',
         },
         yours: {
           wires: [['q1.emitter', 'r2.a']],
-          ask: 'R2 shows the op-amp what comes out. Where does its free end go, so that the op-amp also sees **what the transistors lose**?',
+          ask: '{r2} shows the op-amp what comes out. Where does its free end go, so that the op-amp also sees **what the transistors lose**?',
           because: 'Behind the transistors, the op-amp notices what is missing and adds it.',
         },
       },

@@ -8,12 +8,6 @@ export const introduction: Record<string, Guide> = {
         id: 'battery',
         title: 'Give the current a way back',
         why: 'A battery pushes charge out of its plus, but only if the charge can return to its minus. One unbroken path from plus to minus is a **circuit**.',
-        guess: {
-          question: 'You connect only the plus to the lamp. What happens?',
-          options: ['The lamp glows weakly', 'Nothing at all', 'The battery runs down'],
-          right: 1,
-          because: 'Without a way back, nothing moves anywhere, not even a little.',
-        },
         act: 'Lay three wires: battery plus to the switch, switch to the lamp, and lamp back to the battery’s minus. Drag from one terminal to the next.',
         byHand: true,
         watch: {
@@ -39,13 +33,6 @@ export const introduction: Record<string, Guide> = {
         id: 'switch',
         title: 'Open the loop',
         why: 'An open switch is a gap in the path. The current stops everywhere at once, because there is only one loop.',
-        guess: {
-          question: 'With the switch open, where are the battery’s 9 V?',
-          options: ['Gone', 'Across the lamp', 'Across the open switch'],
-          right: 2,
-          because:
-            'Without current, the lamp uses up nothing, so the full voltage waits at the gap. That is why an open switch in a wall can still hurt you.',
-        },
         act: 'Click the switch to open it, and compare.',
         byHand: true,
         watch: {
@@ -87,7 +74,15 @@ export const introduction: Record<string, Guide> = {
         id: 'share',
         title: 'Protect the LED',
         why: 'On its own, the LED would burn. A resistor in the same loop holds the current back. Start with a careful 2.2 kΩ.',
-        take: [{ part: 'r', as: 'resistor', at: { x: 8, y: -6 }, params: { resistance: 2200 } }],
+        take: [
+          {
+            part: 'r',
+            as: 'resistor',
+            name: 'R1',
+            at: { x: 8, y: -6 },
+            params: { resistance: 2200 },
+          },
+        ],
         act: 'One end goes to the battery’s plus.',
         yours: {
           wires: [['r.b', 'led.anode']],
@@ -160,7 +155,7 @@ export const introduction: Record<string, Guide> = {
       {
         id: 'row',
         title: 'Put two resistors in a row',
-        why: 'The device sits between them. The upper one takes part of the 9 V, and the device gets what is left. Start with two equal ones.',
+        why: 'One goes on top, the other below it. The device connects to the point where they meet, beside the lower one. The upper one takes part of the 9 V, and the device gets what is left. Start with two equal ones.',
         take: [
           {
             part: 'r1',
@@ -171,11 +166,12 @@ export const introduction: Record<string, Guide> = {
           },
           { part: 'r2', as: 'lower resistor', at: { x: 12, y: 0 }, rotation: 90, name: 'R2' },
         ],
-        act: 'The upper one starts at the battery’s plus. The lower one stands beside the device, down to ground.',
+        act: 'The upper one starts at the battery’s plus. The lower one goes beside the device, down to ground.',
         yours: {
           wires: [['r1.b', 'load.a']],
-          ask: '{r1} still has a free end. Where does it go, so that the device sits **between the two resistors**?',
-          because: 'Above this point is {r1}. Below it are {r2} and the device.',
+          ask: '{r1} still has a free end. Where does it go, so that the device connects **where the two resistors meet**?',
+          because:
+            '{r1}, {r2} and the device meet here. {r1} is above, and {r2} and the device are below.',
         },
         watch: {
           about: 'At the device',
@@ -231,19 +227,6 @@ export const introduction: Record<string, Guide> = {
   'let-the-music-through': {
     steps: [
       {
-        id: 'capacitor',
-        title: 'Keep what stands still',
-        why: 'No charge ever crosses a capacitor. But when the voltage on one side **changes**, it pushes and pulls charge on the other.',
-        guess: {
-          question: 'Music rides on a steady 4.5 V. What comes out behind a capacitor?',
-          options: ['Only the music', 'Only the 4.5 V', 'Both, but smaller'],
-          right: 0,
-          because:
-            'The steady part charges the capacitor once and stays there. Only the change gets through.',
-        },
-        sum: false,
-      },
-      {
         id: 'corner',
         title: 'How large must it be?',
         why: 'The slower the wave, the harder it gets for the capacitor. With the 10 kΩ behind it, music fades below the **corner frequency**. You need 50 Hz, so put the corner a little lower.',
@@ -262,11 +245,6 @@ export const introduction: Record<string, Guide> = {
           because:
             'It stands in the way of the music. Between the signal and ground, it would lead the music away instead.',
         },
-      },
-      {
-        id: 'left',
-        title: 'Predict the bass',
-        why: 'At the corner itself, 71 % of a note is left. Your 50 Hz note lies above it, so more should arrive. The goal asks for 70 %.',
       },
     ],
     meaning: {

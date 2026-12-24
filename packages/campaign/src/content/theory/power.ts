@@ -279,7 +279,8 @@ export const power: Record<string, TheoryStep[]> = {
         'The TL431 compares its third leg with an exact 2.5 V inside. The knob and R2 divide the output, so the judge sees a fixed fraction of it. It corrects until that fraction is 2.5 V. So the ratio of two resistors sets the output, and nothing else does.',
       law: { name: 'Output of a TL431', formula: 'V_out = V_ref * (1 + R_1 / R_2)' },
       sum: {
-        question: 'Which R2 gives 12.6 V with the knob all the way up?',
+        question:
+          'Which resistor from the third leg to ground gives 12.6 V with the knob all the way up?',
         formula: 'R_2 = R_1 / (V_out / V_ref - 1)',
         gives: ['resistor from the third leg to ground', 'Ω'],
         known: {

@@ -665,10 +665,6 @@
   min-height: 2.25rem;
   white-space: normal;
 }
-.now .guess > p {
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
 .value-task {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -738,7 +734,6 @@
 .guide,
 .guide-step,
 .fill-in,
-.guess,
 .again {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -762,7 +757,7 @@
 .guide-step > * {
   max-width: 100%;
 }
-.guide-step > :is(.fill-in, .guess, .takes, .watching, .challenge-lesson) {
+.guide-step > :is(.fill-in, .takes, .watching, .challenge-lesson) {
   width: 100%;
 }
 .guide-step h3 {
@@ -787,7 +782,6 @@
   color: var(--ink-2);
   font-weight: 400;
 }
-.guess ul,
 .takes,
 .fill-tokens {
   display: grid;
@@ -796,7 +790,6 @@
   margin: 0;
   list-style: none;
 }
-.guess li button,
 .takes button {
   display: flex;
   gap: var(--space-2);
@@ -812,29 +805,15 @@
   text-align: left;
   cursor: pointer;
 }
-.guess li button:hover:enabled,
 .takes button:hover {
   border-color: var(--ink);
 }
-.guess li button:disabled {
-  color: var(--ink-2);
-  cursor: default;
-}
-.guess li button[data-tone='right'] {
-  border-color: var(--good);
-  color: var(--ink);
-}
-.guess li button[data-tone='wrong'] {
-  border-color: var(--caution);
-}
-.guess svg,
 .takes svg,
 .watching svg {
   flex: none;
   width: 1rem;
   height: 1rem;
 }
-.guess [data-tone='right'] svg,
 .takes [data-there] svg,
 .watching svg {
   color: var(--good);
@@ -1013,10 +992,4 @@ input.fill-place {
 .again em {
   color: var(--good);
   font-style: normal;
-}
-.fill-help {
-  display: flex;
-  flex-wrap: wrap;
-  margin-left: calc(-1 * var(--space-3));
-  color: var(--ink-2);
 }

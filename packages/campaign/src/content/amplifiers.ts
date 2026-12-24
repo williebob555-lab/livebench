@@ -125,7 +125,7 @@ export const amplifiers: Skill[] = [
       goals: [
         {
           id: 'lit',
-          text: 'The lamp is bright while the control signal is on',
+          text: 'With the control signal on (3.3 V), the lamp is bright (at least 70 %).',
           test: 'on',
           measure: {
             quantity: 'mean',
@@ -136,7 +136,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'dark',
-          text: 'The lamp is dark while it is off',
+          text: 'With the control signal off (0 V), the lamp is dark.',
           test: 'off',
           measure: {
             quantity: 'max',
@@ -147,7 +147,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'control',
-          text: 'The control signal gives at most 5 mA',
+          text: 'The control signal gives at most 5 mA.',
           test: 'on',
           measure: { quantity: 'mean', signal: { kind: 'current', into: 'control.minus' } },
           max: 0.005,
@@ -155,7 +155,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'weak',
-          text: 'The lamp is still bright with a transistor of a third of the current gain',
+          text: 'The test swaps in a transistor with a third of the current gain. The lamp is still bright (at least 70 %).',
           test: 'weak',
           measure: {
             quantity: 'mean',
@@ -168,7 +168,7 @@ export const amplifiers: Skill[] = [
       bonuses: [
         {
           id: 'feather',
-          text: 'Do it with less than 0.2 mA of control current',
+          text: 'The control signal gives at most 0.2 mA.',
           reward: 10,
           goals: [
             {
@@ -282,7 +282,7 @@ export const amplifiers: Skill[] = [
       goals: [
         {
           id: 'gain',
-          text: 'The recorder gets 2 V from peak to peak, within 5 %',
+          text: 'The recorder input gets about 2 V from peak to peak (1.9 to 2.1 V).',
           test: 'middle',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 1.9,
@@ -291,7 +291,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'With less than 0.1 % distortion',
+          text: 'The distortion at the recorder input is at most 0.1 %.',
           test: 'middle',
           measure: { quantity: 'distortion', signal: output, frequency: 1000 },
           max: 0.001,
@@ -301,7 +301,7 @@ export const amplifiers: Skill[] = [
       bonuses: [
         {
           id: 'exact',
-          text: 'Get within 1 %, at 1 kHz and at 20 kHz',
+          text: 'The recorder input gets almost exactly 2 V (1.98 to 2.02 V), at 1 kHz and at 20 kHz.',
           reward: 10,
           goals: [
             {
@@ -422,7 +422,7 @@ export const amplifiers: Skill[] = [
       goals: [
         {
           id: 'gain',
-          text: 'The next stage gets at least 1 V from peak to peak',
+          text: 'The next stage gets at least 1 V from peak to peak.',
           test: 'on',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 1,
@@ -430,7 +430,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'With less than 2 % distortion',
+          text: 'The distortion at the next stage is at most 2 %.',
           test: 'on',
           measure: { quantity: 'distortion', signal: output, frequency: 1000 },
           max: 0.02,
@@ -438,7 +438,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'centred',
-          text: 'Centred on 0 V, give or take 0.2 V',
+          text: 'The signal at the next stage is centered on 0 V, within 0.2 V.',
           test: 'on',
           measure: { quantity: 'mean', signal: output },
           min: -0.2,
@@ -447,7 +447,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'other',
-          text: 'It still gets 1 V with another 2N3904, whose β is twice as large',
+          text: 'The test swaps in a 2N3904 with twice the current gain. The next stage still gets at least 1 V.',
           test: 'other',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 1,
@@ -455,7 +455,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'bent',
-          text: 'And still with less than 2 % distortion',
+          text: 'With that other 2N3904, the distortion is still at most 2 %.',
           test: 'other',
           measure: { quantity: 'distortion', signal: output, frequency: 1000 },
           max: 0.02,
@@ -465,7 +465,7 @@ export const amplifiers: Skill[] = [
       bonuses: [
         {
           id: 'clean',
-          text: 'Bring the distortion below 0.5 %',
+          text: 'The distortion at the next stage is at most 0.5 %.',
           reward: 10,
           goals: [
             {
@@ -541,7 +541,7 @@ export const amplifiers: Skill[] = [
       goals: [
         {
           id: 'strong',
-          text: 'The headphones get at least 1.8 V from peak to peak',
+          text: 'The headphones get about 2 V from peak to peak (1.8 to 2.2 V).',
           test: 'on',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 1.8,
@@ -550,7 +550,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'With less than 2 % distortion',
+          text: 'The distortion at the headphones is at most 2 %.',
           test: 'on',
           measure: { quantity: 'distortion', signal: output, frequency: 1000 },
           max: 0.02,
@@ -558,7 +558,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'centred',
-          text: 'Centred on 0 V, give or take 50 mV',
+          text: 'The signal at the headphones is centered on 0 V, within 50 mV.',
           test: 'on',
           measure: { quantity: 'mean', signal: output },
           min: -0.05,
@@ -569,7 +569,7 @@ export const amplifiers: Skill[] = [
       bonuses: [
         {
           id: 'frugal',
-          text: 'Take less than 6 mA from the +9 V supply on average',
+          text: 'The +9 V supply gives at most 6 mA on average.',
           reward: 5,
           goals: [
             {
@@ -703,7 +703,7 @@ export const amplifiers: Skill[] = [
       goals: [
         {
           id: 'loud',
-          text: 'The headphones get at least 3.6 V from peak to peak',
+          text: 'At 1 kHz, the headphones get at least 3.6 V from peak to peak.',
           test: 'loud',
           measure: { quantity: 'peak_to_peak', signal: headphone },
           min: 3.6,
@@ -711,7 +711,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'With less than 2 % distortion',
+          text: 'At 1 kHz, the distortion at the headphones is at most 2 %.',
           test: 'loud',
           measure: { quantity: 'distortion', signal: headphone, frequency: 1000 },
           max: 0.02,
@@ -719,7 +719,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'bass',
-          text: 'A quiet 40 Hz note still gets at least 0.6 V',
+          text: 'A quiet 40 Hz note gives the headphones at least 0.6 V from peak to peak.',
           test: 'bass',
           measure: { quantity: 'peak_to_peak', signal: headphone },
           min: 0.6,
@@ -727,7 +727,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'centred',
-          text: 'No steady voltage on the headphones, at most 20 mV',
+          text: 'In silence, the steady voltage across the headphones is at most 20 mV.',
           test: 'silence',
           measure: { quantity: 'mean', signal: headphone },
           min: -0.02,
@@ -738,7 +738,7 @@ export const amplifiers: Skill[] = [
       bonuses: [
         {
           id: 'hifi',
-          text: 'Bring the distortion below 0.15 %',
+          text: 'At 1 kHz, the distortion at the headphones is at most 0.15 %.',
           reward: 10,
           goals: [
             {
@@ -752,7 +752,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'battery',
-          text: 'Take less than 5 mA from the battery in silence',
+          text: 'In silence, the battery gives at most 5 mA.',
           reward: 10,
           goals: [
             {

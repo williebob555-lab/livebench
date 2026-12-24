@@ -78,7 +78,7 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'lit',
-          text: 'The lamp is bright when the switch is closed',
+          text: 'With the switch closed, the lamp is bright (at least 60 %).',
           test: 'on',
           measure: {
             quantity: 'mean',
@@ -89,7 +89,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'dark',
-          text: 'The lamp is dark when the switch is open',
+          text: 'With the switch open, the lamp is dark.',
           test: 'off',
           measure: {
             quantity: 'max',
@@ -431,7 +431,7 @@ export const introduction: Skill[] = [
       goals: [
         {
           id: 'steady',
-          text: 'Less than 20 mV of steady voltage is left',
+          text: 'The amplifier input gets less than 20 mV of steady voltage.',
           test: 'middle',
           measure: {
             quantity: 'mean',
@@ -443,7 +443,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'middle',
-          text: 'At 1 kHz, at least 95 % of the music arrives',
+          text: 'At 1 kHz, the amplifier input gets at least 95 % of the player’s signal.',
           test: 'middle',
           measure: {
             quantity: 'gain',
@@ -456,7 +456,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'bass',
-          text: 'At 50 Hz, at least 70 % arrives',
+          text: 'At 50 Hz, the amplifier input gets at least 70 % of the player’s signal.',
           test: 'bass',
           measure: {
             quantity: 'gain',
@@ -469,7 +469,7 @@ export const introduction: Skill[] = [
         },
         {
           id: 'quick',
-          text: 'The steady part is gone 0.15 s after switching on, all but 50 mV',
+          text: 'The steady voltage falls below 50 mV within 0.15 s of switching on.',
           test: 'start',
           measure: {
             quantity: 'mean',
@@ -483,7 +483,7 @@ export const introduction: Skill[] = [
       bonuses: [
         {
           id: 'deep',
-          text: 'Keep 90 % even at 20 Hz, the lowest note we can hear',
+          text: 'At 20 Hz, the lowest note we can hear, the amplifier input gets at least 90 % of the player’s signal.',
           reward: 5,
           goals: [
             {

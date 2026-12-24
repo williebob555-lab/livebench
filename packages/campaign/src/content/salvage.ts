@@ -131,7 +131,7 @@ export const salvage: Skill[] = [
       goals: [
         {
           id: 'lit',
-          text: 'Pressed: the unknown transistor gives the LED at least 15 mA',
+          text: 'With the button pressed, at least 15 mA flow through the light and the unknown transistor.',
           test: 'pressed',
           measure: {
             LED: { quantity: 'mean', signal: { kind: 'current', into: 'led.anode' } },
@@ -142,7 +142,7 @@ export const salvage: Skill[] = [
         },
         {
           id: 'dark',
-          text: 'Released: the light is off',
+          text: 'With the button released, the light is off.',
           test: 'released',
           measure: { quantity: 'max', signal: { kind: 'current', into: 'led.anode' } },
           max: 1e-5,
@@ -150,7 +150,7 @@ export const salvage: Skill[] = [
         },
         {
           id: 'button',
-          text: 'The button itself carries at most 2 mA',
+          text: 'The button carries at most 2 mA.',
           test: 'pressed',
           measure: { quantity: 'mean', signal: { kind: 'current', into: 'button.a' } },
           max: 0.002,
@@ -160,7 +160,7 @@ export const salvage: Skill[] = [
       bonuses: [
         {
           id: 'light-touch',
-          text: 'Make do with 0.25 mA through the button',
+          text: 'The button carries at most 0.25 mA.',
           reward: 10,
           goals: [
             {
@@ -247,7 +247,7 @@ export const salvage: Skill[] = [
       goals: [
         {
           id: 'corner',
-          text: 'Corner at 1 kHz: between 68 and 73 % is left there',
+          text: 'At 1 kHz, the amplifier input gets 68 to 73 % of the guitar’s voltage. That puts the corner at 1 kHz.',
           test: 'corner',
           measure: {
             quantity: 'gain',
@@ -261,7 +261,7 @@ export const salvage: Skill[] = [
         },
         {
           id: 'low',
-          text: 'At 100 Hz, at most 12 %',
+          text: 'At 100 Hz, the amplifier input gets at most 12 % of the guitar’s voltage.',
           test: 'low',
           measure: {
             quantity: 'gain',
@@ -274,7 +274,7 @@ export const salvage: Skill[] = [
         },
         {
           id: 'used',
-          text: 'The signal goes through the old capacitor: at least 40 µA',
+          text: 'The signal goes through the unknown capacitor: at least 40 µA at 1 kHz.',
           test: 'corner',
           measure: { quantity: 'ac_rms', signal: { kind: 'current', into: 'worn.a' } },
           min: 4e-5,
@@ -284,7 +284,7 @@ export const salvage: Skill[] = [
       bonuses: [
         {
           id: 'exact',
-          text: 'Come within 1 % of the corner: 70.2 to 71.2 %',
+          text: 'At 1 kHz, the amplifier input gets 70.2 to 71.2 % of the guitar’s voltage.',
           reward: 10,
           goals: [
             {
@@ -373,7 +373,7 @@ export const salvage: Skill[] = [
       goals: [
         {
           id: 'rest',
-          text: 'The collector rests in the middle: between 3.8 and 5.2 V',
+          text: 'The collector of the unknown transistor rests between 3.8 and 5.2 V.',
           test: 'playing',
           measure: { quantity: 'mean', signal: collector },
           min: 3.8,
@@ -382,7 +382,7 @@ export const salvage: Skill[] = [
         },
         {
           id: 'through',
-          text: 'The current of about 2 mA flows through the unknown transistor',
+          text: 'About 2 mA flow through the unknown transistor (1.6 to 2.5 mA).',
           test: 'playing',
           measure: { quantity: 'mean', signal: { kind: 'current', into: 'q.3' } },
           min: 0.0016,
@@ -393,7 +393,7 @@ export const salvage: Skill[] = [
       bonuses: [
         {
           id: 'play',
-          text: 'Play through it: make the 1 kHz of the guitar at least 50 times larger',
+          text: 'At 1 kHz, the signal at the collector is at least 50 times larger than the guitar’s.',
           reward: 15,
           goals: [
             {

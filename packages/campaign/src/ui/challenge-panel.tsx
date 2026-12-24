@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { type CheckState, goalsCard, type Winnings } from '../campaign.ts';
 import { type DestroyedPart, hasListening, type Obstacle } from '../model/check.ts';
-import { guideOf, theoryOf, wayOf } from '../model/guide.ts';
+import { guideOf, theoryOf } from '../model/guide.ts';
 import type { Challenge, Debrief, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { GoalList, Miss, TestButton } from './goals.tsx';
@@ -189,7 +189,7 @@ function More({ skill, challenge, idea, onIdea }: MoreProps) {
   const campaign = useCampaign();
   const guided = useObservable(campaign.guided);
   const { at } = useObservable(campaign.way);
-  const step = wayOf(skill)?.steps[at];
+  const step = guideOf(skill)?.steps[at];
   const about = useRef<HTMLDetailsElement>(null);
   const theory = guided && step && theoryOf(skill, step);
   return (

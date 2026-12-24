@@ -31,8 +31,34 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
     for (const step of guide.steps) {
       expect(step.why.length, step.id).toBeLessThan(290);
       expect((step.act ?? '').length, step.id).toBeLessThan(230);
-      expect(step.guess?.options[step.guess.right] ?? 'none asked', step.id).toBeTruthy();
-      expect(step.guess ?? sumOf(skill, step) ?? step.take ?? step.act, step.id).toBeDefined();
+      expect(
+        step.take ?? step.change ?? step.act ?? step.watch ?? step.yours,
+        step.id,
+      ).toBeDefined();
+    }
+  });
+
+  test('names a part only once it is there', () => {
+    const own = /\bR(?:\d|[A-Z]\d?|slope|top|bottom|bias)\b/;
+    const named = new Map(
+      guide.steps.flatMap(({ take = [] }) => take).map(({ part, name }) => [part, name]),
+    );
+    const used = (text = '') => [...text.matchAll(/\{(\w+)\}/g)].map(([, part = '']) => part);
+    const there = new Set<string>();
+    expect(challenge.brief).not.toMatch(own);
+    for (const step of guide.steps) {
+      const { why, act, yours, watch, take = [] } = step;
+      const question = sumOf(skill, step)?.question;
+      for (const part of [...used(why), ...used(question)]) expect(there, step.id).toContain(part);
+      for (const { part } of take) there.add(part);
+      const later = [act, yours?.ask, yours?.because, watch?.far, watch?.near];
+      for (const part of later.flatMap(used)) {
+        expect(there, step.id).toContain(part);
+        expect(named.get(part), `${part} has no name of its own`).toBeDefined();
+      }
+      for (const text of [why, sumOf(skill, step)?.choose && question, ...later]) {
+        expect(text ?? '', step.id).not.toMatch(own);
+      }
     }
   });
 

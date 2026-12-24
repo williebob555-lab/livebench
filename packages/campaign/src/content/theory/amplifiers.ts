@@ -116,7 +116,8 @@ export const amplifiers: Record<string, TheoryStep[]> = {
         'R2 and R1 divide the output and hand the smaller part to the − input. This part has to equal the microphone. If the divider passes on a tenth, the output must be ten times the microphone. The op-amp has no choice.',
       law: { name: 'Non-inverting amplifier', formula: 'G = 1 + R_2 / R_1' },
       sum: {
-        question: 'With 10 kΩ for R1, which R2 gives ten?',
+        question:
+          '10 kΩ go from the − input to ground. Which resistor from the output to the − input gives ten?',
         formula: 'R_2 = (G - 1) * R_1',
         gives: ['resistor from the output to the − input', 'Ω'],
         known: {
@@ -392,7 +393,8 @@ export const amplifiers: Record<string, TheoryStep[]> = {
         'The phone gives 1 V from peak to peak, and the goal is 3.6 V. A gain of 4 leaves a little for the losses at the output.',
       law: { name: 'Non-inverting amplifier', formula: 'G = 1 + R_2 / R_1' },
       sum: {
-        question: 'With 10 kΩ for R1, which R2 gives four?',
+        question:
+          '10 kΩ go from the − input to ground. Which resistor from the output to the − input gives four?',
         formula: 'R_2 = (G - 1) * R_1',
         gives: ['feedback resistor', 'Ω'],
         known: {

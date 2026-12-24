@@ -129,7 +129,7 @@ export const speakers: Skill[] = [
       goals: [
         {
           id: 'bass',
-          text: 'At 100 Hz, at most 10 % reaches the tweeter',
+          text: 'At 100 Hz, the tweeter gets at most 10 % of the amplifier’s voltage.',
           test: 'bass',
           measure: { quantity: 'gain', input: amplifier, output: tweeter, frequency: 100 },
           max: 0.1,
@@ -137,7 +137,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'treble',
-          text: 'At 5 kHz, at least 85 % does',
+          text: 'At 5 kHz, the tweeter gets at least 85 % of the amplifier’s voltage.',
           test: 'treble',
           measure: { quantity: 'gain', input: amplifier, output: tweeter, frequency: 5000 },
           min: 0.85,
@@ -147,7 +147,7 @@ export const speakers: Skill[] = [
       bonuses: [
         {
           id: 'second-order',
-          text: 'Leave at most 2 % at 100 Hz',
+          text: 'At 100 Hz, the tweeter gets at most 2 % of the amplifier’s voltage.',
           reward: 10,
           goals: [
             {
@@ -251,7 +251,7 @@ export const speakers: Skill[] = [
       goals: [
         {
           id: 'middle',
-          text: 'At 1 kHz, the amplifier gives 0.25 to 0.4 A from peak to peak',
+          text: 'At 1 kHz, the amplifier gives 0.25 to 0.4 A from peak to peak.',
           test: 'middle',
           measure: { quantity: 'peak_to_peak', signal: { kind: 'current', into: 'amplifier.ref' } },
           min: 0.25,
@@ -260,7 +260,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'high',
-          text: 'At 10 kHz, also 0.25 to 0.4 A',
+          text: 'At 10 kHz, the amplifier also gives 0.25 to 0.4 A from peak to peak.',
           test: 'high',
           measure: { quantity: 'peak_to_peak', signal: { kind: 'current', into: 'amplifier.ref' } },
           min: 0.25,
@@ -269,7 +269,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'sound',
-          text: 'And the speaker still gets at least 1.8 V',
+          text: 'At 1 kHz, the woofer gets at least 1.8 V from peak to peak.',
           test: 'middle',
           measure: { quantity: 'peak_to_peak', signal: woofer },
           min: 1.8,
@@ -279,7 +279,7 @@ export const speakers: Skill[] = [
       bonuses: [
         {
           id: 'resonance',
-          text: 'Balance the resonance too: the same at 50 Hz',
+          text: 'At 50 Hz, the woofer’s resonance, the amplifier also gives 0.25 to 0.4 A from peak to peak.',
           reward: 15,
           goals: [
             {
@@ -405,7 +405,7 @@ export const speakers: Skill[] = [
       goals: [
         {
           id: 'woofer-bass',
-          text: 'At 100 Hz, the woofer gets at least 85 %',
+          text: 'At 100 Hz, the woofer gets at least 85 % of the amplifier’s voltage.',
           test: 'bass',
           measure: { quantity: 'gain', input: amplifier, output: woofer, frequency: 100 },
           min: 0.85,
@@ -413,7 +413,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'tweeter-bass',
-          text: 'And the tweeter at most 5 %',
+          text: 'At 100 Hz, the tweeter gets at most 5 % of it.',
           test: 'bass',
           measure: { quantity: 'gain', input: amplifier, output: tweeter, frequency: 100 },
           max: 0.05,
@@ -421,7 +421,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'tweeter-treble',
-          text: 'At 8 kHz, the tweeter gets at least 85 %',
+          text: 'At 8 kHz, the tweeter gets at least 85 % of the amplifier’s voltage.',
           test: 'treble',
           measure: { quantity: 'gain', input: amplifier, output: tweeter, frequency: 8000 },
           min: 0.85,
@@ -429,7 +429,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'woofer-treble',
-          text: 'And the woofer at most 40 %',
+          text: 'At 8 kHz, the woofer gets at most 40 % of it.',
           test: 'treble',
           measure: { quantity: 'gain', input: amplifier, output: woofer, frequency: 8000 },
           max: 0.4,
@@ -437,7 +437,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'middle',
-          text: 'In between, at 1.5 kHz, both get at least 45 %',
+          text: 'At 1.5 kHz, where they meet, both get at least 45 % of the amplifier’s voltage.',
           test: 'middle',
           measure: {
             woofer: { quantity: 'gain', input: amplifier, output: woofer, frequency: 1500 },
@@ -450,7 +450,7 @@ export const speakers: Skill[] = [
       bonuses: [
         {
           id: 'steep',
-          text: 'Leave the woofer at most 5 % at 8 kHz',
+          text: 'At 8 kHz, the woofer gets at most 5 % of the amplifier’s voltage.',
           reward: 10,
           goals: [
             {
@@ -526,7 +526,7 @@ export const speakers: Skill[] = [
       goals: [
         {
           id: 'loud',
-          text: 'The speaker gets at least 5 V from peak to peak',
+          text: 'The woofer gets at least 5 V from peak to peak.',
           test: 'on',
           measure: { quantity: 'peak_to_peak', signal: woofer },
           min: 5,
@@ -534,7 +534,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'With less than 12 % distortion',
+          text: 'The distortion at the woofer is at most 12 %.',
           test: 'on',
           measure: { quantity: 'distortion', signal: woofer, frequency: 1000 },
           max: 0.12,
@@ -542,7 +542,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'centred',
-          text: 'No steady voltage on it, at most 50 mV',
+          text: 'The steady voltage across the woofer is at most 50 mV.',
           test: 'on',
           measure: { quantity: 'mean', signal: woofer },
           min: -0.05,
@@ -553,7 +553,7 @@ export const speakers: Skill[] = [
       bonuses: [
         {
           id: 'clean',
-          text: 'Close the gap: less than 1 % distortion',
+          text: 'The distortion at the woofer is at most 1 %.',
           reward: 15,
           goals: [
             {
@@ -697,7 +697,7 @@ export const speakers: Skill[] = [
       goals: [
         {
           id: 'woofer',
-          text: 'At 100 Hz, the woofer gets at least 6 V from peak to peak',
+          text: 'At 100 Hz, the woofer gets at least 6 V from peak to peak.',
           test: 'bass',
           measure: { quantity: 'peak_to_peak', signal: woofer },
           min: 6,
@@ -705,7 +705,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'tweeter-safe',
-          text: 'And the tweeter at most 0.5 V from peak to peak',
+          text: 'At 100 Hz, the tweeter gets at most 0.5 V from peak to peak.',
           test: 'bass',
           measure: { quantity: 'peak_to_peak', signal: tweeter },
           max: 0.5,
@@ -713,7 +713,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'tweeter',
-          text: 'At 8 kHz, the tweeter gets at least 6 V from peak to peak',
+          text: 'At 8 kHz, the tweeter gets at least 6 V from peak to peak.',
           test: 'treble',
           measure: { quantity: 'peak_to_peak', signal: tweeter },
           min: 6,
@@ -721,7 +721,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'The bass has less than 1 % distortion',
+          text: 'At 100 Hz, the distortion at the woofer is at most 1 %.',
           test: 'bass',
           measure: { quantity: 'distortion', signal: woofer, frequency: 100 },
           max: 0.01,
@@ -729,7 +729,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'silent',
-          text: 'In silence, no steady voltage on the woofer, at most 20 mV',
+          text: 'In silence, the steady voltage across the woofer is at most 20 mV.',
           test: 'silence',
           measure: { quantity: 'mean', signal: woofer },
           min: -0.02,
@@ -740,7 +740,7 @@ export const speakers: Skill[] = [
       bonuses: [
         {
           id: 'hifi',
-          text: 'Keep the highs clean too: at 8 kHz, less than 0.5 % distortion',
+          text: 'At 8 kHz, the distortion at the tweeter is at most 0.5 %.',
           reward: 10,
           goals: [
             {
@@ -754,7 +754,7 @@ export const speakers: Skill[] = [
         },
         {
           id: 'cool',
-          text: 'And stay cool: do that with less than 40 mA from the +12 V supply in silence',
+          text: 'In silence, the +12 V supply gives at most 40 mA, and at 8 kHz the distortion at the tweeter is at most 0.5 %.',
           reward: 10,
           goals: [
             {

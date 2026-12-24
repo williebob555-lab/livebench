@@ -122,11 +122,7 @@ export interface Sum {
   formula?: string;
   gives: [meaning: string, unit: string];
   /** Everything in the formula, by name, in the order in which to list it. In SI units. */
-  /** The places to fill in while being guided. Default: the first two. */
-  ask?: string[];
   known: Record<string, [value: number, unit: string, meaning: string]>;
-  /** The number that the learner reads off an instrument and types in. */
-  read?: string;
   /** The standard value to take, in the unit of the result. One of the solutions uses it. */
   choose?: number;
   /** Answers that a likely mix-up leads to, and what was left out. */
@@ -144,9 +140,8 @@ export interface Prediction {
 }
 
 /**
- * The way through a challenge, one short step at a time. It asks for what matters, which number
- * belongs where and what will happen, and does the arithmetic itself, so that thinking is quicker
- * than trying values.
+ * The way through a challenge, one short step at a time. Each step does something on the bench:
+ * what there is to understand and to calculate belongs to the lessons.
  */
 export interface Guide {
   steps: GuideStep[];
@@ -165,15 +160,13 @@ export interface Guide {
  */
 export interface GuideStep {
   /**
-   * The step of the theory that says more about this. Its sum is the one to fill in, unless `sum`
-   * says otherwise.
+   * The step of the theory that says more about this. If its sum ends in a value to `choose`, the
+   * learner is asked for it before the part is handed out.
    */
   id: string;
   title: string;
   /** What the part is there for, in two or three short sentences. */
   why: string;
-  /** Something to think about before the bench shows it. */
-  guess?: Guess;
   sum?: Sum | false;
   /** Parts to put on the bench now, ready with their values. */
   take?: Take[];
@@ -194,14 +187,6 @@ export interface Yours {
   /** What the connection has to achieve, without naming the place. */
   ask: string;
   /** Why it belongs there, for when it is laid. */
-  because: string;
-}
-
-export interface Guess {
-  question: string;
-  options: string[];
-  /** Index of the right option. */
-  right: number;
   because: string;
 }
 

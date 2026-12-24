@@ -10,12 +10,6 @@ export const power: Record<string, Guide> = {
         id: 'diode',
         title: 'A valve for current',
         why: 'A **diode** lets current through in one direction only. While it conducts, it keeps about 0.7 V for itself.',
-        guess: {
-          question: 'What does the load get while the wave is below zero?',
-          options: ['The same wave, turned upward', 'Nothing', 'Half of the voltage'],
-          right: 1,
-          because: 'The valve is shut then. One diode throws half of the wave away.',
-        },
         take: [{ part: 'd', as: 'in line', at: { x: 10, y: -6 } }],
         act: 'The stripe is the side where current comes out.',
         watch: {
@@ -33,11 +27,6 @@ export const power: Record<string, Guide> = {
           because:
             'Current enters at the anode and leaves at the stripe. The other way round, the load would get the lower halves.',
         },
-      },
-      {
-        id: 'load',
-        title: 'How much must it carry?',
-        why: 'The diode decides **when** current flows. How much flows is up to the voltage and the load, and the diode has to stand it.',
       },
     ],
     meaning: {
@@ -71,11 +60,6 @@ export const power: Record<string, Guide> = {
   'fill-the-gaps': {
     steps: [
       {
-        id: 'load',
-        title: 'What must last through the gap?',
-        why: 'Between two peaks the diode is shut, and nothing arrives. The load goes on taking current, so something has to **store** it.',
-      },
-      {
         id: 'capacitor',
         title: 'A store of charge',
         why: 'A capacitor fills up at each peak and feeds the load in between. The more current, the longer the gap and the smaller the capacitor, the further it sinks. This is the **ripple**.',
@@ -101,11 +85,6 @@ export const power: Record<string, Guide> = {
           because:
             'Behind the diode, its charge can only go to the load. In front of it, the transformer would take it back.',
         },
-      },
-      {
-        id: 'ripple',
-        title: 'Predict the ripple',
-        why: 'You wanted 435 µF and took the next larger one. So the ripple gets a little smaller than planned.',
       },
     ],
     meaning: {
@@ -140,11 +119,6 @@ export const power: Record<string, Guide> = {
   'hold-a-voltage': {
     steps: [
       {
-        id: 'load',
-        title: 'Begin with the load',
-        why: 'A **Zener diode** lets current through backwards, as soon as there are 5.1 V across it. Beside the load, it holds this voltage. What the load does not take, the Zener does.',
-      },
-      {
         id: 'resistor',
         title: 'Someone has to take the difference',
         why: 'The supply wanders from 10 to 14 V, and the load should not notice. The resistor in line takes the difference. At 10 V the least current arrives, and it still has to do for the load **and** the Zener.',
@@ -168,11 +142,6 @@ export const power: Record<string, Guide> = {
           because:
             'It works backwards, with the stripe at the plus. The other way round, it would be a plain diode and hold just 0.7 V.',
         },
-      },
-      {
-        id: 'heat',
-        title: 'Now the other extreme',
-        why: 'At 14 V there is plenty of current. The question is whether the resistor stays cool. An ordinary one can take 0.25 W.',
       },
     ],
     meaning: {
@@ -211,11 +180,6 @@ export const power: Record<string, Guide> = {
   'keep-it-steady': {
     steps: [
       {
-        id: 'load',
-        title: 'What does it take?',
-        why: 'Asleep, the computer hardly takes anything. Awake, it takes a hundred times as much. One fixed resistor could never suit both.',
-      },
-      {
         id: 'headroom',
         title: 'Leave it some room',
         why: 'A **regulator** adapts by itself and drops whatever is too much. But it can only take away. It needs an input at least **2 V above** its output, even at the lowest moment.',
@@ -233,11 +197,6 @@ export const power: Record<string, Guide> = {
           because:
             'The 5 V are counted from this leg. Lift it by one volt, and the output rises by one volt.',
         },
-      },
-      {
-        id: 'heat',
-        title: 'Where does the rest go?',
-        why: 'The same current goes in and comes out, but at a lower voltage. The power that is missing turns into **heat**.',
       },
     ],
     meaning: {
@@ -298,18 +257,18 @@ export const power: Record<string, Guide> = {
       {
         id: 'reference',
         title: 'A judge that knows 2.5 V',
-        why: 'The **TL431** compares its third leg with exactly 2.5 V. Knob and R2 show it a fixed share of the output. If that share is too large, it holds the output back.',
+        why: 'The **TL431** compares its third leg with exactly 2.5 V. The knob and a resistor to ground show it a fixed share of the output. If that share is too large, it holds the output back.',
         take: [
           { part: 'judge', as: 'the judge', at: { x: 17, y: -6 }, mirrored: true },
           {
             part: 'r',
-            as: 'from the third leg to ground',
+            as: 'resistor from the third leg to ground',
             name: 'R2',
             at: { x: 22, y: -3 },
             rotation: 90,
           },
         ],
-        act: 'The wiper of the knob and the upper end of R2 meet at the third leg.',
+        act: 'The wiper of the knob and the upper end of {r} meet at the third leg.',
       },
       {
         id: 'feed',
@@ -360,11 +319,6 @@ export const power: Record<string, Guide> = {
             'It takes the current that would go into the base. Without it, the power transistor closes.',
         },
       },
-      {
-        id: 'output',
-        title: 'Predict the highest voltage',
-        why: 'The knob goes up to 2.5 kΩ. Neither the transistor nor the load is in the formula, because the judge makes up for them.',
-      },
     ],
     meaning: {
       up: {
@@ -387,7 +341,7 @@ export const power: Record<string, Guide> = {
     },
     again: {
       story:
-        'You build a second supply for 5 V, again with the 2.5 V of a TL431 and a limit that acts at 0.65 V. R2 is 4.7 kΩ this time. Which R1 goes from the output to the third leg?',
+        'You build a second supply for 5 V, again with the 2.5 V of a TL431 and a limit that acts at 0.65 V. R2, from the third leg to ground, is 4.7 kΩ this time. Which R1 goes from the output to the third leg?',
       sum: {
         question: 'Which R1 gives 5 V?',
         formula: 'R_1 = R_2 * (V_out / V_ref - 1)',

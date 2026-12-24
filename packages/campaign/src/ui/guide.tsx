@@ -16,7 +16,6 @@ import {
   sumOf,
   theoryOf,
   type Verdict,
-  wayOf,
 } from '../model/guide.ts';
 import {
   type Handout,
@@ -56,7 +55,7 @@ export function GuideSection({ skill, challenge, onHelp }: Open & { onHelp(): vo
   const campaign = useCampaign();
   const { at, worked } = useObservable(campaign.way);
   const [hasBegun, setBegun] = useState(at > 0 || worked.size > 0);
-  const guide = wayOf(skill);
+  const guide = guideOf(skill);
   const step = guide?.steps[at];
   if (!guide || !step) return null;
   if (!hasBegun) {
@@ -139,7 +138,7 @@ function StepOnTheWay({ skill, challenge, guide, step, done, isLast, onNext, onH
     (text) => nameParts(text, guide, help, document),
     [guide, help, document],
   );
-  const hasWork = take.length > 0 || change !== undefined || watch !== undefined;
+  const hasWork = [take[0], change, watch, step.yours].some((each) => each !== undefined);
   const canHelp = hasWork && !byHand && help !== null && !isDone(help);
   // Other values may be the learner's own choice. All else has to be done to go on.
   const isOpen = canHelp && (help.waits || !isDone({ ...help, changes: [] }));
@@ -158,7 +157,9 @@ function StepOnTheWay({ skill, challenge, guide, step, done, isLast, onNext, onH
     (help.waits || take.some(({ part }) => !help.present.get(part)?.isRight));
   const isBuilt = help !== null && isDone({ ...help, changes: [] }) && !help.waits && !isYours;
   const reading = useReading(watch, help?.find, challenge.goals, isBuilt);
-  const isByHand = byHand ? !watch : act !== undefined && !hasWork;
+  // Some steps are nothing but wires to lay. Others only ask to turn a knob.
+  const [hadWork] = useState(!isBuilt);
+  const isByHand = byHand ? !isBuilt || !watch : act !== undefined && !hasWork;
   const task: Task = asksValue
     ? 'value'
     : isOpen
@@ -187,7 +188,7 @@ function StepOnTheWay({ skill, challenge, guide, step, done, isLast, onNext, onH
     wire: 'Lay the last wire yourself.',
     hand: 'Do this on the bench.',
     look: reading.isRunning
-      ? byHand
+      ? byHand && !hadWork
         ? 'Do this on the bench.'
         : 'Compare it with what you expected.'
       : 'Switch it on and look.',
@@ -202,7 +203,7 @@ function StepOnTheWay({ skill, challenge, guide, step, done, isLast, onNext, onH
           <Check aria-hidden /> <Prose text={naming(help.yours.because)} />
         </p>
       )}
-      {task === 'next' && watch && <Watching watch={watch} reading={reading} />}
+      {task === 'next' && watch && <Watching watch={watch} reading={reading} naming={naming} />}
       <div ref={now} className="now" data-task={task}>
         {instruction && (
           <h4>
@@ -259,6 +260,14 @@ function StepOnTheWay({ skill, challenge, guide, step, done, isLast, onNext, onH
         )}
         {task === 'hand' && (
           <>
+            {take.length > 0 && (
+              <Takes
+                takes={take}
+                challenge={challenge}
+                present={help?.present ?? new Map()}
+                document={document}
+              />
+            )}
             {act && <Prose text={naming(act)} />}
             <Button variant="primary" onClick={() => setHandled(true)}>
               Done
@@ -267,8 +276,8 @@ function StepOnTheWay({ skill, challenge, guide, step, done, isLast, onNext, onH
         )}
         {task === 'look' && watch && (
           <>
-            {byHand && act && <Prose text={naming(act)} />}
-            <Watching watch={watch} reading={reading} />
+            {byHand && !hadWork && act && <Prose text={naming(act)} />}
+            <Watching watch={watch} reading={reading} naming={naming} />
             {!reading.isRunning && (
               <Button variant="primary" onClick={() => runCommand('transport.toggle')}>
                 <Play aria-hidden /> Run and measure
@@ -308,7 +317,7 @@ function orderFor(
   if (parts.length > 0) {
     return `Put ${parts.map((part) => `a ${valueText(part)}`).join(' and ')} on the bench.`;
   }
-  if (assembly.wires.length > 0) return 'Lay the other wires.';
+  if (assembly.wires.length > 0) return 'Lay the wires.';
   const [change] = changes;
   const part = document?.parts[change?.id ?? ''];
   if (!change || !part) return 'Change the values.';
@@ -339,7 +348,7 @@ export function useOpenStep(skill: Skill | null): number | null {
   const { at } = useObservable(campaign.way);
   const document = useDocument();
   return useMemo(() => {
-    const guide = skill && wayOf(skill);
+    const guide = skill && guideOf(skill);
     const step = guide?.steps[at];
     if (!guided || !step || !skill?.challenge || !document) return null;
     const { yours } = helpWith(document, skill.challenge, guide, step, catalog);
@@ -609,7 +618,13 @@ function useReading(
 }
 
 /** What the running bench shows, beside what the learner worked out. */
-function Watching({ watch, reading }: { watch: Watch; reading: Reading }) {
+interface WatchingProps {
+  watch: Watch;
+  reading: Reading;
+  naming: Naming;
+}
+
+function Watching({ watch, reading, naming }: WatchingProps) {
   const { value, verdict, shares, loop } = reading;
   const { about, expect } = watch;
   const unit = watch.signal.kind === 'voltage' ? 'V' : 'A';
@@ -639,7 +654,7 @@ function Watching({ watch, reading }: { watch: Watch; reading: Reading }) {
           That does not match.{' '}
           {keepUnits(
             (loop && explainLoop(loop, shares)) ??
-              watch.far ??
+              (watch.far && naming(watch.far)) ??
               'Follow the wires and compare them with the text above.',
           )}
         </p>

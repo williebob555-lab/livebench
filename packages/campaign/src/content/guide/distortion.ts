@@ -5,18 +5,6 @@ export const distortion: Record<string, Guide> = {
   'clip-the-tops': {
     steps: [
       {
-        id: 'diodes',
-        title: 'A lid for the wave',
-        why: 'Below 0.4 V a diode is asleep. A little above 0.5 V it lets through whatever comes. From the signal to ground, it is a **lid** at a fixed height.',
-        guess: {
-          question: 'One diode is a lid for the upper half. What limits the lower half?',
-          options: ['The same diode', 'A second one, turned around', 'Nothing can'],
-          right: 1,
-          because: 'Each looks in one direction, so it takes one for each half.',
-        },
-        sum: false,
-      },
-      {
         id: 'resistor',
         title: 'Who takes the rest?',
         why: 'The guitar pushes up to 3 V, and the lid stops at 0.6 V. A resistor in line takes the difference and sets the current.',
@@ -40,11 +28,6 @@ export const distortion: Record<string, Guide> = {
           because:
             'When the signal goes below zero, current comes up from ground through this diode.',
         },
-      },
-      {
-        id: 'height',
-        title: 'Predict the height of the lid',
-        why: 'The voltage of a diode follows from its current, but hardly changes with it. Ten times the current adds only 0.1 V. The two constants are from the data sheet.',
       },
     ],
     meaning: {
@@ -159,19 +142,25 @@ export const distortion: Record<string, Guide> = {
           { part: 'u', as: 'op-amp', at: { x: 18, y: -8 } },
           {
             part: 'r2',
-            as: 'from the output to −',
+            as: 'resistor from the output to −',
             name: 'R2',
             at: { x: 18, y: -14 },
             rotation: 180,
           },
-          { part: 'r1', as: 'from − to ground', name: 'R1', at: { x: 12, y: -4 }, rotation: 90 },
+          {
+            part: 'r1',
+            as: 'resistor from − to ground',
+            name: 'R1',
+            at: { x: 12, y: -4 },
+            rotation: 90,
+          },
         ],
         act: 'The guitar goes to the + input. The op-amp needs both supplies.',
       },
       {
         id: 'diodes',
         title: 'Bend the loud ones',
-        why: 'Across R2, two diodes wake up as soon as a note gets loud. Then they take over from R2, and the gain falls **gradually**. The output is the guitar plus the voltage of a diode, so it never goes quite flat.',
+        why: 'Across {r2}, two diodes wake up as soon as a note gets loud. Then they take over from {r2}, and the gain falls **gradually**. The output is the guitar plus the voltage of a diode, so it never goes quite flat.',
         take: [
           { part: 'd1', as: 'for the upper half', at: { x: 18, y: -18 }, rotation: 180 },
           { part: 'd2', as: 'for the lower half', at: { x: 18, y: -21 } },
@@ -184,13 +173,8 @@ export const distortion: Record<string, Guide> = {
           ],
           ask: 'Both diodes hang on the output, one each way round. Where do their free ends go, so that they turn down **the gain**, not the output?',
           because:
-            'Beside R2, they make its resistance smaller for loud notes. To ground, they would cut the output off hard.',
+            'Beside {r2}, they make its resistance smaller for loud notes. To ground, they would cut the output off hard.',
         },
-      },
-      {
-        id: 'quiet',
-        title: 'Predict the quiet note',
-        why: 'At 10 mV the diodes sleep, so only the two resistors count.',
       },
     ],
     meaning: {
@@ -211,7 +195,7 @@ export const distortion: Record<string, Guide> = {
     },
     again: {
       story:
-        'A bass player wants a gain of 48, with 1 kΩ from the − input to ground. The next device has 10 kΩ. Which R2 goes from the output to the − input?',
+        'A bass player wants a gain of 48, with an R1 of 1 kΩ from the − input to ground. The next device has 10 kΩ. Which R2 goes from the output to the − input?',
       sum: {
         question: 'Which R2 gives a gain of 48?',
         formula: 'R_2 = (G - 1) * R_1',
@@ -291,11 +275,6 @@ export const distortion: Record<string, Guide> = {
           because:
             'The current through the tube makes the wave at the plate, across the resistor on top.',
         },
-      },
-      {
-        id: 'gain',
-        title: 'Predict the gain',
-        why: 'The tube could amplify 100 times. It loses a part in its own resistance, and another because the cathode moves along with the wave.',
       },
     ],
     meaning: {
@@ -405,13 +384,13 @@ export const distortion: Record<string, Guide> = {
       {
         id: 'drive',
         title: 'Drive is a gain that you can turn',
-        why: 'The knob takes the place of R2. Across it lie two diodes, as in "Bend it softly". Down, the gain is one and they sleep. Up, even a soft touch wakes them.',
+        why: 'The knob takes the place of the resistor from the output to the − input. Across it lie two diodes, as in "Bend it softly". Down, the gain is one and they sleep. Up, even a soft touch wakes them.',
         take: [
           { part: 'd1', as: 'across Drive', at: { x: 20, y: -16 }, rotation: 180 },
           { part: 'd2', as: 'across Drive, turned around', at: { x: 20, y: -19 } },
           {
             part: 'r1',
-            as: 'from the − input down',
+            as: 'resistor from the − input down',
             name: 'R1',
             at: { x: 17, y: -5 },
             rotation: 180,
@@ -422,14 +401,14 @@ export const distortion: Record<string, Guide> = {
       {
         id: 'bass',
         title: 'One capacitor, two jobs',
-        why: 'Between R1 and ground, it blocks steady current, so that the 4.5 V are not amplified too. And it decides how low the full gain reaches.',
-        take: [{ part: 'c1', as: 'from R1 to ground', at: { x: 13, y: 1 }, rotation: 90 }],
-        act: 'R1 has no other way to ground.',
+        why: 'Between {r1} and ground, a capacitor blocks steady current, so that the 4.5 V are not amplified too. And it decides how low the full gain reaches.',
+        take: [{ part: 'c1', as: 'the last way to ground', at: { x: 13, y: 1 }, rotation: 90 }],
+        act: '{r1} has no other way to ground.',
         watch: {
           about: 'At the output of the op-amp, at rest',
           signal: voltage('u.out', 'ground.gnd'),
           expect: 4.5,
-          far: 'If it sticks near 0 or 9 V, the steady part is amplified. R1 may only reach ground through its capacitor.',
+          far: 'If it sticks near 0 or 9 V, the steady part is amplified. {r1} may only reach ground through its capacitor.',
         },
       },
       {

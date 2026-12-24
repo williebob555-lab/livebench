@@ -22,7 +22,7 @@ import {
   startingCircuit,
 } from './model/check.ts';
 import { type Condition, conditionsOf, restoreSettings } from './model/given.ts';
-import { AGAIN, wayOf } from './model/guide.ts';
+import { AGAIN, guideOf } from './model/guide.ts';
 import { applyChange, type Handout, helpWith } from './model/helping.ts';
 import {
   bonusKey,
@@ -365,7 +365,7 @@ export class Campaign {
   build(step: GuideStep): void {
     const skill = this.current.get();
     const store = this.#bench.circuit.get();
-    const guide = skill && wayOf(skill);
+    const guide = skill && guideOf(skill);
     if (!skill?.challenge || !guide || !store) return;
     const { assembly, changes } = helpWith(store.get(), skill.challenge, guide, step, catalog);
     const { core, runCommand, valueInHand } = this.#bench;
@@ -393,7 +393,7 @@ export class Campaign {
   /** Runs what a step has built, if there is something to see. */
   tryOut(step: GuideStep): void {
     const skill = this.current.get();
-    const steps = (skill && wayOf(skill)?.steps) ?? [];
+    const steps = (skill && guideOf(skill)?.steps) ?? [];
     // The next step may ask what the bench shows, and then it should not have to be started first.
     const isWatched = step.watch !== undefined || steps[steps.indexOf(step) + 1]?.watch;
     this.#bench.runCommand(isWatched ? 'transport.runFromStart' : 'transport.startOver');
@@ -536,7 +536,7 @@ export class Campaign {
   /** Goes on where the learner left, or from the start for a challenge that is solved once more. */
   #wayFromStart(): Way {
     const skill = this.current.get();
-    const steps = (skill && wayOf(skill)?.steps) ?? [];
+    const steps = (skill && guideOf(skill)?.steps) ?? [];
     const { studied, replaying } = this.progress.get();
     const worked =
       skill && !replaying.has(skill.id)
