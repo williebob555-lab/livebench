@@ -4,6 +4,7 @@
 
 - If you pick another place for your LiveBench folder while a challenge is open, the challenge is
   saved first and goes on in the new place. Before, the last change could stay behind in the old one.
+- A burnt transistor no longer heats up without limit: its short melts open, as in a real one.
 
 ## 0.5.0
 
