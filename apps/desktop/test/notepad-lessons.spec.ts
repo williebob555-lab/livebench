@@ -64,3 +64,67 @@ test('the notepad opens beside a lesson, and its results answer questions', asyn
   await page.keyboard.press('Control+e');
   await expect(notes).toBeFocused();
 });
+
+test('values in a lesson are copied with a click, and put into the notepad with another', async ({
+  launch,
+}) => {
+  const { page, command } = await launch();
+  await command('Lesson: Splitting a voltage');
+  await page.getByRole('button', { name: 'Notepad', exact: true }).click();
+  const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
+  const stage = page.getByRole('region', { name: 'Circuit' });
+  const inPicture = stage.locator('.figure-value');
+
+  // What is asked for has no value yet, and the numbers of a wrong guess stay in the picture.
+  await expect(inPicture).toHaveText([/^3.kΩ$/, /^2.kΩ$/, /^10.V$/]);
+  await page.getByRole('button', { name: 'Each gets half, 5 V' }).click();
+  await expect(inPicture).toHaveText([/^3.kΩ$/, /^2.kΩ$/, /^10.V$/]);
+  await page.getByRole('button', { name: 'Let it go' }).click();
+  await page.getByRole('button', { name: /^The 3 kΩ gets more/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  // From the picture and from the text, with one click each.
+  await notes.fill('V = \nR = ');
+  /** At the end of a line, or below them all. */
+  const clickLine = async (line: number) => {
+    const field = await notes.boundingBox();
+    if (!field) throw new Error('There is no notepad.');
+    await page.mouse.click(field.x + field.width - 12, field.y + 28 * line + 14);
+  };
+  await inPicture.getByText('10').click();
+  await expect(page.getByText('Click where 10 V goes.')).toBeVisible();
+  await clickLine(0);
+  await expect(notes).toHaveValue('V = 10 V\nR = ');
+  const article = page.locator('.lesson-page');
+  await inPicture.getByText('3').click();
+  if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'waiting.png') });
+  await clickLine(1);
+  await expect(notes).toHaveValue('V = 10 V\nR = 3 kΩ');
+  // It is put there once.
+  await clickLine(1);
+  await expect(notes).toHaveValue('V = 10 V\nR = 3 kΩ');
+
+  // Below the last line, the click begins a new one.
+  await article.getByRole('button', { name: /^2.V$/ }).click();
+  await clickLine(4);
+  await expect(notes).toHaveValue('V = 10 V\nR = 3 kΩ\n2 V');
+
+  // Escape stops the waiting.
+  await article.getByRole('button', { name: /^3.V$/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Click where')).toBeHidden();
+  await clickLine(1);
+  await expect(notes).toHaveValue('V = 10 V\nR = 3 kΩ\n2 V');
+
+  // The notepad's own results are not put into the notepad.
+  await notes.fill('V = 10 V\nR = 3 kΩ + 2 kΩ\nV / R');
+  await page.getByRole('button', { name: /^Copy 2.mA$/ }).click();
+  await clickLine(0);
+  await expect(notes).toHaveValue('V = 10 V\nR = 3 kΩ + 2 kΩ\nV / R');
+
+  // And from the notepad into the answer.
+  await page.getByRole('button', { name: /^Copy 2.mA$/ }).click();
+  const answer = page.getByRole('textbox', { name: 'Your answer in mA' });
+  await answer.click();
+  await expect(answer).toHaveValue('2');
+});

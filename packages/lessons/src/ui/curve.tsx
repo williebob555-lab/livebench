@@ -1,6 +1,7 @@
 import { formatQuantity } from '@livebench/ui';
 import { ampsThrough, ledVolts } from '../circuit.ts';
 import type { CurveView } from '../types.ts';
+import { CopyValueInFigure } from './copy-value.tsx';
 
 const LEFT = 92;
 const RIGHT = 640;
@@ -117,8 +118,8 @@ export function Curve({ view }: { view: CurveView }) {
               y={y(amps) - (i === 0 ? 10 : 2)}
               textAnchor="end"
             >
-              {volts.toFixed(1)}
-              {'\u202f'}V, {formatQuantity(amps, 'A', 2)}
+              <CopyValueInFigure text={`${volts.toFixed(1)}\u202fV`} />,{' '}
+              <CopyValueInFigure text={formatQuantity(amps, 'A', 2)} />
             </text>
           </g>
         );

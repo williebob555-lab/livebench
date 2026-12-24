@@ -1,6 +1,7 @@
 import { formatQuantity } from '@livebench/ui';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { type FigurePart, type HeightsView, isSettled, solve } from '../circuit.ts';
+import { CopyValueInFigure } from './copy-value.tsx';
 import { type Spot, type Stream, useFlow } from './flow.ts';
 import { PartPicture, subjectOf } from './part-picture.tsx';
 
@@ -141,6 +142,9 @@ export function Heights({ view, isSmall = false }: { view: HeightsView; isSmall?
 
   const settled = isSettled(solved);
   const isGuess = view.supposed !== undefined && !settled;
+  // Neither a wrong guess nor a number that is still moving is worth copying.
+  const isCopyable =
+    !isSmall && view.supposed === undefined && levels.every((value, i) => value === goal[i]);
   const color = (at: number) =>
     `color-mix(in oklab, var(--voltage-positive) ${Math.round((100 * at) / supply)}%, var(--voltage-zero))`;
   const levelAt = (spotY: number) => ((BOTTOM - spotY) / (BOTTOM - TOP)) * supply;
@@ -168,6 +172,8 @@ export function Heights({ view, isSmall = false }: { view: HeightsView; isSmall?
       to={to}
       colors={[color(levelAt(from[1])), color(levelAt(to[1]))]}
       gradient={`${isSmall ? 'small' : 'large'}-${key}`}
+      isCopyable={isCopyable}
+      canCopyParts={!isSmall}
       volts={isLevelHidden ? '?' : volts(levelAt(from[1]) - levelAt(to[1]))}
       amps={hidden?.includes('amps') ? '?' : amps(current)}
       unit={isSmall ? 48 : 32}
@@ -235,8 +241,7 @@ export function Heights({ view, isSmall = false }: { view: HeightsView; isSmall?
       <text className="figure-level" x={BATTERY} y={TOP - 16} textAnchor="middle">
         {view.supplyName && <NameSpan name={view.supplyName} />}
         {view.supplyName && ' = '}
-        {supply}
-        {'\u202f'}V
+        <FigureValue text={`${supply}\u202fV`} isCopyable={!isSmall} />
       </text>
       <text className="figure-level" x={BATTERY} y={BOTTOM + 30} textAnchor="middle">
         0{'\u202f'}V
@@ -258,7 +263,10 @@ export function Heights({ view, isSmall = false }: { view: HeightsView; isSmall?
               >
                 {view.middleName && <NameSpan name={view.middleName} />}
                 {view.middleName && ' = '}
-                {isLevelHidden ? '?' : volts(levels[i + 1] ?? 0)}
+                <FigureValue
+                  text={isLevelHidden ? '?' : volts(levels[i + 1] ?? 0)}
+                  isCopyable={isCopyable}
+                />
               </text>
             </g>
           );
@@ -306,6 +314,10 @@ interface PartOnSlopeProps {
   amps: string;
   /** Size of the part. */
   unit: number;
+  /** Voltages and currents. */
+  isCopyable: boolean;
+  /** Values such as '3 kΩ', which stay true beside a wrong guess. */
+  canCopyParts: boolean;
   /** Brightness of an LED. */
   light: number;
 }
@@ -319,6 +331,8 @@ function PartOnSlope({
   volts,
   amps,
   unit,
+  isCopyable,
+  canCopyParts,
   light,
 }: PartOnSlopeProps) {
   const [x1, y1] = from;
@@ -374,10 +388,12 @@ function PartOnSlope({
       <text className="figure-part" x={labelX} y={labelY} textAnchor="end">
         {part.name && <NameSpan name={part.name} />}
         {part.name && part.kind === 'resistor' && ' = '}
-        {(!part.name || part.kind === 'resistor') && value}
+        {(!part.name || part.kind === 'resistor') && (
+          <FigureValue text={value} isCopyable={canCopyParts && part.kind === 'resistor'} />
+        )}
       </text>
       <text className="figure-amps" x={labelX} y={labelY + 20} textAnchor="end">
-        {amps}
+        <FigureValue text={amps} isCopyable={isCopyable} />
       </text>
       {tall > 12 && (
         <path
@@ -386,10 +402,15 @@ function PartOnSlope({
         />
       )}
       <text className="figure-volts" x={measureX + 9} y={y + 6}>
-        {volts}
+        <FigureValue text={volts} isCopyable={isCopyable} />
       </text>
     </g>
   );
+}
+
+/** What is still asked for stands there as '?'. */
+function FigureValue({ text, isCopyable }: { text: string; isCopyable: boolean }) {
+  return isCopyable && !text.includes('?') ? <CopyValueInFigure text={text} /> : text;
 }
 
 function NameSpan({ name }: { name: string }) {
