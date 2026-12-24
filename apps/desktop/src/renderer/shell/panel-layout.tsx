@@ -66,6 +66,7 @@ export function PanelLayout() {
     });
     app.panelHost = {
       show: (id) => showPanel(app, api, id),
+      peek: (id) => peekPanel(app, api, id),
       toggle: (id) => togglePanel(app, api, id),
       reset: () => {
         api.clear();
@@ -202,6 +203,23 @@ function showPanel(app: App, api: DockviewApi, id: string): void {
   }
   const panel = app.panels.find((candidate) => candidate.id === id);
   if (panel) addPanel(app, api, panel);
+}
+
+/** Shows a panel until the function is called, unless the user has gone elsewhere by then. */
+function peekPanel(app: App, api: DockviewApi, id: string): () => void {
+  if (api.getPanel(id)?.api.isVisible) return () => {};
+  const wasOpen = api.getPanel(id) !== undefined;
+  const inFront = api.groups.flatMap((group) => group.activePanel ?? []);
+  showPanel(app, api, id);
+  return () => {
+    const panel = api.getPanel(id);
+    if (!panel?.api.isVisible) return;
+    const covered = inFront.find(
+      (other) => other.group === panel.group && api.getPanel(other.id) === other,
+    );
+    covered?.api.setActive();
+    if (!wasOpen) api.removePanel(panel);
+  };
 }
 
 /** Closes a panel that is in view, or opens it to write in it at once. */

@@ -505,6 +505,8 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
     const id = hit && (hit.kind === 'terminal' ? hit.end.part : hit.id);
     if (id === undefined) {
       stopWaiting();
+      // A formula that is being written stays, because it can be seen and closed.
+      if (!editor.formula.get()) editor.context.references.place.set(null);
       if (!does('workspace.selectMore', event)) editor.select([]);
       return;
     }
@@ -517,6 +519,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       return;
     }
     editor.select([id]);
+    if (hit?.kind !== 'control') editor.offerValues(id);
     const part = editor.document?.parts[id];
     const definition = part && editor.catalog.get(part.type);
     if (hit?.kind !== 'control' || !definition) return;

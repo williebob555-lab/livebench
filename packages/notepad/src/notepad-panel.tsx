@@ -12,7 +12,6 @@ import {
 } from 'react';
 import type { LineResult, ValueResult } from './calculate.ts';
 import { notepadFor } from './notepad.ts';
-import { Suggestions, useSuggestions } from './suggestions.tsx';
 import './notepad.css';
 
 type ResultOf<Kind extends LineResult['kind']> = Extract<LineResult, { kind: Kind }>;
@@ -36,9 +35,10 @@ export function NotepadPanel() {
   const field = useRef<HTMLTextAreaElement>(null);
   const rest = useRef<HTMLDivElement>(null);
   const lines = page.split('\n');
-  const suggestions = useSuggestions(page, (from, to, text) => {
-    if (field.current) type(field.current, from, to, text);
-  });
+  const [isFocused, setFocused] = useState(false);
+  const isOpenForPart = notepad.isPlace(useObservable(context.references.place));
+  // Where the value will go, while the user looks for it on the bench.
+  const caret = isOpenForPart && !isFocused ? (notepad.cursor ?? page.length) : null;
 
   useEffect(() => {
     const text = field.current;
@@ -48,9 +48,15 @@ export function NotepadPanel() {
     if (cursor !== null) text.setSelectionRange(cursor, cursor);
     return () => {
       notepad.field = null;
+      notepad.leavePlace();
     };
   }, [notepad]);
 
+  const followCursor = ({ selectionStart, selectionEnd, value }: HTMLTextAreaElement) => {
+    notepad.cursor = selectionStart;
+    notepad.line.set(value.slice(0, selectionStart).split('\n').length - 1);
+    notepad.offerPlace(selectionStart, selectionEnd);
+  };
   /** Below the last line, a click begins a new one. */
   const startLine = (event: MouseEvent<HTMLElement>) => {
     const top = rest.current?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY;
@@ -95,7 +101,7 @@ export function NotepadPanel() {
         {lines.map((line, index) => [
           // Invisible, below the text field: as high as the line is there, also when it wraps.
           <div key={`line ${index}`} className="notepad-line" aria-hidden>
-            {line || '\u200b'}
+            <LineText lines={lines} index={index} caret={caret} />
           </div>,
           <div key={`result ${index}`} className="notepad-result">
             <Measured line={index} text={line} />
@@ -121,25 +127,65 @@ export function NotepadPanel() {
           // Whoever types on has other plans than to put the copied value here.
           onKeyDown={(event) => {
             notepad.stopWaiting();
-            suggestions.onKeyDown(event);
+            if (event.key === 'Escape') notepad.leavePlace();
           }}
-          onChange={(event) => notepad.write(event.target.value)}
-          onBlur={() => suggestions.setCursor(null)}
-          onSelect={({ currentTarget }) => {
-            const { selectionStart, selectionEnd, value } = currentTarget;
-            notepad.cursor = selectionStart;
-            suggestions.setCursor(selectionStart === selectionEnd ? selectionStart : null);
-            notepad.line.set(value.slice(0, selectionStart).split('\n').length - 1);
+          onChange={({ target }) => {
+            notepad.write(target.value);
+            followCursor(target);
           }}
+          onFocus={({ currentTarget }) => {
+            setFocused(true);
+            notepad.offerPlace(currentTarget.selectionStart, currentTarget.selectionEnd);
+          }}
+          onBlur={({ relatedTarget }) => {
+            setFocused(false);
+            // A value can still be picked on the bench. An empty line asks for one only if the user
+            // goes there at once.
+            const isOnBench = relatedTarget?.matches('canvas') === true;
+            const isWriting = relatedTarget?.matches('input, textarea, select') === true;
+            if (isWriting || (notepad.isOnEmptyLine && !isOnBench)) notepad.leavePlace();
+          }}
+          onSelect={({ currentTarget }) => followCursor(currentTarget)}
         />
-        <Suggestions {...suggestions} />
       </div>
       {incoming !== null && (
         <p className="notepad-waiting" role="status">
           Click where {incoming} goes.
         </p>
       )}
+      {incoming === null && isOpenForPart && (caret !== null || isPartNamed(page, notepad)) && (
+        <p className="notepad-waiting" role="status">
+          Click a part, then the value to use.
+        </p>
+      )}
     </div>
+  );
+}
+
+/** After 'LED.' only one of its values can come next. */
+const isPartNamed = (page: string, { cursor }: { cursor: number | null }): boolean =>
+  /[\p{L}_][\p{L}\d_]*\.$/u.test(page.slice(0, cursor ?? page.length));
+
+/** A line, with a mark in it where the text cursor was. */
+function LineText({
+  lines,
+  index,
+  caret,
+}: {
+  lines: string[];
+  index: number;
+  caret: number | null;
+}) {
+  const line = lines[index] ?? '';
+  if (caret === null) return line || '\u200b';
+  const at = caret - lines.slice(0, index).reduce((length, one) => length + one.length + 1, 0);
+  if (at < 0 || at > line.length) return line || '\u200b';
+  return (
+    <>
+      {line.slice(0, at)}
+      <i className="notepad-caret" />
+      {line.slice(at) || '\u200b'}
+    </>
   );
 }
 

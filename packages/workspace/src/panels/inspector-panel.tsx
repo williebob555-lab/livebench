@@ -2,15 +2,16 @@ import { type PartDefinition, partKey } from '@livebench/catalog';
 import { compileNetlist, type Part, type Problem, type Wire } from '@livebench/document';
 import { handleOf } from '@livebench/formula';
 import { useBench, useSetting, useShortcut } from '@livebench/module';
-import { Button, Segmented, useObservable } from '@livebench/ui';
+import { Button, formatQuantity, Segmented, useObservable } from '@livebench/ui';
 import { BookOpenText, ChevronRight, TriangleAlert } from 'lucide-react';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { partOfDevice } from '../editor.ts';
 import { terminalReference } from '../live/references.ts';
 import type { SteadyReading } from '../live/steady.ts';
 import { ownedParts } from '../settings.ts';
 import { bridgedParts } from '../wiring/boards.ts';
+import { PickingBar } from './formula-field.tsx';
 import { useDocument, useEditor, useLive, useSteady } from './hooks.ts';
 import { voltageAcross } from './hover-card.tsx';
 import { ParamForm } from './param-form.tsx';
@@ -32,6 +33,7 @@ export function InspectorPanel() {
   const definition = part && editor.catalog.get(part.type);
   return (
     <div className="ws-inspector lb-paper">
+      <PickingBar />
       {parts.length === 1 && part && definition ? (
         <PartDetails key={part.id} part={part} definition={definition} />
       ) : parts.length === 0 && wires.length === 1 && wire ? (
@@ -261,6 +263,7 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
             </dd>
           </>
         )}
+        {definition.terminals.length === 2 && <RmsFacts handle={handle} />}
         {power && (
           <>
             <dt>Power</dt>
@@ -278,6 +281,26 @@ function PartReadings({ part, definition }: { part: Part; definition: PartDefini
       </dl>
     </section>
   );
+}
+
+/** The RMS values between two ends, where they differ from the averages. */
+function RmsFacts({ handle }: { handle: string }) {
+  const { references } = useBench();
+  return ['V', 'I'].map((letter) => {
+    const [mean, rms] = [`${handle}.${letter}`, `${handle}.${letter}rms`].map((name) =>
+      references.read(name),
+    );
+    if (!mean || !rms || 'problem' in mean || 'problem' in rms) return null;
+    if (rms.value <= mean.value * 1.02) return null;
+    return (
+      <Fragment key={letter}>
+        <dt>{rms.label}</dt>
+        <dd>
+          <Reference name={rms.name}>{formatQuantity(rms.value, rms.unit)}</Reference>
+        </dd>
+      </Fragment>
+    );
+  });
 }
 
 function WireDetails({ wire }: { wire: Wire }) {

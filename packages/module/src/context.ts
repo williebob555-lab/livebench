@@ -128,6 +128,8 @@ export interface BenchContext {
   runCommand(id: string): void;
   /** Opens a panel, or brings it to the front. */
   showPanel(id: string): void;
+  /** Brings a panel to the front for a moment. The function puts back what was there before. */
+  peekPanel(id: string): () => void;
   /** The module's screen that covers the bench or start screen, if any. */
   screen: Readable<{ id: string; title: string } | null>;
   /** Covers the bench with a module's screen, or goes back to the bench with null. */

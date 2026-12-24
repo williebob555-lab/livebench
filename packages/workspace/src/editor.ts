@@ -31,11 +31,13 @@ import {
 import {
   CalculationError,
   evaluateFormula,
+  hasRoomForValue,
+  placeName,
   type Quantity,
   quantityOf,
   referencesIn,
 } from '@livebench/formula';
-import type { Assembly, BenchContext, PartInHand } from '@livebench/module';
+import type { Assembly, BenchContext, PartInHand, ReferencePlace } from '@livebench/module';
 import { formatQuantity, Observable, parseQuantity } from '@livebench/ui';
 import type { Hit } from './hit.ts';
 import { inSentence } from './labels.ts';
@@ -134,6 +136,17 @@ export type Popup =
   | { kind: 'note'; screen: Point; at: Point; note: string | null }
   | null;
 
+/** A formula for a setting while it is written. Other parts can be selected meanwhile. */
+export interface FormulaDraft {
+  part: string;
+  param: NumberParam;
+  text: string;
+  /** Where the next value goes. */
+  cursor: number;
+  /** It is written in the field of the setting itself, and not at the top of the inspector. */
+  inPlace: boolean;
+}
+
 /**
  * The state of the workspace and every action a user can take in it. Pointer handling, commands and
  * panels all go through here, so they always agree.
@@ -144,6 +157,7 @@ export class Editor {
   readonly mode = new Observable<Mode>({ kind: 'select' });
   readonly hover = new Observable<HoverInfo>(null);
   readonly popup = new Observable<Popup>(null);
+  readonly formula = new Observable<FormulaDraft | null>(null);
   readonly scales = new Observable<Scales>({ voltage: 1, current: 1e-3 });
   readonly zoom = new Observable(1);
   /** Counts up a few times a second while readings change, for text that shows them. */
@@ -176,8 +190,22 @@ export class Editor {
   #router: { document: CircuitDocument; replaces: string | undefined; router: Router } | null =
     null;
 
+  /** Puts back the panel that the inspector has covered for a moment. */
+  #unpeek: (() => void) | null = null;
+
   constructor(context: BenchContext) {
     this.context = context;
+    const { place } = context.references;
+    const own: ReferencePlace = { label: 'the formula', insert: (name) => this.#pick(name) };
+    this.formula.subscribe(() => {
+      if (this.formula.get()) place.set(own);
+      else if (place.get() === own) place.set(null);
+    });
+    place.subscribe(() => {
+      if (place.get()) return;
+      this.#unpeek?.();
+      this.#unpeek = null;
+    });
   }
 
   get store(): DocumentStore | null {
@@ -211,6 +239,8 @@ export class Editor {
         id in document.wires ||
         id in document.junctions ||
         id in document.notes);
+    const written = this.formula.get();
+    if (written && !document?.parts[written.part]) this.formula.set(null);
     const kept = [...this.selection].filter(exists);
     if (kept.length !== this.selection.size) this.select(kept);
   }
@@ -693,7 +723,11 @@ export class Editor {
 
   /** Escape: first stops what is in progress, then clears the selection. */
   escape(): void {
-    if (this.mode.get().kind !== 'select' || this.popup.get()) this.cancel();
+    const { place } = this.context.references;
+    if (this.mode.get().kind === 'select' && !this.popup.get() && place.get()) {
+      this.formula.set(null);
+      place.set(null);
+    } else if (this.mode.get().kind !== 'select' || this.popup.get()) this.cancel();
     else this.select([]);
   }
 
@@ -897,6 +931,50 @@ export class Editor {
       title: `${part.name} is ${formatQuantity(value, param.unit, 4)} now`,
       detail: `${measured.join(' and ')} is measured and changes, so ${part.name} keeps this value and does not follow it.`,
     });
+  }
+
+  /** Begins to write a formula for a setting, or goes on with the one that it follows. */
+  beginFormula(part: string, param: NumberParam, text: string, cursor = text.length): void {
+    this.formula.set({ part, param, text, cursor, inPlace: true });
+  }
+
+  /** Writes the value of a part into the formula, in place of one that was just picked. */
+  #pick(name: string): void {
+    const draft = this.formula.get();
+    if (!draft) return;
+    const before = draft.text.slice(0, draft.cursor);
+    const { over, text } = placeName(before, name, true);
+    const start = before.slice(0, before.length - over) + text;
+    this.formula.set({
+      ...draft,
+      text: start + draft.text.slice(draft.cursor),
+      cursor: start.length,
+    });
+  }
+
+  /** Whether the formula can be used as it is. */
+  accepts({ part, param, text }: FormulaDraft): boolean {
+    const value = parseQuantity(text.replace(/^\s*=/, ''), param.unit);
+    if (value !== null) return value >= param.min && value <= param.max;
+    return 'value' in this.readFormula(part, param, text);
+  }
+
+  /** Puts the formula that is being written into its setting. */
+  finishFormula(): void {
+    const draft = this.formula.get();
+    if (!draft) return;
+    this.formula.set(null);
+    const { part, param, text } = draft;
+    const value = parseQuantity(text.replace(/^\s*=/, ''), param.unit);
+    if (value !== null && this.accepts(draft)) this.setPartParam(part, param.id, value);
+    else if (text.replace(/^\s*=/, '').trim()) this.setFormula(part, param, text);
+  }
+
+  /** While something waits for a value, a click on a part shows what there is to pick. */
+  offerValues(id: string): void {
+    if (!this.context.references.place.get() || !this.document?.parts[id]) return;
+    const unpeek = this.context.peekPanel('workspace.inspector');
+    this.#unpeek ??= unpeek;
   }
 
   /** The setting of a part that takes this value or formula, or undefined if none does. */
@@ -1257,6 +1335,11 @@ export type FormulaResult =
 /** '=2*R1', or something that uses the value of a part, such as 'R1.R / 2'. */
 export const isFormula = (text: string): boolean =>
   /^\s*=/.test(text) || referencesIn(text).length > 0;
+
+/** Whether typed text turns into a formula: '=', '2*' or 'R1.', but not '-', '5-' or '1e-'. */
+export const beginsFormula = (text: string): boolean =>
+  /^\s*=/.test(text) ||
+  (text.trim() !== '' && !/^\s*[\d.,]*(e?[+\-−])?\s*$/i.test(text) && hasRoomForValue(text));
 
 /** '4.7 kΩ', '-12 V' or '100n', and not a sentence that begins with a number. */
 const looksLikeValue = (text: string): boolean =>

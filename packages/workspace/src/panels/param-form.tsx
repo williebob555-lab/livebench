@@ -20,10 +20,11 @@ import {
 } from '@livebench/document';
 import { useBench } from '@livebench/module';
 import { Button, formatQuantity, NumberField, Switch, Tooltip, useObservable } from '@livebench/ui';
-import { Link, Lock } from 'lucide-react';
-import { useRef } from 'react';
-import { isFormula } from '../editor.ts';
+import { Equal, Link, Lock } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { beginsFormula, isFormula } from '../editor.ts';
 import { inSentence } from '../labels.ts';
+import { FormulaField } from './formula-field.tsx';
 import { useDocument, useEditor } from './hooks.ts';
 import { Reference } from './reference.tsx';
 
@@ -280,6 +281,26 @@ function NumberEditor({
   const editor = useEditor();
   const document = useDocument();
   const gesture = useRef<ReturnType<NonNullable<typeof editor.store>['gesture']> | null>(null);
+  const written = useObservable(editor.formula);
+  // The setting can be on screen twice. The formula stays in the field where it was begun.
+  const [isHere, setHere] = useState(false);
+  const isWriting =
+    isHere &&
+    written?.inPlace === true &&
+    written.part === part.id &&
+    written.param.id === param.id;
+  const followed = document ? formulaOf(document, part.id, param.id) : undefined;
+  const begin = (text: string, cursor?: number) => {
+    setHere(true);
+    editor.beginFormula(part.id, param, text, cursor);
+  };
+  const leave = useRef(() => {});
+  leave.current = () => {
+    const draft = editor.formula.get();
+    if (isWriting && draft) editor.formula.set({ ...draft, inPlace: false });
+  };
+  // Another part was selected to pick a value from it.
+  useEffect(() => () => leave.current(), []);
   const [low, high] = slider ?? [param.min, param.max];
   const isLog = param.scale === 'log' && low > 0;
   const toSlider = (v: number) =>
@@ -315,30 +336,54 @@ function NumberEditor({
           onBlur={finish}
         />
       )}
-      <NumberField
-        label={param.label}
-        value={value}
-        unit={param.unit}
-        min={param.min}
-        max={param.max}
-        scale={param.scale}
-        onChange={(next) => {
-          // The same number typed over a formula has to end it too.
-          if (next !== value) editor.setPartParam(part.id, param.id, next);
-          else {
-            editor.store?.edit(`Change ${part.name}`, (draft) => {
-              const target = draft.parts[part.id];
-              if (target) unlink(target, param.id);
-            });
-          }
-        }}
-        formula={{
-          text: document ? formulaOf(document, part.id, param.id) : undefined,
-          isFormula,
-          accepts: (text) => 'value' in editor.readFormula(part.id, param, text),
-          onChange: (text) => editor.setFormula(part.id, param, text),
-        }}
-      />
+      {isWriting ? (
+        <FormulaField label={param.label} />
+      ) : (
+        <NumberField
+          label={param.label}
+          value={value}
+          unit={param.unit}
+          min={param.min}
+          max={param.max}
+          scale={param.scale}
+          onChange={(next) => {
+            // The same number typed over a formula has to end it too.
+            if (next !== value) editor.setPartParam(part.id, param.id, next);
+            else {
+              editor.store?.edit(`Change ${part.name}`, (draft) => {
+                const target = draft.parts[part.id];
+                if (target) unlink(target, param.id);
+              });
+            }
+          }}
+          formula={{
+            text: followed,
+            isFormula,
+            begin: (text, cursor) => {
+              if (beginsFormula(text)) begin(text, cursor);
+              return beginsFormula(text);
+            },
+            accepts: (text) => 'value' in editor.readFormula(part.id, param, text),
+            onChange: (text) => editor.setFormula(part.id, param, text),
+          }}
+        />
+      )}
+      {!isWriting && (
+        <Tooltip
+          title="Use the value of another part"
+          description="Then click the part, and the value to use."
+          side="left"
+        >
+          <button
+            type="button"
+            className="ws-use"
+            aria-label={`Use the value of another part as ${inSentence(param.label)}`}
+            onClick={() => begin(`= ${followed ?? ''}`)}
+          >
+            <Equal aria-hidden="true" />
+          </button>
+        </Tooltip>
+      )}
       <LinkNote part={part} param={param} />
     </span>
   );

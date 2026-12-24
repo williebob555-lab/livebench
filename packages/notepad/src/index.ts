@@ -36,7 +36,7 @@ export const notepadModule: BenchModule = {
     },
   ],
   start: (context) => {
-    context.references.taker = (name) => notepadFor(context).insert(name);
+    context.references.notepad = (name) => notepadFor(context).insert(name);
     return undefined;
   },
   tools: [{ id: 'notepad', component: NotepadButton }],
