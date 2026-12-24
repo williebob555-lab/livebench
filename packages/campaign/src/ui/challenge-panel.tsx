@@ -228,7 +228,7 @@ interface MoreProps {
 function More({ skill, challenge, idea, onIdea }: MoreProps) {
   const campaign = useCampaign();
   const guided = useObservable(campaign.guided);
-  const { at } = useObservable(campaign.way);
+  const { at, begun } = useObservable(campaign.way);
   const step = guideOf(skill)?.steps[at];
   const about = useRef<HTMLDetailsElement>(null);
   const theory = guided && step && theoryOf(skill, step);
@@ -255,7 +255,7 @@ function More({ skill, challenge, idea, onIdea }: MoreProps) {
           {theory && <Background step={theory} />}
         </details>
       )}
-      {guided && !challenge.recall && !campaign.isSolved(skill) && (
+      {guided && begun && !challenge.recall && !campaign.isSolved(skill) && (
         <Button variant="quiet" onClick={() => campaign.setGuided(false)}>
           I’ll do it on my own
         </Button>

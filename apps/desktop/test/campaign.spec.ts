@@ -351,6 +351,8 @@ test('a step asks for one thing at a time, and leaves the wire that matters', as
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   guide = page.getByRole('region', { name: 'Work it out' });
+  // The choice is offered once.
+  await expect(page.getByRole('button', { name: 'I’ll do it on my own' })).toHaveCount(1);
   await guide.getByRole('button', { name: 'Show me the way' }).click();
   await expect(guide.getByText('It stands in the way of the music.')).toBeVisible();
   await guide.getByRole('button', { name: 'Run and measure' }).click();
