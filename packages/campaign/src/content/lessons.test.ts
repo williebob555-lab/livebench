@@ -75,7 +75,8 @@ test('a lesson is on the tree once it is written, and a recalled one helps with 
   expect(lessonsOnTree([lesson], { 'ohms-law': 9 })).toMatchObject([{ id: 'ohms-law', done: 4 }]);
   for (const { id, challenge } of skills) {
     if (!challenge?.recall) continue;
-    const place = lessonPlaces.find((place) => place.id === challenge.recall?.lesson);
-    expect(place?.for).toContain(id);
+    for (const lesson of challenge.recall.lessons) {
+      expect(lessonPlaces.find((place) => place.id === lesson)?.for).toContain(id);
+    }
   }
 });

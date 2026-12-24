@@ -157,16 +157,31 @@ interface AppliedProps {
 
 /** Its lesson has taught the idea. Here is the place to use it, so the text only brings it back. */
 function Applied({ challenge, recall }: AppliedProps) {
-  const { runCommand } = useBench();
+  const { lessons } = useBench();
+  const [first, ...more] = recall.lessons;
   return (
     <section className="guide">
       <Prose text={challenge.brief} />
       <div className="recall">
-        <h3 className="lb-section-title">From the lesson</h3>
+        <h3 className="lb-section-title">
+          {more.length > 0 ? 'From the lessons' : 'From the lesson'}
+        </h3>
         <Prose text={recall.text} />
-        <Button variant="quiet" onClick={() => runCommand(`lessons.${recall.lesson}`)}>
-          <BookOpen aria-hidden /> Open the lesson
-        </Button>
+        {more.length === 0 ? (
+          <Button variant="quiet" onClick={() => lessons.open(first)}>
+            <BookOpen aria-hidden /> Open the lesson
+          </Button>
+        ) : (
+          <ul className="skill-links">
+            {recall.lessons.map((id) => (
+              <li key={id}>
+                <Button variant="quiet" onClick={() => lessons.open(id)}>
+                  <BookOpen aria-hidden /> {lessons.all.find((lesson) => lesson.id === id)?.title}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <Hints hints={challenge.hints} />
     </section>

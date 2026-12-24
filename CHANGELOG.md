@@ -5,6 +5,7 @@
 - Six new lessons complete the introduction: "A way there and back", "A voltage that moves", "How pure is a wave", "What a capacitor does", "Where a filter begins" and "Power and heat". They are on the skill tree and in the list of lessons.
 - Lessons have new pictures: waves that move as the voltage does, the pure waves inside a bent one, a capacitor that fills like a tank, power as the area of a block, and how much of each note a filter leaves.
 - The start screen shows the next three lessons that you have not finished, and a button for all of them.
+- "Close the loop" and "Let the music through" now only recall their lessons and say what to build, as the other two introduction challenges do.
 
 ## 0.9.3
 

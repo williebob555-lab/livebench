@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { expect, test } from './app.ts';
 
 const FOLDER = 'data/bench/Campaign';
@@ -251,26 +252,41 @@ test('the skill tree works with the keyboard, and the goals stay in view with th
   await expect(card).toBeHidden();
 });
 
+const INTRODUCTION = ['close-the-loop', 'set-the-current', 'split-the-voltage'];
+
+/** Goes from the start screen to the bench of a challenge. */
+async function openChallenge(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: new RegExp(`^${name}, `) }).focus();
+  await page.keyboard.press('Enter');
+  await page
+    .locator('.skill footer')
+    .getByRole('button', { name: /Go to the bench|Continue/ })
+    .click();
+}
+
 test('a challenge brings back what its lesson teaches, and leads there and back', async ({
   launch,
   folder,
 }) => {
   const progress = join(folder, FOLDER, 'Progress');
   await mkdir(progress, { recursive: true });
-  await writeFile(join(progress, 'x.json'), log('close-the-loop', 'set-the-current'));
+  await writeFile(join(progress, 'x.json'), log(...INTRODUCTION));
   const { page } = await launch();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  for (const [name, lesson] of [
-    ['Set the current', 'The LED and its resistor'],
-    ['Split the voltage', 'Splitting a voltage'],
+  for (const [name, link, lesson] of [
+    ['Close the loop', 'Open the lesson', 'A way there and back'],
+    ['Set the current', 'Open the lesson', 'The LED and its resistor'],
+    ['Split the voltage', 'Open the lesson', 'Splitting a voltage'],
+    ['Let the music through', 'What a capacitor does', 'What a capacitor does'],
   ] as const) {
     await page.getByRole('button', { name: new RegExp(`^${name}, `) }).focus();
     await page.keyboard.press('Enter');
     await page.locator('.skill footer').getByRole('button').first().click();
     const panel = page.locator('.challenge');
-    await expect(panel.getByRole('heading', { name: 'From the lesson' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: /^From the lesson/ })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Show me the way' })).toHaveCount(0);
-    await panel.getByRole('button', { name: 'Open the lesson' }).click();
+    await panel.getByRole('button', { name: link }).click();
     await expect(page.getByRole('heading', { name: lesson })).toBeVisible();
     await page.getByRole('button', { name: 'Back to the bench' }).click();
     await expect(panel.getByRole('heading', { name })).toBeVisible();
@@ -278,19 +294,16 @@ test('a challenge brings back what its lesson teaches, and leads there and back'
   }
 });
 
-const INTRODUCTION = ['close-the-loop', 'set-the-current', 'split-the-voltage'];
-
 test('a step asks for one thing at a time, and leaves the wire that matters', async ({
   launch,
   folder,
 }) => {
   const progress = join(folder, FOLDER, 'Progress');
   await mkdir(progress, { recursive: true });
-  await writeFile(join(progress, 'x.json'), log(...INTRODUCTION));
+  await writeFile(join(progress, 'x.json'), log(...INTRODUCTION, 'let-the-music-through'));
   const first = await launch();
   let { page } = first;
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await openChallenge(page, 'Save the tweeter');
   let guide = page.getByRole('region', { name: 'Work it out' });
   await guide.getByRole('button', { name: 'Show me the way' }).click();
 
@@ -301,11 +314,11 @@ test('a step asks for one thing at a time, and leaves the wire that matters', as
   await value.press('Enter');
   await expect(guide.getByText(/10\snF does not fit yet/)).toBeVisible();
   await expect(guide.getByRole('button', { name: 'Give me the value' })).toBeVisible();
-  await value.fill('470n');
+  await value.fill('18u');
   await value.press('Enter');
 
   // Then the part. It is dragged from the step onto the bench, with its value.
-  const part = guide.getByRole('button', { name: /470\snF capacitor/ });
+  const part = guide.getByRole('button', { name: /18\sµF capacitor/ });
   await part.scrollIntoViewIfNeeded();
   const [from, bench] = await Promise.all([
     part.boundingBox(),
@@ -326,9 +339,9 @@ test('a step asks for one thing at a time, and leaves the wire that matters', as
   await expect(page.getByText(/A connection is still open.*Step 1 asks/)).toBeVisible();
   await page.getByRole('button', { name: 'Go to step 1' }).click();
   await guide.getByRole('button', { name: 'Tell me where' }).click();
-  await expect(guide.getByRole('listitem').getByText('Amplifier input')).toBeVisible();
+  await expect(guide.getByRole('listitem').getByText('Tweeter')).toBeVisible();
   await page.keyboard.press('Control+s');
-  const path = join(folder, FOLDER, 'Let the music through.livebench');
+  const path = join(folder, FOLDER, 'Save the tweeter.livebench');
   const read = async () => JSON.parse(await readFile(path, 'utf8'));
   await expect
     .poll(async () =>
@@ -344,21 +357,63 @@ test('a step asks for one thing at a time, and leaves the wire that matters', as
     .flatMap(({ from, to }) => [from, to] as { part: string; terminal: string }[])
     .find(({ part }) => part === capacitor?.id);
   const free = { part: capacitor?.id, terminal: used?.terminal === 'a' ? 'b' : 'a' };
-  circuit.wires.mine = { id: 'mine', from: free, to: { part: 'input', terminal: 'a' }, via: [] };
+  circuit.wires.mine = {
+    id: 'mine',
+    from: free,
+    to: { part: 'tweeter', terminal: 'plus' },
+    via: [],
+  };
   await writeFile(path, JSON.stringify(circuit));
 
   ({ page } = await launch());
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
+  await openChallenge(page, 'Save the tweeter');
   guide = page.getByRole('region', { name: 'Work it out' });
   // The choice is offered once.
   await expect(page.getByRole('button', { name: 'I’ll do it on my own' })).toHaveCount(1);
   await guide.getByRole('button', { name: 'Show me the way' }).click();
-  await expect(guide.getByText('It stands in the way of the music.')).toBeVisible();
+  await expect(guide.getByText('has to come through the capacitor')).toBeVisible();
+  await guide.getByRole('button', { name: 'Test my circuit' }).click();
+  await expect(page.getByRole('dialog', { name: 'Passed: Save the tweeter' })).toBeVisible();
+});
+
+test('a step measures the bench and compares it with what was expected', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  await writeFile(join(progress, 'x.json'), log(...INTRODUCTION, 'let-the-music-through'));
+  const first = await launch();
+  await openChallenge(first.page, 'One way only');
+  await expect(first.page.getByRole('heading', { name: 'Goals' })).toBeVisible();
+  await first.electron.close();
+
+  const path = join(folder, FOLDER, 'One way only.livebench');
+  const circuit = JSON.parse(await readFile(path, 'utf8'));
+  circuit.parts.mine = {
+    id: 'mine',
+    type: 'diode',
+    name: 'D1',
+    at: { x: 10, y: -6 },
+    rotation: 0,
+    mirrored: false,
+    preset: '1N4007',
+    params: {},
+  };
+  const wire = (id: string, from: string[], to: string[]) => {
+    const [a, b] = [from, to].map(([part, terminal]) => ({ part, terminal }));
+    circuit.wires[id] = { id, from: a, to: b, via: [] };
+  };
+  wire('w1', ['mains', 'out'], ['mine', 'anode']);
+  wire('w2', ['mine', 'cathode'], ['load', 'a']);
+  await writeFile(path, JSON.stringify(circuit));
+
+  const { page } = await launch();
+  await openChallenge(page, 'One way only');
+  const guide = page.getByRole('region', { name: 'Work it out' });
+  await guide.getByRole('button', { name: 'Show me the way' }).click();
   await guide.getByRole('button', { name: 'Run and measure' }).click();
   await expect(guide.getByLabel('As expected')).toBeVisible();
-  await guide.getByRole('button', { name: 'Test my circuit' }).click();
-  await expect(page.getByRole('dialog', { name: 'Passed: Let the music through' })).toBeVisible();
 });
 
 test('a step points out a wire that does not belong there, and puts it right', async ({
@@ -367,15 +422,14 @@ test('a step points out a wire that does not belong there, and puts it right', a
 }) => {
   const progress = join(folder, FOLDER, 'Progress');
   await mkdir(progress, { recursive: true });
-  await writeFile(join(progress, 'x.json'), log(...INTRODUCTION));
+  await writeFile(join(progress, 'x.json'), log(...INTRODUCTION, 'let-the-music-through'));
   const first = await launch();
-  await first.page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await first.page.getByRole('button', { name: 'Go to the bench' }).click();
+  await openChallenge(first.page, 'Save the tweeter');
   await expect(first.page.getByRole('heading', { name: 'Goals' })).toBeVisible();
   await first.electron.close();
 
   // The capacitor has another value, and a wire goes around it.
-  const path = join(folder, FOLDER, 'Let the music through.livebench');
+  const path = join(folder, FOLDER, 'Save the tweeter.livebench');
   const circuit = JSON.parse(await readFile(path, 'utf8'));
   circuit.parts.mine = {
     id: 'mine',
@@ -390,17 +444,16 @@ test('a step points out a wire that does not belong there, and puts it right', a
     const [a, b] = [from, to].map(([part, terminal]) => ({ part, terminal }));
     circuit.wires[id] = { id, from: a, to: b, via: [] };
   };
-  wire('w1', ['player', 'out'], ['mine', 'a']);
-  wire('w2', ['mine', 'b'], ['input', 'a']);
-  wire('direct', ['player', 'out'], ['input', 'a']);
+  wire('w1', ['amplifier', 'out'], ['mine', 'a']);
+  wire('w2', ['mine', 'b'], ['tweeter', 'plus']);
+  wire('direct', ['amplifier', 'out'], ['tweeter', 'plus']);
   await writeFile(path, JSON.stringify(circuit));
 
   const { page } = await launch();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
+  await openChallenge(page, 'Save the tweeter');
   const guide = page.getByRole('region', { name: 'Work it out' });
   await guide.getByRole('button', { name: 'Show me the way' }).click();
-  await guide.getByRole('textbox', { name: 'Your value' }).fill('470n');
+  await guide.getByRole('textbox', { name: 'Your value' }).fill('18u');
   await guide.getByRole('button', { name: 'Check' }).click();
   await expect(guide.getByText('In this circuit, they stay apart.')).toBeVisible();
   await guide.getByRole('button', { name: 'Put it right for me' }).click();
@@ -409,7 +462,7 @@ test('a step points out a wire that does not belong there, and puts it right', a
   await page.keyboard.press('Control+s');
   await expect
     .poll(async () => JSON.parse(await readFile(path, 'utf8')).parts.mine.params.capacitance)
-    .toBe(4.7e-7);
+    .toBe(1.8e-5);
   expect(JSON.parse(await readFile(path, 'utf8')).wires.direct).toBeUndefined();
 });
 

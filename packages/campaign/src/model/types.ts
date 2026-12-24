@@ -67,8 +67,8 @@ export interface Skill {
 }
 
 export interface Recall {
-  /** The lesson to open, by its id in the lessons module. */
-  lesson: string;
+  /** The lessons that teach it, by their ids in the lessons module, in the order to read them. */
+  lessons: [string, ...string[]];
   text: string;
 }
 
