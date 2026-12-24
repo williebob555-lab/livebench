@@ -220,3 +220,33 @@ test('the notepad cannot be dragged under the timeline or off the screen', async
   expect(box.x).toBeLessThan(title.x);
   expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
 });
+
+test('a result that has too little room keeps its unit', async ({ launch }) => {
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'New circuit' }).click();
+  await page.keyboard.press('Control+e');
+  const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
+  await notes.fill('9V = Icollector * 470Ω\n9V = I * 470Ω\n1/3 + 1/6\n10k || 4k7Ω\n9 = 7 x');
+  for (const width of [130, 180, 230, 300]) {
+    await page.locator('.notepad').evaluate((panel, to) => {
+      panel.style.width = `${to}px`;
+    }, width);
+    if (process.env.SHOTS) {
+      const path = join(process.env.SHOTS, `narrow-${width}.png`);
+      await page.locator('.notepad').screenshot({ path });
+    }
+    const button = page.getByRole('button', { name: /^Copy 19\.1489.mA$/ }).last();
+    const isWhole = await button.evaluate((element) => {
+      const unit = element.querySelector('.notepad-amount > :last-child');
+      const [inner, outer] = [unit?.getBoundingClientRect(), element.getBoundingClientRect()];
+      return (
+        inner !== undefined &&
+        inner.width > 10 &&
+        inner.left >= outer.left &&
+        inner.right <= outer.right &&
+        outer.right <= (element.closest('.notepad')?.getBoundingClientRect().right ?? 0)
+      );
+    });
+    expect(isWhole, `at ${width} pixels`).toBe(true);
+  }
+});

@@ -115,6 +115,7 @@ function Value({ line, result }: { line: number; result: ValueResult }) {
     copyText(result.quantity),
   );
   const fraction = result.isFraction ? formatFraction(result.quantity) : null;
+  const aside = [result.name, fraction].flatMap((part) => (part ? [`${part} =`] : [])).join(' ');
   const also = result.others?.map((other) => formatResult(other)).join(' or ');
   const description = [
     result.reading && `${result.reading}.`,
@@ -131,9 +132,8 @@ function Value({ line, result }: { line: number; result: ValueResult }) {
         isClick={() => !wasDragged.current}
         isDragged={dragged !== null}
       >
-        {result.name && <span className="notepad-aside">{result.name} =</span>}
-        {fraction && <span className="notepad-aside">{fraction} =</span>}
-        <span className="notepad-value">{text}</span>
+        {aside && <span className="notepad-aside">{aside}</span>}
+        <Amount text={text} />
       </CopyButton>
       {dragged && <DraggedValueGhost text={text} {...dragged} />}
     </>
@@ -200,6 +200,17 @@ function CopyButton({
         {children}
       </button>
     </Tooltip>
+  );
+}
+
+/** Where there is too little room, digits are cut off, but never the unit. */
+function Amount({ text }: { text: string }) {
+  const [digits = '', ...unit] = text.split(/(?=\u202f)/);
+  return (
+    <span className="notepad-amount">
+      <span className="notepad-value">{digits}</span>
+      {unit.length > 0 && <span>{unit.join('')}</span>}
+    </span>
   );
 }
 

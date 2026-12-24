@@ -5,6 +5,7 @@
 - "Set the current" lets you compare two resistors first, so you see that the LED takes its share of the voltage and the resistor gets the rest.
 - When the current is off, the challenge shows who has how much of the 9 V in your circuit, and why your resistor gives that current.
 - After passing, "Next challenge" leads straight on. Where a path splits or ends, you choose on the skill tree.
+- In a narrow notepad, a long result keeps its unit: 19.14… mA and not 19.1489….
 
 ## 0.8.1
 
