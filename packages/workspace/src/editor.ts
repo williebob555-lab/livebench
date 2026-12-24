@@ -451,7 +451,6 @@ export class Editor {
     return best < 0 ? models : models.slice(0, best + 1);
   }
 
-  /** Adds a part without the pointer: in the middle of the view, next to what is there. */
   /** Takes a part that is ready with its values, to be put down on the bench. */
   holdNew({ type, preset, params, name }: PartInHand, withPointer: boolean): void {
     const definition = this.catalog.get(type);
@@ -477,6 +476,7 @@ export class Editor {
     );
   }
 
+  /** Adds a part without the pointer: in the middle of the view, next to what is there. */
   addAtFreeSpot(definition: PartDefinition, preset?: string, params?: Part['params']): void {
     const document = this.document;
     if (!document) return;
