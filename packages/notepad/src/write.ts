@@ -121,8 +121,9 @@ function writePower(base: Expression, exponent: Expression): string {
     return /^[\p{L}\d]+$/u.test(inside) ? `√${inside}` : `√(${inside})`;
   }
   const inner = write(base);
-  const isBare = base.kind === 'number' ? /^[\d.]+$/.test(inner) : base.kind !== 'power';
-  const simple = isBare ? factor(base) : `(${inner})`;
+  const isPlain = /^[\d.]+$/.test(inner);
+  const isLoose = base.kind === 'number' || base.kind === 'power';
+  const simple = isPlain ? inner : isLoose ? `(${inner})` : factor(base);
   if (text === '1') return factor(base);
   if (text === '2') return `${simple}²`;
   if (text === '3') return `${simple}³`;

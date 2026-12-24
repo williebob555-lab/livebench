@@ -216,8 +216,14 @@ function meansName(
   // '2 V²' and '0.7 R C' are formulas. '3 A R' can only be a current times R.
   const isFactor = /^\s*[\^²³√(\p{L}]/u.test(after);
   if (isApart && isFactor && (TWO_MEANINGS.has(word) || !suffix.unit)) return true;
-  // Rarely meant as a prefix, but the usual names of a frequency and a period.
-  if ((word === 'f' || word === 'T') && known.has(word)) return true;
+  // Nobody means femto by it, but a frequency.
+  if (word === 'f') return true;
+  if (word === 'T' && known.has(word)) return true;
+  if (word === 'R') {
+    // '2 R * I' is a formula, and '47R * I' a value times I. '2R I' could be either.
+    if (isApart && /^\s*\*\s*[\p{L}(]/u.test(after)) return true;
+    if (!isApart && isFactor) throw new CalculationError(twoMeanings(word));
+  }
   // In 'Vbat = 9 V' the V is a unit, even if a line below is about some V.
   const isWhole = VALUE_ONLY.test(source);
   const isName = isWhole
@@ -227,12 +233,13 @@ function meansName(
   if (word === 'R' && isApart) return isName || known.has(word);
   // '5V' and '20m' are values, whatever else has that name.
   if ((word !== 'R' && !isApart) || !isName) return false;
-  throw new CalculationError(
-    `${word} is a unit here and also a name on this page. Write * before it to multiply${
-      word === 'R' ? ', or Ω for ohms' : ', or no space for the unit'
-    }.`,
-  );
+  throw new CalculationError(twoMeanings(word));
 }
+
+const twoMeanings = (word: string): string =>
+  `${word} could be a unit or a name here. Write * before it to multiply${
+    word === 'R' ? ', or Ω for ohms' : ', or no space for the unit'
+  }.`;
 
 const VALUE_ONLY = /^\s*[-+−]?[\d.,/\s]+\p{L}+\s*$/u;
 
