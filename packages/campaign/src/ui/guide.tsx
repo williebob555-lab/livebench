@@ -5,7 +5,6 @@ import { Button, IconButton, parseQuantity, useObservable } from '@livebench/ui'
 import { Check, ChevronLeft, ChevronRight, Hand, Play } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { rules } from '../content/rules.ts';
-import { type LoopReading, readLoop } from '../model/check.ts';
 import {
   AGAIN,
   type FindPin,
@@ -33,7 +32,6 @@ import type {
   Goal,
   Guide,
   GuideStep,
-  Loop,
   Skill,
   Sum,
   Take,
@@ -41,7 +39,6 @@ import type {
 } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { FillIn } from './fill-in.tsx';
-import { explainLoop, LoopShares } from './loop.tsx';
 import { formatMoney } from './money.tsx';
 import { formatValue, inSentence, keepUnits, Prose, partName } from './text.tsx';
 
@@ -53,16 +50,15 @@ interface Open {
 /** Leads through a challenge, one thing to do at a time, for everyone who wants that. */
 export function GuideSection({ skill, challenge, onHelp }: Open & { onHelp(): void }) {
   const campaign = useCampaign();
-  const { at, worked } = useObservable(campaign.way);
-  const [hasBegun, setBegun] = useState(at > 0 || worked.size > 0);
+  const { at, worked, begun } = useObservable(campaign.way);
   const guide = guideOf(skill);
   const step = guide?.steps[at];
   if (!guide || !step) return null;
-  if (!hasBegun) {
+  if (!begun) {
     return (
       <section className="guide" aria-label="Work it out">
         <Prose text={challenge.brief} />
-        <Button variant="primary" onClick={() => setBegun(true)}>
+        <Button variant="primary" onClick={() => campaign.goTo(at)}>
           Show me the way
         </Button>
         <Button variant="quiet" onClick={() => campaign.setGuided(false)}>
@@ -214,10 +210,7 @@ function StepOnTheWay({ skill, challenge, guide, step, done, isLast, onNext, onH
           <ValueTask
             sum={sum}
             exact={calculate(theory ?? step, sum)}
-            onKnown={() => {
-              setKnown(true);
-              campaign.work(step);
-            }}
+            onKnown={() => setKnown(true)}
             onHelp={onHelp}
           />
         )}
@@ -300,6 +293,10 @@ function StepOnTheWay({ skill, challenge, guide, step, done, isLast, onNext, onH
   );
 }
 
+/** 'an S8050', but 'a TL431': letters are read by their names. */
+const withArticle = (text: string): string =>
+  `${/^([AEFHILMNORSX][A-Z0-9]|[aeio]|8|11|18)/.test(text) ? 'an' : 'a'} ${text}`;
+
 /** The most that an instruction names one by one. */
 const FEW = 2;
 
@@ -313,9 +310,9 @@ function orderFor(
   const { parts } = assembly;
   if (parts.length > FEW) return `Put these ${parts.length} parts on the bench.`;
   const [first, second] = parts.map((part) => valueText(part));
-  if (first && first === second) return `Put two ${first}s on the bench.`;
+  if (first && first === second && parts.length === 2) return `Put two ${first}s on the bench.`;
   if (parts.length > 0) {
-    return `Put ${parts.map((part) => `a ${valueText(part)}`).join(' and ')} on the bench.`;
+    return `Put ${parts.map((part) => withArticle(valueText(part))).join(' and ')} on the bench.`;
   }
   if (assembly.wires.length > 0) return 'Lay the wires.';
   const [change] = changes;
@@ -337,7 +334,7 @@ function nameParts(
   return text.replace(/\{(\w+)\}/g, (_, id: string) => {
     const name = document?.parts[help?.present.get(id)?.id ?? '']?.name;
     const take = guide.steps.flatMap((step) => step.take ?? []).find(({ part }) => part === id);
-    return name || `the ${take?.as ?? id}`;
+    return name || (take?.name ?? `the ${take?.as ?? id}`);
   });
 }
 
@@ -424,9 +421,8 @@ function ValueTask({ sum, exact, onKnown, onHelp }: ValueTaskProps) {
           setAdvice(`Type a value with its unit, such as ${formatValue(470, unit)}.`);
           return;
         }
-        const { isRight, says } = judgeAnswer(sum, exact, value);
-        if (isRight) return onKnown();
-        setAdvice(says ?? `${formatValue(value, unit)} does not fit yet.`);
+        if (judgeAnswer(sum, exact, value)) return onKnown();
+        setAdvice(`${formatValue(value, unit)} does not fit yet.`);
       }}
     >
       <div>
@@ -436,6 +432,14 @@ function ValueTask({ sum, exact, onKnown, onHelp }: ValueTaskProps) {
         </Button>
       </div>
       {advice && <p role="status">{keepUnits(advice)}</p>}
+      <p>What you know:</p>
+      <ul>
+        {Object.entries(sum.known).map(([name, [value, unit, about]]) => (
+          <li key={name}>
+            <strong>{formatValue(value, unit)}</strong> {keepUnits(about)}
+          </li>
+        ))}
+      </ul>
       <Button variant="quiet" onClick={onHelp}>
         How do I work that out?
       </Button>
@@ -482,7 +486,7 @@ function valueText(
 }
 
 /** The open circuit as it is now. */
-function useDocument(): CircuitDocument | null {
+export function useDocument(): CircuitDocument | null {
   const store = useObservable(useBench().circuit);
   const subscribe = useCallback(
     (changed: () => void) => store?.subscribe(changed) ?? (() => {}),
@@ -540,7 +544,8 @@ function Takes({ takes, challenge, present, document }: TakesProps) {
               {isThere ? <Check aria-label="On the bench" /> : <Hand aria-hidden />}
               <strong>{valueText(handout)}</strong>
               <span>
-                {keepUnits(take.name ? `${take.name}, ${take.as}` : take.as)}
+                {!valueText(handout).endsWith(take.as) &&
+                  keepUnits(take.name ? `${take.name}, ${take.as}` : take.as)}
                 {own && !isThere && <em>Yours: {valueText(own)}</em>}
                 {own && isThere && take.name && own.name !== take.name && (
                   <em>{own.name} on your bench</em>
@@ -570,8 +575,6 @@ interface Reading {
   value: number | undefined;
   /** Undefined as long as there is nothing to judge. */
   verdict: Verdict | undefined;
-  shares: LoopReading | null;
-  loop: Loop | undefined;
   isRunning: boolean;
 }
 
@@ -585,11 +588,9 @@ function useReading(
 ): Reading {
   const { core, live } = useBench();
   const [value, setValue] = useState<number | undefined>();
-  const [shares, setShares] = useState<LoopReading | null>(null);
   const [isRunning, setRunning] = useState(false);
   /** Whether it has settled, as nobody should be told off while a capacitor still charges. */
   const [isSteady, setSteady] = useState(false);
-  const loop = watch?.loop ?? goals.find(({ id }) => id === watch?.goal)?.loop;
   useEffect(() => {
     if (!watch || !find) return;
     const recent: (number | undefined)[] = [];
@@ -599,11 +600,6 @@ function useReading(
       setRunning(started);
       const now = circuit && started ? readWatch(watch, circuit, frame, find) : undefined;
       setValue(now);
-      setShares(
-        loop && circuit && started
-          ? readLoop(loop, (signal) => readWatch({ about: '', signal }, circuit, frame, find))
-          : null,
-      );
       recent.push(now);
       if (recent.length > STEADY_READS) recent.shift();
       setSteady(recent.length === STEADY_READS && isStill(recent));
@@ -611,10 +607,10 @@ function useReading(
     read();
     const timer = setInterval(read, REFRESH);
     return () => clearInterval(timer);
-  }, [core, live, watch, find, loop]);
+  }, [core, live, watch, find]);
   const judged = watch && ready && value !== undefined ? judgeReading(watch, value, goals) : null;
   const verdict = judged === 'good' || isSteady ? (judged ?? undefined) : undefined;
-  return { value, verdict, shares, loop, isRunning };
+  return { value, verdict, isRunning };
 }
 
 /** What the running bench shows, beside what the learner worked out. */
@@ -625,7 +621,7 @@ interface WatchingProps {
 }
 
 function Watching({ watch, reading, naming }: WatchingProps) {
-  const { value, verdict, shares, loop } = reading;
+  const { value, verdict } = reading;
   const { about, expect } = watch;
   const unit = watch.signal.kind === 'voltage' ? 'V' : 'A';
   // Nobody wonders about a last digit, but a difference that shows needs a word.
@@ -647,15 +643,14 @@ function Watching({ watch, reading, naming }: WatchingProps) {
           <dd>{formatValue(Number(expect.toPrecision(3)), unit)}</dd>
         </div>
       )}
-      {verdict && loop && <LoopShares loop={loop} reading={shares} />}
       {isOff && watch.near && <p>{keepUnits(watch.near)}</p>}
       {verdict === 'far' && (
         <p role="status">
           That does not match.{' '}
           {keepUnits(
-            (loop && explainLoop(loop, shares)) ??
-              (watch.far && naming(watch.far)) ??
-              'Follow the wires and compare them with the text above.',
+            watch.far
+              ? naming(watch.far)
+              : 'Follow the wires and compare them with the text above.',
           )}
         </p>
       )}
@@ -668,12 +663,12 @@ const tidy = (value: number) => (Math.abs(value) < 1e-6 ? 0 : value);
 
 /** After the challenge: the same idea with other numbers. */
 export function Again({ skill }: { skill: Skill }) {
-  const guide = guideOf(skill);
-  return guide ? <ExerciseCard key={skill.id} skill={skill} exercise={guide.again} /> : null;
+  const exercise = guideOf(skill)?.again;
+  return exercise ? <ExerciseCard key={skill.id} skill={skill} exercise={exercise} /> : null;
 }
 
 export const isAgainOpen = (skill: Skill, bonuses: ReadonlySet<string>): boolean =>
-  guideOf(skill) !== undefined && !bonuses.has(bonusKey(skill.id, AGAIN));
+  guideOf(skill)?.again !== undefined && !bonuses.has(bonusKey(skill.id, AGAIN));
 
 function ExerciseCard({ skill, exercise }: { skill: Skill; exercise: Exercise }) {
   const campaign = useCampaign();

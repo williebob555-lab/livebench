@@ -68,6 +68,8 @@ export interface Way {
   at: number;
   /** Ids of the steps that are worked out. */
   worked: ReadonlySet<string>;
+  /** Whether the learner has asked to be led. */
+  begun: boolean;
 }
 
 /** What was earned while the LiveBench folder could not be written, as a log. */
@@ -132,7 +134,7 @@ export class Campaign {
   /** The skill that the open circuit belongs to. */
   readonly current = new Observable<Skill | null>(null);
 
-  readonly way = new Observable<Way>({ at: 0, worked: new Set() });
+  readonly way = new Observable<Way>({ at: 0, worked: new Set(), begun: false });
   readonly guided: Readable<boolean>;
 
   readonly #bench: BenchContext;
@@ -258,7 +260,7 @@ export class Campaign {
       const { begun, passed } = this.progress.get();
       if (!begun.has(skill.id)) this.#record({ kind: 'begun', skill: skill.id });
       if (restart && passed.has(skill.id)) this.#record({ kind: 'restarted', skill: skill.id });
-      if (restart) this.way.set({ at: 0, worked: new Set() });
+      if (restart) this.way.set({ at: 0, worked: new Set(), begun: false });
     }
     this.#bench.circuit
       .get()
@@ -305,12 +307,13 @@ export class Campaign {
   coverGoals(): () => void {
     const { pins, settings } = this.#bench;
     const find = () => pins.list.get().find(({ id }) => id === GOALS_PIN);
+    // Taking it off here is no wish to be without it.
+    this.#stopCard();
     const card = find();
     if (card) {
       settings.set(goalsCard, card);
       pins.close(GOALS_PIN);
     }
-    this.#stopCard();
     return () => {
       const wanted = settings.get(goalsCard);
       if (!wanted || find()) return;
@@ -336,7 +339,7 @@ export class Campaign {
 
   /** Shows another step of the way. */
   goTo(at: number): void {
-    this.way.set({ ...this.way.get(), at });
+    this.way.set({ ...this.way.get(), at, begun: true });
   }
 
   /** Remembers that a step of the way is worked out. */
@@ -546,6 +549,7 @@ export class Campaign {
     return {
       at: first < 0 ? Math.max(0, steps.length - 1) : first,
       worked: new Set(worked.map(({ id }) => id)),
+      begun: worked.length > 0,
     };
   }
 
@@ -642,7 +646,8 @@ export class Campaign {
       const known = this.#bench.settings.get(knownRun);
       this.ready.set(true);
       this.#update();
-      if (this.way.get().worked.size === 0) this.way.set(this.#wayFromStart());
+      const { worked, begun } = this.way.get();
+      if (worked.size === 0 && !begun) this.way.set(this.#wayFromStart());
       if (this.#own.length > events.length) this.#save();
       if (this.#run > known && (await this.#retireCircuits()) && this.#own.length > 0) {
         this.#bench.notify({

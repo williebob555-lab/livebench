@@ -1,5 +1,5 @@
 import type { Guide } from '../../model/types.ts';
-import { ledLoop, voltage } from '../bench.ts';
+import { voltage } from '../bench.ts';
 
 export const introduction: Record<string, Guide> = {
   'close-the-loop': {
@@ -69,159 +69,32 @@ export const introduction: Record<string, Guide> = {
     },
   },
   'set-the-current': {
-    steps: [
-      {
-        id: 'share',
-        title: 'Protect the LED',
-        why: 'On its own, the LED would burn. A resistor in the same loop holds the current back. Start with a careful 2.2 kΩ.',
-        take: [
-          {
-            part: 'r',
-            as: 'resistor',
-            name: 'R1',
-            at: { x: 8, y: -6 },
-            params: { resistance: 2200 },
-          },
-        ],
-        act: 'One end goes to the battery’s plus.',
-        yours: {
-          wires: [['r.b', 'led.anode']],
-          ask: 'The other end of {r} is still free. Where does it go, so that the current flows through {r} **and then through the LED**?',
-          because: 'There is one path now, so the same current flows through both.',
-        },
-        watch: {
-          about: 'Across the LED',
-          signal: ledLoop.keeper.signal,
-          expect: 1.7,
-          loop: ledLoop,
-          far: 'Is the resistor in the loop, and does the LED point down, toward the battery’s minus?',
-        },
-      },
-      {
-        id: 'fixed',
-        title: 'Let more current through',
-        why: 'With less resistance, the LED gets brighter. Watch how the two share the 9 V: the LED **keeps nearly the same voltage**, and the resistor gets the rest.',
-        change: { part: 'r', params: { resistance: 1000 } },
-        watch: {
-          about: 'Across the LED',
-          signal: ledLoop.keeper.signal,
-          expect: 1.75,
-          loop: ledLoop,
-        },
-      },
-      {
-        id: 'resistor',
-        title: 'Find the right resistor',
-        why: 'You want 10 mA. The LED takes about 2 V of the 9 V, and the resistor gets the rest.',
-        change: { part: 'r', params: { resistance: 680 } },
-        watch: {
-          about: 'Through the LED',
-          signal: ledLoop.current,
-          expect: 0.0105,
-          goal: 'current',
-          far: 'Is the resistor in the loop, and does the LED point down, toward the battery’s minus?',
-        },
-      },
-    ],
+    steps: [],
     meaning: {
       current: {
         low: 'The resistance is too large. If hardly anything flows, the loop is open somewhere, or the LED is the wrong way round.',
-        high: 'The resistance is too small. The resistor has 7 V across it, so divide them by the current that you want.',
+        high: 'The resistance is too small for the voltage that is left after the LED.',
       },
       'exact/current': {
         low: 'Close. The LED keeps about 1.8 V, not exactly 2 V. Read it on the bench, and work out the resistance again with that.',
         high: 'Close. The LED keeps about 1.8 V, not exactly 2 V. Read it on the bench, and work out the resistance again with that. Two resistors in a row add up.',
       },
     },
-    again: {
-      story:
-        'Your next supply gives 12 V. The LED is blue and keeps 3 V, where the red one kept 2 V. You want 15 mA. Which resistor?',
-      sum: {
-        question: 'Which resistor gives 15 mA?',
-        formula: 'R = (V_bat - V_LED) / I',
-        gives: ['resistance', 'Ω'],
-        known: {
-          V_bat: [12, 'V', 'what the supply gives'],
-          V_LED: [3, 'V', 'what this LED keeps for itself'],
-          I: [0.015, 'A', 'the current that you want'],
-        },
-      },
-      decoys: [[2, 'V']],
-      because: 'Voltage left over, divided by the current you want. This works for any LED.',
-    },
   },
   'split-the-voltage': {
-    steps: [
-      {
-        id: 'row',
-        title: 'Put two resistors in a row',
-        why: 'One goes on top, the other below it. The device connects to the point where they meet, beside the lower one. The upper one takes part of the 9 V, and the device gets what is left. Start with two equal ones.',
-        take: [
-          {
-            part: 'r1',
-            as: 'upper resistor',
-            at: { x: 7, y: -6 },
-            name: 'R1',
-            params: { resistance: 1000 },
-          },
-          { part: 'r2', as: 'lower resistor', at: { x: 12, y: 0 }, rotation: 90, name: 'R2' },
-        ],
-        act: 'The upper one starts at the battery’s plus. The lower one goes beside the device, down to ground.',
-        yours: {
-          wires: [['r1.b', 'load.a']],
-          ask: '{r1} still has a free end. Where does it go, so that the device connects **where the two resistors meet**?',
-          because:
-            '{r1}, {r2} and the device meet here. {r1} is above, and {r2} and the device are below.',
-        },
-        watch: {
-          about: 'At the device',
-          signal: voltage('load.a', 'load.b'),
-          expect: 4.3,
-          far: 'Both resistors have to meet at the top of the device.',
-        },
-      },
-      {
-        id: 'upper',
-        title: 'Bring it down to 3 V',
-        why: 'Equal resistors share the 9 V about equally, and that is too much for the device. {r1} has to take more, so it has to be larger. {r2} stays at 1 kΩ.',
-        change: { part: 'r1', params: { resistance: 1800 } },
-        watch: {
-          about: 'At the device',
-          signal: voltage('load.a', 'load.b'),
-          expect: 3,
-          goal: 'voltage',
-        },
-      },
-    ],
+    steps: [],
     meaning: {
       voltage: {
-        low: 'The upper resistor takes too large a share. Make it smaller, or the lower one larger. Do not forget the device: it lies beside the lower one and makes that half smaller.',
-        high: 'The upper resistor takes too small a share. Make it larger. If you read almost 9 V, the lower resistor is not connected.',
+        low: 'The upper resistor takes too much of the voltage. The device sits beside the lower one, so count both together.',
+        high: 'The upper resistor takes too little of the voltage. At almost 9 V, the lower one is not connected.',
       },
       rest: {
-        low: 'The upper resistor takes too large a share. Make it smaller, or the lower one larger.',
-        high: 'At rest the device takes less, and the voltage rises. It rises less with smaller resistors, because the device then matters less beside them.',
+        low: 'The upper resistor takes too much of the voltage.',
+        high: 'On standby the device takes less, so the voltage rises. With smaller resistors it rises less.',
       },
       'thrifty/current': {
-        high: 'The whole chain has too little resistance. For 1.5 mA from 9 V it needs more than 6 kΩ, with the device counted in.',
+        high: 'The two resistors let too much through. Both can be larger, with the same share.',
       },
-    },
-    again: {
-      story:
-        'Now the battery has 12 V, and another device needs 4 V. Your lower resistor is 4.3 kΩ. Together with the device, it makes 3 kΩ. Which upper resistor?',
-      sum: {
-        question: 'Which upper resistor gives 4 V?',
-        formula: 'R_1 = R_p * (V_in / V_out - 1)',
-        gives: ['upper resistor', 'Ω'],
-        known: {
-          R_p: [3000, 'Ω', 'the lower half as it really is, device included'],
-          V_in: [12, 'V', 'the battery'],
-          V_out: [4, 'V', 'what the device needs'],
-        },
-      },
-      decoys: [[4300, 'Ω']],
-      because:
-        'The 4.3 kΩ alone never meet the current. With the device beside them, the lower half is 3 kΩ, and that is what the upper resistor works against.',
     },
   },
   'let-the-music-through': {

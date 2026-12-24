@@ -53,7 +53,7 @@ export function SkillDetails() {
                   </span>
                 </li>
               ))}
-              {guideOf(skill) && (
+              {guideOf(skill)?.again && (
                 <li>
                   <Star
                     aria-hidden

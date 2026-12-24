@@ -317,7 +317,7 @@ export const power: Record<string, TheoryStep[]> = {
         'The power transistor carries the load current, and its base only needs a small part of it: the load current divided by β. One resistor from the raw supply feeds that base **and** the TL431, which takes away what is too much. The TL431 needs 1 mA to work at all.',
       law: { name: 'Feeding base and reference', formula: 'R = (V_C - V_B) / (I_K + I_B)' },
       sum: {
-        question: 'Which resistor feeds both, even at 12.6 V?',
+        question: 'Which resistor feeds the base and the judge, even at 12.6 V?',
         gives: ['feed resistor', 'Ω'],
         known: {
           V_C: [15.6, 'V', 'the raw supply in its dips'],

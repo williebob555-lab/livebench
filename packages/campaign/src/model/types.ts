@@ -57,11 +57,19 @@ export interface Skill {
   challenge?: Challenge;
 }
 
+export interface Recall {
+  /** The lesson to open, by its id in the lessons module. */
+  lesson: string;
+  text: string;
+}
+
 export interface Challenge {
   /** What to build and why it matters. Paragraphs, with **bold** for the key terms. */
   brief: string;
-  /** The idea behind it, for reading before, during or after. Same format. */
-  lesson: string;
+  /** What its lesson teaches, in a sentence or two. The challenge itself teaches nothing anew. */
+  recall?: Recall;
+  /** The idea behind it, for reading aside, as long as no lesson teaches it. Same format. */
+  lesson?: string;
   /** Shown one at a time, from a nudge to nearly the answer. */
   hints: string[];
   /** How to do something on the bench that this challenge needs for the first time. */
@@ -125,8 +133,6 @@ export interface Sum {
   known: Record<string, [value: number, unit: string, meaning: string]>;
   /** The standard value to take, in the unit of the result. One of the solutions uses it. */
   choose?: number;
-  /** Answers that a likely mix-up leads to, and what was left out. */
-  slips?: { value: number; says: string }[];
   /** A goal that measures the same. Tests hold the formula against the simulation. */
   measuredBy?: Prediction;
 }
@@ -144,13 +150,14 @@ export interface Prediction {
  * what there is to understand and to calculate belongs to the lessons.
  */
 export interface Guide {
+  /** None where a lesson teaches the idea. */
   steps: GuideStep[];
   /** What a measured value says about the circuit, by goal: '<goal>' or '<bonus>/<goal>'. */
   meaning: Record<string, Meaning>;
   /** What to look at first if a part that the learner has added burns, by its type. */
   broken?: Record<string, string>;
   /** The same idea with other numbers, once the challenge is passed. */
-  again: Exercise;
+  again?: Exercise;
 }
 
 /**
@@ -219,8 +226,6 @@ export interface Watch {
   near?: string;
   /** What to look at first if it is far off. */
   far?: string;
-  /** Also shows how source, keeper and resistor share the voltage. */
-  loop?: Loop;
 }
 
 export interface Meaning {

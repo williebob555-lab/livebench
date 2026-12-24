@@ -125,9 +125,11 @@ export const introduction: Skill[] = [
     gift: 'meter-basic',
     challenge: {
       brief:
-        'An LED takes as much current as it can get, and burns out. **Light it from the 9 V battery with about 10 mA.**\n\nIf you like, connect it directly first and watch. You can always rewind.',
-      lesson:
-        'Voltage pushes, resistance holds back, and current is the result: **I = V ÷ R**. This is Ohm\u2019s law, and you will use it for everything that follows.\n\nAn LED does not follow it. Below about 2 V hardly anything flows, and just above it the current shoots up. So the LED does not take what the resistor leaves over. It is the other way round: **the LED takes its 2 V first, and the resistor gets the rest**: 9 V − 2 V = 7 V. For 10 mA it needs 7 V ÷ 0.01 A = 700 Ω.\n\nResistors come in standard values. 680 Ω is the closest one, and it is close enough.',
+        'Battery, resistor and LED form one loop. **Choose the resistor so that about 10 mA flow through the LED.**',
+      recall: {
+        lesson: 'led-and-resistor',
+        text: 'The LED keeps about 2 V, whatever the resistor is. The resistor gets the rest, and **R = V ÷ I** tells you its value.',
+      },
       hints: [
         'The resistor and the LED share one loop, so the same current flows through both.',
         'The LED keeps about 2 V for itself. The resistor gets the remaining 7 V.',
@@ -224,9 +226,11 @@ export const introduction: Skill[] = [
     parts: ['potentiometer'],
     challenge: {
       brief:
-        'The device on the right needs 3 V, and all you have is 9 V. **Bring the 9 V down to 3 V for it.**\n\nTwo resistors do that. You will put them in and work out how large they have to be.',
-      lesson:
-        'Two resistors between 9 V and ground carry the same current, so each takes a share of the voltage that matches its share of the resistance. This is a **voltage divider**: V = 9 V × R2 ÷ (R1 + R2).\n\nThat formula is only right while nothing is connected. The device is a third resistor beside R2, which pulls the voltage down. This is called **loading**, and it is behind many puzzles in audio, such as why a guitar sounds dull through the wrong input.\n\nA **potentiometer** is a divider with a movable middle. Every volume knob is one.',
+        'The device needs 3 V, and the battery gives 9 V. **Add two resistors that bring it down to 3 V at the device.**\n\nOne goes from the battery’s plus to the device. The other goes beside the device, down to ground.',
+      recall: {
+        lesson: 'split-the-voltage',
+        text: 'Resistors in a row carry the same current, so the larger one gets more of the voltage. The device sits beside the lower one, and the two together have less resistance than either alone.',
+      },
       hints: [
         'Two resistors in a row, from 9 V to ground. The device connects to the middle.',
         'Without the device, 2 kΩ over 1 kΩ gives 3 V. With it, the voltage sinks a little, so make the upper resistor slightly smaller.',

@@ -1,7 +1,7 @@
 import { catalog } from '@livebench/catalog';
 import { useBench } from '@livebench/module';
 import { Button, Dialog, formatQuantity, IconButton, useObservable } from '@livebench/ui';
-import { Flame, GraduationCap, Pin, PinOff, RotateCcw, Volume2 } from 'lucide-react';
+import { BookOpen, Flame, GraduationCap, Pin, PinOff, RotateCcw, Volume2 } from 'lucide-react';
 import {
   type ReactNode,
   useCallback,
@@ -14,10 +14,10 @@ import {
 import { type CheckState, goalsCard, type Winnings } from '../campaign.ts';
 import { type DestroyedPart, hasListening, type Obstacle } from '../model/check.ts';
 import { guideOf, theoryOf } from '../model/guide.ts';
-import type { Challenge, Debrief, Skill } from '../model/types.ts';
+import type { Challenge, Debrief, Recall, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { GoalList, Miss, TestButton } from './goals.tsx';
-import { Again, GuideSection, isAgainOpen, useOpenStep } from './guide.tsx';
+import { Again, GuideSection, isAgainOpen, useDocument, useOpenStep } from './guide.tsx';
 import { formatMoney } from './money.tsx';
 import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
@@ -54,10 +54,25 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
   const winnings = check.kind === 'done' ? check.winnings : null;
   const isSolved = campaign.isSolved(skill);
   const says = check.kind !== 'idle' && check.kind !== 'running' && testId(check) !== testId(read);
-  // While the panel is there, the card on the bench would say the same once more.
-  useEffect(() => campaign.coverGoals(), [campaign]);
+  const panel = useRef<HTMLDivElement>(null);
+  // While the panel is there, the card on the bench would say the same once more. A panel behind
+  // another one stays mounted, so only its place on the screen tells.
+  useEffect(() => {
+    let uncover: (() => void) | null = null;
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.at(-1)?.isIntersecting) {
+        uncover?.();
+        uncover = null;
+      } else uncover ??= campaign.coverGoals();
+    });
+    if (panel.current) observer.observe(panel.current);
+    return () => {
+      observer.disconnect();
+      uncover?.();
+    };
+  }, [campaign]);
   return (
-    <div className="challenge lb-paper">
+    <div ref={panel} className="challenge lb-paper">
       <header className="challenge-head">
         <div className="challenge-title">
           <h2>{skill.title}</h2>
@@ -81,7 +96,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
               Goals
             </h3>
             <GoalsCardSwitch />
-            <TestButton />
+            <TestButton main={challenge.recall !== undefined && !says && !isSolved} />
           </div>
           <GoalList skill={skill} challenge={challenge} />
         </section>
@@ -96,6 +111,8 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
           />
         ) : isSolved ? (
           <Solved skill={skill} challenge={challenge} />
+        ) : challenge.recall ? (
+          <Applied challenge={challenge} recall={challenge.recall} />
         ) : guided ? (
           <GuideSection skill={skill} challenge={challenge} onHelp={() => setIdea(true)} />
         ) : (
@@ -132,6 +149,29 @@ function GoalsCardSwitch() {
 
 /** The same test stays the same when the circuit changes after it. */
 const testId = (check: CheckState | null) => (check?.kind === 'done' ? check.result : check);
+
+interface AppliedProps {
+  challenge: Challenge;
+  recall: Recall;
+}
+
+/** Its lesson has taught the idea. Here is the place to use it, so the text only brings it back. */
+function Applied({ challenge, recall }: AppliedProps) {
+  const { runCommand } = useBench();
+  return (
+    <section className="guide">
+      <Prose text={challenge.brief} />
+      <div className="recall">
+        <h3 className="lb-section-title">From the lesson</h3>
+        <Prose text={recall.text} />
+        <Button variant="quiet" onClick={() => runCommand(`lessons.${recall.lesson}`)}>
+          <BookOpen aria-hidden /> Open the lesson
+        </Button>
+      </div>
+      <Hints hints={challenge.hints} />
+    </section>
+  );
+}
 
 function OnYourOwn({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
   const campaign = useCampaign();
@@ -201,19 +241,21 @@ function More({ skill, challenge, idea, onIdea }: MoreProps) {
           <Prose text={challenge.tip} />
         </details>
       )}
-      <details
-        ref={about}
-        open={idea}
-        onToggle={(event) => {
-          onIdea(event.currentTarget.open);
-          if (event.currentTarget.open) about.current?.scrollIntoView({ block: 'start' });
-        }}
-      >
-        <summary>The idea behind it</summary>
-        <Prose text={challenge.lesson} />
-        {theory && <Background step={theory} />}
-      </details>
-      {guided && !campaign.isSolved(skill) && (
+      {challenge.lesson && (
+        <details
+          ref={about}
+          open={idea}
+          onToggle={(event) => {
+            onIdea(event.currentTarget.open);
+            if (event.currentTarget.open) about.current?.scrollIntoView({ block: 'start' });
+          }}
+        >
+          <summary>The idea behind it</summary>
+          <Prose text={challenge.lesson} />
+          {theory && <Background step={theory} />}
+        </details>
+      )}
+      {guided && !challenge.recall && !campaign.isSolved(skill) && (
         <Button variant="quiet" onClick={() => campaign.setGuided(false)}>
           I’ll do it on my own
         </Button>
@@ -234,11 +276,15 @@ interface OutcomeProps {
 function Outcome({ skill, challenge, check, onRead }: OutcomeProps) {
   const campaign = useCampaign();
   const openStep = useOpenStep(skill);
+  const document = useDocument();
+  const isUntouched =
+    Object.keys(challenge.solutions.goals.parts).length > 0 &&
+    Object.keys(document?.parts ?? {}).every((id) => challenge.given.some((g) => g.id === id));
   const guided = useObservable(campaign.guided);
   const { at } = useObservable(campaign.way);
   const back = (
     <Button variant="quiet" onClick={onRead}>
-      {guided ? 'Back to the step' : 'Back'}
+      {guided && !challenge.recall ? 'Back to the step' : 'Back'}
     </Button>
   );
   const again = (
@@ -309,6 +355,14 @@ function Outcome({ skill, challenge, check, onRead }: OutcomeProps) {
         {broken > 0 && <p>It works. The broken parts on your bench have been replaced.</p>}
         <Solved skill={skill} challenge={challenge} />
       </>
+    );
+  }
+  if (isUntouched) {
+    return (
+      <Says tone="problem" title="Nothing to test yet">
+        <p>The circuit still has only the parts that it began with.</p>
+        {back}
+      </Says>
     );
   }
   if (openStep !== null) {

@@ -135,11 +135,13 @@ export function PinnedGoals() {
   );
 }
 
-export function TestButton() {
+/** `main` where there is nothing else to press. */
+export function TestButton({ main = false }: { main?: boolean }) {
   const campaign = useCampaign();
   const isRunning = useObservable(campaign.check).kind === 'running';
   return (
     <Button
+      variant={main ? 'primary' : undefined}
       disabled={isRunning}
       title="Measures your circuit and compares it with the goals"
       onClick={() => campaign.runCheck()}

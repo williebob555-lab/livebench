@@ -13,7 +13,15 @@ import { namesIn, parseFormula } from '../../model/formula.ts';
 import { sumOf, theoryOf, tokensOf } from '../../model/guide.ts';
 import { applyChange, helpWith, isDone } from '../../model/helping.ts';
 import { calculate, formulaOf } from '../../model/theory.ts';
-import type { Challenge, Goal, Guide, GuideStep, Skill, TerminalName } from '../../model/types.ts';
+import type {
+  Challenge,
+  Exercise,
+  Goal,
+  Guide,
+  GuideStep,
+  Skill,
+  TerminalName,
+} from '../../model/types.ts';
 import { skillById, skills } from '../index.ts';
 import { guides } from './index.ts';
 
@@ -22,9 +30,23 @@ test('leads through every challenge', () => {
   expect(Object.keys(guides).toSorted()).toEqual(written.toSorted());
 });
 
-describe.for(Object.entries(guides))('%s', ([id, guide]) => {
+test('a challenge that has a lesson only brings it back', () => {
+  for (const { id, challenge } of skills) {
+    if (!challenge) continue;
+    const { recall, lesson } = challenge;
+    expect(lesson === undefined, id).toBe(recall !== undefined);
+    expect(guides[id]?.steps.length === 0, id).toBe(recall !== undefined);
+    expect(guides[id]?.again === undefined, id).toBe(recall !== undefined);
+    if (recall) expect(recall.text.length, id).toBeLessThan(230);
+  }
+});
+
+const isLed = ([, { steps }]: [string, Guide]) => steps.length > 0;
+
+describe.for(Object.entries(guides).filter(isLed))('%s, step by step', ([id, guide]) => {
   const skill = skillById.get(id) as Skill;
   const challenge = skill.challenge as Challenge;
+  const again = guide.again as Exercise;
 
   test('has short steps that can be told apart', () => {
     expect(new Set(guide.steps.map((step) => step.id)).size).toBe(guide.steps.length);
@@ -67,7 +89,7 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
       const sum = sumOf(skill, step);
       return sum ? [{ sum, formula: formulaOf(theoryOf(skill, step) ?? step, sum) }] : [];
     });
-    const { sum, decoys } = guide.again;
+    const { sum, decoys } = again;
     sums.push({ sum, formula: parseFormula(sum.formula ?? '') });
     for (const { sum, formula } of sums) {
       expect(Object.keys(sum.known).sort()).toEqual(namesIn(formula.expression).sort());
@@ -81,7 +103,7 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
   });
 
   test('the exercise names every number in its story', () => {
-    const { story, sum, decoys } = guide.again;
+    const { story, sum, decoys } = again;
     const numbers = [
       ...Object.values(sum.known).map(([value, unit]) => ({ value, unit })),
       ...decoys.map(([value, unit]) => ({ value, unit })),
@@ -184,6 +206,10 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
       expect(help.assembly).toMatchObject({ parts: [], wires: [], remove: [id] });
     }
   });
+});
+
+describe.for(Object.entries(guides))('%s', ([id, guide]) => {
+  const challenge = skillById.get(id)?.challenge as Challenge;
 
   test('explains every goal that can be missed, on the side where it can be', () => {
     const goals: [string, Omit<Goal, 'text'>][] = [

@@ -25,16 +25,10 @@ export const guideOf = (skill: Skill): Guide | undefined => guides[skill.id];
 /** Close enough to go on. What there is to buy is about this far apart. */
 const ANSWER = 0.12;
 
-/** Whether a value answers a sum, or else what a likely mix-up left out. */
-export function judgeAnswer(
-  sum: Sum,
-  exact: number,
-  value: number,
-): { isRight: boolean; says?: string } {
+/** Whether a value answers a sum. */
+export function judgeAnswer(sum: Sum, exact: number, value: number): boolean {
   const isAbout = (other: number, within: number) => Math.abs(value / other - 1) < within;
-  const slip = sum.slips?.find((each) => isAbout(each.value, 0.02));
-  if (slip) return { isRight: false, says: slip.says };
-  return { isRight: isAbout(exact, ANSWER) || isAbout(sum.choose ?? exact, 0.02) };
+  return isAbout(exact, ANSWER) || isAbout(sum.choose ?? exact, 0.02);
 }
 
 export const theoryOf = (skill: Skill, step: GuideStep): TheoryStep | undefined =>

@@ -25,9 +25,9 @@ function open(id: string) {
 }
 
 test('takes out the wire that goes around the part to be put in', () => {
-  const { join, help } = open('set-the-current');
-  const direct = join('battery.plus', 'led.anode');
-  const { assembly, bridge } = help('resistor');
+  const { join, help } = open('save-the-tweeter');
+  const direct = join('amplifier.out', 'tweeter.plus');
+  const { assembly, bridge } = help('capacitor');
   expect(assembly.parts).toHaveLength(1);
   expect(assembly.remove).toEqual([direct]);
   expect(bridge).not.toBeNull();
@@ -45,14 +45,13 @@ test('does not join both inputs of an op-amp that is wired the wrong way round',
 });
 
 test('offers the worked-out value for a part that has another one', () => {
-  const { document, put, join, help } = open('set-the-current');
-  put('mine', 'resistor', { params: { resistance: 100 } });
-  join('battery.plus', 'mine.a');
-  join('mine.b', 'led.anode');
-  join('led.cathode', 'battery.minus');
-  const { changes, assembly } = help('resistor');
+  const { document, put, join, help } = open('save-the-tweeter');
+  put('mine', 'capacitor', { params: { capacitance: 1e-6 } });
+  join('amplifier.out', 'mine.a');
+  join('mine.b', 'tweeter.plus');
+  const { changes, assembly } = help('capacitor');
   expect(assembly).toMatchObject({ parts: [], wires: [], remove: [] });
   for (const change of changes) applyChange(document, change);
-  expect(document.parts.mine?.params.resistance).toBe(680);
-  expect(help('resistor').changes).toEqual([]);
+  expect(document.parts.mine?.params.capacitance).toBe(18e-6);
+  expect(help('capacitor').changes).toEqual([]);
 });
