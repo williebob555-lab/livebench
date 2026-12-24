@@ -214,7 +214,7 @@ test('the notepad cannot be dragged under the timeline or off the screen', async
   await page.mouse.down();
   await page.mouse.move(area.x + 20, area.y + area.height + 80, { steps: 5 });
   await page.mouse.up();
-  const box = await notes.boundingBox();
+  const box = await page.locator('.dv-resize-container').boundingBox();
   if (!box) throw new Error('The notepad is gone');
   expect(box.x).toBeGreaterThanOrEqual(area.x);
   expect(box.x).toBeLessThan(title.x);
