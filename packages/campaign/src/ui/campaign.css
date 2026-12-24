@@ -255,6 +255,10 @@
   padding: 0;
   list-style: none;
 }
+.goal-condition {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
 .goals-title {
   display: flex;
   align-items: center;

@@ -13,6 +13,7 @@ import {
   restoreGiven,
   startingCircuit,
 } from './model/check.ts';
+import { type Condition, conditionsOf, restoreSettings } from './model/given.ts';
 import {
   bonusKey,
   type CampaignEvent,
@@ -25,7 +26,7 @@ import {
   stepKey,
   summarize,
 } from './model/progress.ts';
-import type { Equipment, Skill } from './model/types.ts';
+import type { Challenge, Equipment, Skill } from './model/types.ts';
 
 export const TREE_SCREEN = 'campaign.tree';
 export const CHALLENGE_PANEL = 'campaign.challenge';
@@ -74,6 +75,8 @@ export type CheckState =
   | {
       kind: 'done';
       result: CheckResult;
+      /** Where a test had other settings than the bench, by test. */
+      conditions: Record<string, Condition[]>;
       /** The circuit has been changed since. */
       outdated: boolean;
       cost: number;
@@ -205,6 +208,7 @@ export class Campaign {
     this.#bench.circuit
       .get()
       ?.edit('Use better instruments', (draft) => upgradeInstruments(draft, this.owned()));
+    this.#restoreSettings(challenge);
     this.#bench.showScreen(null);
     if (!this.#bench.settings.get(goalsShown)) {
       this.#bench.settings.set(goalsShown, true);
@@ -267,6 +271,8 @@ export class Campaign {
     const store = this.#bench.circuit.get();
     if (!skill?.challenge || !store || this.check.get().kind === 'running') return;
     const { challenge } = skill;
+    // Undo, or a file from an older version, can have brought other values back.
+    this.#restoreSettings(challenge);
     const document = store.get();
     const access = this.#bench.access.get();
     const prepared = prepareCheck(document, challenge, catalog, (t) => access.part(t).available);
@@ -293,6 +299,9 @@ export class Campaign {
       this.check.set({
         kind: 'done',
         result,
+        conditions: Object.fromEntries(
+          challenge.tests.map(({ id }) => [id, conditionsOf(challenge, id, document, catalog)]),
+        ),
         broken: broken.length,
         outdated: revision !== this.#revision && this.#isOutdated(),
         cost,
@@ -326,6 +335,24 @@ export class Campaign {
       });
       return false;
     }
+  }
+
+  /** The test uses the challenge's own values, so the bench must have them too. */
+  #restoreSettings(challenge: Challenge): void {
+    const store = this.#bench.circuit.get();
+    if (!store) return;
+    const names = restoreSettings(structuredClone(store.get()), challenge, catalog);
+    if (names.length === 0) return;
+    store.edit('Restore given settings', (draft) => {
+      restoreSettings(draft, challenge, catalog);
+    });
+    const list = new Intl.ListFormat('en', { type: 'conjunction' }).format(names);
+    this.#bench.notify({
+      tone: 'info',
+      title: `${list} ${names.length === 1 ? 'has its' : 'have their'} own values again`,
+      detail:
+        'Changes to the parts of a challenge do not reach its test, so its readings could not match your bench.',
+    });
   }
 
   /** Whether the open circuit belongs to the campaign as it is now, and not to one before a reset. */

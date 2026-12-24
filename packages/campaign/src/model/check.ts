@@ -21,6 +21,7 @@ import type {
   TrialReport,
   TrialSignal,
 } from '@livebench/protocol';
+import { pristinePart } from './given.ts';
 import type {
   Challenge,
   ChallengeSignal,
@@ -44,15 +45,7 @@ const endpoint = (name: TerminalName): Endpoint => {
 };
 
 function placeGiven(draft: CircuitDocument, given: GivenPart, catalog: Catalog): void {
-  const definition = catalog.get(given.type);
-  if (!definition) throw new Error(`Unknown part type '${given.type}'`);
-  const part = addPart(draft, definition, given.at, {
-    ...(given.rotation === undefined ? {} : { rotation: given.rotation }),
-    ...(given.preset === undefined ? {} : { preset: given.preset }),
-    ...(given.params === undefined ? {} : { params: given.params }),
-  });
-  delete draft.parts[part.id];
-  draft.parts[given.id] = { ...part, id: given.id, ...(given.role && { name: given.role }) };
+  draft.parts[given.id] = pristinePart(given, catalog);
 }
 
 /** The bench as it looks when a challenge is opened for the first time. */
@@ -217,9 +210,7 @@ export function prepareCheck(
   // Given parts are tested as the challenge defines them, so their knobs are free to explore.
   const parts = { ...document.parts };
   for (const g of challenge.given) {
-    const pristine = createDocument('');
-    placeGiven(pristine, g, catalog);
-    const { params, preset } = pristine.parts[g.id] as CircuitDocument['parts'][string];
+    const { params, preset } = pristinePart(g, catalog);
     const { preset: _, ...part } = parts[g.id] as CircuitDocument['parts'][string];
     parts[g.id] = { ...part, params, ...(preset === undefined ? {} : { preset }) };
   }

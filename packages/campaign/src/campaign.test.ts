@@ -12,6 +12,7 @@ import {
   restoreGiven,
   startingCircuit,
 } from './model/check.ts';
+import { conditionsOf, restoreSettings } from './model/given.ts';
 import {
   type CampaignEvent,
   type Progress,
@@ -71,6 +72,42 @@ test('a passed challenge that is restarted is open until it is solved again', ()
   const after = summarize([pass('a', 1), again('r', 2, 'restarted'), again('s', 3, 'repeated')], 0);
   expect(after.replaying.size).toBe(0);
   expect(after.money).toBe(15);
+});
+
+describe('the parts of a challenge', () => {
+  const all = skills.flatMap(({ id, challenge }) => (challenge ? [{ id, challenge }] : []));
+
+  test.for(all)('$id starts with the settings that it is tested with', ({ id, challenge }) => {
+    const document = startingCircuit(skillById.get(id) as Skill, challenge, catalog);
+    expect(restoreSettings(document, challenge, catalog)).toEqual([]);
+  });
+
+  test('are fixed, except for knobs and what the challenge is about', () => {
+    const access = (id: string) =>
+      campaignAccess(nothing, skillById.get(id), { skills, paths, equipment, show: () => {} });
+    const divider = access('split-the-voltage');
+    expect(divider.fixed('load', 'resistance')).toContain('Device');
+    expect(divider.fixed('battery')).not.toBeNull();
+    // A part of one's own.
+    expect(divider.fixed('r1', 'resistance')).toBeNull();
+    const music = access('let-the-music-through');
+    expect(music.fixed('player', 'frequency')).toBeNull();
+    expect(music.fixed('player', 'offset')).not.toBeNull();
+    expect(access('turn-it-to-taste').fixed('tone', 'position')).toBeNull();
+  });
+
+  test('keep what may be explored when the rest is restored', () => {
+    const skill = skillById.get('let-the-music-through') as Skill;
+    const challenge = skill.challenge as Challenge;
+    const document = startingCircuit(skill, challenge, catalog);
+    const player = document.parts.player;
+    Object.assign(player?.params ?? {}, { frequency: 200, offset: 1 });
+    expect(restoreSettings(document, challenge, catalog)).toEqual(['Music player']);
+    expect(player?.params).toMatchObject({ frequency: 200, offset: 4.5 });
+    expect(conditionsOf(challenge, 'bass', document, catalog)).toMatchObject([
+      { part: 'Music player', tested: 50, bench: 200 },
+    ]);
+  });
 });
 
 describe('resetting progress', () => {

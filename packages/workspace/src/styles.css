@@ -1079,6 +1079,21 @@ button.ws-pinned-tool {
   stroke: var(--accent);
   stroke-width: 1.5;
 }
+.ws-fixed {
+  font-variant-numeric: tabular-nums;
+}
+.ws-fixed-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.ws-fixed-note svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
 .ws-number {
   display: flex;
   flex: 1 1 100%;

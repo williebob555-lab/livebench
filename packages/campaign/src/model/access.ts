@@ -1,7 +1,8 @@
-import type { InstrumentLimits } from '@livebench/catalog';
+import { catalog, type InstrumentLimits } from '@livebench/catalog';
 import type { CircuitDocument } from '@livebench/document';
 import type { BenchAccess } from '@livebench/module';
 import { alwaysThere, relatives } from '../content/relatives.ts';
+import { adjustableParams } from './given.ts';
 import { ownedEquipment, type Progress } from './progress.ts';
 import type { Equipment, Path, Skill } from './types.ts';
 
@@ -87,6 +88,12 @@ export function campaignAccess(
         reason: `Unlocks with "${giver.title}"${where}${others}.`,
         show: () => show({ skill: giver.id }),
       };
+    },
+    fixed: (partId, param) => {
+      const given = current?.challenge?.given.find(({ id }) => id === partId);
+      if (!current?.challenge || !given) return null;
+      if (param && adjustableParams(given, current.challenge, catalog).has(param)) return null;
+      return `Set by the challenge. The test uses the same ${given.role}.`;
     },
     limits: <T extends keyof InstrumentLimits>(type: T) =>
       (bestGrade(owned, type)?.limits ?? null) as InstrumentLimits[T] | null,

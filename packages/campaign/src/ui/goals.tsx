@@ -1,11 +1,12 @@
 import { Button, useObservable } from '@livebench/ui';
 import { Check, Circle, Play, Star, X } from 'lucide-react';
 import type { GoalResult } from '../model/check.ts';
+import type { Condition } from '../model/given.ts';
 import { bonusKey } from '../model/progress.ts';
 import type { Challenge, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { formatMoney } from './money.tsx';
-import { formatMeasured, keepUnits } from './text.tsx';
+import { formatMeasured, formatSetting, inSentence, keepUnits } from './text.tsx';
 
 /** The goals and bonuses of a challenge, with what the last test measured. */
 export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
@@ -13,6 +14,7 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
   const check = useObservable(campaign.check);
   const progress = useObservable(campaign.progress);
   const result = check.kind === 'done' ? check.result : null;
+  const conditions = check.kind === 'done' ? check.conditions : {};
   const isSolved = campaign.isSolved(skill);
   return (
     <ul className="goals">
@@ -20,6 +22,7 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
         <GoalRow
           key={goal.id}
           text={goal.text}
+          conditions={conditions[goal.test] ?? []}
           results={result ? [[result.goals[goal.id], goal.unit]] : []}
           met={result ? (result.goals[goal.id]?.met ?? null) : isSolved || null}
         />
@@ -28,6 +31,9 @@ export function GoalList({ skill, challenge }: { skill: Skill; challenge: Challe
         <GoalRow
           key={bonus.id}
           text={bonus.text}
+          conditions={
+            bonus.goals.length === 1 ? (conditions[bonus.goals[0]?.test ?? ''] ?? []) : []
+          }
           bonus={
             progress.bonuses.has(bonusKey(skill.id, bonus.id))
               ? 'bonus earned'
@@ -72,11 +78,13 @@ interface GoalRowProps {
   text: string;
   bonus?: string;
   results: [GoalResult | undefined, unit: string][];
+  /** Settings of the test that the bench does not have. */
+  conditions: Condition[];
   /** Before a test, what earlier ones have shown. Null if they have not. */
   met: boolean | null;
 }
 
-function GoalRow({ text, bonus, results, met }: GoalRowProps) {
+function GoalRow({ text, bonus, results, conditions, met }: GoalRowProps) {
   const Icon = met === null ? (bonus ? Star : Circle) : met ? Check : X;
   return (
     <li data-met={met ?? undefined} data-bonus={bonus ? true : undefined}>
@@ -93,6 +101,12 @@ function GoalRow({ text, bonus, results, met }: GoalRowProps) {
             </p>
           ) : null,
         )}
+        {conditions.map(({ part, param, tested, bench }) => (
+          <p key={`${part} ${param.id}`} className="goal-condition">
+            Tested with {part}: {inSentence(param.label)} {formatSetting(param, tested)}. Your bench
+            has {formatSetting(param, bench)}.
+          </p>
+        ))}
       </div>
     </li>
   );

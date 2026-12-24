@@ -98,7 +98,7 @@ function Simulation() {
           <span>Parts as they come from the drawer</span>
           <p>
             Each part strays from its printed value, within its tolerance. A 1 kΩ resistor may have
-            987 Ω. Campaign challenges are always tested with exact parts.
+            987 Ω. Campaign challenges always use exact parts.
           </p>
         </div>
         {real && <Button onClick={drawParts}>Take others</Button>}

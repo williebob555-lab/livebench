@@ -303,13 +303,16 @@ export class App implements BenchContext {
     const draw = this.settings.watch(partDrawSetting);
     const send = () => {
       if (this.core.status.get() !== 'ready') return;
+      // A challenge is tested with exact parts, so its bench has them too.
+      const strays = real.get() && !this.circuit.get()?.get().campaign;
       this.core
-        .request('circuit.setSpread', { draw: real.get() ? draw.get() : null })
+        .request('circuit.setSpread', { draw: strays ? draw.get() : null })
         .catch((error) => console.error('The parts were not exchanged', error));
     };
     this.core.status.subscribe(send);
     real.subscribe(send);
     draw.subscribe(send);
+    this.circuit.subscribe(send);
     send();
   }
 
