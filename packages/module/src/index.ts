@@ -8,6 +8,7 @@ export * from './device-logs.ts';
 export * from './module.ts';
 export * from './music.ts';
 export * from './pins.ts';
+export * from './references.ts';
 export * from './settings.ts';
 export * from './value-drag.tsx';
 export * from './value-in-hand.ts';

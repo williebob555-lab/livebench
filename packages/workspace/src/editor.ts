@@ -17,14 +17,24 @@ import {
   type DocumentStore,
   type Endpoint,
   faceSize,
+  fitting,
   newId,
   type Part,
   previewEdit,
   type Recipe,
   type Rotation,
+  readLink,
+  readSetting,
   rotatePoint,
   tidyJunctions,
 } from '@livebench/document';
+import {
+  CalculationError,
+  evaluateFormula,
+  type Quantity,
+  quantityOf,
+  referencesIn,
+} from '@livebench/formula';
 import type { Assembly, BenchContext, PartInHand } from '@livebench/module';
 import { formatQuantity, Observable, parseQuantity } from '@livebench/ui';
 import type { Hit } from './hit.ts';
@@ -830,11 +840,76 @@ export class Editor {
     }
   }
 
-  /** The setting of a part that takes this value, or undefined if none does. */
+  /**
+   * Reads a formula for a setting. If it uses other settings, it goes on following them. If it uses
+   * something that is measured, it gives the value of this moment only.
+   */
+  readFormula(id: string, param: NumberParam, text: string): FormulaResult {
+    const { document } = this;
+    if (!document) return { problem: 'No circuit is open.' };
+    const formula = text.trim().replace(/^=\s*/, '');
+    try {
+      const names = [...new Set(referencesIn(formula).map(({ name }) => name))];
+      const measured = names.filter((name) => !readSetting(document, name));
+      if (measured.length === 0) {
+        const { link, value } = readLink(document, id, param.id, formula);
+        return link.includes('{') ? { value, link } : { value };
+      }
+      const values = new Map<string, Quantity>();
+      for (const name of names) {
+        const found = this.context.references.read(name);
+        if (!found || 'problem' in found) {
+          return { problem: found?.problem ?? `There is no ${name} in this circuit.` };
+        }
+        values.set(name, quantityOf(found.value, found.unit));
+      }
+      return { value: fitting(evaluateFormula(formula, values), param), measured };
+    } catch (error) {
+      if (error instanceof CalculationError) return { problem: error.message };
+      throw error;
+    }
+  }
+
+  /** Puts the result of a formula into a setting, and links the two if it can be followed. */
+  setFormula(id: string, param: NumberParam, text: string): void {
+    const part = this.document?.parts[id];
+    const result = this.readFormula(id, param, text);
+    if (!part) return;
+    if ('problem' in result) {
+      this.context.notify({
+        tone: 'info',
+        title: `${param.label} of ${part.name} stays as it is`,
+        detail: result.problem,
+      });
+      return;
+    }
+    const { value, link, measured } = result;
+    if (link === undefined) this.setPartParam(id, param.id, value);
+    else {
+      this.store?.edit(`Link ${part.name} ${inSentence(param.label)}`, (draft) => {
+        const target = draft.parts[id];
+        if (target) target.links = { ...target.links, [param.id]: link };
+      });
+    }
+    if (!measured) return;
+    this.context.notify({
+      tone: 'info',
+      title: `${part.name} is ${formatQuantity(value, param.unit, 4)} now`,
+      detail: `${measured.join(' and ')} is measured and changes, so ${part.name} keeps this value and does not follow it.`,
+    });
+  }
+
+  /** The setting of a part that takes this value or formula, or undefined if none does. */
   settingFor(id: string, text: string): { param: string; value: number } | undefined {
     const part = this.document?.parts[id];
-    for (const { id: param, unit, min, max } of mainNumbers(this.catalog.get(part?.type ?? ''))) {
+    for (const main of mainNumbers(this.catalog.get(part?.type ?? ''))) {
+      const { id: param, unit, min, max } = main;
       if (this.fixed(id, param)) continue;
+      if (isFormula(text)) {
+        const result = this.readFormula(id, main, text);
+        if ('value' in result) return { param, value: result.value };
+        continue;
+      }
       const value = parseQuantity(text, unit);
       if (value !== null && value >= min && value <= max) return { param, value };
     }
@@ -846,6 +921,13 @@ export class Editor {
     const part = this.document?.parts[id];
     if (!part) return;
     const setting = this.settingFor(id, text);
+    const target = mainNumbers(this.catalog.get(part.type)).find(
+      (param) => param.id === setting?.param,
+    );
+    if (target && isFormula(text)) {
+      this.setFormula(id, target, text);
+      return;
+    }
     if (setting) {
       this.setPartParam(id, setting.param, setting.value);
       return;
@@ -857,6 +939,15 @@ export class Editor {
       return;
     }
     const [first] = numbers;
+    const result = first && isFormula(text) ? this.readFormula(id, first, text) : undefined;
+    if (result && 'problem' in result) {
+      this.context.notify({
+        tone: 'info',
+        title: `${part.name} cannot follow ${text.replace(/^=\s*/, '')}`,
+        detail: result.problem,
+      });
+      return;
+    }
     const range =
       first &&
       `${formatQuantity(first.min, first.unit)} to ${formatQuantity(first.max, first.unit)}`;
@@ -1158,6 +1249,14 @@ const mainNumbers = (definition: PartDefinition | undefined) =>
     (param): param is NumberParam =>
       param.kind === 'number' && definition.label?.includes(param.id) === true,
   ) ?? [];
+
+/** What a formula gives for a setting. With `link`, the setting can go on following it. */
+export type FormulaResult =
+  { value: number; link?: string; measured?: string[] } | { problem: string };
+
+/** '=2*R1', or something that uses the value of a part, such as 'R1.R / 2'. */
+export const isFormula = (text: string): boolean =>
+  /^\s*=/.test(text) || referencesIn(text).length > 0;
 
 /** '4.7 kΩ', '-12 V' or '100n', and not a sentence that begins with a number. */
 const looksLikeValue = (text: string): boolean =>

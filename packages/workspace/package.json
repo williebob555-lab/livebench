@@ -11,6 +11,7 @@
     "@livebench/catalog": "workspace:*",
     "@livebench/document": "workspace:*",
     "@livebench/looks": "workspace:*",
+    "@livebench/formula": "workspace:*",
     "@livebench/module": "workspace:*",
     "@livebench/protocol": "workspace:*",
     "@livebench/ui": "workspace:*",

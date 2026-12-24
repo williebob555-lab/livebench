@@ -17,6 +17,7 @@ import type {
 } from './module.ts';
 import type { MusicFiles } from './music.ts';
 import type { Pins } from './pins.ts';
+import type { References } from './references.ts';
 import type { SettingsStore } from './settings.ts';
 import type { ValueInHand } from './value-in-hand.ts';
 
@@ -87,6 +88,8 @@ export interface BenchContext {
   settings: SettingsStore;
   /** A value that is being dragged onto a part, or was just copied for one. */
   valueInHand: ValueInHand;
+  /** What the parts of the open circuit are set to and what is measured on them, by name. */
+  references: References;
   /** Which key or mouse gesture does what, as the user has it. */
   controls: Controls;
   /** Small files that modules share between devices through the LiveBench folder. */

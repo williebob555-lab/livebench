@@ -13,6 +13,7 @@ import {
   placedLeads,
   type Rotation,
   removeItems,
+  renamedLinks,
   rotatePoint,
   sameEndpoint,
   splitWire,
@@ -740,6 +741,11 @@ export function pasteFragment(
   for (const note of fragment.notes) {
     const id = fresh(note.id);
     draft.notes[id] = { ...note, id, at: moved(note.at) };
+  }
+  // Copied together, a part follows the copy. Otherwise it goes on following the same part.
+  for (const { id, links } of fragment.parts) {
+    const copy = draft.parts[ids.get(id) as string];
+    if (copy && links) copy.links = renamedLinks(links, (part) => ids.get(part) ?? part);
   }
   const mapped = (end: Endpoint): Endpoint =>
     'junction' in end

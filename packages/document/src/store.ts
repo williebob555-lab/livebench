@@ -6,15 +6,24 @@ import {
   produce,
   produceWithPatches,
 } from 'immer';
+import { settleLinks } from './links.ts';
 import type { CircuitDocument } from './types.ts';
 
 enablePatches();
 
 export type Recipe = (draft: CircuitDocument) => void;
 
+/** The edit, and what follows from it for settings that are linked to others. */
+const complete =
+  (before: CircuitDocument, recipe: Recipe) =>
+  (draft: CircuitDocument): void => {
+    recipe(draft);
+    settleLinks(draft, before);
+  };
+
 /** What the document would look like after an edit, for showing it before it is made. */
 export const previewEdit = (document: CircuitDocument, recipe: Recipe): CircuitDocument =>
-  produce(document, (draft) => void recipe(draft));
+  produce(document, complete(document, recipe));
 
 interface HistoryEntry {
   label: string;
@@ -68,7 +77,7 @@ export class DocumentStore {
 
   edit(label: string, recipe: Recipe): void {
     this.#gesture?.commit();
-    const [next, redo, undo] = produceWithPatches(this.#current, (draft) => void recipe(draft));
+    const [next, redo, undo] = produceWithPatches(this.#current, complete(this.#current, recipe));
     if (redo.length === 0) return;
     this.#push({ label, redo, undo });
     this.#set(next);
@@ -98,7 +107,7 @@ export class DocumentStore {
     const gesture: Gesture = {
       update: (recipe) => {
         if (this.#gesture !== gesture) return;
-        const [next, redo, undo] = produceWithPatches(base, (draft) => void recipe(draft));
+        const [next, redo, undo] = produceWithPatches(base, complete(base, recipe));
         entry = redo.length > 0 ? { label, redo, undo } : null;
         this.#set(entry ? next : base);
       },

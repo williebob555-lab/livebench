@@ -1,7 +1,7 @@
-import type { BenchContext, Setting } from '@livebench/module';
+import { copyText, plainText, quantityOf, referencesIn } from '@livebench/formula';
+import type { BenchContext, PartValue, Setting } from '@livebench/module';
 import { Observable } from '@livebench/ui';
-import { calculate, type LineResult } from './calculate.ts';
-import { copyText, plainText } from './format.ts';
+import { calculate, type LineResult, type PartValues } from './calculate.ts';
 
 export const NOTEPAD_PANEL = 'notepad';
 
@@ -21,6 +21,11 @@ Two in parallel
   accepts: (value): value is string => typeof value === 'string',
 };
 
+/** The text field on the screen. It types as the user would, so that undo in it takes this back. */
+export interface PageField {
+  type(from: number, to: number, text: string): void;
+}
+
 /** The one page of notes and calculations. It stays the same for every circuit. */
 export class Notepad {
   readonly #context: BenchContext;
@@ -29,12 +34,18 @@ export class Notepad {
   /** The line whose result was copied a moment ago. */
   readonly copied = new Observable<number | null>(null);
   readonly page;
-  #results: { page: string; lines: LineResult[] } | null = null;
+  /** Counts up when a value of a part that the page uses is another one now. */
+  readonly partsVersion;
+  field: PageField | null = null;
+  /** Where the text cursor is, or was when the notepad was closed. Null before its first use. */
+  cursor: number | null = null;
+  #results: { page: string; version: number; lines: LineResult[] } | null = null;
   #timer = 0;
 
   constructor(context: BenchContext) {
     this.#context = context;
     this.page = context.settings.watch(pageSetting);
+    this.partsVersion = context.references.version;
   }
 
   write(page: string): void {
@@ -44,8 +55,57 @@ export class Notepad {
 
   get results(): LineResult[] {
     const page = this.page.get();
-    if (this.#results?.page !== page) this.#results = { page, lines: calculate(page) };
+    const version = this.partsVersion.get();
+    if (this.#results?.page !== page || this.#results.version !== version) {
+      this.#results = { page, version, lines: calculate(page, this.#parts) };
+    }
     return this.#results.lines;
+  }
+
+  readonly #parts: PartValues = {
+    read: (name) => {
+      const found = this.#context.references.read(name);
+      return found && 'value' in found ? { quantity: quantityOf(found.value, found.unit) } : found;
+    },
+  };
+
+  /** What a line takes from measurements on the bench, so that its result moves with them. */
+  measuredIn(line: string): PartValue[] {
+    const names = new Set(referencesIn(line).map(({ name }) => name));
+    return [...names].flatMap((name) => {
+      const found = this.#context.references.read(name);
+      return found && 'value' in found && found.kind === 'measured' ? [found] : [];
+    });
+  }
+
+  /** Writes the numbers of this moment in place of what is measured in a line. */
+  holdMeasured(index: number): void {
+    const lines = this.page.get().split('\n');
+    const line = lines[index] ?? '';
+    const start = lines.slice(0, index).reduce((length, { length: more }) => length + more + 1, 0);
+    this.#replace(start, start + line.length, withNumbersFor(line, this.measuredIn(line)));
+  }
+
+  /** Puts the name of a value where the text cursor is, and opens the notepad for that. */
+  insert(name: string): void {
+    const page = this.page.get();
+    const at = Math.min(this.cursor ?? page.length, page.length);
+    const before = page.slice(0, at);
+    // Without a place chosen, it goes on a line of its own.
+    const isLoose = this.cursor === null && /[^\n]$/.test(before);
+    const space = isLoose ? '\n' : /[\p{L}\d_.]$/u.test(before) ? ' ' : '';
+    this.#replace(at, at, `${space}${name}`);
+    if (!this.field) this.#context.runCommand(`panel.${NOTEPAD_PANEL}`);
+  }
+
+  #replace(from: number, to: number, text: string): void {
+    if (this.field) {
+      this.field.type(from, to, text);
+      return;
+    }
+    const page = this.page.get();
+    this.write(page.slice(0, from) + text + page.slice(to));
+    this.cursor = from + text.length;
   }
 
   async copy(line: number): Promise<void> {
@@ -61,6 +121,20 @@ export class Notepad {
     window.clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => this.copied.set(null), 1500);
   }
+}
+
+/** 'LED1.V' becomes '2.01 V', in parentheses where something else belongs to it. */
+export function withNumbersFor(line: string, values: PartValue[]): string {
+  let text = line;
+  for (const { name, from, to } of referencesIn(line).reverse()) {
+    const found = values.find((value) => value.name === name);
+    if (!found) continue;
+    const number = copyText(quantityOf(found.value, found.unit));
+    const isAlone =
+      /(^|[=:+\-−(])\s*$/.test(line.slice(0, from)) && /^\s*($|[=+\-−)])/.test(line.slice(to));
+    text = text.slice(0, from) + (isAlone ? number : `(${number})`) + text.slice(to);
+  }
+  return text;
 }
 
 const notepads = new WeakMap<BenchContext, Notepad>();

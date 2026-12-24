@@ -9,6 +9,7 @@
   "dependencies": {
     "@livebench/protocol": "workspace:*",
     "@livebench/catalog": "workspace:*",
+    "@livebench/formula": "workspace:*",
     "immer": "^11.2.26"
   }
 }
