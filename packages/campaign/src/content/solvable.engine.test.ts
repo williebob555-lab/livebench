@@ -122,6 +122,41 @@ describe.concurrent('notices what is missing', () => {
   });
 });
 
+test.concurrent.for([100_000, 180_000, 220_000, 270_000, 330_000, 470_000])(
+  'make-it-bigger does not pass with a single resistor of %s ohms at the base',
+  async (resistance, { expect }) => {
+    const skill = skillById.get('make-it-bigger') as Skill;
+    const challenge = skill.challenge as Challenge;
+    const {
+      in: input,
+      out,
+      q,
+    } = challenge.solutions.goals.parts as Solution['parts'] &
+      Record<'in' | 'out' | 'q', Solution['parts'][string]>;
+    const solution: Solution = {
+      parts: {
+        q,
+        in: input,
+        out,
+        rb: { type: 'resistor', params: { resistance } },
+        rc: { type: 'resistor', params: { resistance: 1000 } },
+      },
+      wires: [
+        ['pickup.out', 'in.a'],
+        ['in.b', 'q.base'],
+        ['supply.plus', 'rb.a'],
+        ['rb.b', 'q.base'],
+        ['supply.plus', 'rc.a'],
+        ['rc.b', 'q.collector'],
+        ['q.emitter', 'ground.gnd'],
+        ['q.collector', 'out.a'],
+        ['out.b', 'load.a'],
+      ],
+    };
+    expect((await attempt(skill, challenge, solution)).passed).toBe(false);
+  },
+);
+
 const written = skills.flatMap((skill) =>
   skill.challenge ? [{ ...skill, c: skill.challenge }] : [],
 );
@@ -212,7 +247,9 @@ describe.concurrent.for(guided)('$id, step by step', ({ skill, challenge, guide 
       const quantity = watch.as === 'swing' ? 'peak_to_peak' : 'mean';
       const observed: Challenge = {
         ...challenge,
-        tests: [{ id: 'now', settle: 0.5, window: 0.1 }],
+        tests: [
+          { id: 'now', begin: challenge.tests[0]?.begin ?? 'settled', settle: 0.5, window: 0.1 },
+        ],
         goals: [
           {
             id: 'now',

@@ -160,15 +160,15 @@ const CLOSE = 0.1;
 
 /** Where a goal measures the same, its limits decide. */
 export function judgeReading(
-  { expect, goal: id }: Watch,
+  { expect, goal: id, near }: Watch,
   value: number,
   goals: readonly Goal[],
 ): Verdict | undefined {
   if (expect === undefined) return undefined;
-  const isClose =
-    expect === 0 ? Math.abs(value) < 0.03 : Math.abs(Math.abs(value / expect) - 1) < CLOSE;
+  const error = expect === 0 ? Math.abs(value) : Math.abs(Math.abs(value / expect) - 1);
+  const isClose = error < (expect === 0 ? 0.03 : CLOSE);
   const goal = goals.find((each) => each.id === id);
-  if (!goal) return isClose ? 'good' : 'far';
+  if (!goal) return isClose ? 'good' : near && error < 2 * CLOSE ? 'near' : 'far';
   const size = expect < 0 ? value : Math.abs(value);
   const { min = -Infinity, max = Infinity } = goal;
   if (size >= min && size <= max) return 'good';

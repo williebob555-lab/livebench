@@ -1,6 +1,12 @@
 import type { Catalog } from '@livebench/catalog';
-import { type CircuitDocument, compileNetlist, type Part, terminalKey } from '@livebench/document';
-import type { Assembly } from '@livebench/module';
+import {
+  type CircuitDocument,
+  compileNetlist,
+  type Endpoint,
+  type Part,
+  terminalKey,
+} from '@livebench/document';
+import type { Assembly, PinOfPart } from '@livebench/module';
 import type { FindPin } from './guide.ts';
 import type { Challenge, Guide, GuideStep, Take, TerminalName } from './types.ts';
 
@@ -34,11 +40,21 @@ const isLike = (part: Part, { type, preset, params = {} }: Handout, catalog: Cat
 
 export interface Help {
   assembly: Assembly;
-  /** A part that is there and gets a new value. */
-  change: { id: string; params: NonNullable<Take['params']> } | null;
-  /** Parts of the solution that are on the bench with the right value. */
-  present: ReadonlySet<string>;
+  /** Parts that are there and get other values. */
+  changes: Change[];
+  /** Whether the value is still the old one that the step wants to change. */
+  waits: boolean;
+  /** A wire that joins what the circuit of the step keeps apart. The assembly takes it out. */
+  bridge: { from: PinOfPart; to: PinOfPart } | null;
+  /** Who plays the parts of the solution on the bench, and whether the value is right. */
+  present: ReadonlyMap<string, { id: string; isRight: boolean }>;
   find: FindPin;
+}
+
+export interface Change {
+  id: string;
+  preset?: string;
+  params: NonNullable<Take['params']>;
 }
 
 /** A part on the bench that plays a part of the solution. */
@@ -74,16 +90,14 @@ export function helpWith(
   const given = new Set(challenge.given.map(({ id }) => id));
   const { terminalNets } = compileNetlist(document, catalog);
   const places = new Set([...given, ...handouts.map(({ part }) => part)]);
-  const wires = challenge.solutions.goals.wires.filter((ends) =>
-    ends.every((name) => places.has(split(name)[0])),
-  );
-  const cast = findCast(document, handouts, given, wires, terminalNets, catalog);
-  const missing = handouts.filter(({ part }) => !cast.has(part));
-  const isJoined = ([from, to]: [TerminalName, TerminalName]) => {
-    const [one, other] = [from, to].map((name) => netOf(name, cast, given, terminalNets));
-    return one !== undefined && one === other;
-  };
-  const pin = (name: TerminalName) => {
+  const { wires, removes = [] } = challenge.solutions.goals;
+  const all = [
+    ...challenge.wired.filter((wire) => !removes.some((gone) => gone.join() === wire.join())),
+    ...wires,
+  ];
+  const wanted = all.filter((ends) => ends.every((name) => places.has(split(name)[0])));
+  const cast = findCast(document, handouts, given, wanted, terminalNets, catalog);
+  const pin = (name: TerminalName): PinOfPart => {
     const [part, terminal] = split(name);
     const player = cast.get(part);
     return {
@@ -91,25 +105,34 @@ export function helpWith(
       terminal: player?.isTurned ? other(terminal) : terminal,
     };
   };
-  const { change } = step;
-  const changed = change && cast.get(change.part);
-  const isChanged =
-    !changed ||
-    Object.entries(change.params).every(
-      ([name, value]) => document.parts[changed.id]?.params[name] === value,
-    );
+  const { bridge, remove } = findBridges(document, all, wanted, pin, catalog);
+  const nets =
+    remove.length > 0
+      ? compileNetlist(without(document, remove), catalog).terminalNets
+      : terminalNets;
+  const open = wanted.filter((ends) => !isJoined(ends.map(pin), nets));
+  const changes = handouts.flatMap((handout): Change[] => {
+    const part = document.parts[cast.get(handout.part)?.id ?? ''];
+    if (!part || isLike(part, handout, catalog)) return [];
+    const { preset, params = {} } = handout;
+    return [{ id: part.id, params, ...(preset !== undefined && { preset }) }];
+  });
+  const late = step.change && cast.get(step.change.part)?.id;
   return {
     assembly: {
       label: 'Build the step',
-      parts: missing,
-      wires: wires.filter((wire) => !isJoined(wire)).map(([from, to]) => [pin(from), pin(to)]),
+      parts: handouts.filter(({ part }) => !cast.has(part)),
+      wires: open.map(([from, to]) => [pin(from), pin(to)]),
+      remove,
     },
-    change: isChanged ? null : { id: changed.id, params: change.params },
-    present: new Set(
-      handouts.flatMap((handout) => {
-        const part = document.parts[cast.get(handout.part)?.id ?? ''];
-        return part && isLike(part, handout, catalog) ? [handout.part] : [];
-      }),
+    changes,
+    waits: changes.some(({ id }) => id === late),
+    bridge,
+    present: new Map(
+      [...cast].map(([part, { id }]) => [
+        part,
+        { id, isRight: !changes.some((change) => change.id === id) },
+      ]),
     ),
     find: (name) => {
       const [part] = split(name);
@@ -118,8 +141,125 @@ export function helpWith(
   };
 }
 
-export const isDone = ({ assembly, change }: Help): boolean =>
-  assembly.parts.length === 0 && assembly.wires.length === 0 && change === null;
+export function applyChange(draft: CircuitDocument, { id, preset, params }: Change): void {
+  const part = draft.parts[id];
+  if (!part) return;
+  if (preset !== undefined && part.preset !== preset) {
+    // A real part brings its own values.
+    part.preset = preset;
+    part.params = {};
+  }
+  Object.assign(part.params, params);
+}
+
+export const isDone = ({ assembly, changes }: Help): boolean =>
+  assembly.parts.length === 0 &&
+  assembly.wires.length === 0 &&
+  !assembly.remove?.length &&
+  changes.length === 0;
+
+const isJoined = (ends: PinOfPart[], nets: ReadonlyMap<string, number>): boolean => {
+  const [one, other] = ends.map(({ part, terminal }) => nets.get(terminalKey(part, terminal)));
+  return one !== undefined && one === other;
+};
+
+const without = (document: CircuitDocument, ids: string[]): CircuitDocument => ({
+  ...document,
+  wires: Object.fromEntries(Object.entries(document.wires).filter(([id]) => !ids.includes(id))),
+});
+
+/** Enough for a bench where everything is wrong. After that, whole nets are taken out. */
+const MOST_BRIDGES = 6;
+
+/**
+ * Finds wires that join what the solution keeps apart. Taking out as few as possible leaves alone
+ * what the learner has done right.
+ */
+function findBridges(
+  document: CircuitDocument,
+  all: [TerminalName, TerminalName][],
+  wanted: [TerminalName, TerminalName][],
+  pin: (name: TerminalName) => PinOfPart,
+  catalog: Catalog,
+): { bridge: Help['bridge']; remove: string[] } {
+  // A plus or an anode is easier to find than one end of a resistor.
+  const isEven = ({ terminal }: PinOfPart) => terminal === 'a' || terminal === 'b';
+  const apart = [...groupsOf(all)].map((names) =>
+    names.map(pin).toSorted((one, two) => Number(isEven(one)) - Number(isEven(two))),
+  );
+  const survey = (gone: string[]) => {
+    const { terminalNets } = compileNetlist(without(document, gone), catalog);
+    const meeting = new Map<number, PinOfPart[]>();
+    for (const pins of apart) {
+      const seen = new Set<number>();
+      for (const each of pins) {
+        const net = terminalNets.get(terminalKey(each.part, each.terminal));
+        if (net === undefined || seen.has(net)) continue;
+        seen.add(net);
+        meeting.set(net, [...(meeting.get(net) ?? []), each]);
+      }
+    }
+    const clashes = [...meeting].filter(([, pins]) => pins.length > 1);
+    const joined = wanted.filter((ends) => isJoined(ends.map(pin), terminalNets)).length;
+    const excess = clashes.reduce((sum, [, pins]) => sum + pins.length - 1, 0);
+    return { clashes, excess, joined, terminalNets };
+  };
+  let now = survey([]);
+  const [first] = now.clashes;
+  if (!first) return { bridge: null, remove: [] };
+  const [from, to] = first[1] as [PinOfPart, PinOfPart];
+  const remove: string[] = [];
+  while (now.excess > 0 && remove.length < MOST_BRIDGES) {
+    const nets = new Set(now.clashes.map(([net]) => net));
+    const options = wiresOn(without(document, remove), nets, now.terminalNets)
+      .map((id) => ({ id, after: survey([...remove, id]) }))
+      .filter(({ after }) => after.excess < now.excess)
+      .toSorted((a, b) => b.after.joined - a.after.joined || a.after.excess - b.after.excess);
+    const best = options[0];
+    if (!best) break;
+    remove.push(best.id);
+    now = best.after;
+  }
+  // Two ways lead across, or too many. Then these nets are wired afresh.
+  if (now.excess > 0) {
+    const nets = new Set(now.clashes.map(([net]) => net));
+    remove.push(...wiresOn(without(document, remove), nets, now.terminalNets));
+  }
+  return { bridge: { from, to }, remove };
+}
+
+/** All wires that belong to one of the nets, also those between two junctions. */
+function wiresOn(
+  { wires }: CircuitDocument,
+  nets: ReadonlySet<number>,
+  terminalNets: ReadonlyMap<string, number>,
+): string[] {
+  const keyOf = (end: Endpoint) =>
+    'junction' in end ? end.junction : terminalKey(end.part, end.terminal);
+  const reached = new Set([...terminalNets].flatMap(([key, net]) => (nets.has(net) ? [key] : [])));
+  const found = new Set<string>();
+  for (let size = -1; size < found.size; ) {
+    size = found.size;
+    for (const { id, from, to } of Object.values(wires)) {
+      const keys = [keyOf(from), keyOf(to)];
+      if (found.has(id) || !keys.some((key) => reached.has(key))) continue;
+      found.add(id);
+      for (const key of keys) reached.add(key);
+    }
+  }
+  return [...found];
+}
+
+/** Terminals that are connected with each other, group by group. */
+function groupsOf(wires: [TerminalName, TerminalName][]): Set<TerminalName[]> {
+  const groups = new Map<TerminalName, TerminalName[]>();
+  for (const [from, to] of wires) {
+    const [one, two] = [groups.get(from) ?? [from], groups.get(to) ?? [to]];
+    const both = one === two ? one : [...one, ...two];
+    for (const name of both) groups.set(name, both);
+  }
+  return new Set(groups.values());
+}
 
 const split = (name: TerminalName): [part: string, terminal: string] => {
   const dot = name.indexOf('.');

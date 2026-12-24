@@ -20,6 +20,7 @@ export const introduction: Record<string, Guide> = {
           about: 'Across the lamp',
           signal: voltage('lamp.a', 'lamp.b'),
           expect: 9,
+          near: 'The rest is lost inside the battery, which has a little resistance of its own.',
           far: 'The lamp has to sit in one loop with the battery and the closed switch.',
         },
       },

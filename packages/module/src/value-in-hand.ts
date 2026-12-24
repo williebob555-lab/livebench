@@ -37,6 +37,8 @@ export interface Assembly {
     mirrored?: boolean;
   })[];
   wires: readonly [from: PinOfPart, to: PinOfPart][];
+  /** Wires that have to go first. */
+  remove?: readonly string[];
 }
 
 export interface PinOfPart {

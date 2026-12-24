@@ -311,6 +311,59 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   await expect(page.getByRole('button', { name: /^Give me a hint/ })).toBeVisible();
 });
 
+test('a step points out a wire that does not belong there, and puts it right', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  await writeFile(join(progress, 'x.json'), log('close-the-loop'));
+  const first = await launch();
+  await first.page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await first.page.getByRole('button', { name: 'Go to the bench' }).click();
+  await expect(first.page.getByRole('heading', { name: 'Goals' })).toBeVisible();
+  await first.electron.close();
+
+  // The resistor has another value, and a wire goes around it.
+  const path = join(folder, FOLDER, 'Set the current.livebench');
+  const circuit = JSON.parse(await readFile(path, 'utf8'));
+  circuit.parts.mine = {
+    id: 'mine',
+    type: 'resistor',
+    name: 'R1',
+    at: { x: 8, y: -6 },
+    rotation: 0,
+    mirrored: false,
+    params: { resistance: 100 },
+  };
+  const wire = (id: string, from: string[], to: string[]) => {
+    const [a, b] = [from, to].map(([part, terminal]) => ({ part, terminal }));
+    circuit.wires[id] = { id, from: a, to: b, via: [] };
+  };
+  wire('w1', ['battery', 'plus'], ['mine', 'a']);
+  wire('w2', ['mine', 'b'], ['led', 'anode']);
+  wire('direct', ['battery', 'plus'], ['led', 'anode']);
+  await writeFile(path, JSON.stringify(circuit));
+
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
+  const guide = page.getByRole('region', { name: 'Work it out' });
+  await guide.getByRole('button', { name: /^Step 2/ }).click();
+  await guide.getByRole('button', { name: 'Fill it in for me' }).click();
+  await expect(guide.getByText('Yours: 100\u202fΩ')).toBeVisible();
+  await expect(guide.getByText('In this circuit, they stay apart.')).toBeVisible();
+  await guide.getByRole('button', { name: 'Put it right for me' }).click();
+  await expect(guide.getByText('In this circuit, they stay apart.')).toBeHidden();
+  await expect(guide.getByLabel('On the bench')).toBeVisible();
+  await expect(guide.getByRole('button', { name: /for me$/ })).toBeHidden();
+  await page.keyboard.press('Control+s');
+  await expect
+    .poll(async () => JSON.parse(await readFile(path, 'utf8')).parts.mine.params.resistance)
+    .toBe(680);
+  expect(JSON.parse(await readFile(path, 'utf8')).wires.direct).toBeUndefined();
+});
+
 test('the bench of a challenge has the settings that it is tested with', async ({
   launch,
   folder,

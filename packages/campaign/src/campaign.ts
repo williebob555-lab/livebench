@@ -15,7 +15,7 @@ import {
 } from './model/check.ts';
 import { type Condition, conditionsOf, restoreSettings } from './model/given.ts';
 import { AGAIN, guideOf } from './model/guide.ts';
-import { type Handout, helpWith } from './model/helping.ts';
+import { applyChange, type Handout, helpWith } from './model/helping.ts';
 import {
   bonusKey,
   type CampaignEvent,
@@ -310,20 +310,20 @@ export class Campaign {
     const store = this.#bench.circuit.get();
     const guide = skill && guideOf(skill);
     if (!skill?.challenge || !guide || !store) return;
-    const { assembly, change } = helpWith(store.get(), skill.challenge, guide, step, catalog);
+    const { assembly, changes } = helpWith(store.get(), skill.challenge, guide, step, catalog);
     const { core, runCommand, valueInHand } = this.#bench;
     // As on a real bench: switch off, change something, and switch on again. New parts have no
     // charge yet, and put into a running circuit, they could send a jolt through the others.
     const wasRunning = core.frame.get()?.playing ?? false;
     if (wasRunning) runCommand('transport.toggle');
-    if (assembly.parts.length > 0 || assembly.wires.length > 0) {
+    const isRewired = assembly.wires.length > 0 || (assembly.remove?.length ?? 0) > 0;
+    if (assembly.parts.length > 0 || isRewired) {
       valueInHand.taker?.build(assembly);
       if (assembly.parts.length > 0) setTimeout(() => runCommand('workspace.fit'));
     }
-    if (change) {
-      store.edit('Change a value', (draft) => {
-        const part = draft.parts[change.id];
-        if (part) Object.assign(part.params, change.params);
+    if (changes.length > 0) {
+      store.edit(changes.length > 1 ? 'Change the values' : 'Change a value', (draft) => {
+        for (const change of changes) applyChange(draft, change);
       });
     }
     // The next step may ask what the bench shows, and then it should not have to be started first.

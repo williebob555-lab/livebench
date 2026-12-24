@@ -417,7 +417,7 @@ export const amplifiers: Skill[] = [
       ],
       tests: [
         { id: 'on', settle: 0.1, window: 0.01 },
-        { id: 'other', vary: { param: 'bf', factor: 0.4 }, settle: 0.1, window: 0.01 },
+        { id: 'other', vary: { param: 'bf', factor: 2 }, settle: 0.1, window: 0.01 },
       ],
       goals: [
         {
@@ -430,10 +430,10 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'With less than 5 % distortion',
+          text: 'With less than 2 % distortion',
           test: 'on',
           measure: { quantity: 'distortion', signal: output, frequency: 1000 },
-          max: 0.05,
+          max: 0.02,
           unit: '%',
         },
         {
@@ -447,7 +447,7 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'other',
-          text: 'It still gets 1 V with another 2N3904, whose β is less than half',
+          text: 'It still gets 1 V with another 2N3904, whose β is twice as large',
           test: 'other',
           measure: { quantity: 'peak_to_peak', signal: output },
           min: 1,
@@ -455,10 +455,10 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'bent',
-          text: 'And still with less than 5 % distortion',
+          text: 'And still with less than 2 % distortion',
           test: 'other',
           measure: { quantity: 'distortion', signal: output, frequency: 1000 },
-          max: 0.05,
+          max: 0.02,
           unit: '%',
         },
       ],

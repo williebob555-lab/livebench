@@ -478,69 +478,7 @@
   }
 }
 
-/* The theory, step by step */
-.steps-about {
-  margin-bottom: var(--space-3);
-  color: var(--ink-2);
-}
-.steps ol {
-  padding: 0;
-  margin: 0;
-  border-top: 1px solid var(--line);
-  list-style: none;
-}
-.steps li {
-  border-bottom: 1px solid var(--line);
-}
-.steps li > button {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  width: 100%;
-  min-height: 2.25rem;
-  padding: var(--space-1) 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.steps li > button > span:nth-child(2) {
-  flex: 1;
-}
-.steps li[data-open] > button {
-  font-weight: 600;
-}
-.steps li > button > svg {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  color: var(--ink-3);
-}
-.steps li[data-open] > button > svg {
-  transform: rotate(180deg);
-}
-.steps-number {
-  display: grid;
-  flex: none;
-  width: 1.375rem;
-  height: 1.375rem;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  place-items: center;
-}
-.steps-number[data-done] {
-  border-color: var(--good);
-  color: var(--good);
-}
-.steps-number svg {
-  width: 0.875rem;
-  height: 0.875rem;
-}
+/* The theory behind a step */
 .step {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -550,17 +488,6 @@
 }
 .step > * {
   max-width: 100%;
-}
-.step h4 {
-  margin: 0;
-  font-size: inherit;
-  font-weight: 600;
-}
-.step > .lb-button {
-  height: auto;
-  margin-left: calc(-1 * var(--space-3));
-  text-align: left;
-  white-space: normal;
 }
 .step-law {
   width: 100%;
@@ -588,64 +515,6 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   font-weight: 600;
-}
-.step-sum {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  width: 100%;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--panel-raised);
-  justify-items: start;
-}
-.step-sum > * {
-  max-width: 100%;
-}
-.step-sum dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2) var(--space-3);
-  align-items: baseline;
-  width: 100%;
-  margin: 0;
-}
-.step-sum dl > div {
-  display: contents;
-}
-.step-sum dd {
-  display: grid;
-  grid-template-columns: 5.5rem 1fr;
-  gap: var(--space-2);
-  align-items: baseline;
-  margin: 0;
-}
-.step-sum dd > span:last-child {
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
-.step-sum dd .lb-number,
-.step-sum dd input {
-  width: 100%;
-  min-width: 0;
-}
-.step-sum [role='status']:empty {
-  display: none;
-}
-.step-sum [data-tone='good'] {
-  color: var(--good);
-}
-.step-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.step-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  align-items: center;
 }
 
 /* Formulas, set in type */
@@ -888,6 +757,25 @@
 .takes span {
   color: var(--ink-2);
   font-size: var(--text-sm);
+}
+.takes em {
+  display: block;
+  color: var(--ink);
+  font-style: normal;
+}
+.takes-done {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.takes-done svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--good);
+}
+.guide-bridge {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--caution);
 }
 .fill-in [role='status']:empty {
   display: none;

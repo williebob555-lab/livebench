@@ -941,7 +941,7 @@ export const logic: Skill[] = [
           type: 'logic-toggle',
           role: 'Start',
           at: { x: 8, y: 6 },
-          params: { level: 1 },
+          params: { level: true },
         },
         resistor('input', 'Amplifier input', { x: 70, y: 0 }, { resistance: 10_000 }),
         ground({ x: 0, y: 14 }),

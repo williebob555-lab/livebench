@@ -1,6 +1,6 @@
 import { catalog, nearestStandard, standardValues } from '@livebench/catalog';
 import type { CircuitDocument } from '@livebench/document';
-import { DraggedValueGhost, useBench, useValueDrag } from '@livebench/module';
+import { DraggedValueGhost, type PinOfPart, useBench, useValueDrag } from '@livebench/module';
 import { Button, useObservable } from '@livebench/ui';
 import { Check, Hand, Play, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -14,7 +14,7 @@ import {
   sumOf,
   theoryOf,
 } from '../model/guide.ts';
-import { type Handout, handoutOf, helpWith, isDone } from '../model/helping.ts';
+import { type Handout, type Help, handoutOf, helpWith, isDone } from '../model/helping.ts';
 import { bonusKey } from '../model/progress.ts';
 import { calculate, formulaOf } from '../model/theory.ts';
 import type {
@@ -31,7 +31,7 @@ import type {
 import { useCampaign } from './context.ts';
 import { FillIn } from './fill-in.tsx';
 import { formatMoney } from './money.tsx';
-import { formatValue, keepUnits, Prose, partName } from './text.tsx';
+import { formatValue, inSentence, keepUnits, Prose, partName } from './text.tsx';
 import { Background } from './theory.tsx';
 
 interface Open {
@@ -138,6 +138,8 @@ function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: Ste
   );
   const hasWork = take.length > 0 || change !== undefined || watch !== undefined;
   const canHelp = hasWork && !byHand && help !== null && !isDone(help);
+  // Other values may be the learner's own choice. All else has to be done to go on.
+  const isOpen = canHelp && (help.waits || !isDone({ ...help, changes: [] }));
   const nextLabel = next ? `Next: ${next}` : 'Test it';
   const skip = (
     <Button variant="quiet" onClick={onNext}>
@@ -175,16 +177,19 @@ function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: Ste
       {showBench && (
         <>
           {take.length > 0 && help && (
-            <Takes takes={take} challenge={challenge} present={help.present} />
+            <Takes takes={take} challenge={challenge} present={help.present} document={document} />
           )}
           {act && <Prose text={act} />}
+          {canHelp && help.bridge && document && (
+            <p className="guide-bridge" role="status">
+              A wire connects <strong>{pinText(help.bridge.from, document)}</strong> with{' '}
+              <strong>{pinText(help.bridge.to, document)}</strong>. In this circuit, they stay
+              apart.
+            </p>
+          )}
           {canHelp && (
-            <Button variant="primary" onClick={() => campaign.build(step)}>
-              {help.assembly.parts.length > 0
-                ? 'Put it in for me'
-                : help.change && help.assembly.wires.length === 0
-                  ? 'Change it for me'
-                  : 'Connect it for me'}
+            <Button variant={isOpen ? 'primary' : 'quiet'} onClick={() => campaign.build(step)}>
+              {helpLabel(help)}
             </Button>
           )}
           {watch && help && (
@@ -192,10 +197,10 @@ function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: Ste
               find={help.find}
               watch={watch}
               goals={challenge.goals}
-              ready={help.assembly.parts.length === 0 && help.change === null}
+              ready={help.assembly.parts.length === 0 && !help.waits && (!canHelp || !help.bridge)}
             />
           )}
-          <Button variant={canHelp ? 'quiet' : 'primary'} onClick={onNext}>
+          <Button variant={isOpen ? 'quiet' : 'primary'} onClick={onNext}>
             {nextLabel}
           </Button>
         </>
@@ -205,6 +210,21 @@ function StepOnTheWay({ skill, challenge, guide, step, done, next, onNext }: Ste
       <div ref={end} />
     </div>
   );
+}
+
+function helpLabel({ assembly, bridge }: Help): string {
+  if (bridge) return 'Put it right for me';
+  if (assembly.parts.length > 1) return 'Put them in for me';
+  if (assembly.parts.length === 1) return 'Put it in for me';
+  return assembly.wires.length > 0 ? 'Connect it for me' : 'Change it for me';
+}
+
+/** Such as 'U1 (V+)'. Parts whose two ends are alike are named alone. */
+function pinText({ part, terminal }: PinOfPart, document: CircuitDocument): string {
+  const { name = '', type = '' } = document.parts[part] ?? {};
+  const terminals = catalog.get(type)?.terminals ?? [];
+  const label = terminals.find(({ id }) => id === terminal)?.label ?? terminal;
+  return terminals.length < 2 || terminal === 'a' || terminal === 'b' ? name : `${name} (${label})`;
 }
 
 interface GuessCardProps {
@@ -292,14 +312,14 @@ function Nearest({ value, unit, choose, isTaken }: NearestProps) {
 }
 
 /** A value that shows on the part, such as '680 Ω'. */
-function valueText({ type, preset, params }: Handout): string {
+function valueText({ type, preset, params }: Pick<Handout, 'type' | 'preset' | 'params'>): string {
   const units: Record<string, string> = { resistance: 'Ω', capacitance: 'F', inductance: 'H' };
   // An inductor also has a resistance, which is not what it is named after.
   const main = params?.inductance === undefined ? params : { inductance: params.inductance };
   const values = Object.entries(main ?? {}).flatMap(([name, value]) =>
     units[name] ? [formatValue(Number(value), units[name])] : [],
   );
-  return [values.join(', ') || preset, partName(type).toLowerCase()].filter(Boolean).join(' ');
+  return [values.join(', ') || preset, inSentence(partName(type))].filter(Boolean).join(' ');
 }
 
 /** The open circuit as it is now. */
@@ -316,16 +336,29 @@ interface TakesProps {
   takes: Take[];
   challenge: Challenge;
   /** Those that are on the bench already. */
-  present: ReadonlySet<string>;
+  present: Help['present'];
+  document: CircuitDocument | null;
 }
 
-function Takes({ takes, challenge, present }: TakesProps) {
+/** A longer list would push the rest of the step away once it is done. */
+const MOST_LISTED = 4;
+
+function Takes({ takes, challenge, present, document }: TakesProps) {
   const campaign = useCampaign();
+  if (takes.length > MOST_LISTED && takes.every(({ part }) => present.get(part)?.isRight)) {
+    return (
+      <p className="takes-done">
+        <Check aria-hidden /> All {takes.length} parts are on the bench.
+      </p>
+    );
+  }
   return (
     <ul className="takes">
       {takes.map((take) => {
         const handout = handoutOf(challenge, take);
-        const isThere = present.has(take.part);
+        const player = present.get(take.part);
+        const isThere = player?.isRight ?? false;
+        const own = document?.parts[player?.id ?? ''];
         return (
           <li key={take.part}>
             <button
@@ -347,7 +380,13 @@ function Takes({ takes, challenge, present }: TakesProps) {
             >
               {isThere ? <Check aria-label="On the bench" /> : <Hand aria-hidden />}
               <strong>{valueText(handout)}</strong>
-              <span>{keepUnits(take.name ? `${take.name}, ${take.as}` : take.as)}</span>
+              <span>
+                {keepUnits(take.name ? `${take.name}, ${take.as}` : take.as)}
+                {own && !isThere && <em>Yours: {valueText(own)}</em>}
+                {own && isThere && take.name && own.name !== take.name && (
+                  <em>{own.name} on your bench</em>
+                )}
+              </span>
             </button>
           </li>
         );
@@ -402,6 +441,10 @@ function Watching({ watch, find, goals, ready }: WatchingProps) {
   const unit = watch.signal.kind === 'voltage' ? 'V' : 'A';
   const judged = ready && value !== undefined ? judgeReading(watch, value, goals) : undefined;
   const verdict = judged === 'good' || isSteady ? judged : undefined;
+  // Nobody wonders about a last digit, but a difference that shows needs a word.
+  const isOff =
+    verdict === 'near' ||
+    (verdict === 'good' && !watch.goal && !!expect && Math.abs((value ?? 0) / expect) < 0.99);
   return (
     <dl className="watching" data-tone={verdict === 'near' ? undefined : verdict}>
       <div>
@@ -422,7 +465,7 @@ function Watching({ watch, find, goals, ready }: WatchingProps) {
           <Play aria-hidden /> Run and measure
         </Button>
       )}
-      {verdict === 'near' && watch.near && <p>{keepUnits(watch.near)}</p>}
+      {isOff && watch.near && <p>{keepUnits(watch.near)}</p>}
       {verdict === 'far' && (
         <p role="status">
           That does not match.{' '}

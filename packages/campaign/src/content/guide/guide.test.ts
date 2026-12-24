@@ -1,15 +1,26 @@
 import { catalog, type PartDefinition } from '@livebench/catalog';
-import { addPart, addWire, type CircuitDocument } from '@livebench/document';
-import type { Assembly } from '@livebench/module';
+import {
+  addPart,
+  addWire,
+  type CircuitDocument,
+  compileNetlist,
+  terminalKey,
+} from '@livebench/document';
+import type { Assembly, PinOfPart } from '@livebench/module';
 import { describe, expect, test } from 'vitest';
 import { startingCircuit } from '../../model/check.ts';
 import { namesIn, parseFormula } from '../../model/formula.ts';
 import { sumOf, theoryOf, tokensOf } from '../../model/guide.ts';
-import { helpWith, isDone } from '../../model/helping.ts';
+import { applyChange, helpWith, isDone } from '../../model/helping.ts';
 import { calculate, formulaOf } from '../../model/theory.ts';
 import type { Challenge, Goal, GuideStep, Skill, TerminalName } from '../../model/types.ts';
-import { skillById } from '../index.ts';
+import { skillById, skills } from '../index.ts';
 import { guides } from './index.ts';
+
+test('leads through every challenge', () => {
+  const written = skills.filter(({ challenge }) => challenge).map(({ id }) => id);
+  expect(Object.keys(guides).toSorted()).toEqual(written.toSorted());
+});
 
 describe.for(Object.entries(guides))('%s', ([id, guide]) => {
   const skill = skillById.get(id) as Skill;
@@ -50,7 +61,7 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
       ...decoys.map(([value, unit]) => ({ value, unit })),
     ];
     const prefixes: Record<string, number> = { m: 1e-3, µ: 1e-6, n: 1e-9, k: 1e3, M: 1e6 };
-    const told = [...story.matchAll(/(\d+(?:\.\d+)?) ([mµnkM]?)([VAΩWF]|Hz|s)?(?![a-z])/gu)].map(
+    const told = [...story.matchAll(/(\d+(?:\.\d+)?) ([mµnkM]?)([VAΩWFH]|Hz|s)?(?![a-z])/gu)].map(
       ([, digits, prefix = '', unit = '']) => ({
         value: Number(digits) * (prefixes[prefix] ?? 1),
         unit,
@@ -72,10 +83,9 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
   test('builds the solution, whoever does it', () => {
     const document = startingCircuit(skill, challenge, catalog);
     for (const step of guide.steps) {
-      const { assembly, change } = helpWith(document, challenge, guide, step, catalog);
+      const { assembly, changes } = helpWith(document, challenge, guide, step, catalog);
       put(document, assembly);
-      const part = document.parts[change?.id ?? ''];
-      if (part) Object.assign(part.params, change?.params);
+      for (const change of changes) applyChange(document, change);
       expect(isDone(helpWith(document, challenge, guide, step, catalog)), step.id).toBe(true);
     }
     const last = guide.steps.at(-1) as GuideStep;
@@ -105,7 +115,29 @@ describe.for(Object.entries(guides))('%s', ([id, guide]) => {
     });
     const help = helpWith(own, challenge, guide, last, catalog);
     expect(isDone(help), JSON.stringify(help.assembly)).toBe(true);
-    expect([...help.present].toSorted()).toEqual(Object.keys(parts).toSorted());
+    expect([...help.present.keys()].toSorted()).toEqual(Object.keys(parts).toSorted());
+  });
+
+  test('takes out a wire that does not belong there, and nothing else', () => {
+    const document = startingCircuit(skill, challenge, catalog);
+    const last = guide.steps.at(-1) as GuideStep;
+    put(document, helpWith(document, challenge, guide, last, catalog).assembly);
+    const { wires } = challenge.solutions.goals;
+    const { terminalNets } = compileNetlist(document, catalog);
+    const pins = wires.flat().map((name) => {
+      const dot = name.indexOf('.');
+      const part = name.slice(0, dot);
+      const id = document.parts[part] ? part : `step-${part}`;
+      return { part: id, terminal: name.slice(dot + 1) };
+    });
+    const [from] = pins as [PinOfPart, ...PinOfPart[]];
+    const netOf = ({ part, terminal }: PinOfPart) => terminalNets.get(terminalKey(part, terminal));
+    for (const to of pins.filter((pin) => netOf(pin) !== netOf(from)).slice(0, 4)) {
+      const wrong = structuredClone(document);
+      const id = addWire(wrong, from, to)?.id;
+      const help = helpWith(wrong, challenge, guide, last, catalog);
+      expect(help.assembly).toMatchObject({ parts: [], wires: [], remove: [id] });
+    }
   });
 
   test('explains every goal that can be missed, on the side where it can be', () => {

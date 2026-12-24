@@ -2,7 +2,7 @@ import type { Catalog } from '@livebench/catalog';
 import { addPart, type CircuitDocument, type Endpoint } from '@livebench/document';
 import type { Assembly } from '@livebench/module';
 import { drawWire, finishDrawing } from './drawing.ts';
-import { freeSpot, type WireTarget } from './edits.ts';
+import { freeSpot, removeAndSettle, type WireTarget } from './edits.ts';
 import { boxesOverlap, partBox } from './geometry.ts';
 import { Router } from './routing.ts';
 
@@ -13,13 +13,17 @@ export function nameIfFree(draft: CircuitDocument, id: string, name: string | un
   if (!Object.values(draft.parts).some((other) => other.name === name)) part.name = name;
 }
 
-/** Puts parts where they are wanted, or beside that, and lays tidy wires between them. */
+/**
+ * Takes out what is in the way, puts parts where they are wanted, or beside that, and lays tidy
+ * wires between them.
+ */
 export function buildAssembly(
   draft: CircuitDocument,
   catalog: Catalog,
-  { parts, wires }: Assembly,
+  { parts, wires, remove = [] }: Assembly,
   rightAngles: boolean,
 ): void {
+  if (remove.length > 0) removeAndSettle(draft, catalog, new Set(remove));
   for (const { id, type, at, rotation = 0, mirrored = false, preset, params, name } of parts) {
     const definition = catalog.get(type);
     if (!definition || draft.parts[id]) continue;

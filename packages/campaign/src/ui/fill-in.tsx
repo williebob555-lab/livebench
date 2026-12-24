@@ -146,7 +146,7 @@ export function FillIn({ sum, formula, decoys, solved, onSolved, children }: Fil
           ))}
         </ul>
       )}
-      <p role="status">{advice}</p>
+      <p role="status">{solved ? null : advice}</p>
       {!solved && !decoys && (
         <div className="fill-help">
           <Button variant="quiet" onClick={onSolved}>

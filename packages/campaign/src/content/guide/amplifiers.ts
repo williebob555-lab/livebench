@@ -61,7 +61,7 @@ export const amplifiers: Record<string, Guide> = {
       },
     },
     broken: {
-      npn: 'If its base has no resistor, look there first: nothing else limits the current into it.',
+      npn: 'Does its base have a resistor? Look there first, because nothing else limits the current into it.',
     },
     again: {
       story:
@@ -220,15 +220,15 @@ export const amplifiers: Record<string, Guide> = {
         watch: {
           about: 'At the collector, at rest',
           signal: voltage('q.collector', 'ground.gnd'),
-          expect: 3.7,
-          near: 'Close enough. What counts is the room above and below.',
+          expect: 3.4,
+          near: 'A little higher than planned, because the base takes some current from its divider. There is room above and below, and that is what counts.',
           far: 'Look at the emitter first: the 82 Ω and the 680 Ω in a row, down to ground.',
         },
       },
       {
         id: 'coupling',
         title: 'Let the wave in and out',
-        why: 'The base rests at 1.6 V and the collector at 3.4 V. The pickup and the next stage must not disturb that.',
+        why: 'The base rests at about 1.6 V and the collector near 3.8 V. The pickup and the next stage must not disturb that.',
         guess: {
           question: 'What do you put between them?',
           options: ['A wire', 'A resistor', 'A capacitor'],

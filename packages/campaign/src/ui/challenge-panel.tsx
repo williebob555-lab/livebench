@@ -13,7 +13,6 @@ import { Again, GuideSection, isAgainOpen } from './guide.tsx';
 import { formatMoney } from './money.tsx';
 import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
-import { Steps } from './theory.tsx';
 
 /** Beside the bench: what to build, whether it works, and help on the way. */
 export function ChallengePanel() {
@@ -42,7 +41,6 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
   const bench = useBench();
   const pinned = useObservable(useMemo(() => bench.pins.isPinned(GOALS_PIN), [bench]));
   const [celebrated, setCelebrated] = useState<Winnings | null>(null);
-  const guide = guideOf(skill);
   const outdated = check.kind === 'done' && check.outdated;
   const winnings = check.kind === 'done' ? check.winnings : null;
   return (
@@ -90,8 +88,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
           </>
         )}
         {challenge.listen && <Listen />}
-        {!(guided && guide) && <Hints key={skill.id} hints={challenge.hints} />}
-        {!guide && <Steps skill={skill} challenge={challenge} />}
+        {!guided && <Hints key={skill.id} hints={challenge.hints} />}
         <details className="challenge-lesson">
           <summary>The idea behind it</summary>
           <Prose text={challenge.lesson} />
@@ -158,7 +155,7 @@ function Outcome({ check }: { check: CheckState }) {
       <div className="outcome" data-tone="danger">
         {result.destroyed.map((part) => (
           <p key={part.part}>
-            <Flame aria-hidden /> {explainFailure(part)} {!part.given && advice[part.type]}
+            <Flame aria-hidden /> {explainFailure(part, part.given ? undefined : advice[part.type])}
           </p>
         ))}
         {cost > 0 && <p>New parts cost {formatMoney(cost)}.</p>}
@@ -230,23 +227,23 @@ function wayOut({ type, preset }: DestroyedPart): string {
     : 'Give it less work.';
 }
 
-function explainFailure(part: DestroyedPart): string {
+function explainFailure(part: DestroyedPart, advice?: string): string {
   const { name, failure, later } = part;
   const [text, unit] = causes[failure.cause];
   const value = formatQuantity(failure.value, unit);
   const limit = formatQuantity(failure.limit, unit);
   if (later) {
     return failure.cause === 'overheated'
-      ? `${name} would burn if the circuit stayed on. It is heading for ${value}, and it can take ${limit}. ${wayOut(part)}`
-      : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.`;
+      ? `${name} would burn if the circuit stayed on. It is heading for ${value}, and it can take ${limit}. ${advice ?? wayOut(part)}`
+      : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.${advice ? ` ${advice}` : ''}`;
   }
   const time = formatQuantity(failure.time, 's', 2);
   const allowed =
     failure.rated < failure.limit
       ? `it is rated for ${formatQuantity(failure.rated, unit)}, and ${limit} destroys it at once`
       : `it can take ${limit}`;
-  const help = failure.cause === 'overheated' ? ` ${wayOut(part)}` : '';
-  return `${name} ${text} after ${time}: ${value}, and ${allowed}.${help}`;
+  const help = advice ?? (failure.cause === 'overheated' ? wayOut(part) : '');
+  return `${name} ${text} after ${time}: ${value}, and ${allowed}.${help && ` ${help}`}`;
 }
 
 function DebriefSection({ debrief }: { debrief: Debrief }) {
