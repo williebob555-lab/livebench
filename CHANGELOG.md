@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- Every challenge now leads you through it in short steps beside the bench. You put the numbers of the circuit into the formula, the app does the arithmetic, and the part is ready with its value.
+- One click puts the parts of a step in and connects them. It keeps what you have built yourself, and takes out a wire that does not belong there.
+- The bench shows what you measure beside what you worked out. When a goal is missed, it says what the measured value means.
+- After passing, the same idea comes back with other numbers, for $5.
+- Several goals now have to hold for a second load or another transistor, so a lucky guess rarely passes.
+- "On my own" turns the steps off, and the hints are there as before.
+- The test of a challenge names a shorted battery at once.
+
 ## 0.7.1
 
 - Deleting a part no longer takes away the wire it sat on.

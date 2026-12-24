@@ -184,6 +184,8 @@ function explainObstacle(obstacle: Obstacle): string {
       return `You have not unlocked every part in this circuit yet: ${list.format(obstacle.types.map(partName))}.`;
     case 'no-ground':
       return 'Add a ground. Every voltage is measured from it.';
+    case 'shorted':
+      return `Wires connect the two ends of ${obstacle.name} directly. That is a short circuit: the current takes this way, and nothing is left for the other parts. Look for the wire that goes around them.`;
     case 'unpowered':
       return `${obstacle.chips
         .map(

@@ -177,6 +177,7 @@ export type Obstacle =
   | { kind: 'missing-given'; roles: string[] }
   | { kind: 'locked-parts'; types: string[] }
   | { kind: 'no-ground' }
+  | { kind: 'shorted'; name: string }
   | { kind: 'unpowered'; chips: UnpoweredChip[] };
 
 export interface UnpoweredChip {
@@ -219,6 +220,10 @@ export function prepareCheck(
   const compiled = compileNetlist({ ...document, parts }, catalog);
   if (compiled.problems.some((problem) => problem.kind === 'no-ground')) {
     return { kind: 'no-ground' };
+  }
+  for (const problem of compiled.problems) {
+    if (problem.kind !== 'shorted') continue;
+    return { kind: 'shorted', name: document.parts[problem.part]?.name ?? '' };
   }
   const chips = unpoweredChips(document, compiled, catalog);
   if (chips.length > 0) return { kind: 'unpowered', chips };
