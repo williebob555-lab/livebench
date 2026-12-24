@@ -82,7 +82,11 @@ export interface CircuitDocument {
   wires: Record<WireId, Wire>;
   notes: Record<NoteId, Note>;
   /** Present if the circuit belongs to the campaign, with the skill that it was started for. */
-  campaign?: { skill: string };
+  campaign?: {
+    skill: string;
+    /** How often the campaign had been reset by then. Never, if it is left out. */
+    run?: number;
+  };
 }
 
 export function createDocument(title: string): CircuitDocument {

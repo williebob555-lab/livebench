@@ -1,7 +1,7 @@
 import { catalog } from '@livebench/catalog';
 import { useBench } from '@livebench/module';
 import { Button, Dialog, formatQuantity, IconButton, useObservable } from '@livebench/ui';
-import { Flame, GraduationCap, Pin, PinOff, Play, Volume2 } from 'lucide-react';
+import { Flame, GraduationCap, Pin, PinOff, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { type CheckState, GOALS_PIN, type Winnings } from '../campaign.ts';
 import { type DestroyedPart, hasListening, type Obstacle } from '../model/check.ts';
@@ -9,6 +9,7 @@ import type { Challenge, Debrief, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { GoalList } from './goals.tsx';
 import { formatMoney } from './money.tsx';
+import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
 import { Steps } from './theory.tsx';
 
@@ -34,7 +35,7 @@ export function ChallengePanel() {
 function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
   const campaign = useCampaign();
   const check = useObservable(campaign.check);
-  const progress = useObservable(campaign.progress);
+  useObservable(campaign.progress);
   const bench = useBench();
   const pinned = useObservable(useMemo(() => bench.pins.isPinned(GOALS_PIN), [bench]));
   const [celebrated, setCelebrated] = useState<Winnings | null>(null);
@@ -43,7 +44,16 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
   return (
     <div className="challenge lb-paper">
       <div className="challenge-scroll">
-        <h2>{skill.title}</h2>
+        <header className="challenge-title">
+          <h2>{skill.title}</h2>
+          <IconButton
+            title="Restart this challenge"
+            description={RESTART}
+            onClick={() => campaign.open(skill, { restart: true })}
+          >
+            <RotateCcw />
+          </IconButton>
+        </header>
         <Prose text={challenge.brief} />
         {challenge.tip && (
           <aside className="challenge-tip">
@@ -68,7 +78,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
         </section>
 
         <Outcome check={check} />
-        {progress.passed.has(skill.id) && <DebriefSection debrief={challenge.debrief} />}
+        {campaign.isSolved(skill) && <DebriefSection debrief={challenge.debrief} />}
         {challenge.listen && <Listen />}
         <Steps skill={skill} challenge={challenge} />
         <Hints key={skill.id} hints={challenge.hints} />

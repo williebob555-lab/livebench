@@ -91,6 +91,7 @@
 .skill {
   --panel: #f3eee1;
   --block: #e8e1cf;
+  --control: #e8e1cf;
   --ink: #1d1c19;
   --ink-2: #45423a;
   --ink-3: #6b665a;
@@ -240,6 +241,23 @@
 }
 .goals p {
   color: var(--ink-2);
+}
+.challenge-title {
+  display: flex;
+  gap: var(--space-2);
+  align-items: start;
+  justify-content: space-between;
+}
+.reset-effects {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.goal-condition {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }
 .goals-title {
   display: flex;

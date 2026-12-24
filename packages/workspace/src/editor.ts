@@ -802,6 +802,7 @@ export class Editor {
   settingFor(id: string, text: string): { param: string; value: number } | undefined {
     const part = this.document?.parts[id];
     for (const { id: param, unit, min, max } of mainNumbers(this.catalog.get(part?.type ?? ''))) {
+      if (this.fixed(id, param)) continue;
       const value = parseQuantity(text, unit);
       if (value !== null && value >= min && value <= max) return { param, value };
     }
@@ -818,6 +819,11 @@ export class Editor {
       return;
     }
     const numbers = mainNumbers(this.catalog.get(part.type));
+    const reason = numbers[0] && this.fixed(id, numbers[0].id);
+    if (reason) {
+      this.context.notify({ tone: 'info', title: `${part.name} stays as it is`, detail: reason });
+      return;
+    }
     const [first] = numbers;
     const range =
       first &&
@@ -909,8 +915,14 @@ export class Editor {
 
   // Parts
 
+  /** Why a setting cannot be changed here, or null. Without `param`, the type of the part. */
+  fixed(part: string, param?: string): string | null {
+    return this.context.access.get().fixed(part, param);
+  }
+
   /** Makes it a certain real part, or a generic one. */
   setPreset(id: string, preset: string | undefined): void {
+    if (this.fixed(id)) return;
     const name = this.document?.parts[id]?.name ?? '';
     this.store?.edit(`Change ${name} type`, (draft) => {
       const target = draft.parts[id];
@@ -927,6 +939,7 @@ export class Editor {
 
   /** Swaps an instrument for another model. Cables that fit both stay where they are. */
   setModel(id: string, model: string): void {
+    if (this.fixed(id)) return;
     const name = this.document?.parts[id]?.name ?? '';
     this.store?.edit(`Change ${name} model`, (draft) => {
       const target = draft.parts[id];
@@ -960,7 +973,7 @@ export class Editor {
 
   setPartParam(part: string, param: string, value: number | string | boolean): void {
     const target = this.document?.parts[part];
-    if (!target || target.params[param] === value) return;
+    if (!target || target.params[param] === value || this.fixed(part, param)) return;
     const label = this.catalog
       .get(target.type)
       ?.params.find((candidate) => candidate.id === param)?.label;
@@ -977,7 +990,7 @@ export class Editor {
     const definition = part && this.catalog.get(part.type);
     if (others.length > 0 || this.mode.get().kind !== 'select' || definition?.face)
       return undefined;
-    return mainNumbers(definition).length > 0 ? part : undefined;
+    return mainNumbers(definition).some((param) => !this.fixed(id, param.id)) ? part : undefined;
   }
 
   /** Opens the value of the selected part, next to it. */

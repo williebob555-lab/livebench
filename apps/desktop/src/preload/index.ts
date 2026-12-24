@@ -22,7 +22,8 @@ const api: DesktopApi = {
     readText: (request) => ipcRenderer.invoke('files:read-text', request),
     export: (request) => ipcRenderer.invoke('files:export', request),
     openPath: (path) => ipcRenderer.invoke('files:open-path', path),
-    openOrCreate: (path, text) => ipcRenderer.invoke('files:open-or-create', path, text),
+    openOrCreate: (path, text, restart) =>
+      ipcRenderer.invoke('files:open-or-create', path, text, restart),
     save: (request) => ipcRenderer.invoke('files:save', request),
     recent: () => ipcRenderer.invoke('files:recent'),
     forgetRecent: (path) => ipcRenderer.invoke('files:forget-recent', path),
@@ -45,6 +46,7 @@ const api: DesktopApi = {
     choose: () => ipcRenderer.invoke('folder:choose'),
     useFound: () => ipcRenderer.invoke('folder:use-found'),
     setAside: (path) => ipcRenderer.invoke('folder:set-aside', path),
+    retireChallenges: (run) => ipcRenderer.invoke('folder:retire-challenges', run),
     rename: (from, to) => ipcRenderer.invoke('folder:rename', from, to),
     reveal: () => ipcRenderer.send('folder:reveal'),
     onChange: (listener) => listen('folder:change', listener),

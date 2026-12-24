@@ -12,6 +12,7 @@ import {
   restoreGiven,
   startingCircuit,
 } from './model/check.ts';
+import { conditionsOf, restoreSettings } from './model/given.ts';
 import {
   type CampaignEvent,
   type Progress,
@@ -55,6 +56,98 @@ describe('progress', () => {
     expect(parseLog(text)).toEqual([pass('a', 1)]);
     expect(parseLog('{"format":"other"}')).toBeNull();
     expect(parseLog('{')).toBeNull();
+  });
+});
+
+test('a passed challenge that is restarted is open until it is solved again', () => {
+  const again = (id: string, at: number, kind: 'restarted' | 'repeated'): CampaignEvent => ({
+    id,
+    at,
+    kind,
+    skill: 'set-the-current',
+  });
+  const during = summarize([pass('a', 1), again('r', 2, 'restarted')], 0);
+  expect(during.replaying.has('set-the-current')).toBe(true);
+  expect(during.passed.has('set-the-current')).toBe(true);
+  const after = summarize([pass('a', 1), again('r', 2, 'restarted'), again('s', 3, 'repeated')], 0);
+  expect(after.replaying.size).toBe(0);
+  expect(after.money).toBe(15);
+});
+
+describe('the parts of a challenge', () => {
+  const all = skills.flatMap(({ id, challenge }) => (challenge ? [{ id, challenge }] : []));
+
+  test.for(all)('$id starts with the settings that it is tested with', ({ id, challenge }) => {
+    const document = startingCircuit(skillById.get(id) as Skill, challenge, catalog);
+    expect(restoreSettings(document, challenge, catalog)).toEqual([]);
+  });
+
+  test('are fixed, except for knobs and what the challenge is about', () => {
+    const access = (id: string) =>
+      campaignAccess(nothing, skillById.get(id), { skills, paths, equipment, show: () => {} });
+    const divider = access('split-the-voltage');
+    expect(divider.fixed('load', 'resistance')).toContain('Device');
+    expect(divider.fixed('battery')).not.toBeNull();
+    // A part of one's own.
+    expect(divider.fixed('r1', 'resistance')).toBeNull();
+    const music = access('let-the-music-through');
+    expect(music.fixed('player', 'frequency')).toBeNull();
+    expect(music.fixed('player', 'offset')).not.toBeNull();
+    expect(access('turn-it-to-taste').fixed('tone', 'position')).toBeNull();
+  });
+
+  test('keep what may be explored when the rest is restored', () => {
+    const skill = skillById.get('let-the-music-through') as Skill;
+    const challenge = skill.challenge as Challenge;
+    const document = startingCircuit(skill, challenge, catalog);
+    const player = document.parts.player;
+    Object.assign(player?.params ?? {}, { frequency: 200, offset: 1 });
+    expect(restoreSettings(document, challenge, catalog)).toEqual(['Music player']);
+    expect(player?.params).toMatchObject({ frequency: 200, offset: 4.5 });
+    expect(conditionsOf(challenge, 'bass', document, catalog)).toMatchObject([
+      { part: 'Music player', tested: 50, bench: 200 },
+    ]);
+  });
+});
+
+describe('resetting progress', () => {
+  const reset = (id: string, at: number, run: number): CampaignEvent => ({
+    id,
+    at,
+    run,
+    kind: 'reset',
+  });
+
+  test('begins from nothing, and counts what is earned afterwards', () => {
+    const before = [pass('a', 1), pass('b', 2, 'split-the-voltage')];
+    expect(summarize([...before, reset('r', 3, 1)], 10)).toEqual(summarize([], 10));
+    const after = summarize([...before, reset('r', 3, 1), { ...pass('c', 4), run: 1 }], 10);
+    expect([...after.passed]).toEqual(['set-the-current']);
+    expect(after.money).toBe(25);
+  });
+
+  test('also clears what a device did that had not heard of it, whatever its clock says', () => {
+    const late = pass('late', 1000);
+    expect(summarize([reset('r', 3, 1), late], 0).passed.size).toBe(0);
+  });
+
+  test('on two devices at once is one reset', () => {
+    const progress = summarize(
+      [
+        reset('r', 3, 1),
+        { ...pass('a', 4), run: 1 },
+        reset('s', 5, 1),
+        { ...pass('b', 6, 'split-the-voltage'), run: 1 },
+      ],
+      0,
+    );
+    expect(progress.passed.size).toBe(2);
+  });
+
+  test('survives being saved', () => {
+    const events = [reset('r', 3, 1), { ...pass('a', 4), run: 1 }];
+    expect(parseLog(serializeLog(events))).toEqual(events);
+    expect(parseLog(serializeLog([{ ...pass('a', 4), run: 'x' } as never]))).toEqual([]);
   });
 });
 

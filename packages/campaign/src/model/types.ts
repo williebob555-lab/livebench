@@ -153,6 +153,8 @@ export interface GivenPart {
   rotation?: 0 | 90 | 180 | 270;
   preset?: string;
   params?: Record<string, ParamValue>;
+  /** Settings to explore, besides knobs, the notes of sources, and what the tests change. */
+  adjustable?: string[];
 }
 
 export interface ChallengeTest {

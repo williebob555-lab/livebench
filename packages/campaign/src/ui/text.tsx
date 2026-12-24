@@ -1,4 +1,4 @@
-import { catalog } from '@livebench/catalog';
+import { catalog, type ParamDefinition, type ParamValue } from '@livebench/catalog';
 import { formatQuantity } from '@livebench/ui';
 import type { Equipment } from '../model/types.ts';
 
@@ -52,6 +52,20 @@ export const formatMeasured = (value: number | null, unit: string): string => {
   if (value === null) return 'nothing to measure';
   return formatValue(value, unit);
 };
+
+/** A setting of a part as the inspector shows it. */
+export function formatSetting(param: ParamDefinition, value: ParamValue): string {
+  if (param.kind === 'number') return formatQuantity(Number(value), param.unit);
+  if (param.kind === 'switch') return Number(value) ? 'on' : 'off';
+  if (param.kind === 'choice') {
+    return param.options.find((option) => option.value === value)?.label ?? String(value);
+  }
+  return String(value);
+}
+
+/** Names such as 'Frequency' lose their capital, and those such as 'DC offset' keep it. */
+export const inSentence = (label: string): string =>
+  /^\p{Lu}\p{Ll}/u.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label;
 
 /** A share of one is written in percent. */
 export const formatValue = (value: number, unit: string): string => {

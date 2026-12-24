@@ -20,8 +20,11 @@ export interface DesktopApi {
     /** Asks where to save something that is no circuit. Returns its path, or null if cancelled. */
     export(request: ExportRequest): Promise<string | null>;
     openPath(path: string): Promise<OpenedFile>;
-    /** `path` is relative to the LiveBench folder. `text` is written if there is no such file. */
-    openOrCreate(path: string, text: string): Promise<OpenedFile>;
+    /**
+     * `path` is relative to the LiveBench folder. `text` is written if there is no such file. With
+     * `restart`, one that is there moves to the "Older versions" folder first.
+     */
+    openOrCreate(path: string, text: string, restart: boolean): Promise<OpenedFile>;
     /** With no path, asks where to save. Returns null if the user cancelled. */
     save(request: SaveRequest): Promise<SavedFile | null>;
     recent(): Promise<RecentFile[]>;
@@ -51,6 +54,8 @@ export interface DesktopApi {
     useFound(): Promise<FolderState>;
     /** Moves one version of a circuit to the "Older versions" folder. */
     setAside(path: string): Promise<void>;
+    /** Does so with every circuit of a challenge from before this run of the campaign. */
+    retireChallenges(run: number): Promise<void>;
     /** Moves a circuit within the folder. Fails if there already is a file at `to`. */
     rename(from: string, to: string): Promise<void>;
     /** Shows it in the system's file manager. */
@@ -98,6 +103,8 @@ export interface OpenedFile {
   text: string;
   /** There was no such file, so it was made. */
   created?: boolean;
+  /** Where the circuit is now that was in its place before. */
+  earlier?: string;
 }
 
 export interface ChooseRequest {

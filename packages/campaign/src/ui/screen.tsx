@@ -1,9 +1,10 @@
 import { useBench } from '@livebench/module';
-import { Button, Segmented, useObservable } from '@livebench/ui';
-import { ArrowLeft } from 'lucide-react';
+import { Button, IconButton, Segmented, useObservable } from '@livebench/ui';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
 import { skills } from '../content/index.ts';
 import { useCampaign } from './context.ts';
 import { formatMoney } from './money.tsx';
+import { ResetQuestion } from './reset.tsx';
 import { Shop } from './shop.tsx';
 import { SkillDetails } from './skill-details.tsx';
 import { SkillTree } from './skill-tree.tsx';
@@ -16,6 +17,7 @@ export function CampaignScreen() {
   const progress = useObservable(campaign.progress);
   const circuit = useObservable(bench.circuit);
   const lost = useObservable(campaign.lost);
+  const asking = useObservable(campaign.askingReset);
   return (
     <main className="campaign">
       <header className="campaign-header">
@@ -36,6 +38,14 @@ export function CampaignScreen() {
             {progress.passed.size} of {skills.length} skills
           </span>
           <strong className="lb-reading">{formatMoney(progress.money)}</strong>
+          <IconButton
+            title="Reset progress…"
+            description="Begins the campaign again. Circuits of your own stay."
+            disabled={lost}
+            onClick={() => campaign.askingReset.set(true)}
+          >
+            <RotateCcw />
+          </IconButton>
         </div>
       </header>
       {lost && (
@@ -53,6 +63,7 @@ export function CampaignScreen() {
       ) : (
         <Shop />
       )}
+      {asking && !lost && <ResetQuestion />}
     </main>
   );
 }

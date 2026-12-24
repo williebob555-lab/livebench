@@ -12,7 +12,8 @@ import {
 } from '@livebench/catalog';
 import { type Part, setParam } from '@livebench/document';
 import { useBench } from '@livebench/module';
-import { Button, formatQuantity, NumberField, Switch, Tooltip } from '@livebench/ui';
+import { Button, formatQuantity, NumberField, Switch, Tooltip, useObservable } from '@livebench/ui';
+import { Lock } from 'lucide-react';
 import { useRef } from 'react';
 import { inSentence } from '../labels.ts';
 import { useEditor } from './hooks.ts';
@@ -30,8 +31,16 @@ export function ParamForm({
   const editor = useEditor();
   const models = editor.modelsFor(part.type);
   const model = isLimited(part.type) ? limitsOf(part.type, part.model).model : undefined;
+  const access = useObservable(useBench().access);
+  const fixedType = access.fixed(part.id);
+  const reason = params.map((param) => access.fixed(part.id, param.id)).find(Boolean);
   return (
     <div className="ws-params">
+      {reason && (
+        <p className="ws-fixed-note">
+          <Lock aria-hidden="true" /> {reason}
+        </p>
+      )}
       {model !== undefined && models.length > 1 && (
         <div className="ws-param">
           <Tooltip
@@ -43,6 +52,7 @@ export function ParamForm({
           </Tooltip>
           <select
             aria-label="Model"
+            disabled={fixedType !== null}
             value={model}
             onChange={(event) => editor.setModel(part.id, event.target.value)}
           >
@@ -65,6 +75,7 @@ export function ParamForm({
           </Tooltip>
           <select
             aria-label="Type"
+            disabled={fixedType !== null}
             value={part.preset ?? ''}
             onChange={(event) => editor.setPreset(part.id, event.target.value || undefined)}
           >
@@ -82,7 +93,7 @@ export function ParamForm({
           <Tooltip title={param.label} description={param.help} side="left">
             <span>{param.label}</span>
           </Tooltip>
-          {part.preset !== undefined && (
+          {part.preset !== undefined && !access.fixed(part.id, param.id) && (
             <button
               type="button"
               className="ws-reset"
@@ -98,11 +109,26 @@ export function ParamForm({
               Reset
             </button>
           )}
-          <ParamEditor part={part} definition={definition} param={param} />
+          {access.fixed(part.id, param.id) ? (
+            <output className="ws-fixed">{fixedValue(part, definition, param)}</output>
+          ) : (
+            <ParamEditor part={part} definition={definition} param={param} />
+          )}
         </div>
       ))}
     </div>
   );
+}
+
+/** A setting that can only be read. */
+function fixedValue(part: Part, definition: PartDefinition, param: ParamDefinition): string {
+  const value = effectiveParams(definition, part)[param.id] ?? param.default;
+  if (param.kind === 'number') return formatQuantity(Number(value), param.unit);
+  if (param.kind === 'switch') return Number(value) ? 'On' : 'Off';
+  if (param.kind === 'choice') {
+    return param.options.find((option) => option.value === value)?.label ?? String(value);
+  }
+  return param.kind === 'file' ? String(value).split(/[\\/]/).at(-1) || 'None' : 'Set';
 }
 
 function ParamEditor({

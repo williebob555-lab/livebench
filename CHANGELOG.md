@@ -2,6 +2,11 @@
 
 ## 0.6.1
 
+- The test of a challenge and your bench now always measure the same circuit. Before, you could change the parts that a challenge gives you, such as the "Device" in "Split the voltage", while the test kept using the original ones, so its readings did not match your wires.
+- The settings of given parts are locked, except knobs, the notes of sources, and what a challenge is about. If a test uses another setting than your bench, such as another frequency, the reading says so.
+- "Restart this challenge" is beside the title of every challenge.
+- A challenge that you have begun or passed offers a choice: continue your circuit, or restart with only the starting parts. Your earlier circuit is kept in "Older versions".
+- You can reset your campaign progress, at the top right of the skill tree. Your own circuits stay, and the circuits of challenges move to "Older versions". On a second computer that syncs the folder, install this version before you reset.
 - The notepad can no longer be dragged under the timeline or partly off the screen.
 
 ## 0.6.0

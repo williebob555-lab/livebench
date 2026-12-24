@@ -1,11 +1,12 @@
-import { Button, useObservable } from '@livebench/ui';
-import { Check, Circle, Gift, Lock, Star } from 'lucide-react';
+import { Button, Tooltip, useObservable } from '@livebench/ui';
+import { Check, Circle, Gift, Lock, RotateCcw, Star } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { equipment, paths, skillById } from '../content/index.ts';
 import { bonusKey, skillState } from '../model/progress.ts';
 import type { Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { formatMoney } from './money.tsx';
+import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
 
 /** Everything about the selected skill, and the way into its challenge. */
@@ -96,9 +97,23 @@ function Entrance({ skill }: { skill: Skill }) {
   if (!skill.challenge) {
     return <p className="skill-locked">This challenge is still being written.</p>;
   }
+  if (!campaign.wasBegun(skill)) {
+    return (
+      <Button variant="primary" onClick={() => campaign.open(skill)}>
+        Go to the bench
+      </Button>
+    );
+  }
   return (
-    <Button variant="primary" onClick={() => campaign.open(skill)}>
-      {state === 'passed' ? 'Open your circuit' : 'Go to the bench'}
-    </Button>
+    <>
+      <Tooltip title="Restart" description={RESTART}>
+        <Button onClick={() => campaign.open(skill, { restart: true })}>
+          <RotateCcw aria-hidden /> Restart
+        </Button>
+      </Tooltip>
+      <Button variant="primary" onClick={() => campaign.open(skill)}>
+        Continue
+      </Button>
+    </>
   );
 }

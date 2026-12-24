@@ -27,9 +27,12 @@ async function setUp(folder: string): Promise<string> {
   return root;
 }
 
-async function openChallenge(page: Page): Promise<void> {
+async function openChallenge(page: Page, isBegun = false): Promise<void> {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Go to the bench' }).click();
+  await page
+    .locator('.skill')
+    .getByRole('button', { name: isBegun ? 'Continue' : 'Go to the bench' })
+    .click();
   await expect(page.getByRole('heading', { name: 'Goals' })).toBeVisible();
 }
 
@@ -77,7 +80,7 @@ test('a campaign goes on when its folder is moved in the middle of a challenge',
   // And from the next start on, as if it had always been there.
   const { page } = await launch();
   await expect(page.getByText('1 of 36 skills, $15 to spend')).toBeVisible();
-  await openChallenge(page);
+  await openChallenge(page, true);
   await expect(page.getByText('not saved')).toHaveCount(0);
   await expect(page.getByText('starts afresh')).toHaveCount(0);
   expect(await resistors(now)).toBe(before + 1);
@@ -130,6 +133,6 @@ test('a challenge whose circuit is missing starts afresh and says so', async ({
   await first.electron.close();
   await rm(join(root, 'Campaign/Set the current.livebench'));
   const { page } = await launch();
-  await openChallenge(page);
+  await openChallenge(page, true);
   await expect(page.getByText('"Set the current" starts afresh')).toBeVisible();
 });
