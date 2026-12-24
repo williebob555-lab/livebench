@@ -280,7 +280,7 @@
       "id": "drone-w11",
       "from": { "part": "u", "terminal": "6a" },
       "to": { "junction": "drone-j5" },
-      "via": [{ "x": 28, "y": 4 }, { "x": 28, "y": -2 }]
+      "via": [{ "x": 27, "y": 4 }, { "x": 27, "y": -2 }]
     },
     "drone-w12": {
       "id": "drone-w12",
