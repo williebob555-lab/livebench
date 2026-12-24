@@ -42,8 +42,8 @@ export function unitOf(name: string): Unit | null {
   return letter && INDEX.test(name.slice(1)) ? letter : null;
 }
 
-/** Products that everyone writes without a sign: V=IR, P=IV, 2πRC. */
-const PRODUCTS = /^(IR|RI|IV|VI|UI|IU|RC|CR|LC|CL|CV|CU|LI|IRt|VIt|IVt)$/;
+/** Products that everyone writes without a sign: V=IR, P=IV, 2πRC, 2πfC. */
+const PRODUCTS = /^(IR|RI|IV|VI|UI|IU|CR|CL|CV|CU|LI|IRt|VIt|IVt|[fω]?(RC|LC)|[fω][RLC])$/;
 
 /** Not a calculation, but a note, or one that is still being typed. */
 export class NotACalculation extends Error {}

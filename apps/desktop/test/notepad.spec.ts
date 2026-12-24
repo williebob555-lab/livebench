@@ -128,7 +128,8 @@ test('a result is dragged onto a part, or put on its label with a click', async 
   await page.getByRole('button', { name: 'New circuit' }).click();
   const canvas = page.locator('.ws-canvas canvas');
   await expect(canvas).toBeVisible();
-  await canvas.dblclick({ position: { x: 120, y: 260 } });
+  // Below where the notepad opens, also on a small screen.
+  await canvas.dblclick({ position: { x: 120, y: 450 } });
   await page.keyboard.type('resistor');
   await page.keyboard.press('Enter');
   const resistance = page.locator('.ws-inspector').getByRole('textbox', { name: 'Resistance' });
@@ -148,7 +149,7 @@ test('a result is dragged onto a part, or put on its label with a click', async 
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
   };
-  const part = { x: bench.x + 120, y: bench.y + 260 };
+  const part = { x: bench.x + 120, y: bench.y + 450 };
   await take(/^Copy 4\.5.kΩ$/);
   await page.mouse.move(part.x, part.y, { steps: 4 });
   await expect(ghost).toContainText('to R1');
@@ -196,6 +197,6 @@ test('a result is dragged onto a part, or put on its label with a click', async 
 
   // A click on the empty bench ends the waiting.
   await page.getByRole('button', { name: /^Copy 2\.46.kΩ$/ }).click();
-  await page.mouse.click(part.x + 60, part.y + 170);
+  await page.mouse.click(part.x + 160, part.y + 50);
   await expect(page.locator('.ws-mode')).toBeHidden();
 });

@@ -170,6 +170,8 @@ test.each([
   ['f = 1/(2π√LC) for C', 'C = 1 / (4π² f² L)'],
   ['Vout = Vin R2/(R1+R2) for R1', 'R1 = R2 (Vin − Vout) / Vout'],
   ['1/R = 1/R1 + 1/R2 for R', 'R = R1 R2 / (R1 + R2)'],
+  ['X = 1/(2πfC) for C', 'C = 1 / (2π X f)'],
+  ['X = 2πfL for L', 'L = X / (2π f)'],
   ['V = I R + 0.7 for I', 'I = (V − 0.7) / R'],
   ['E = ½CV² for C', 'C = 2 · E / V²'],
   ['E = 0.5CV^2 for V', 'V = √(2 · E / C)'],
@@ -183,6 +185,7 @@ test('a formula can stand above the values it uses', () => {
   expect(beside('V=IR\nV=5\nR=10')).toEqual(['I = 500 mA', '5 V', '10 Ω']);
   expect(beside('P=IV\nV=IR\nV=5\nR=10')).toEqual(['2.5 W', 'I = 500 mA', '5 V', '10 Ω']);
   expect(beside('1/(2πRC)\nR = 10k\nC = 100n')[0]).toBe('159.155 Hz');
+  expect(beside('X = 1/(2πfC)\nf = 1kHz\nX = 80ohm')[0]).toBe('C = 1.98944 µF');
   // The value above wins, and one can build on the other.
   expect(beside('R = 1k\nR = R + 1k\nR * 1')).toEqual(['1 kΩ', '2 kΩ', '2 kΩ']);
   expect(beside('a = b + 1\nb = a + 1')).toEqual(['for b?', 'for a?']);
