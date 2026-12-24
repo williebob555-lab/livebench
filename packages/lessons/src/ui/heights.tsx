@@ -252,7 +252,7 @@ export function Heights({ view, isSmall = false }: { view: HeightsView; isSmall?
               <text
                 className="figure-level"
                 x={x}
-                y={at - 16}
+                y={at - (isGuess && solved.arriving > solved.leaving ? 56 : 16)}
                 textAnchor="middle"
                 data-guess={isGuess || undefined}
               >
