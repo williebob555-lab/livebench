@@ -59,6 +59,7 @@ import {
 } from './power-chips.ts';
 import { battery, currentSource, signalSource, voltageSource } from './sources.ts';
 import { njfet, nmos, npn, pjfet, pmos, pnp } from './transistors.ts';
+import { unmarkedTransistorA, unmarkedTransistorB, wornCapacitor } from './unmarked.ts';
 
 /** In the order they are listed to the user, most used first within each category. */
 export const catalog = new Catalog([
@@ -145,4 +146,7 @@ export const catalog = new Catalog([
   audioInput,
   audioFile,
   audioOutput,
+  unmarkedTransistorA,
+  unmarkedTransistorB,
+  wornCapacitor,
 ]);

@@ -76,7 +76,7 @@ test('a campaign goes on when its folder is moved in the middle of a challenge',
 
   // And from the next start on, as if it had always been there.
   const { page } = await launch();
-  await expect(page.getByText('1 of 36 skills, $15 to spend')).toBeVisible();
+  await expect(page.getByText('1 of 39 skills, $15 to spend')).toBeVisible();
   await openChallenge(page);
   await expect(page.getByText('not saved')).toHaveCount(0);
   await expect(page.getByText('starts afresh')).toHaveCount(0);
@@ -115,7 +115,7 @@ test('says when the folder is gone, keeps what is done meanwhile and goes on whe
 
   await chooseFile(hidden);
   await page.getByRole('main').getByRole('button', { name: 'Find it…' }).click();
-  await expect(page.getByText('1 of 36 skills, $15 to spend')).toBeVisible();
+  await expect(page.getByText('1 of 39 skills, $15 to spend')).toBeVisible();
   await openChallenge(page);
 });
 

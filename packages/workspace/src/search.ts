@@ -20,6 +20,7 @@ export function searchParts(
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const results: { found: Found; score: number }[] = [];
   for (const definition of catalog.all()) {
+    if (definition.isUnlisted) continue;
     const { name, keywords, explanation, presets, category } = definition;
     const score = match(words, name, [...keywords, category], explanation.summary);
     if (score > 0) {

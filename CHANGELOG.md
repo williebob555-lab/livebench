@@ -1,5 +1,9 @@
 # Changelog
 
+## Next
+
+- Three challenges with the component tester: find the legs of a transistor without print, measure a capacitor whose value has worn off, and set up an amplifier by the gain that you measured.
+
 ## 0.5.0
 
 - A new main menu: a banner, a different running circuit each time you open the app, with switches you can flip, and challenges and ready-made circuits at the top.

@@ -448,6 +448,47 @@ const smallRegulator = (preset: string): Look => ({
   },
 });
 
+/** Only the numbers of its legs, which a real one would not have either. */
+function unmarkedTransistor(): Look {
+  const { build, ...look } = transistor();
+  return {
+    ...look,
+    build(model) {
+      build?.(model);
+      const at = [
+        { x: 0.95, y: -0.48 },
+        { x: -0.35, y: 0 },
+        { x: 0.95, y: 0.48 },
+      ];
+      at.forEach((place, index) => {
+        model.print(String(index + 1), place, 0.5, '#b9bdc2');
+      });
+    },
+  };
+}
+
+/** Like other film capacitors, with a few traces of what was printed on it. */
+function wornCapacitor(): Look {
+  return {
+    ...capacitor({ capacitance: 1e-7, max_voltage: 100 }),
+    build(model) {
+      const area = box(-1.32, -0.84, 2.64, 1.68);
+      for (const side of [-1, 1]) leg(model, [side * 1.2, 0, 0.3], { x: side * 2, y: 0 });
+      model.slab(
+        rounded(area, 0.1),
+        area,
+        { color: '#a13a30', rough: 0.55, grain: 0.6 },
+        { top: 0.95, edge: 0.1, crown: 0.025 },
+      );
+      model.line(
+        new Path2D('M-.62 -.3L-.5 -.12M-.1 -.34H.06M.42 -.08L.5 -.3M-.3 .36H-.22M.3 .4H.44'),
+        '#c58d84',
+        0.05,
+      );
+    },
+  };
+}
+
 function transistor(preset = ''): Look {
   if (METAL_CASE.test(preset)) return metalPowerTransistor(preset);
   if (POWER_CASE.test(preset)) return powerTransistor(preset);
@@ -2083,6 +2124,11 @@ export function packageLook(
           const body = new Path2D('M-1.22 .5H1.22Q1.36 -.85 0 -.85Q-1.36 -.85 -1.22 .5Z');
           model.slab(body, box(-1.3, -0.85, 2.6, 1.35), MOULDED, { top: 1.8, edge: 0.07 });
           model.print(preset, { x: 0, y: -0.08 }, 0.4, '#d3d6da', 1.9);
+          if (definition.isUnlisted) {
+            for (const [index, { id }] of definition.terminals.entries()) {
+              model.print(id, { x: index - 1, y: 0.18 }, 0.5, '#b9bdc2');
+            }
+          }
         },
       };
     case 'TO-220':
@@ -2175,6 +2221,11 @@ export function lookOf(
     case 'njfet':
     case 'pjfet':
       return transistor(preset);
+    case 'unmarked-transistor-a':
+    case 'unmarked-transistor-b':
+      return unmarkedTransistor();
+    case 'worn-capacitor':
+      return wornCapacitor();
     case 'opamp':
       return chipBoard(
         definition,
