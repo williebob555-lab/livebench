@@ -1,0 +1,174 @@
+import { DraggedValueGhost, useValueDrag, ValueInHand } from '@livebench/module';
+import { Button } from '@livebench/ui';
+import { type ReactNode, useMemo, useState } from 'react';
+import { evaluate, type Formula, namesIn } from '../model/formula.ts';
+import { belongs, isOtherKind, quantityOf, type Token, tokensOf } from '../model/guide.ts';
+import type { Sum } from '../model/types.ts';
+import { Typeset, Value, Working } from './formula.tsx';
+import { formatValue, keepUnits, Name } from './text.tsx';
+
+type Places = Readonly<Record<string, Token | undefined>>;
+
+interface FillInProps {
+  sum: Sum;
+  formula: Formula;
+  /** Numbers that do not belong in it. With them, the numbers do not say what they are. */
+  decoys?: [value: number, unit: string][];
+  solved: boolean;
+  onSolved(): void;
+  /** More to choose from, beside being shown the answer. */
+  children?: ReactNode;
+}
+
+/**
+ * A formula with empty places, and the numbers to put there. What is asked for is which number
+ * belongs where. The arithmetic is done for the learner.
+ */
+export function FillIn({ sum, formula, decoys, solved, onSolved, children }: FillInProps) {
+  const { result, expression } = formula;
+  const names = useMemo(() => namesIn(expression), [expression]);
+  const tokens = useMemo(() => tokensOf(sum, decoys), [sum, decoys]);
+  const [places, setPlaces] = useState<Places>({});
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [advice, setAdvice] = useState<ReactNode>(null);
+  const active = chosen ?? names.find((name) => !places[name]) ?? null;
+  const [, unit] = sum.gives;
+  const values = Object.fromEntries(
+    names.map((name) => [name, (solved ? sum.known[name]?.[0] : places[name]?.value) ?? 0]),
+  );
+
+  const put = (token: Token, name: string | null) => {
+    if (name === null) return;
+    if (isOtherKind(sum, name, token)) {
+      setAdvice(
+        <>
+          <Name name={name} /> is {quantityOf(sum.known[name]?.[1] ?? '')}, and{' '}
+          {formatValue(token.value, token.unit)} is {quantityOf(token.unit)}.
+        </>,
+      );
+      return;
+    }
+    // A number is in one place at a time.
+    const moved = Object.entries(places).filter(([, other]) => other?.key !== token.key);
+    const next: Places = { ...Object.fromEntries(moved), [name]: token };
+    setPlaces(next);
+    setChosen(null);
+    if (names.some((other) => !next[other])) return setAdvice(null);
+    const wrong = names.find((other) => next[other] && !belongs(sum, other, next[other]));
+    if (wrong === undefined) {
+      setAdvice(null);
+      onSolved();
+      return;
+    }
+    const got = evaluate(
+      expression,
+      Object.fromEntries(names.map((other) => [other, next[other]?.value ?? 0])),
+    );
+    setAdvice(
+      <>
+        {Number.isFinite(got) && `That would give ${formatValue(got, unit)}. `}
+        Look at <Name name={wrong} /> again. It stands for this:{' '}
+        {keepUnits(sum.known[wrong]?.[2] ?? '')}.
+      </>,
+    );
+    setChosen(wrong);
+  };
+
+  const place = (name: string) => {
+    const token = places[name];
+    if (solved) return <Value value={values[name] ?? 0} unit={sum.known[name]?.[1] ?? ''} />;
+    return (
+      <button
+        type="button"
+        className="fill-place"
+        data-place={name}
+        data-active={name === active || undefined}
+        data-filled={token ? true : undefined}
+        aria-label={`${name}, ${token ? formatValue(token.value, token.unit) : 'empty'}`}
+        onClick={() => {
+          setChosen(name);
+          setPlaces({ ...places, [name]: undefined });
+          setAdvice(null);
+        }}
+      >
+        {token ? formatValue(token.value, token.unit) : <Name name={name} />}
+      </button>
+    );
+  };
+  const lines = [<Typeset key="formula" of={expression} show={place} />];
+  if (solved) {
+    lines.push(<strong key="result">{formatValue(evaluate(expression, values), unit)}</strong>);
+  }
+  return (
+    <div className="fill-in">
+      <Working
+        result={result}
+        lines={lines}
+        spoken={solved ? `${result} = ${formatValue(evaluate(expression, values), unit)}` : result}
+      />
+      {!solved && (
+        <ul className="fill-tokens" aria-label="Values to put into the formula">
+          {tokens.map((token) => (
+            <li key={token.key}>
+              <TokenButton
+                token={token}
+                used={Object.values(places).some((other) => other?.key === token.key)}
+                onPut={(name) => put(token, name ?? active)}
+              />
+              {token.about && <span>{keepUnits(token.about)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p role="status">{advice}</p>
+      {!solved && !decoys && (
+        <div className="fill-help">
+          <Button variant="quiet" onClick={onSolved}>
+            Fill it in for me
+          </Button>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface TokenButtonProps {
+  token: Token;
+  used: boolean;
+  /** Without a name, it goes to the place that is next. */
+  onPut(name?: string): void;
+}
+
+function TokenButton({ token, used, onPut }: TokenButtonProps) {
+  const text = formatValue(token.value, token.unit);
+  // Not onto the bench, but into the formula.
+  const hand = new ValueInHand();
+  hand.taker = {
+    over: () => null,
+    drop: (_, at) => {
+      const target = document.elementFromPoint(at.clientX, at.clientY);
+      const name = target?.closest<HTMLElement>('[data-place]')?.dataset.place;
+      if (name) onPut(name);
+    },
+    hold: () => {},
+    leave: () => {},
+  };
+  const { dragged, onPointerDown, wasDragged } = useValueDrag(hand, text);
+  return (
+    <>
+      <button
+        type="button"
+        className="fill-token"
+        data-used={used || undefined}
+        onPointerDown={onPointerDown}
+        onClick={() => {
+          if (!wasDragged.current) onPut();
+        }}
+      >
+        {text}
+      </button>
+      {dragged && <DraggedValueGhost text={text} {...dragged} />}
+    </>
+  );
+}

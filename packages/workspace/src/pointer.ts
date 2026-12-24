@@ -144,6 +144,7 @@ export function attachPointer(editor: Editor, view: BenchView, surface: HTMLElem
       const id = dropped(point);
       if (id !== undefined) editor.pasteValue(id, text);
     },
+    hold: (part, withPointer) => editor.holdNew(part, withPointer),
     leave: () => view.setOverlay({}),
   };
   valueInHand.taker = taker;

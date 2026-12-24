@@ -1,3 +1,4 @@
+import type { ParamValue } from '@livebench/catalog';
 import { Observable } from '@livebench/ui';
 
 /** A place in the window. */
@@ -14,12 +15,24 @@ export interface Taking {
   fits: boolean;
 }
 
+/** A part from the parts list, with the values that were worked out for it. */
+export interface PartInHand {
+  type: string;
+  preset?: string;
+  params?: Record<string, ParamValue>;
+}
+
 /** Whoever can put values into parts. The bench is the only one. */
 export interface ValueTaker {
   /** Shows where a dragged value would go if it was let go here. */
   over(text: string, at: ScreenPoint): Taking | null;
   /** Puts it there, or says why it does not fit. */
   drop(text: string, at: ScreenPoint): void;
+  /**
+   * A new part follows the pointer until it is put down. Without a pointer, it goes where there is
+   * room.
+   */
+  hold(part: PartInHand, withPointer: boolean): void;
   /** The drag is over, or was given up. */
   leave(): void;
 }

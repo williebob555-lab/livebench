@@ -132,6 +132,82 @@ export interface Prediction {
   within: number;
 }
 
+/**
+ * The way through a challenge, one short step at a time. It asks for what matters, which number
+ * belongs where and what will happen, and does the arithmetic itself, so that thinking is quicker
+ * than trying values.
+ */
+export interface Guide {
+  steps: GuideStep[];
+  /** What a measured value says about the circuit, by goal: '<goal>' or '<bonus>/<goal>'. */
+  meaning: Record<string, Meaning>;
+  /** The same idea with other numbers, once the challenge is passed. */
+  again: Exercise;
+}
+
+/** Everything but `why` is left out where a step does not need it. It is shown in this order. */
+export interface GuideStep {
+  /**
+   * The step of the theory that says more about this. Its sum is the one to fill in, unless `sum`
+   * says otherwise.
+   */
+  id: string;
+  title: string;
+  /** What the part is there for, in two or three short sentences. */
+  why: string;
+  /** Something to think about before the bench shows it. */
+  guess?: Guess;
+  sum?: Sum | false;
+  /** Parts to put on the bench now, ready with their values. */
+  take?: Take[];
+  /** What to do on the bench. */
+  act?: string;
+  watch?: Watch;
+}
+
+export interface Guess {
+  question: string;
+  options: string[];
+  /** Index of the right option. */
+  right: number;
+  because: string;
+}
+
+export interface Take {
+  type: string;
+  preset?: string;
+  params?: Record<string, ParamValue>;
+  /** What it is for, such as 'lower resistor'. */
+  as: string;
+}
+
+/** What the running circuit shows at one place, beside what was worked out for it. */
+export interface Watch {
+  /** Such as 'Across the lamp'. */
+  about: string;
+  signal: Extract<ChallengeSignal, { kind: 'voltage' | 'current' }>;
+  /** 'steady' is the average, and 'swing' the size of a wave from peak to peak. */
+  as?: 'steady' | 'swing';
+  expect?: number;
+}
+
+export interface Meaning {
+  /** Below what the goal asks for. */
+  low?: string;
+  /** Above it. */
+  high?: string;
+}
+
+export interface Exercise {
+  /** Holds every number that is needed, and at least one that is not. */
+  story: string;
+  sum: Sum;
+  /** Numbers from the story that do not belong in the formula. */
+  decoys: [value: number, unit: string][];
+  /** What the result shows. */
+  because: string;
+}
+
 /** A speaker output that the learner can add with one click. */
 export interface Listening {
   signal: TerminalName;

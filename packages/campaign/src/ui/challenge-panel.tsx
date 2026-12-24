@@ -5,9 +5,11 @@ import { Flame, GraduationCap, Pin, PinOff, Play, RotateCcw, Volume2 } from 'luc
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { type CheckState, GOALS_PIN, type Winnings } from '../campaign.ts';
 import { type DestroyedPart, hasListening, type Obstacle } from '../model/check.ts';
+import { guideOf } from '../model/guide.ts';
 import type { Challenge, Debrief, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { GoalList } from './goals.tsx';
+import { Again, GuideSection, isAgainOpen } from './guide.tsx';
 import { formatMoney } from './money.tsx';
 import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
@@ -35,10 +37,12 @@ export function ChallengePanel() {
 function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
   const campaign = useCampaign();
   const check = useObservable(campaign.check);
-  useObservable(campaign.progress);
+  const { bonuses } = useObservable(campaign.progress);
+  const guided = useObservable(campaign.guided);
   const bench = useBench();
   const pinned = useObservable(useMemo(() => bench.pins.isPinned(GOALS_PIN), [bench]));
   const [celebrated, setCelebrated] = useState<Winnings | null>(null);
+  const guide = guideOf(skill);
   const outdated = check.kind === 'done' && check.outdated;
   const winnings = check.kind === 'done' ? check.winnings : null;
   return (
@@ -55,6 +59,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
           </IconButton>
         </header>
         <Prose text={challenge.brief} />
+        <GuideSection skill={skill} challenge={challenge} />
         {challenge.tip && (
           <aside className="challenge-tip">
             <h3 className="lb-section-title">On the bench</h3>
@@ -78,10 +83,15 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
         </section>
 
         <Outcome check={check} />
-        {campaign.isSolved(skill) && <DebriefSection debrief={challenge.debrief} />}
+        {campaign.isSolved(skill) && (
+          <>
+            <Again skill={skill} />
+            <DebriefSection debrief={challenge.debrief} />
+          </>
+        )}
         {challenge.listen && <Listen />}
-        <Steps skill={skill} challenge={challenge} />
-        <Hints key={skill.id} hints={challenge.hints} />
+        {!(guided && guide) && <Hints key={skill.id} hints={challenge.hints} />}
+        {!guide && <Steps skill={skill} challenge={challenge} />}
         <details className="challenge-lesson">
           <summary>The idea behind it</summary>
           <Prose text={challenge.lesson} />
@@ -100,7 +110,11 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
         </Button>
       </footer>
       {winnings && winnings !== celebrated && (
-        <Celebration winnings={winnings} onClose={() => setCelebrated(winnings)} />
+        <Celebration
+          winnings={winnings}
+          again={isAgainOpen(skill, bonuses)}
+          onClose={() => setCelebrated(winnings)}
+        />
       )}
     </div>
   );
@@ -296,7 +310,14 @@ function Hints({ hints }: { hints: string[] }) {
   );
 }
 
-function Celebration({ winnings, onClose }: { winnings: Winnings; onClose(): void }) {
+interface CelebrationProps {
+  winnings: Winnings;
+  /** The exercise with other numbers is still to be solved. */
+  again: boolean;
+  onClose(): void;
+}
+
+function Celebration({ winnings, again, onClose }: CelebrationProps) {
   const campaign = useCampaign();
   const { skill, money, parts, gift, opened } = winnings;
   return (
@@ -306,9 +327,21 @@ function Celebration({ winnings, onClose }: { winnings: Winnings; onClose(): voi
       onClose={onClose}
       actions={
         <>
-          <Button onClick={onClose}>Stay at the bench</Button>
+          {again ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                onClose();
+                document.getElementById('campaign-again')?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              Try it with other numbers
+            </Button>
+          ) : (
+            <Button onClick={onClose}>Stay at the bench</Button>
+          )}
           <Button
-            variant="primary"
+            variant={again ? 'normal' : 'primary'}
             onClick={() => {
               onClose();
               campaign.show('tree', opened[0]?.id ?? skill.id);

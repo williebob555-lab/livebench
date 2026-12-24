@@ -3,7 +3,10 @@ import type { ChallengeSignal, GivenPart, TerminalName } from '../model/types.ts
 
 /** Parts that many challenges start with. They stand upright, with their return on one rail. */
 
-export const voltage = (plus: TerminalName, minus: TerminalName): ChallengeSignal => ({
+export const voltage = (
+  plus: TerminalName,
+  minus: TerminalName,
+): Extract<ChallengeSignal, { kind: 'voltage' }> => ({
   kind: 'voltage',
   plus,
   minus,

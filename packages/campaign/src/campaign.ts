@@ -1,7 +1,7 @@
 import { catalog } from '@livebench/catalog';
 import type { DocumentStore } from '@livebench/document';
 import { type BenchContext, CoreCommandError, fullAccess, type Setting } from '@livebench/module';
-import { Observable } from '@livebench/ui';
+import { Observable, type Readable } from '@livebench/ui';
 import { equipment, partPrice, paths, rules, skillById, skills } from './content/index.ts';
 import { campaignAccess, upgradeInstruments } from './model/access.ts';
 import {
@@ -14,6 +14,7 @@ import {
   startingCircuit,
 } from './model/check.ts';
 import { type Condition, conditionsOf, restoreSettings } from './model/given.ts';
+import { AGAIN, guideOf } from './model/guide.ts';
 import {
   bonusKey,
   type CampaignEvent,
@@ -26,7 +27,7 @@ import {
   stepKey,
   summarize,
 } from './model/progress.ts';
-import type { Challenge, Equipment, Skill } from './model/types.ts';
+import type { Challenge, Equipment, GuideStep, Skill, Take } from './model/types.ts';
 
 export const TREE_SCREEN = 'campaign.tree';
 export const CHALLENGE_PANEL = 'campaign.challenge';
@@ -40,6 +41,24 @@ const goalsShown: Setting<boolean> = {
   default: false,
   accepts: (value): value is boolean => typeof value === 'boolean',
 };
+
+/** Whether challenges lead the way step by step. Those who know their way switch it off. */
+const isGuided: Setting<boolean> = {
+  key: 'campaign.guided',
+  default: true,
+  accepts: (value): value is boolean => typeof value === 'boolean',
+};
+
+/** The key under which progress remembers a step of the way through a challenge. */
+const wayKey = (step: GuideStep): string => `way:${step.id}`;
+
+/** Where the learner is on the way through the open challenge. */
+export interface Way {
+  /** Index of the step on show. After the last one comes the test. */
+  at: number;
+  /** Ids of the steps that are worked out. */
+  worked: ReadonlySet<string>;
+}
 
 /** What was earned while the LiveBench folder could not be written, as a log. */
 const unsavedEvents: Setting<string> = {
@@ -103,6 +122,9 @@ export class Campaign {
   /** The skill that the open circuit belongs to. */
   readonly current = new Observable<Skill | null>(null);
 
+  readonly way = new Observable<Way>({ at: 0, worked: new Set() });
+  readonly guided: Readable<boolean>;
+
   readonly #bench: BenchContext;
   /** Passed, but not seen on the map yet. */
   #news: Winnings | null = null;
@@ -118,6 +140,7 @@ export class Campaign {
 
   constructor(bench: BenchContext) {
     this.#bench = bench;
+    this.guided = bench.settings.watch(isGuided);
     this.#run = bench.settings.get(knownRun);
   }
 
@@ -204,6 +227,7 @@ export class Campaign {
       const { begun, passed } = this.progress.get();
       if (!begun.has(skill.id)) this.#record({ kind: 'begun', skill: skill.id });
       if (restart && passed.has(skill.id)) this.#record({ kind: 'restarted', skill: skill.id });
+      if (restart) this.way.set({ at: 0, worked: new Set() });
     }
     this.#bench.circuit
       .get()
@@ -246,6 +270,40 @@ export class Campaign {
   study(skill: Skill, step: string): void {
     if (this.progress.get().studied.has(stepKey(skill.id, step))) return;
     this.#record({ kind: 'studied', skill: skill.id, step });
+  }
+
+  setGuided(on: boolean): void {
+    this.#bench.settings.set(isGuided, on);
+  }
+
+  /** Shows another step of the way. */
+  goTo(at: number): void {
+    this.way.set({ ...this.way.get(), at });
+  }
+
+  /** Remembers that a step of the way is worked out. */
+  work(step: GuideStep): void {
+    const skill = this.current.get();
+    if (!skill) return;
+    const way = this.way.get();
+    this.way.set({ ...way, worked: new Set([...way.worked, step.id]) });
+    this.study(skill, wayKey(step));
+  }
+
+  /** Hands out a part of the open challenge, ready with its values. */
+  take({ type, preset, params }: Take, withPointer: boolean): void {
+    this.#bench.valueInHand.taker?.hold(
+      { type, ...(preset !== undefined && { preset }), ...(params && { params }) },
+      withPointer,
+    );
+  }
+
+  /** The exercise after a challenge pays once. */
+  understand(skill: Skill): void {
+    const { passed, bonuses } = this.progress.get();
+    if (!passed.has(skill.id) || bonuses.has(bonusKey(skill.id, AGAIN))) return;
+    this.#record({ kind: 'bonus', skill: skill.id, bonus: AGAIN, reward: rules.again });
+    this.#bench.cues.give('passed');
   }
 
   restoreGivenParts(): void {
@@ -367,10 +425,24 @@ export class Campaign {
     const store = this.#bench.circuit.get();
     const skill = this.#isOfThisRun() && store?.get().campaign?.skill;
     this.current.set((skill && skillById.get(skill)) || null);
+    this.way.set(this.#wayFromStart());
     this.#revision += 1;
     this.check.set({ kind: 'idle' });
     this.#stopWatching = store?.subscribe(() => this.#edited()) ?? (() => {});
     this.#updateAccess();
+  }
+
+  /** Goes on where the learner left, or from the start for a challenge that is solved once more. */
+  #wayFromStart(): Way {
+    const skill = this.current.get();
+    const steps = (skill && guideOf(skill)?.steps) ?? [];
+    const { studied, replaying } = this.progress.get();
+    const worked =
+      skill && !replaying.has(skill.id)
+        ? steps.filter((step) => studied.has(stepKey(skill.id, wayKey(step))))
+        : [];
+    const first = steps.findIndex((step) => !worked.includes(step));
+    return { at: first < 0 ? steps.length : first, worked: new Set(worked.map(({ id }) => id)) };
   }
 
   #edited(): void {
@@ -466,6 +538,7 @@ export class Campaign {
       const known = this.#bench.settings.get(knownRun);
       this.ready.set(true);
       this.#update();
+      if (this.way.get().worked.size === 0) this.way.set(this.#wayFromStart());
       if (this.#own.length > events.length) this.#save();
       if (this.#run > known && (await this.#retireCircuits()) && this.#own.length > 0) {
         this.#bench.notify({

@@ -129,34 +129,6 @@
   margin-left: var(--space-1);
 }
 
-.notepad-ghost {
-  position: fixed;
-  z-index: 60;
-  display: flex;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--frame);
-  box-shadow: var(--shadow);
-  color: var(--accent);
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
-
-  /* Beside the pointer, so that the label below it stays readable. */
-  translate: 0.875rem 0.875rem;
-}
-.notepad-ghost span {
-  color: var(--ink-2);
-  font-weight: 400;
-}
-.notepad-ghost[data-fits='true'] span {
-  color: var(--good);
-}
-.notepad-ghost[data-fits='false'] span {
-  color: var(--danger);
-}
-
 .notepad-open {
   display: inline-flex;
   gap: var(--space-1);

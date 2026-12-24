@@ -77,6 +77,19 @@ export function Steps({ skill, challenge }: { skill: Skill; challenge: Challenge
   );
 }
 
+/** More about a step of the way through a challenge, for those who want to know. */
+export function Background({ step }: { step: TheoryStep }) {
+  return (
+    <details className="challenge-lesson">
+      <summary>More about this</summary>
+      <div className="step">
+        <Theory step={step} />
+        <Prose text={step.use} />
+      </div>
+    </details>
+  );
+}
+
 interface StepProps {
   step: TheoryStep;
   challenge: Challenge;
@@ -85,7 +98,26 @@ interface StepProps {
 }
 
 function Step({ step, challenge, done, onDone }: StepProps) {
-  const { purpose, law, table, sum, use } = step;
+  const { sum, use } = step;
+  return (
+    <>
+      <Theory step={step} />
+      {sum && (
+        <Calculation step={step} sum={sum} challenge={challenge} done={done} onDone={onDone} />
+      )}
+      {/* It names the result, so it waits until there is one. */}
+      {(!sum || done) && (
+        <>
+          <h4>On your bench</h4>
+          <Prose text={use} />
+        </>
+      )}
+    </>
+  );
+}
+
+/** What a part is for, and the law behind it. */
+function Theory({ step: { purpose, law, table } }: { step: TheoryStep }) {
   return (
     <>
       <Prose text={purpose} />
@@ -114,16 +146,6 @@ function Step({ step, challenge, done, onDone }: StepProps) {
             ))}
           </tbody>
         </table>
-      )}
-      {sum && (
-        <Calculation step={step} sum={sum} challenge={challenge} done={done} onDone={onDone} />
-      )}
-      {/* It names the result, so it waits until there is one. */}
-      {(!sum || done) && (
-        <>
-          <h4>On your bench</h4>
-          <Prose text={use} />
-        </>
       )}
     </>
   );

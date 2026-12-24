@@ -1,7 +1,8 @@
 import { Button, Tooltip, useObservable } from '@livebench/ui';
 import { Check, Circle, Gift, Lock, RotateCcw, Star } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { equipment, paths, skillById } from '../content/index.ts';
+import { equipment, paths, rules, skillById } from '../content/index.ts';
+import { AGAIN, guideOf } from '../model/guide.ts';
 import { bonusKey, skillState } from '../model/progress.ts';
 import type { Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
@@ -52,6 +53,17 @@ export function SkillDetails() {
                   </span>
                 </li>
               ))}
+              {guideOf(skill) && (
+                <li>
+                  <Star
+                    aria-hidden
+                    data-done={progress.bonuses.has(bonusKey(skill.id, AGAIN)) || undefined}
+                  />
+                  <span>
+                    Once more with other numbers <em>bonus, {formatMoney(rules.again)}</em>
+                  </span>
+                </li>
+              )}
             </ul>
           </section>
         )}
