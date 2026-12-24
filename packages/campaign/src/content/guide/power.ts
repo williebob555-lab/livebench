@@ -177,7 +177,7 @@ export const power: Record<string, Guide> = {
     ],
     meaning: {
       low: {
-        low: 'At 10 V too little current arrives, and the Zener falls asleep. The resistor in line has to be smaller. With about 0.7 V, the Zener is the wrong way round.',
+        low: 'At 10 V too little current arrives, and the Zener falls asleep. The resistor does not have the whole 10 V: the load needs its 5.1 V, so 4.9 V are left. They have to push enough for the load and the Zener, so the resistor has to be smaller. With about 0.7 V, the Zener is the wrong way round.',
         high: 'Nothing holds the voltage. The Zener belongs across the load, with its stripe on top.',
       },
       high: {

@@ -9,6 +9,8 @@ import { conditionsOf, restoreSettings } from '../model/given.ts';
 import { guideOf, judgeReading } from '../model/guide.ts';
 import { calculate } from '../model/theory.ts';
 import type { Challenge, Skill, Solution, TerminalName } from '../model/types.ts';
+import { explainLoop } from '../ui/loop.tsx';
+import { ledLoop } from './bench.ts';
 import { skillById, skills } from './index.ts';
 import { theory } from './theory/index.ts';
 
@@ -46,6 +48,33 @@ test('an LED without a resistor burns out', async () => {
   });
   expect(result.passed).toBe(false);
   expect(result.destroyed).toMatchObject([{ part: 'led', given: true }]);
+});
+
+test.for([
+  // Worked out with all 9 V, as if the LED took nothing.
+  [900, /^9\sV ÷ 10\smA makes 900\sΩ.*takes its 1\.8\sV first.*left: 7\.2\sV. They push 8\smA/],
+  [
+    2200,
+    /^The LED takes its 1\.7\sV of the battery’s 9\sV first.*left: 7\.3\sV. They push 3\.3\smA/,
+  ],
+] as const)('%s Ω at the LED are explained by who has the voltage', async ([resistance, says]) => {
+  const skill = skillById.get('set-the-current') as Skill;
+  const challenge = skill.challenge as Challenge;
+  const { goals } = await attempt(skill, challenge, {
+    parts: { r: { type: 'resistor', params: { resistance } } },
+    wires: challenge.solutions.goals.wires,
+  });
+  expect(goals.current?.met).toBe(false);
+  expect(explainLoop(ledLoop, goals.current?.loop)).toMatch(says);
+});
+
+test('a loop that is open is not explained by shares', async () => {
+  const skill = skillById.get('set-the-current') as Skill;
+  const challenge = skill.challenge as Challenge;
+  const { parts } = challenge.solutions.goals;
+  const open = await attempt(skill, challenge, { parts, wires: [['battery.plus', 'r.a']] });
+  expect(open.goals.current?.met).toBe(false);
+  expect(explainLoop(ledLoop, open.goals.current?.loop)).toBeUndefined();
 });
 
 test('a given part that was changed is put back, so that bench and test agree', async () => {

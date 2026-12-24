@@ -1,4 +1,5 @@
 import type { Skill } from '../model/types.ts';
+import { ledLoop } from './bench.ts';
 
 /** Four short steps in a row. After the last one, every path is open. */
 export const introduction: Skill[] = [
@@ -126,7 +127,7 @@ export const introduction: Skill[] = [
       brief:
         'An LED takes as much current as it can get, and burns out. **Light it from the 9 V battery with about 10 mA.**\n\nIf you like, connect it directly first and watch. You can always rewind.',
       lesson:
-        'Voltage pushes, resistance holds back, and current is the result: **I = V ÷ R**. This is Ohm\u2019s law, and you will use it for everything that follows.\n\nAn LED does not follow it. Below about 2 V hardly anything flows, and just above it the current shoots up. So let the LED have its 2 V and make a resistor deal with the rest: 9 V − 2 V = 7 V. For 10 mA it needs 7 V ÷ 0.01 A = 700 Ω.\n\nResistors come in standard values. 680 Ω is the closest one, and it is close enough.',
+        'Voltage pushes, resistance holds back, and current is the result: **I = V ÷ R**. This is Ohm\u2019s law, and you will use it for everything that follows.\n\nAn LED does not follow it. Below about 2 V hardly anything flows, and just above it the current shoots up. So the LED does not take what the resistor leaves over. It is the other way round: **the LED takes its 2 V first, and the resistor gets the rest**: 9 V − 2 V = 7 V. For 10 mA it needs 7 V ÷ 0.01 A = 700 Ω.\n\nResistors come in standard values. 680 Ω is the closest one, and it is close enough.',
       hints: [
         'The resistor and the LED share one loop, so the same current flows through both.',
         'The LED keeps about 2 V for itself. The resistor gets the remaining 7 V.',
@@ -164,6 +165,7 @@ export const introduction: Skill[] = [
         {
           id: 'current',
           text: 'Between 9 and 11 mA flows through the LED',
+          loop: ledLoop,
           test: 'on',
           measure: { quantity: 'mean', signal: { kind: 'current', into: 'led.anode' } },
           min: 0.009,

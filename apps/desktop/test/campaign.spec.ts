@@ -46,7 +46,10 @@ test('a solved challenge pays, unlocks the next one and is remembered', async ({
   await expect(page.getByLabel('Time in the circuit')).toHaveText(/^[1-9].*\ss$/);
   await page.getByRole('button', { name: 'Test my circuit' }).click();
   await expect(page.getByRole('dialog', { name: 'Passed: Close the loop' })).toBeVisible();
-  await page.getByRole('button', { name: 'See what opened' }).click();
+  // One way leads on from here.
+  await page.getByRole('dialog').getByRole('button', { name: 'Next challenge' }).click();
+  await expect(page.getByRole('heading', { name: 'Set the current', level: 2 })).toBeVisible();
+  await page.locator('.challenge').getByRole('button', { name: 'Skill tree' }).click();
   await expect(page.getByRole('button', { name: 'Set the current, open' })).toBeVisible();
   await expect(page.getByText('$15', { exact: true }).first()).toBeVisible();
   const [name = ''] = await readdir(join(folder, FOLDER, 'Progress'));
@@ -262,24 +265,8 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   await page.getByRole('button', { name: 'Go to the bench' }).click();
   let guide = page.getByRole('region', { name: 'Work it out' });
 
-  // A number of the right kind in the wrong place gives a result, and a reason to look again.
-  await expect(
-    guide.getByRole('heading', { name: 'What is left for the resistor?' }),
-  ).toBeVisible();
-  await guide.getByRole('button', { name: '2 V', exact: true }).click();
-  await expect(guide.getByText('That would give −7 V.')).toBeVisible();
-  await guide.getByRole('button', { name: '9 V', exact: true }).last().click();
-  await expect(guide.getByRole('math')).toHaveAccessibleName('V_R = 7\u202fV');
-  await guide.getByRole('button', { name: 'Next: Let the resistor set the current' }).click();
-
-  // One of another kind does not go there at all.
-  await guide.getByRole('button', { name: '10 mA', exact: true }).click();
-  await expect(guide.getByText(/is a voltage, and 10\smA is a current/)).toBeVisible();
-  await guide.getByRole('button', { name: '7 V', exact: true }).click();
-  await expect(guide.getByText('The nearest that you can buy is')).toBeVisible();
-
   // The part is dragged from the step onto the bench, with its value.
-  const part = guide.getByRole('button', { name: /680\sΩ resistor/ });
+  const part = guide.getByRole('button', { name: /2\.2\skΩ resistor/ });
   await part.scrollIntoViewIfNeeded();
   const [from, bench] = await Promise.all([
     part.boundingBox(),
@@ -298,7 +285,7 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   await expect(guide.getByRole('heading', { name: 'This wire is yours' })).toBeVisible();
   // A test before that says so, and does not blame a part.
   await page.getByRole('button', { name: 'Test my circuit' }).click();
-  await expect(page.getByText(/A connection is still open.*Step 2 asks/)).toBeVisible();
+  await expect(page.getByText(/A connection is still open.*Step 1 asks/)).toBeVisible();
   await guide.getByRole('button', { name: 'Tell me where' }).click();
   await expect(guide.getByText('LED (Anode)')).toBeVisible();
   await page.keyboard.press('Control+s');
@@ -320,21 +307,48 @@ test('a value is worked out from the numbers of the circuit, and goes onto the b
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   guide = page.getByRole('region', { name: 'Work it out' });
-  await guide.getByRole('button', { name: /^Step 2/ }).click();
+  await guide.getByRole('button', { name: /^Step 1/ }).click();
   await expect(guide.getByText('There is one path now')).toBeVisible();
+
+  // With another resistor, the LED keeps its share, and the resistor has the rest.
+  const shares = guide.getByRole('figure');
+  await guide.getByRole('button', { name: 'Run and measure' }).click();
+  await expect(shares).toContainText(/LED 1\.7\sV.*Resistor 7\.3\sV/);
+  await guide.getByRole('button', { name: 'Next: Who takes the rest?' }).click();
+  await guide.getByRole('button', { name: 'More than twice as much' }).click();
+  await guide.getByRole('button', { name: 'Change it for me' }).click();
+  await expect(guide.getByLabel('As expected')).toBeVisible();
+  await expect(shares).toContainText(/LED 1\.7\sV.*Resistor 7\.3\sV/);
+  await guide.getByRole('button', { name: 'Next: What is left for the resistor?' }).click();
+
+  // A number of the right kind in the wrong place gives a result, and a reason to look again.
+  await expect(
+    guide.getByRole('heading', { name: 'What is left for the resistor?' }),
+  ).toBeVisible();
+  await guide.getByRole('button', { name: '2 V', exact: true }).click();
+  await expect(guide.getByText('That would give −7 V.')).toBeVisible();
+  await guide.getByRole('button', { name: '9 V', exact: true }).last().click();
+  await expect(guide.getByRole('math')).toHaveAccessibleName('V_R = 7\u202fV');
+  await guide.getByRole('button', { name: 'Next: Let the resistor set the current' }).click();
+
+  // One of another kind does not go there at all.
+  await guide.getByRole('button', { name: '10 mA', exact: true }).click();
+  await expect(guide.getByText(/is a voltage, and 10\smA is a current/)).toBeVisible();
+  await guide.getByRole('button', { name: '7 V', exact: true }).click();
+  await expect(guide.getByText('The nearest that you can buy')).toBeVisible();
+  await guide.getByRole('button', { name: 'Change it for me' }).click();
 
   // The bench shows what was worked out.
   await guide.getByRole('button', { name: 'Next: Predict it, then look' }).click();
   await guide.getByRole('button', { name: '9 V', exact: true }).click();
-  await guide.getByRole('button', { name: 'Run and measure' }).click();
   await expect(guide.getByLabel('As expected')).toBeVisible();
 
   // What is worked out stays so, and the way can be left.
-  await guide.getByRole('button', { name: /^Step 2/ }).click();
+  await guide.getByRole('button', { name: /^Step 4/ }).click();
   await expect(guide.getByRole('button', { name: /^Next/ })).toBeVisible();
-  await guide.getByRole('button', { name: /^Step 3/ }).click();
+  await guide.getByRole('button', { name: /^Step 5/ }).click();
   await guide.getByRole('button', { name: 'Test it' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Try it with other numbers' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Try other numbers' }).click();
   await guide.getByRole('button', { name: 'On my own' }).click();
   await expect(guide).toBeHidden();
   await expect(page.getByRole('button', { name: /^Give me a hint/ })).toBeVisible();
@@ -378,16 +392,14 @@ test('a step points out a wire that does not belong there, and puts it right', a
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   const guide = page.getByRole('region', { name: 'Work it out' });
-  await guide.getByRole('button', { name: /^Step 2/ }).click();
+  await guide.getByRole('button', { name: /^Step 4/ }).click();
   // The answer is offered after a first try.
   await expect(guide.getByRole('button', { name: 'Fill it in for me' })).toBeHidden();
   await guide.getByRole('button', { name: '10 mA', exact: true }).click();
   await guide.getByRole('button', { name: 'Fill it in for me' }).click();
-  await expect(guide.getByText('Yours: 100\u202fΩ')).toBeVisible();
   await expect(guide.getByText('In this circuit, they stay apart.')).toBeVisible();
   await guide.getByRole('button', { name: 'Put it right for me' }).click();
   await expect(guide.getByText('In this circuit, they stay apart.')).toBeHidden();
-  await expect(guide.getByLabel('On the bench')).toBeVisible();
   await expect(guide.getByRole('button', { name: /for me$/ })).toBeHidden();
   await page.keyboard.press('Control+s');
   await expect

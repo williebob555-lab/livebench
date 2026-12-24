@@ -1,5 +1,5 @@
 import type { Guide } from '../../model/types.ts';
-import { voltage } from '../bench.ts';
+import { ledLoop, voltage } from '../bench.ts';
 
 export const introduction: Record<string, Guide> = {
   'close-the-loop': {
@@ -84,22 +84,56 @@ export const introduction: Record<string, Guide> = {
   'set-the-current': {
     steps: [
       {
-        id: 'led',
-        title: 'What is left for the resistor?',
-        why: 'An LED cannot limit its own current. A red one keeps about 2 V for itself and lets through whatever comes. Something else has to take **the rest of the voltage**.',
-      },
-      {
-        id: 'resistor',
-        title: 'Let the resistor set the current',
-        why: 'The current through a resistor is its voltage divided by its resistance. Resistor and LED share one loop, so the LED gets **the same current**.',
-        take: [{ part: 'r', as: 'for the LED', at: { x: 8, y: -6 } }],
+        id: 'share',
+        title: 'Who gets how much?',
+        why: 'An LED on its own would burn, so a resistor goes in line. Start with a careful **2.2 kΩ**. Battery, resistor and LED form one loop, and the two parts have to share the 9 V.',
+        take: [{ part: 'r', as: 'for the LED', at: { x: 8, y: -6 }, params: { resistance: 2200 } }],
         act: 'Resistor and LED have to share one path.',
+        watch: {
+          about: 'Across the LED',
+          signal: ledLoop.keeper.signal,
+          expect: 1.7,
+          loop: ledLoop,
+          far: 'Is the resistor in the loop, and does the LED point down, toward the battery’s minus?',
+        },
         yours: {
           wires: [['r.b', 'led.anode']],
           ask: 'One end of the resistor hangs on the battery’s plus. Where does the other end go, so that the LED gets **the same current**?',
           because:
             'There is one path now, so whatever goes through the resistor goes through the LED too.',
         },
+      },
+      {
+        id: 'fixed',
+        title: 'Who takes the rest?',
+        why: 'Now less than half the resistance, 1 kΩ. More than twice the current will flow. The question is who gives way.',
+        guess: {
+          question: 'What will the LED keep with 1 kΩ?',
+          options: ['More than twice as much', 'Almost the same', 'Less than half'],
+          right: 1,
+          because:
+            '**The LED takes its share first**, nearly the same at any current. The resistor gets what is left. So you always know the voltage across the resistor before you choose it.',
+        },
+        change: { part: 'r', params: { resistance: 1000 } },
+        act: 'Swap the value, and compare the two shares with those from before.',
+        watch: {
+          about: 'Across the LED',
+          signal: ledLoop.keeper.signal,
+          expect: 1.75,
+          loop: ledLoop,
+        },
+      },
+      {
+        id: 'led',
+        title: 'What is left for the resistor?',
+        why: 'Your LED keeps 1.7 to 1.8 V. For a red one, people calculate with **a round 2 V**. That is close enough, because the resistor has most of the 9 V anyway.',
+      },
+      {
+        id: 'resistor',
+        title: 'Let the resistor set the current',
+        why: 'The current through a resistor is **its own voltage** divided by its resistance. Its own voltage is what the LED leaves over, not the whole 9 V.',
+        change: { part: 'r', params: { resistance: 680 } },
+        act: 'Give your resistor this value.',
       },
       {
         id: 'check',
@@ -116,7 +150,7 @@ export const introduction: Record<string, Guide> = {
     ],
     meaning: {
       current: {
-        low: 'The resistance is too large: the same 7 V push less through it. If hardly anything flows, the loop is open somewhere, or the LED is the wrong way round.',
+        low: 'The resistance is too large. If hardly anything flows, the loop is open somewhere, or the LED is the wrong way round.',
         high: 'The resistance is too small. The resistor has 7 V across it, so divide them by the current that you want.',
       },
       'exact/current': {

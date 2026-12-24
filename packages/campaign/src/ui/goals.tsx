@@ -1,14 +1,16 @@
 import { useBench } from '@livebench/module';
 import { Button, useObservable } from '@livebench/ui';
 import { Check, Circle, Play, Star, X } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { CHALLENGE_PANEL } from '../campaign.ts';
 import { type GoalResult, goalKey } from '../model/check.ts';
 import type { Condition } from '../model/given.ts';
 import { guideOf, meaningOf, predictionsOf } from '../model/guide.ts';
 import { bonusKey } from '../model/progress.ts';
-import type { Challenge, Skill } from '../model/types.ts';
+import type { Challenge, Goal, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { NowOnTheWay, useOpenStep } from './guide.tsx';
+import { explainLoop, LoopShares } from './loop.tsx';
 import { formatMoney } from './money.tsx';
 import { formatMeasured, formatSetting, formatValue, keepUnits } from './text.tsx';
 
@@ -34,16 +36,26 @@ export function GoalList({ skill, challenge, compact = false }: GoalListProps) {
     !compact && isWhole && result !== null && result.destroyed.length === 0 && !result.error;
   const { worked } = useObservable(campaign.way);
   const predicted = predictionsOf(skill, worked);
+  const explain = (goal: Goal): string | undefined => {
+    const measured = isUsable ? result.goals[goal.id] : undefined;
+    if (!measured || measured.met) return undefined;
+    return (
+      (goal.loop && explainLoop(goal.loop, measured.loop)) ??
+      meaningOf(meaning[goal.id], measured.value, goal)
+    );
+  };
   return (
     <ul className="goals">
       {challenge.goals.map((goal) => (
         <GoalRow
           key={goal.id}
           text={goal.text}
-          meaning={
-            isUsable
-              ? meaningOf(meaning[goal.id], result.goals[goal.id]?.value ?? null, goal)
-              : undefined
+          meaning={explain(goal)}
+          shares={
+            goal.loop &&
+            explain(goal) && (
+              <LoopShares loop={goal.loop} reading={result?.goals[goal.id]?.loop ?? null} />
+            )
           }
           conditions={compact ? [] : (conditions[goal.test] ?? [])}
           predicted={compact ? undefined : predicted.get(goal.id)}
@@ -119,6 +131,8 @@ interface GoalRowProps {
   text: string;
   /** What a value that misses the goal says about the circuit. */
   meaning: string | undefined;
+  /** Where the voltage went, for a goal that knows its loop. */
+  shares?: ReactNode;
   bonus?: string;
   results: [GoalResult | undefined, unit: string][];
   /** Settings of the test that the bench does not have. */
@@ -129,7 +143,16 @@ interface GoalRowProps {
   met: boolean | null;
 }
 
-function GoalRow({ text, meaning, bonus, results, conditions, predicted, met }: GoalRowProps) {
+function GoalRow({
+  text,
+  meaning,
+  shares,
+  bonus,
+  results,
+  conditions,
+  predicted,
+  met,
+}: GoalRowProps) {
   const Icon = met === null ? (bonus ? Star : Circle) : met ? Check : X;
   return (
     <li data-met={met ?? undefined} data-bonus={bonus ? true : undefined}>
@@ -149,6 +172,7 @@ function GoalRow({ text, meaning, bonus, results, conditions, predicted, met }: 
             </p>
           ) : null,
         )}
+        {shares}
         {meaning && <p className="goal-meaning">{keepUnits(meaning)}</p>}
         {conditions.map(({ part, param, tested, bench }) => (
           <p key={`${part} ${param.id}`} className="goal-condition">

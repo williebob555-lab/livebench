@@ -891,6 +891,30 @@ input.fill-place {
   font-weight: 600;
   white-space: nowrap;
 }
+.loop-shares {
+  margin: var(--space-1) 0 0;
+}
+.loop-shares figcaption {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.loop-shares > div {
+  display: flex;
+  gap: 2px;
+  margin-top: var(--space-1);
+}
+.loop-shares span {
+  flex: 1 1 0;
+  min-width: max-content;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--ink-2) 22%, transparent);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.loop-shares [data-keeper] {
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
 .goal-meaning {
   margin-top: var(--space-1);
 }

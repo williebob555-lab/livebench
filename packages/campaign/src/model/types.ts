@@ -228,6 +228,8 @@ export interface Watch {
   near?: string;
   /** What to look at first if it is far off. */
   far?: string;
+  /** Also shows how source, keeper and resistor share the voltage. */
+  loop?: Loop;
 }
 
 export interface Meaning {
@@ -311,6 +313,20 @@ export interface Goal {
   max?: number;
   /** SI unit, or '%' and '×' for ratios. */
   unit: string;
+  /** The loop that this current flows in. With it, a miss is explained by where the voltage goes. */
+  loop?: Loop;
+}
+
+type LiveSignal = Watch['signal'];
+
+/** A source, a part that keeps a nearly fixed voltage, and a resistor that gets what is left. */
+export interface Loop {
+  source: { name: string; signal: LiveSignal };
+  /** Such as an LED. */
+  keeper: { name: string; signal: LiveSignal };
+  current: LiveSignal;
+  /** The current to aim for. */
+  wanted: number;
 }
 
 export interface Bonus {
