@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+- In a narrow notepad, a long result keeps its unit: 19.14… mA and not 19.1489….
+
 ## 0.8.1
 
 - Several texts in the challenges promised something that the bench does not do, such as a dim lamp in "Small moves big" with 100 kΩ. They now match what you will see.
