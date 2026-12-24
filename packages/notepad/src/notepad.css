@@ -131,50 +131,10 @@
   color: var(--accent);
 }
 
-/* As high as the line that is being written. Taken out of the grid, so that no line makes room. */
-.notepad-suggestions-place {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.notepad-suggestions-place > * {
-  pointer-events: auto;
-}
-.notepad-suggestions {
-  position: absolute;
-  z-index: 1;
-  top: 100%;
-  left: var(--space-3);
-  display: grid;
-  min-width: 17rem;
-  max-width: calc(100% - 2 * var(--space-3));
-  max-height: 13rem;
-  overflow-y: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--panel-sunken);
-  box-shadow: var(--shadow);
-}
-.notepad-suggestions button {
-  display: grid;
-  grid-template-columns: minmax(5rem, auto) 1fr auto;
-  gap: var(--space-3);
-  padding: 3px var(--space-3);
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font-size: var(--text-sm);
-  text-align: left;
-}
-.notepad-suggestions button[aria-selected='true'] {
-  background: var(--control-hover);
-}
-.notepad-suggestions button span {
-  color: var(--ink-2);
-}
-.notepad-suggestions button span:last-child {
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
+/* Where a value from the bench will go. It takes no room, so that no text moves. */
+.notepad-caret {
+  margin-right: -2px;
+  border-left: 2px solid var(--accent);
 }
 .notepad-remark,
 .notepad-choice {

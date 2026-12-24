@@ -1,5 +1,12 @@
-import { copyText, plainText, quantityOf, referencesIn } from '@livebench/formula';
-import type { BenchContext, PartValue, Setting } from '@livebench/module';
+import {
+  copyText,
+  hasRoomForValue,
+  placeName,
+  plainText,
+  quantityOf,
+  referencesIn,
+} from '@livebench/formula';
+import type { BenchContext, PartValue, ReferencePlace, Setting } from '@livebench/module';
 import { Observable } from '@livebench/ui';
 import { calculate, type LineResult, type PartValues } from './calculate.ts';
 
@@ -39,6 +46,11 @@ export class Notepad {
   field: PageField | null = null;
   /** Where the text cursor is, or was when the notepad was closed. Null before its first use. */
   cursor: number | null = null;
+  /** While the text at the cursor waits for a value, a click on one of a part puts it there. */
+  readonly #place: ReferencePlace = {
+    label: 'the notepad',
+    insert: (name) => this.insert(name),
+  };
   #results: { page: string; version: number; lines: LineResult[] } | null = null;
   #timer = 0;
 
@@ -88,6 +100,32 @@ export class Notepad {
     });
   }
 
+  /** Offers the place of the text cursor to the values of parts, if one can go there. */
+  offerPlace(from: number, to: number): void {
+    const page = this.page.get();
+    const start = page.lastIndexOf('\n', from - 1) + 1;
+    const end = page.indexOf('\n', to);
+    const rest = page.slice(to, end < 0 ? page.length : end);
+    if (from === to && hasRoomForValue(page.slice(start, from), rest)) {
+      this.#context.references.place.set(this.#place);
+    } else this.leavePlace();
+  }
+
+  /** The user has turned to something else. */
+  leavePlace(): void {
+    const { place } = this.#context.references;
+    if (place.get() === this.#place) place.set(null);
+  }
+
+  isPlace(place: ReferencePlace | null): boolean {
+    return place === this.#place;
+  }
+
+  /** Whether the line with the text cursor has nothing in it yet. */
+  get isOnEmptyLine(): boolean {
+    return !this.page.get().split('\n')[this.line.get()]?.trim();
+  }
+
   /** Writes the numbers of this moment in place of what is measured in a line. */
   holdMeasured(index: number): void {
     const lines = this.page.get().split('\n');
@@ -104,8 +142,8 @@ export class Notepad {
     const before = page.slice(0, at);
     // Without a place chosen, it goes on a line of its own.
     const isLoose = this.cursor === null && /[^\n]$/.test(before);
-    const space = isLoose ? '\n' : /[\p{L}\d_.]$/u.test(before) ? ' ' : '';
-    this.#replace(at, at, `${space}${name}`);
+    const { over, text } = isLoose ? { over: 0, text: `\n${name}` } : placeName(before, name);
+    this.#replace(at - over, at, text);
     if (!this.field) this.#context.runCommand(`panel.${NOTEPAD_PANEL}`);
   }
 

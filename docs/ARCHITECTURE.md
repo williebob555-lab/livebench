@@ -313,6 +313,12 @@ both. The bench is their source, and `version` counts up when a value that was r
 What is measured is the average that the inspector shows, at the moment that the bench shows, so it
 follows a rewind. In the notepad, both are live.
 
+**Values are picked from the part.** `references.place` is set while text waits for a value
+(`hasRoomForValue`), by the notepad or by a setting's formula (`Editor.formula`). Then a click on a part
+brings the inspector to the front with `peekPanel`, its values are marked, and a click on one inserts its
+name. When nothing waits any more, the panel that was covered comes back. A formula is written in the
+field where it was begun, and moves to the top of the inspector when another part is selected.
+
 **A setting only ever follows settings** (`document/links.ts`). `settleLinks` runs at the end of every
 edit, so a linked value changes in the same undo step, and the core gets plain numbers that replay
 exactly. A measurement in a setting's formula gives the number of that moment and no link: the part

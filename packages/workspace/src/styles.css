@@ -1054,6 +1054,7 @@ button.ws-pinned-tool {
 }
 .ws-params {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 .ws-param {
@@ -1099,6 +1100,7 @@ button.ws-pinned-tool {
 .ws-number {
   display: flex;
   flex: 1 1 100%;
+  min-width: 0;
   align-items: center;
   gap: var(--space-2);
 }
@@ -1159,6 +1161,76 @@ button.ws-pinned-tool {
 .ws-reference:focus-visible {
   color: var(--accent);
   text-decoration-color: currentcolor;
+}
+/* Something waits for a value, and this is one. */
+.ws-reference[data-pick] {
+  padding: 1px 6px;
+  margin: -1px 0;
+  border-radius: var(--radius-sm);
+  background: var(--control);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--ink);
+  cursor: pointer;
+}
+.ws-reference[data-pick]:hover {
+  background: var(--control-hover);
+  text-decoration: none;
+}
+.ws-picking {
+  position: sticky;
+  top: calc(-1 * var(--space-4));
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: var(--panel-raised);
+  font-size: var(--text-sm);
+}
+.ws-picking p {
+  margin: 0;
+}
+.ws-picking > button {
+  justify-self: end;
+}
+.ws-picking > :last-child:is(p) {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+}
+.ws-picking .ws-formula,
+.ws-picking .ws-formula input {
+  width: 100%;
+}
+.ws-number .ws-formula {
+  flex: 1;
+}
+.ws-number:has(.ws-formula) input[type='range'] {
+  display: none;
+}
+.ws-use {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-3);
+}
+.ws-use:hover {
+  background: var(--control-hover);
+  color: var(--ink);
+}
+.ws-use svg {
+  width: 0.875rem;
+  height: 0.875rem;
 }
 .ws-inherited {
   min-height: var(--control-height);

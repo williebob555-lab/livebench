@@ -1,5 +1,5 @@
 import { DraggedValueGhost, useBench, useValueDrag } from '@livebench/module';
-import { formatQuantity, Tooltip } from '@livebench/ui';
+import { formatQuantity, Tooltip, useObservable } from '@livebench/ui';
 import type { ReactNode } from 'react';
 
 /**
@@ -16,6 +16,7 @@ export function Reference({
   children: ReactNode;
 }) {
   const { references, valueInHand } = useBench();
+  const place = useObservable(references.place);
   // Only looked up when it is needed, because a bench has many of them.
   const taken = () => {
     const found = references.read(name);
@@ -30,7 +31,12 @@ export function Reference({
     <>
       <Tooltip
         title={name}
-        description={[help, 'Click to use it in the notepad, or drag it onto another part.']
+        description={[
+          help,
+          place
+            ? `Click to use it in ${place.label}.`
+            : 'Click to use it in the notepad, or drag it onto another part.',
+        ]
           .filter(Boolean)
           .join(' ')}
         side="left"
@@ -38,9 +44,14 @@ export function Reference({
         <button
           type="button"
           className="ws-reference"
+          data-pick={place ? '' : undefined}
+          // Text that waits for the value keeps the keyboard.
+          onMouseDown={(event) => {
+            if (place) event.preventDefault();
+          }}
           onPointerDown={onPointerDown}
           onClick={() => {
-            if (!wasDragged.current) references.insert(name);
+            if (!wasDragged.current) references.pick(name);
           }}
         >
           {children}

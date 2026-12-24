@@ -1,7 +1,7 @@
 import { catalog, type PartDefinition } from '@livebench/catalog';
-import { type Part, partCalled, readSetting, settingsOf } from '@livebench/document';
+import { type Part, partCalled, readSetting } from '@livebench/document';
 import { handleOf } from '@livebench/formula';
-import type { BenchContext, LiveCircuit, PartValue, ReferenceSource } from '@livebench/module';
+import type { BenchContext, LiveCircuit, ReferenceSource } from '@livebench/module';
 import type { Frame } from '@livebench/protocol';
 import { LiveReadings, type Reading, swingOf } from './readings.ts';
 import { DIGITS, SteadyNumber } from './steady.ts';
@@ -163,23 +163,6 @@ export class CircuitReferences implements ReferenceSource {
     const found = this.#find(name);
     this.#given.set(name, found);
     return found;
-  }
-
-  valuesOf(handle: string): PartValue[] {
-    const document = this.#context.circuit.get()?.get();
-    const part = document && partCalled(document, handle);
-    const definition = part && catalog.get(part.type);
-    if (!part || !definition) return [];
-    const names = [
-      ...measurementsOf(part, definition).map(({ path }) => `${handle}.${path}`),
-      ...settingsOf(part)
-        .filter(({ param }) => !param.advanced)
-        .map(({ name }) => name),
-    ];
-    return names.flatMap((name) => {
-      const found = this.read(name);
-      return found && 'value' in found ? [found] : [];
-    });
   }
 
   /** Looks at everything that was asked for, and tells if any of it has changed. */

@@ -212,6 +212,7 @@ function run(
   follow(context.circuit, () => {
     stopStore();
     editor.cancel();
+    editor.formula.set(null);
     editor.select([]);
     const store = context.circuit.get();
     if (!store) return;
@@ -360,13 +361,18 @@ function ModeHint() {
   const editor = useEditor();
   const mode = useObservable(editor.mode);
   const value = useObservable(editor.context.valueInHand.copied);
+  const isWriting = useObservable(editor.formula) !== null;
   const stop = useShortcut('workspace.escape');
   const turn = useShortcut('workspace.rotate');
   const mirror = useShortcut('workspace.mirror');
   const again = useShortcut('workspace.keepPlacing');
   const stops = stop && `${stop} stops.`;
   const text = {
-    select: value === null ? null : [`Click the label of a part to give it ${value}.`, stops],
+    select: isWriting
+      ? ['Click a part, then the value to use.', stops]
+      : value === null
+        ? null
+        : [`Click the label of a part to give it ${value}.`, stops],
     'wire-start': ['Click a terminal or a wire to begin.', stops],
     wire: [
       'Click to turn a corner, or a terminal or wire to connect. Double-click ends it here.',

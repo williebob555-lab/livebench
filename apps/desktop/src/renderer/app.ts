@@ -46,6 +46,8 @@ export interface PostedNotice extends Notice {
 /** Shows and arranges panels. Provided by the layout while a circuit is open. */
 export interface PanelHost {
   show(id: string): void;
+  /** Shows a panel until the function is called, which puts back what was there before. */
+  peek(id: string): () => void;
   /** Opens a panel, or closes it if it is in view. */
   toggle(id: string): void;
   reset(): void;
@@ -251,6 +253,8 @@ export class App implements BenchContext {
   readonly runCommand = (id: string): void => this.commands.run(id);
 
   readonly showPanel = (id: string): void => this.panelHost?.show(id);
+
+  readonly peekPanel = (id: string): (() => void) => this.panelHost?.peek(id) ?? (() => {});
 
   readonly showScreen = (id: string | null): void => {
     const screens = this.modules.flatMap((module) => module.screens ?? []);

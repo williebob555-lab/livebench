@@ -66,7 +66,7 @@ export function useValueDrag(hand: ValueInHand, value: string | (() => string), 
       const wasDragging = isDragging;
       end();
       if (!wasDragging) return;
-      if (named && isOverNotepad(event)) named.references.insert(named.name);
+      if (named && isOverNotepad(event)) named.references.notepad?.(named.name);
       else taker?.drop(text, event);
     };
     const giveUp = (event: KeyboardEvent) => {

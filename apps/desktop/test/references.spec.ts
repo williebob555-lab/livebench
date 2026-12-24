@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './app.ts';
 
+/** Where it is on the bench of "Set the current". */
+const LED: [number, number] = [0.75, 0.52];
+
 const FOLDER = 'data/bench/Campaign';
 
 const shot = async (page: Page, name: string) => {
@@ -13,7 +16,12 @@ const shot = async (page: Page, name: string) => {
  * Finds a part with the pointer, whose card says what is under it, and selects it. The search begins
  * where the part is on most screens, as a share of the bench, because looking is slow.
  */
-async function select(page: Page, name: string, [x, y]: [number, number]): Promise<void> {
+async function select(
+  page: Page,
+  name: string,
+  [x, y]: [number, number],
+  { isShown = true } = {},
+): Promise<void> {
   const box = await page.locator('.ws-canvas canvas').boundingBox();
   if (!box) throw new Error('There is no bench');
   const card = page.locator('.ws-hover strong');
@@ -32,7 +40,7 @@ async function select(page: Page, name: string, [x, y]: [number, number]): Promi
     const title = (await card.isVisible()) ? await card.textContent() : '';
     if (!title?.startsWith(`${name},`) && !title?.startsWith(`${name} `)) continue;
     await page.mouse.click(...at);
-    await expect(field).toHaveValue(name);
+    if (isShown) await expect(field).toHaveValue(name);
     return;
   }
   throw new Error(`There is no ${name} on the bench`);
@@ -80,29 +88,40 @@ test('the notepad calculates with the voltage that is really across the LED', as
   await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await page.getByText('Inspector', { exact: true }).click();
-  await select(page, 'LED', [0.75, 0.52]);
+  await select(page, 'LED', LED);
 
-  // Written by hand, with help.
+  // The value is picked from the part, and the challenge is back in view after that.
+  const goals = page.getByRole('heading', { name: 'Goals' });
+  await page.getByText('Challenge', { exact: true }).click();
+  await expect(goals).toBeVisible();
   await page.keyboard.press('Control+e');
   const notes = page.getByRole('textbox', { name: 'Notes and calculations' });
   await notes.fill('');
-  await page.keyboard.type('R = (9V - LED.');
-  const offers = page.getByRole('listbox', { name: 'Values of the part' });
-  await shot(page, 'suggestions');
-  await expect(offers.getByRole('option').first()).toContainText(
-    /LED\.V\s*Voltage across\s*1\.\d+.V/,
-  );
-  await page.keyboard.press('Enter');
-  await expect(offers).toBeHidden();
+  await page.keyboard.type('R = (9V - ');
+  await select(page, 'LED', LED);
+  await expect(page.getByText('Click a value to use it in the notepad.')).toBeVisible();
+  await shot(page, 'picking');
+  const across = page.locator('.ws-facts').getByRole('button').first();
+  await across.click();
+  await expect(notes).toHaveValue('R = (9V - LED.V');
+  await expect(notes).toBeFocused();
+  await shot(page, 'picked');
+  await expect(goals).toBeVisible();
   await page.keyboard.type(') / 10mA');
   await expect(notes).toHaveValue('R = (9V - LED.V) / 10mA');
   const result = page.getByRole('button', { name: /^Copy 7\d\d.Ω$/ });
   await expect(result).toBeVisible();
   const before = await result.textContent();
 
+  // Without a calculation that waits for a value, a click on a part leaves the challenge in view.
+  await select(page, 'LED', LED, { isShown: false });
+  await expect(goals).toBeVisible();
+
   // By pointing at the reading, on a line of its own.
+  await page.getByText('Inspector', { exact: true }).click();
+  await notes.focus();
+  await page.keyboard.press('Control+End');
   await page.keyboard.press('Enter');
-  const across = page.locator('.ws-facts').getByRole('button').first();
   await across.click();
   await expect(notes).toHaveValue('R = (9V - LED.V) / 10mA\nLED.V');
   await expect(page.getByRole('button', { name: /^Copy 1\.\d+.V$/ })).toBeVisible();
@@ -154,8 +173,18 @@ test('a setting follows another part', async ({ launch }) => {
   const name = inspector.getByRole('textbox', { name: 'Name', exact: true });
   await expect(name).toHaveValue('R2');
 
-  await resistance.fill('=2*R1');
-  await resistance.press('Enter');
+  // Picked from the other part, while the formula waits for it.
+  await resistance.fill('=2*');
+  await canvas.click({ position: places.R1 });
+  await expect(name).toHaveValue('R1');
+  const formula = inspector.getByRole('textbox', { name: 'R2 resistance' });
+  await expect(formula).toHaveValue('=2*');
+  await inspector.getByRole('button', { name: 'Resistance', exact: true }).click();
+  await expect(formula).toHaveValue('=2*R1.R');
+  await expect(formula).toBeFocused();
+  await shot(page, 'formula');
+  await page.keyboard.press('Enter');
+  await expect(name).toHaveValue('R2');
   await expect(inspector.getByText('Follows 2*R1.R')).toBeVisible();
   await canvas.click({ position: places.R1 });
   await expect(name).toHaveValue('R1');
@@ -177,6 +206,31 @@ test('a setting follows another part', async ({ launch }) => {
   await inspector.getByRole('button', { name: 'Unlink' }).click();
   await expect(inspector.getByText('Follows')).toBeHidden();
   await expect(resistance).toHaveValue(/^9\.4.kΩ$/);
+
+  // Begun with the button, and given up.
+  await inspector
+    .getByRole('button', { name: 'Use the value of another part as resistance' })
+    .click();
+  await canvas.click({ position: places.R1 });
+  await expect(formula).toHaveValue('= ');
+  await page.keyboard.press('Escape');
+  await expect(formula).toBeHidden();
+  await expect(name).toHaveValue('R2');
+  await expect(inspector.getByText('Follows')).toBeHidden();
+
+  // From the small window at the part, which closes for that.
+  await canvas.dblclick({ position: places.R2 });
+  const popup = page.locator('.ws-popup').getByRole('textbox', { name: 'Resistance' });
+  await popup.pressSequentially('=');
+  await canvas.click({ position: places.R1 });
+  await expect(popup).toBeHidden();
+  await inspector.getByRole('button', { name: 'Resistance', exact: true }).click();
+  await inspector.getByRole('button', { name: 'Use', exact: true }).click();
+  await expect(name).toHaveValue('R2');
+  await expect(inspector.getByText('Follows R1.R')).toBeVisible();
+  await inspector.getByRole('button', { name: 'Unlink' }).click();
+  await resistance.fill('9k4');
+  await resistance.press('Enter');
 
   // Dragged by its name onto the other part.
   const from = await inspector

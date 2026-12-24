@@ -6,6 +6,8 @@ export interface FormulaInput {
   /** The one that the value comes from now. */
   text?: string | undefined;
   isFormula(text: string): boolean;
+  /** Called while typing. Returns true if another field takes over from here. */
+  begin?(text: string, cursor: number): boolean;
   /** Whether it can be used here. */
   accepts(text: string): boolean;
   /** Also called for one that cannot be used, to say why. */
@@ -68,7 +70,10 @@ export function NumberField({
         aria-invalid={!valid}
         spellCheck={false}
         value={draft ?? formatQuantity(value, unit, 4)}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={({ target }) => {
+          const { value: text, selectionStart } = target;
+          setDraft(formula?.begin?.(text, selectionStart ?? text.length) ? null : text);
+        }}
         onFocus={({ target }) => {
           if (written === undefined) target.select();
           else setDraft(written);
