@@ -843,12 +843,22 @@ pub(crate) fn step(
         let mut events = StepEvents { corner: at_corner, switched, failed: false };
         if end >= 1.0 - 1e-9 {
             finish_grid(s, &c);
-            events.failed =
-                s.fragile && s.damage.iter().zip(&c.failed).any(|(d, f)| *d >= 1.0 && !f);
+            events.failed = (0..c.devices.len()).any(|d| {
+                if c.failed[d] {
+                    s.damage[d] >= BURNT_OPEN
+                } else {
+                    s.fragile && s.damage[d] >= 1.0
+                }
+            });
         }
         return Ok(events);
     }
 }
+
+/// Temperature in °C at which the wires inside a shorted part melt, and nothing conducts any more.
+const MELTS: f64 = 400.0;
+/// Damage that stands for that, until the circuit is rebuilt without the short.
+pub(crate) const BURNT_OPEN: f64 = 2.0;
 
 /// Heat and damage are followed at least this finely, in seconds.
 const SLOW_INTERVAL: f64 = 20e-6;
@@ -888,6 +898,9 @@ fn finish_grid(s: &mut State, c: &Circuit) {
     for d in 0..c.devices.len() {
         if c.failed[d] {
             s.stress[d] = 0.0;
+            if s.tj[d] > MELTS && !c.devices[d].shorts.is_empty() {
+                s.damage[d] = BURNT_OPEN;
+            }
             continue;
         }
         let mut stress = 0.0f64;
