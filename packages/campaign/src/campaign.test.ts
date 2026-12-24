@@ -450,6 +450,15 @@ describe('what goes with a challenge', () => {
     },
   );
 
+  test('names a shorted supply before anything else is tested', () => {
+    const skill = skillById.get('set-the-current') as Skill;
+    const c = skill.challenge as Challenge;
+    const document = startingCircuit(skill, c, catalog);
+    applySolution(document, { parts: {}, wires: [['battery.plus', 'battery.minus']] }, catalog);
+    const obstacle = prepareCheck(document, c, catalog, () => true);
+    expect(obstacle).toEqual({ kind: 'shorted', name: 'Battery' });
+  });
+
   test('a chip needs both supply pins, and an unused one needs none', () => {
     const skill = skillById.get('running-lights') as Skill;
     const c = skill.challenge as Challenge;

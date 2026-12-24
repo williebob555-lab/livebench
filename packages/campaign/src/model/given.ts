@@ -32,7 +32,7 @@ export function adjustableParams(
   catalog: Catalog,
 ): ReadonlySet<string> {
   const changes = challenge.tests.flatMap((test) => [...(test.set ?? []), ...(test.actions ?? [])]);
-  return new Set([
+  const free = new Set([
     ...changes.filter(({ part }) => part === given.id).map(({ param }) => param),
     ...(catalog.get(given.type)?.controls ?? []).flatMap((control) =>
       'param' in control ? [control.param] : [],
@@ -40,6 +40,8 @@ export function adjustableParams(
     ...(NOTE[given.type] ?? []),
     ...(given.adjustable ?? []),
   ]);
+  for (const param of given.fixed ?? []) free.delete(param);
+  return free;
 }
 
 const isSame = (a: ParamValue | undefined, b: ParamValue | undefined): boolean =>

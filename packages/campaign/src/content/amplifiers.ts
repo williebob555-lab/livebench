@@ -107,6 +107,14 @@ export const amplifiers: Skill[] = [
           window: 0.1,
         },
         {
+          id: 'weak',
+          set: [{ part: 'control', param: 'voltage', value: 3.3 }],
+          vary: { param: 'bf', factor: 1 / 3 },
+          begin: 'power_on',
+          settle: 1,
+          window: 0.1,
+        },
+        {
           id: 'off',
           set: [{ part: 'control', param: 'voltage', value: 0 }],
           begin: 'power_on',
@@ -144,6 +152,17 @@ export const amplifiers: Skill[] = [
           measure: { quantity: 'mean', signal: { kind: 'current', into: 'control.minus' } },
           max: 0.005,
           unit: 'A',
+        },
+        {
+          id: 'weak',
+          text: 'The lamp is still bright with a transistor of a third of the current gain',
+          test: 'weak',
+          measure: {
+            quantity: 'mean',
+            signal: { kind: 'state', part: 'lamp', state: 'brightness' },
+          },
+          min: 0.7,
+          unit: '%',
         },
       ],
       bonuses: [
@@ -396,7 +415,10 @@ export const amplifiers: Skill[] = [
         ['supply.minus', 'pickup.ref'],
         ['load.b', 'supply.minus'],
       ],
-      tests: [{ id: 'on', settle: 0.1, window: 0.01 }],
+      tests: [
+        { id: 'on', settle: 0.1, window: 0.01 },
+        { id: 'other', vary: { param: 'bf', factor: 2 }, settle: 0.1, window: 0.01 },
+      ],
       goals: [
         {
           id: 'gain',
@@ -408,10 +430,10 @@ export const amplifiers: Skill[] = [
         },
         {
           id: 'clean',
-          text: 'With less than 5 % distortion',
+          text: 'With less than 2 % distortion',
           test: 'on',
           measure: { quantity: 'distortion', signal: output, frequency: 1000 },
-          max: 0.05,
+          max: 0.02,
           unit: '%',
         },
         {
@@ -422,6 +444,22 @@ export const amplifiers: Skill[] = [
           min: -0.2,
           max: 0.2,
           unit: 'V',
+        },
+        {
+          id: 'other',
+          text: 'It still gets 1 V with another 2N3904, whose β is twice as large',
+          test: 'other',
+          measure: { quantity: 'peak_to_peak', signal: output },
+          min: 1,
+          unit: 'V',
+        },
+        {
+          id: 'bent',
+          text: 'And still with less than 2 % distortion',
+          test: 'other',
+          measure: { quantity: 'distortion', signal: output, frequency: 1000 },
+          max: 0.02,
+          unit: '%',
         },
       ],
       bonuses: [
@@ -455,7 +493,7 @@ export const amplifiers: Skill[] = [
     after: ['small-moves-big', 'gain-you-can-trust'],
     at: { x: 10.5, y: -13 },
     picture: [{ type: 'npn', preset: 'TIP41C' }],
-    parts: ['npn', 'opamp', 'voltage-source'],
+    parts: ['npn', 'opamp', 'voltage-source', 'electrolytic-capacitor'],
     challenge: {
       brief:
         'This preamp makes a good 1 V wave, but it is weak: connect the headphones directly and almost nothing is left. **Give it the strength to drive 100 Ω**, without making the wave any bigger.',
@@ -550,15 +588,15 @@ export const amplifiers: Skill[] = [
           parts: {
             q: { type: 'npn', preset: 'S8050' },
             r: { type: 'resistor', params: { resistance: 470 } },
-            c: { type: 'capacitor', params: { capacitance: 0.001 } },
+            c: { type: 'electrolytic-capacitor', params: { capacitance: 0.001 } },
           },
           wires: [
             ['preamp.out', 'q.base'],
             ['positive.plus', 'q.collector'],
             ['q.emitter', 'r.a'],
             ['r.b', 'negative.minus'],
-            ['q.emitter', 'c.a'],
-            ['c.b', 'load.a'],
+            ['q.emitter', 'c.minus'],
+            ['c.plus', 'load.a'],
           ],
         },
         bonuses: {

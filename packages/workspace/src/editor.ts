@@ -6,6 +6,7 @@ import {
   isLimited,
   modelsOf,
   type NumberParam,
+  type ParamValue,
   type PartDefinition,
   type Point,
 } from '@livebench/catalog';
@@ -24,7 +25,7 @@ import {
   rotatePoint,
   tidyJunctions,
 } from '@livebench/document';
-import type { BenchContext } from '@livebench/module';
+import type { Assembly, BenchContext, PartInHand } from '@livebench/module';
 import { formatQuantity, Observable, parseQuantity } from '@livebench/ui';
 import type { Hit } from './hit.ts';
 import { inSentence } from './labels.ts';
@@ -34,6 +35,7 @@ import { CableLayer } from './scene/cable-layer.ts';
 import { DEFAULT_SCALE } from './scene/camera.ts';
 import { rightAngles } from './settings.ts';
 import { plugIn, riders, stripsOf, towardsHoles } from './wiring/boards.ts';
+import { buildAssembly, nameIfFree } from './wiring/building.ts';
 import {
   areOnOneWire,
   drawWire,
@@ -76,6 +78,8 @@ export type Cargo =
       rotation: Rotation;
       mirrored: boolean;
       preset?: string;
+      params?: Record<string, ParamValue>;
+      name?: string;
     }
   | { kind: 'fragment'; fragment: Fragment; turns?: readonly Turn[] };
 
@@ -377,11 +381,13 @@ export class Editor {
 
   #put(draft: CircuitDocument, cargo: Cargo, pointer: Point): Set<string> {
     if (cargo.kind === 'part') {
-      const { definition, rotation, mirrored, preset } = cargo;
+      const { definition, rotation, mirrored, preset, params, name } = cargo;
       const kind = this.#kind(definition, preset);
       const at = originFor(definition, pointer, kind.model);
-      const options = { id: this.#freshId(definition.type), rotation, mirrored, ...kind };
-      const { id } = addPart(draft, definition, at, options);
+      const id = this.#freshId(definition.type);
+      const options = { id, rotation, mirrored, ...kind, ...(params && { params }) };
+      addPart(draft, definition, at, options);
+      nameIfFree(draft, id, name);
       this.#plugInNew(draft, id);
       return new Set([id]);
     }
@@ -446,13 +452,38 @@ export class Editor {
   }
 
   /** Adds a part without the pointer: in the middle of the view, next to what is there. */
-  addAtFreeSpot(definition: PartDefinition, preset?: string): void {
+  /** Takes a part that is ready with its values, to be put down on the bench. */
+  holdNew({ type, preset, params, name }: PartInHand, withPointer: boolean): void {
+    const definition = this.catalog.get(type);
+    if (!definition) return;
+    if (withPointer) {
+      const cargo = { definition, rotation: 0, mirrored: false } as const;
+      this.beginPlacing({
+        kind: 'part',
+        ...cargo,
+        ...(preset === undefined ? {} : { preset }),
+        ...(params && { params }),
+        ...(name === undefined ? {} : { name }),
+      });
+    } else this.addAtFreeSpot(definition, preset, params);
+  }
+
+  /** Puts parts in and connects them, as one step to undo. */
+  build(assembly: Assembly): void {
+    if (!this.#mayAdd(assembly.parts.map(({ type }) => type))) return;
+    this.cancel();
+    this.store?.edit(assembly.label, (draft) =>
+      buildAssembly(draft, this.catalog, assembly, this.rightAngles),
+    );
+  }
+
+  addAtFreeSpot(definition: PartDefinition, preset?: string, params?: Part['params']): void {
     const document = this.document;
     if (!document) return;
     const near = snap(this.view?.camera.centre ?? { x: 0, y: 0 });
     const { model } = this.#kind(definition);
     const place = freeSpot(document, this.catalog, definition, near, 1, model);
-    this.#addAt(definition, place, preset);
+    this.#addAt(definition, place, preset, params);
   }
 
   addAt(definition: PartDefinition, at: Point, preset?: string): void {
@@ -481,11 +512,12 @@ export class Editor {
     };
   }
 
-  #addAt(definition: PartDefinition, at: Point, preset?: string): void {
+  #addAt(definition: PartDefinition, at: Point, preset?: string, params?: Part['params']): void {
     if (!this.#mayAdd([definition.type])) return;
     let id = '';
     this.store?.edit(`Add ${inSentence(definition.name)}`, (draft) => {
-      id = addPart(draft, definition, at, this.#kind(definition, preset)).id;
+      const options = { ...this.#kind(definition, preset), ...(params && { params }) };
+      id = addPart(draft, definition, at, options).id;
       this.#plugInNew(draft, id);
       connectLandings(draft, this.catalog, this.#landings(draft, new Set([id])));
     });

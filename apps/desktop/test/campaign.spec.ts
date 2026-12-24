@@ -232,7 +232,7 @@ test('the skill tree works with the keyboard, and the goals stay in view with th
   await page.getByRole('button', { name: 'Go to the bench' }).click();
 
   // The card is there without being asked for, and stays when the panel gives way.
-  const card = page.locator('.ws-pin').filter({ hasText: 'Between 8 and 12 mA' });
+  const card = page.locator('.ws-pin').filter({ hasText: 'Between 9 and 11 mA' });
   await expect(card).toBeVisible();
   await page.getByText('Inspector', { exact: true }).click();
   await expect(card).toBeVisible();
@@ -249,52 +249,119 @@ test('the skill tree works with the keyboard, and the goals stay in view with th
   await expect(card).toBeHidden();
 });
 
-test('a step of the theory is worked out, remembered and used on the bench', async ({
+test('a value is worked out from the numbers of the circuit, and goes onto the bench', async ({
   launch,
   folder,
 }) => {
   const progress = join(folder, FOLDER, 'Progress');
   await mkdir(progress, { recursive: true });
   await writeFile(join(progress, 'laptop-1234.json'), log('close-the-loop'));
-  const { page, electron } = await launch();
+  const { page } = await launch();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Go to the bench' }).click();
+  const guide = page.getByRole('region', { name: 'Work it out' });
 
-  const step = page.getByRole('button', { name: 'The resistor sets the current' });
-  await step.click();
-  // The advice for the bench names the answer, so it comes after it.
-  await expect(page.getByRole('heading', { name: 'On your bench' })).toHaveCount(0);
-  const answer = page.getByLabel('R, resistance');
-  await answer.fill('0.7');
-  await answer.press('Enter');
-  await expect(page.getByText('The digits are right')).toBeVisible();
-  await answer.fill('700 ohm');
-  await answer.press('Enter');
-  await expect(page.getByText('That is right.')).toBeVisible();
+  // A number of the right kind in the wrong place gives a result, and a reason to look again.
+  await expect(
+    guide.getByRole('heading', { name: 'What is left for the resistor?' }),
+  ).toBeVisible();
+  await guide.getByRole('button', { name: '2 V', exact: true }).click();
+  await expect(guide.getByText('That would give −7 V.')).toBeVisible();
+  await guide.getByRole('button', { name: '9 V', exact: true }).last().click();
+  await expect(guide.getByRole('math')).toHaveAccessibleName('V_R = 7\u202fV');
+  await guide.getByRole('button', { name: 'Next: Let the resistor set the current' }).click();
 
-  // Other values give another result, with a standard value of its own.
-  await expect(page.getByRole('heading', { name: 'On your bench' })).toBeVisible();
-  await expect(page.getByText('Nearest standard value: 680')).toBeVisible();
-  await page.getByLabel('I, the current that you want').fill('5 mA');
-  await page.getByLabel('I, the current that you want').press('Enter');
-  await expect(page.getByRole('math').last()).toHaveAccessibleName(/1\.4\skΩ$/);
-  await expect(page.getByText(/Nearest standard value: 1\.5\skΩ/)).toBeVisible();
-  await page.getByRole('button', { name: 'Back to the values of this challenge' }).click();
+  // One of another kind does not go there at all.
+  await guide.getByRole('button', { name: '10 mA', exact: true }).click();
+  await expect(guide.getByText(/is a voltage, and 10\smA is a current/)).toBeVisible();
+  await guide.getByRole('button', { name: '7 V', exact: true }).click();
+  await expect(guide.getByText('The nearest that you can buy is')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Copy', exact: true }).click();
-  await expect(page.getByText('Select the part on the bench and paste.')).toBeVisible();
-  expect(await electron.evaluate(({ clipboard }) => clipboard.readText())).toBe('680 Ω');
+  // The part is dragged from the step onto the bench, with its value.
+  const part = guide.getByRole('button', { name: /680\sΩ resistor/ });
+  await part.scrollIntoViewIfNeeded();
+  const [from, bench] = await Promise.all([
+    part.boundingBox(),
+    page.locator('.ws-canvas canvas').boundingBox(),
+  ]);
+  if (!from || !bench) throw new Error('Nothing to drag');
+  await page.mouse.move(from.x + 30, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(bench.x + bench.width / 2, bench.y + bench.height * 0.8, { steps: 8 });
+  await page.mouse.up();
+  await expect(part.getByLabel('On the bench')).toBeVisible();
 
-  await expect(step.getByLabel('Done')).toBeVisible();
-  await page.getByRole('button', { name: 'Next: Check your choice' }).click();
-  await expect(page.getByRole('button', { name: 'Check your choice' })).toBeInViewport();
+  // It is recognized, so only the wires are missing.
+  await guide.getByRole('button', { name: 'Connect it for me' }).click();
+  await expect(guide.getByRole('button', { name: /for me$/ })).toBeHidden();
+
+  // The bench shows what was worked out.
+  await guide.getByRole('button', { name: 'Next: Predict it, then look' }).click();
+  await guide.getByRole('button', { name: '9 V', exact: true }).click();
+  await expect(guide.getByLabel('As expected')).toBeVisible();
+
+  // What is worked out stays so, and the way can be left.
+  await guide.getByRole('button', { name: /^Step 2/ }).click();
+  await expect(guide.getByRole('button', { name: /^Next/ })).toBeVisible();
+  await guide.getByRole('button', { name: /^Step 3/ }).click();
+  await guide.getByRole('button', { name: 'Test it' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Try it with other numbers' }).click();
+  await guide.getByRole('button', { name: 'On my own' }).click();
+  await expect(guide).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Give me a hint/ })).toBeVisible();
+});
+
+test('a step points out a wire that does not belong there, and puts it right', async ({
+  launch,
+  folder,
+}) => {
+  const progress = join(folder, FOLDER, 'Progress');
+  await mkdir(progress, { recursive: true });
+  await writeFile(join(progress, 'x.json'), log('close-the-loop'));
+  const first = await launch();
+  await first.page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await first.page.getByRole('button', { name: 'Go to the bench' }).click();
+  await expect(first.page.getByRole('heading', { name: 'Goals' })).toBeVisible();
+  await first.electron.close();
+
+  // The resistor has another value, and a wire goes around it.
+  const path = join(folder, FOLDER, 'Set the current.livebench');
+  const circuit = JSON.parse(await readFile(path, 'utf8'));
+  circuit.parts.mine = {
+    id: 'mine',
+    type: 'resistor',
+    name: 'R1',
+    at: { x: 8, y: -6 },
+    rotation: 0,
+    mirrored: false,
+    params: { resistance: 100 },
+  };
+  const wire = (id: string, from: string[], to: string[]) => {
+    const [a, b] = [from, to].map(([part, terminal]) => ({ part, terminal }));
+    circuit.wires[id] = { id, from: a, to: b, via: [] };
+  };
+  wire('w1', ['battery', 'plus'], ['mine', 'a']);
+  wire('w2', ['mine', 'b'], ['led', 'anode']);
+  wire('direct', ['battery', 'plus'], ['led', 'anode']);
+  await writeFile(path, JSON.stringify(circuit));
+
+  const { page } = await launch();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.locator('.skill').getByRole('button', { name: 'Continue' }).click();
+  const guide = page.getByRole('region', { name: 'Work it out' });
+  await guide.getByRole('button', { name: /^Step 2/ }).click();
+  await guide.getByRole('button', { name: 'Fill it in for me' }).click();
+  await expect(guide.getByText('Yours: 100\u202fΩ')).toBeVisible();
+  await expect(guide.getByText('In this circuit, they stay apart.')).toBeVisible();
+  await guide.getByRole('button', { name: 'Put it right for me' }).click();
+  await expect(guide.getByText('In this circuit, they stay apart.')).toBeHidden();
+  await expect(guide.getByLabel('On the bench')).toBeVisible();
+  await expect(guide.getByRole('button', { name: /for me$/ })).toBeHidden();
+  await page.keyboard.press('Control+s');
   await expect
-    .poll(async () => {
-      const files = await readdir(progress);
-      const texts = await Promise.all(files.map((name) => readFile(join(progress, name), 'utf8')));
-      return texts.join();
-    })
-    .toContain('"studied"');
+    .poll(async () => JSON.parse(await readFile(path, 'utf8')).parts.mine.params.resistance)
+    .toBe(680);
+  expect(JSON.parse(await readFile(path, 'utf8')).wires.direct).toBeUndefined();
 });
 
 test('the bench of a challenge has the settings that it is tested with', async ({

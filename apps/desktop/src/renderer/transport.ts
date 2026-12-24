@@ -141,6 +141,13 @@ export class Transport {
     if (wasRunning) this.play('forward');
   }
 
+  /** As after a power switch: everything begins at time 0, and runs. */
+  async runFromStart(): Promise<void> {
+    this.#motion = null;
+    await this.#restart();
+    this.play('forward');
+  }
+
   goToOldest(): void {
     this.goTo(Number.NEGATIVE_INFINITY);
   }

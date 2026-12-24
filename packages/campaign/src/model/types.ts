@@ -74,11 +74,16 @@ export interface Challenge {
   given: GivenPart[];
   /** Connections that are made from the start. */
   wired: [TerminalName, TerminalName][];
+  /** Parts that come with passing and are not on loan, because they would skip the idea. */
+  later?: string[];
   tests: ChallengeTest[];
   goals: Goal[];
   bonuses: Bonus[];
   reward: number;
-  /** One circuit that meets all goals, and one that also earns every bonus. For tests only. */
+  /**
+   * One circuit that meets all goals, and one that also earns every bonus. The first is what the
+   * guide builds, step by step.
+   */
   solutions: { goals: Solution; bonuses?: Solution };
 }
 
@@ -117,6 +122,8 @@ export interface Sum {
   formula?: string;
   gives: [meaning: string, unit: string];
   /** Everything in the formula, by name, in the order in which to list it. In SI units. */
+  /** The places to fill in while being guided. Default: the first two. */
+  ask?: string[];
   known: Record<string, [value: number, unit: string, meaning: string]>;
   /** The standard value to take, in the unit of the result. One of the solutions uses it. */
   choose?: number;
@@ -130,6 +137,101 @@ export interface Prediction {
   bonus?: string;
   /** How far simulation and formula may be apart, as a share of the measured value. */
   within: number;
+}
+
+/**
+ * The way through a challenge, one short step at a time. It asks for what matters, which number
+ * belongs where and what will happen, and does the arithmetic itself, so that thinking is quicker
+ * than trying values.
+ */
+export interface Guide {
+  steps: GuideStep[];
+  /** What a measured value says about the circuit, by goal: '<goal>' or '<bonus>/<goal>'. */
+  meaning: Record<string, Meaning>;
+  /** What to look at first if a part that the learner has added burns, by its type. */
+  broken?: Record<string, string>;
+  /** The same idea with other numbers, once the challenge is passed. */
+  again: Exercise;
+}
+
+/** Everything but `why` is left out where a step does not need it. It is shown in this order. */
+export interface GuideStep {
+  /**
+   * The step of the theory that says more about this. Its sum is the one to fill in, unless `sum`
+   * says otherwise.
+   */
+  id: string;
+  title: string;
+  /** What the part is there for, in two or three short sentences. */
+  why: string;
+  /** Something to think about before the bench shows it. */
+  guess?: Guess;
+  sum?: Sum | false;
+  /** Parts to put on the bench now, ready with their values. */
+  take?: Take[];
+  /** A new value for a part of an earlier step. */
+  change?: { part: string; params: Record<string, ParamValue> };
+  /** Laying the wires is what this step teaches, so the app does not offer to do it. */
+  byHand?: boolean;
+  /** What to do on the bench. */
+  act?: string;
+  watch?: Watch;
+}
+
+export interface Guess {
+  question: string;
+  options: string[];
+  /** Index of the right option. */
+  right: number;
+  because: string;
+}
+
+export interface Take {
+  /** The part of the challenge's own solution that it is. Says what it is, and its wires. */
+  part: string;
+  /** What it is for, such as 'lower resistor'. */
+  as: string;
+  /** As in the formula, such as 'R1'. */
+  name?: string;
+  /** Values that differ from the solution, because a later step changes them. */
+  params?: Record<string, ParamValue>;
+  /** Where it goes if the app puts it in. */
+  at: Point;
+  rotation?: 0 | 90 | 180 | 270;
+  mirrored?: boolean;
+}
+
+/** What the running circuit shows at one place, beside what was worked out for it. */
+export interface Watch {
+  /** Such as 'Across the lamp'. */
+  about: string;
+  signal: Extract<ChallengeSignal, { kind: 'voltage' | 'current' }>;
+  /** 'steady' is the average, and 'swing' the size of a wave from peak to peak. */
+  as?: 'steady' | 'swing';
+  expect?: number;
+  /** The goal that measures the same. Its limits say what is close enough. */
+  goal?: string;
+  /** Why it is a little off although all is well. */
+  near?: string;
+  /** What to look at first if it is far off. */
+  far?: string;
+}
+
+export interface Meaning {
+  /** Below what the goal asks for. */
+  low?: string;
+  /** Above it. */
+  high?: string;
+}
+
+export interface Exercise {
+  /** Holds every number that is needed, and at least one that is not. */
+  story: string;
+  sum: Sum;
+  /** Numbers from the story that do not belong in the formula. */
+  decoys: [value: number, unit: string][];
+  /** What the result shows. */
+  because: string;
 }
 
 /** A speaker output that the learner can add with one click. */
@@ -155,12 +257,19 @@ export interface GivenPart {
   params?: Record<string, ParamValue>;
   /** Settings to explore, besides knobs, the notes of sources, and what the tests change. */
   adjustable?: string[];
+  /** Settings that only the tests change, so that the bench always shows one known case. */
+  fixed?: string[];
 }
 
 export interface ChallengeTest {
   id: string;
   /** Changes to given parts for this test. */
   set?: { part: string; param: string; value: number | boolean }[];
+  /**
+   * Changes a setting of all parts that the learner has added, such as the current gain of
+   * transistors. A circuit that only works with one lucky part does not pass.
+   */
+  vary?: { param: string; factor: number };
   /** Default: as if the circuit had been on for a long time. */
   begin?: 'power_on' | 'settled';
   settle: number;

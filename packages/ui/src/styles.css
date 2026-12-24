@@ -350,3 +350,32 @@ select {
     linear-gradient(to right, #8f8a82, #f5f2ec 32%, #cfc9bf 60%, #837d74);
   box-shadow: 2px 3px 4px rgb(0 0 0 / 0.5);
 }
+
+/* A value on its way to a part */
+.lb-value-ghost {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--frame);
+  box-shadow: var(--shadow);
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+
+  /* Beside the pointer, so that the label below it stays readable. */
+  translate: 0.875rem 0.875rem;
+}
+.lb-value-ghost span {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+.lb-value-ghost[data-fits='true'] span {
+  color: var(--good);
+}
+.lb-value-ghost[data-fits='false'] span {
+  color: var(--danger);
+}

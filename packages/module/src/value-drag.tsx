@@ -1,5 +1,6 @@
-import type { Taking, ValueInHand } from '@livebench/module';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { Taking, ValueInHand } from './value-in-hand.ts';
 
 /** Pixels the pointer may move before a press becomes a drag. */
 const SLOP = 4;
@@ -61,4 +62,19 @@ export function useValueDrag(hand: ValueInHand, text: string) {
     window.addEventListener('keydown', giveUp, { signal, capture: true });
   };
   return { dragged, onPointerDown, wasDragged };
+}
+
+/** The value at the pointer while it is dragged. */
+export function DraggedValueGhost({ text, x, y, taking }: DraggedValue & { text: string }) {
+  return createPortal(
+    <div
+      className="lb-value-ghost"
+      style={{ left: x, top: y }}
+      data-fits={taking ? taking.fits : undefined}
+    >
+      {text}
+      {taking && <span>{taking.fits ? `to ${taking.part}` : `not for ${taking.part}`}</span>}
+    </div>,
+    document.body,
+  );
 }

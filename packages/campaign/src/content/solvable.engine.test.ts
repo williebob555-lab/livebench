@@ -6,6 +6,7 @@ import type { TrialReport } from '@livebench/protocol';
 import { describe, expect, test } from 'vitest';
 import { applySolution, gradeReport, prepareCheck, startingCircuit } from '../model/check.ts';
 import { conditionsOf, restoreSettings } from '../model/given.ts';
+import { guideOf, judgeReading } from '../model/guide.ts';
 import { calculate } from '../model/theory.ts';
 import type { Challenge, Skill, Solution, TerminalName } from '../model/types.ts';
 import { skillById, skills } from './index.ts';
@@ -121,6 +122,41 @@ describe.concurrent('notices what is missing', () => {
   });
 });
 
+test.concurrent.for([100_000, 180_000, 220_000, 270_000, 330_000, 470_000])(
+  'make-it-bigger does not pass with a single resistor of %s ohms at the base',
+  async (resistance, { expect }) => {
+    const skill = skillById.get('make-it-bigger') as Skill;
+    const challenge = skill.challenge as Challenge;
+    const {
+      in: input,
+      out,
+      q,
+    } = challenge.solutions.goals.parts as Solution['parts'] &
+      Record<'in' | 'out' | 'q', Solution['parts'][string]>;
+    const solution: Solution = {
+      parts: {
+        q,
+        in: input,
+        out,
+        rb: { type: 'resistor', params: { resistance } },
+        rc: { type: 'resistor', params: { resistance: 1000 } },
+      },
+      wires: [
+        ['pickup.out', 'in.a'],
+        ['in.b', 'q.base'],
+        ['supply.plus', 'rb.a'],
+        ['rb.b', 'q.base'],
+        ['supply.plus', 'rc.a'],
+        ['rc.b', 'q.collector'],
+        ['q.emitter', 'ground.gnd'],
+        ['q.collector', 'out.a'],
+        ['out.b', 'load.a'],
+      ],
+    };
+    expect((await attempt(skill, challenge, solution)).passed).toBe(false);
+  },
+);
+
 const written = skills.flatMap((skill) =>
   skill.challenge ? [{ ...skill, c: skill.challenge }] : [],
 );
@@ -178,4 +214,57 @@ describe.concurrent.for(written)('$id', (skill) => {
         .toBeLessThan(by.within);
     }
   });
+});
+
+const guided = written.flatMap(({ c: challenge, ...skill }) => {
+  const guide = guideOf(skill);
+  // What is flipped or wired by hand is not in the circuit.
+  const isShown = guide?.steps.some(({ watch, byHand }) => watch && !byHand);
+  return guide && isShown ? [{ id: skill.id, skill, challenge, guide }] : [];
+});
+
+describe.concurrent.for(guided)('$id, step by step', ({ skill, challenge, guide }) => {
+  for (const [index, { id, watch, byHand }] of guide.steps.entries()) {
+    if (!watch || byHand) continue;
+    test(`shows what is worked out in "${id}"`, async ({ expect }) => {
+      const { goals } = challenge.solutions;
+      const steps = guide.steps.slice(0, index + 1);
+      const takes = steps.flatMap(({ take = [] }) => take);
+      const parts = Object.fromEntries(
+        takes.map(({ part, params }) => {
+          const model = goals.parts[part] as Solution['parts'][string];
+          const changes = steps.filter(({ change }) => change?.part === part);
+          const later = Object.assign({}, ...changes.map(({ change }) => change?.params));
+          return [part, { ...model, params: { ...model.params, ...params, ...later } }];
+        }),
+      );
+      const there = new Set([...challenge.given.map((given) => given.id), ...Object.keys(parts)]);
+      const wires = goals.wires.filter((ends) =>
+        ends.every((name) => there.has(name.slice(0, name.indexOf('.')))),
+      );
+      const document = startingCircuit(skill, challenge, catalog);
+      applySolution(document, { parts, wires }, catalog);
+      const quantity = watch.as === 'swing' ? 'peak_to_peak' : 'mean';
+      const observed: Challenge = {
+        ...challenge,
+        tests: [
+          { id: 'now', begin: challenge.tests[0]?.begin ?? 'settled', settle: 0.5, window: 0.1 },
+        ],
+        goals: [
+          {
+            id: 'now',
+            text: '',
+            test: 'now',
+            unit: '',
+            measure: { quantity, signal: watch.signal },
+          },
+        ],
+        bonuses: [],
+      };
+      const value = (await check(observed, document)).goals.now?.value ?? Number.NaN;
+      const verdict = judgeReading(watch, value, challenge.goals);
+      const isExplained = verdict === 'near' && watch.near !== undefined;
+      expect(verdict === 'good' || isExplained, `${value}, expected ${watch.expect}`).toBe(true);
+    });
+  }
 });

@@ -5,13 +5,14 @@ import { Flame, GraduationCap, Pin, PinOff, Play, RotateCcw, Volume2 } from 'luc
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { type CheckState, GOALS_PIN, type Winnings } from '../campaign.ts';
 import { type DestroyedPart, hasListening, type Obstacle } from '../model/check.ts';
+import { guideOf } from '../model/guide.ts';
 import type { Challenge, Debrief, Skill } from '../model/types.ts';
 import { useCampaign } from './context.ts';
 import { GoalList } from './goals.tsx';
+import { Again, GuideSection, isAgainOpen } from './guide.tsx';
 import { formatMoney } from './money.tsx';
 import { RESTART } from './reset.tsx';
 import { keepUnits, Prose, partName } from './text.tsx';
-import { Steps } from './theory.tsx';
 
 /** Beside the bench: what to build, whether it works, and help on the way. */
 export function ChallengePanel() {
@@ -35,7 +36,8 @@ export function ChallengePanel() {
 function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challenge }) {
   const campaign = useCampaign();
   const check = useObservable(campaign.check);
-  useObservable(campaign.progress);
+  const { bonuses } = useObservable(campaign.progress);
+  const guided = useObservable(campaign.guided);
   const bench = useBench();
   const pinned = useObservable(useMemo(() => bench.pins.isPinned(GOALS_PIN), [bench]));
   const [celebrated, setCelebrated] = useState<Winnings | null>(null);
@@ -55,6 +57,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
           </IconButton>
         </header>
         <Prose text={challenge.brief} />
+        <GuideSection skill={skill} challenge={challenge} />
         {challenge.tip && (
           <aside className="challenge-tip">
             <h3 className="lb-section-title">On the bench</h3>
@@ -78,10 +81,14 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
         </section>
 
         <Outcome check={check} />
-        {campaign.isSolved(skill) && <DebriefSection debrief={challenge.debrief} />}
+        {campaign.isSolved(skill) && (
+          <>
+            <Again skill={skill} />
+            <DebriefSection debrief={challenge.debrief} />
+          </>
+        )}
         {challenge.listen && <Listen />}
-        <Steps skill={skill} challenge={challenge} />
-        <Hints key={skill.id} hints={challenge.hints} />
+        {!guided && <Hints key={skill.id} hints={challenge.hints} />}
         <details className="challenge-lesson">
           <summary>The idea behind it</summary>
           <Prose text={challenge.lesson} />
@@ -100,7 +107,11 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
         </Button>
       </footer>
       {winnings && winnings !== celebrated && (
-        <Celebration winnings={winnings} onClose={() => setCelebrated(winnings)} />
+        <Celebration
+          winnings={winnings}
+          again={isAgainOpen(skill, bonuses)}
+          onClose={() => setCelebrated(winnings)}
+        />
       )}
     </div>
   );
@@ -108,6 +119,7 @@ function OpenChallenge({ skill, challenge }: { skill: Skill; challenge: Challeng
 
 function Outcome({ check }: { check: CheckState }) {
   const campaign = useCampaign();
+  const skill = useObservable(campaign.current);
   if (check.kind === 'obstacle') {
     return (
       <div className="outcome" data-tone="problem">
@@ -127,6 +139,7 @@ function Outcome({ check }: { check: CheckState }) {
   }
   if (check.kind !== 'done') return null;
   const { result, outdated, cost, broken } = check;
+  const advice = (skill && guideOf(skill)?.broken) ?? {};
   if (outdated) {
     return <p className="outcome">You have changed the circuit since this test.</p>;
   }
@@ -142,7 +155,7 @@ function Outcome({ check }: { check: CheckState }) {
       <div className="outcome" data-tone="danger">
         {result.destroyed.map((part) => (
           <p key={part.part}>
-            <Flame aria-hidden /> {explainFailure(part)}
+            <Flame aria-hidden /> {explainFailure(part, part.given ? undefined : advice[part.type])}
           </p>
         ))}
         {cost > 0 && <p>New parts cost {formatMoney(cost)}.</p>}
@@ -171,6 +184,8 @@ function explainObstacle(obstacle: Obstacle): string {
       return `You have not unlocked every part in this circuit yet: ${list.format(obstacle.types.map(partName))}.`;
     case 'no-ground':
       return 'Add a ground. Every voltage is measured from it.';
+    case 'shorted':
+      return `Wires connect the two ends of ${obstacle.name} directly. That is a short circuit: the current takes this way, and nothing is left for the other parts. Look for the wire that goes around them.`;
     case 'unpowered':
       return `${obstacle.chips
         .map(
@@ -214,23 +229,23 @@ function wayOut({ type, preset }: DestroyedPart): string {
     : 'Give it less work.';
 }
 
-function explainFailure(part: DestroyedPart): string {
+function explainFailure(part: DestroyedPart, advice?: string): string {
   const { name, failure, later } = part;
   const [text, unit] = causes[failure.cause];
   const value = formatQuantity(failure.value, unit);
   const limit = formatQuantity(failure.limit, unit);
   if (later) {
     return failure.cause === 'overheated'
-      ? `${name} would burn if the circuit stayed on. It is heading for ${value}, and it can take ${limit}. ${wayOut(part)}`
-      : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.`;
+      ? `${name} would burn if the circuit stayed on. It is heading for ${value}, and it can take ${limit}. ${advice ?? wayOut(part)}`
+      : `${name} would not last if the circuit stayed on: ${value}, and it can take ${limit}.${advice ? ` ${advice}` : ''}`;
   }
   const time = formatQuantity(failure.time, 's', 2);
   const allowed =
     failure.rated < failure.limit
       ? `it is rated for ${formatQuantity(failure.rated, unit)}, and ${limit} destroys it at once`
       : `it can take ${limit}`;
-  const help = failure.cause === 'overheated' ? ` ${wayOut(part)}` : '';
-  return `${name} ${text} after ${time}: ${value}, and ${allowed}.${help}`;
+  const help = advice ?? (failure.cause === 'overheated' ? wayOut(part) : '');
+  return `${name} ${text} after ${time}: ${value}, and ${allowed}.${help && ` ${help}`}`;
 }
 
 function DebriefSection({ debrief }: { debrief: Debrief }) {
@@ -296,7 +311,14 @@ function Hints({ hints }: { hints: string[] }) {
   );
 }
 
-function Celebration({ winnings, onClose }: { winnings: Winnings; onClose(): void }) {
+interface CelebrationProps {
+  winnings: Winnings;
+  /** The exercise with other numbers is still to be solved. */
+  again: boolean;
+  onClose(): void;
+}
+
+function Celebration({ winnings, again, onClose }: CelebrationProps) {
   const campaign = useCampaign();
   const { skill, money, parts, gift, opened } = winnings;
   return (
@@ -306,9 +328,21 @@ function Celebration({ winnings, onClose }: { winnings: Winnings; onClose(): voi
       onClose={onClose}
       actions={
         <>
-          <Button onClick={onClose}>Stay at the bench</Button>
+          {again ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                onClose();
+                document.getElementById('campaign-again')?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              Try it with other numbers
+            </Button>
+          ) : (
+            <Button onClick={onClose}>Stay at the bench</Button>
+          )}
           <Button
-            variant="primary"
+            variant={again ? 'normal' : 'primary'}
             onClick={() => {
               onClose();
               campaign.show('tree', opened[0]?.id ?? skill.id);

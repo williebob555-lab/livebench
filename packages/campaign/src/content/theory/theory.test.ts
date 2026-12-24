@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { namesIn, parseFormula } from '../../model/formula.ts';
-import { calculate, formulaOf, goalOf } from '../../model/theory.ts';
+import { calculate, formulaOf } from '../../model/theory.ts';
 import type { Challenge, Solution } from '../../model/types.ts';
 import { skillById, skills } from '../index.ts';
 import { theory } from './index.ts';
@@ -46,7 +46,9 @@ describe.for(Object.entries(theory))('%s', ([id, steps]) => {
   test('predicts goals that exist, in their unit', () => {
     for (const { sum, ...step } of steps) {
       if (!sum?.measuredBy) continue;
-      const goal = goalOf(challenge, sum.measuredBy);
+      const { goal: id, bonus } = sum.measuredBy;
+      const extra = challenge.bonuses.find((each) => each.id === bonus);
+      const goal = (bonus ? extra?.goals : challenge.goals)?.find((each) => each.id === id);
       expect(goal, step.id).toBeDefined();
       expect(sum.gives[1], step.id).toBe(goal?.unit);
     }

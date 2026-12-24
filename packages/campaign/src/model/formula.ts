@@ -148,16 +148,3 @@ export function namesIn(expression: Expression): string[] {
   visit(expression);
   return [...names];
 }
-
-export type Verdict = 'right' | 'wrong-prefix' | 'wrong-sign' | 'wrong';
-
-/** Judges an answer. People round on the way, so 5 % off is still right. */
-export function judge(answer: number, result: number): Verdict {
-  if (Math.abs(answer - result) <= Math.abs(result) * 0.05) return 'right';
-  const ratio = answer / result;
-  if (!Number.isFinite(ratio) || ratio === 0) return 'wrong';
-  if (Math.abs(ratio + 1) <= 0.05) return 'wrong-sign';
-  const thousands = Math.log10(Math.abs(ratio)) / 3;
-  const whole = Math.round(thousands);
-  return ratio > 0 && whole !== 0 && Math.abs(thousands - whole) < 0.01 ? 'wrong-prefix' : 'wrong';
-}

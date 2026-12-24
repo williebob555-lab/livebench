@@ -1,10 +1,8 @@
-import { useBench, useShortcut } from '@livebench/module';
+import { DraggedValueGhost, useBench, useShortcut, useValueDrag } from '@livebench/module';
 import { Tooltip, useObservable } from '@livebench/ui';
 import { Check } from 'lucide-react';
 import { type CSSProperties, type MouseEvent, type ReactNode, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { LineResult, ValueResult } from './calculate.ts';
-import { type DraggedValue, useValueDrag } from './drag-value.ts';
 import { copyText, formatFraction, formatResult } from './format.ts';
 import { notepadFor } from './notepad.ts';
 import './notepad.css';
@@ -137,7 +135,7 @@ function Value({ line, result }: { line: number; result: ValueResult }) {
         {fraction && <span className="notepad-aside">{fraction} =</span>}
         <span className="notepad-value">{text}</span>
       </CopyButton>
-      {dragged && <Ghost text={text} {...dragged} />}
+      {dragged && <DraggedValueGhost text={text} {...dragged} />}
     </>
   );
 }
@@ -222,20 +220,5 @@ function Choice({ names, choose }: { names: string[]; choose(name: string): void
         </button>
       ))}
     </span>
-  );
-}
-
-/** The value at the pointer while it is dragged. */
-function Ghost({ text, x, y, taking }: DraggedValue & { text: string }) {
-  return createPortal(
-    <div
-      className="notepad-ghost"
-      style={{ left: x, top: y }}
-      data-fits={taking ? taking.fits : undefined}
-    >
-      {text}
-      {taking && <span>{taking.fits ? `to ${taking.part}` : `not for ${taking.part}`}</span>}
-    </div>,
-    document.body,
   );
 }

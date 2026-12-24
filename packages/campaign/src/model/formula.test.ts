@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { evaluate, judge, namesIn, parseFormula } from './formula.ts';
+import { evaluate, namesIn, parseFormula } from './formula.ts';
 
 const calculate = (source: string, values: Record<string, number> = {}) =>
   evaluate(parseFormula(source).expression, values);
@@ -27,14 +27,4 @@ test('refuses what it cannot read', () => {
     expect(() => parseFormula(source), source).toThrow();
   }
   expect(() => calculate('x = y')).toThrow('y has no value');
-});
-
-test('judges answers and sees slips with prefixes and signs', () => {
-  expect(judge(680, 700)).toBe('right');
-  expect(judge(0.7, 700)).toBe('wrong-prefix');
-  expect(judge(7e5, 700)).toBe('wrong-prefix');
-  expect(judge(-700, 700)).toBe('wrong-sign');
-  expect(judge(900, 700)).toBe('wrong');
-  expect(judge(0, 700)).toBe('wrong');
-  expect(judge(0, 0)).toBe('right');
 });
