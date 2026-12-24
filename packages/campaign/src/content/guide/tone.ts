@@ -17,7 +17,7 @@ export const tone: Record<string, Guide> = {
         why: 'On its own, the capacitor loses against a strong player. A resistor in front makes the two a divider. Where both are equally strong lies the **corner**. Put it between the music and the hiss.',
         take: [
           { part: 'r', as: 'in line', at: { x: 8, y: -6 } },
-          { part: 'c', as: 'from its far end to ground', at: { x: 15, y: 2 }, rotation: 90 },
+          { part: 'c', as: 'ends at ground', at: { x: 15, y: 2 }, rotation: 90 },
         ],
         act: 'The resistor goes in line.',
         yours: {
@@ -74,7 +74,7 @@ export const tone: Record<string, Guide> = {
         why: 'A slow wave leaves the capacitor time to charge up and push back. Put the corner between the rumble at 50 Hz and the voice.',
         take: [
           { part: 'c', as: 'in line', at: { x: 8, y: -6 } },
-          { part: 'r', as: 'from its far end to ground', at: { x: 15, y: 2 }, rotation: 90 },
+          { part: 'r', as: 'ends at ground', at: { x: 15, y: 2 }, rotation: 90 },
         ],
         act: 'It is the filter from "Take the edge off" with its two parts swapped.',
         yours: {
@@ -206,9 +206,7 @@ export const tone: Record<string, Guide> = {
         id: 'bright',
         title: 'Put the knob in its way',
         why: 'Between the capacitor and ground, the knob is a resistor that you can turn. All the way up, 100 kΩ block the way out, and the treble stays.',
-        take: [
-          { part: 'c', as: 'from the input to the wiper', at: { x: 20, y: -11 }, rotation: 180 },
-        ],
+        take: [{ part: 'c', as: 'leads the treble away', at: { x: 20, y: -11 }, rotation: 180 }],
         act: 'End A of the knob is at ground.',
         watch: {
           about: 'At the input, from peak to peak',

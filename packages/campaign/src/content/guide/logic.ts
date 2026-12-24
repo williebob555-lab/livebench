@@ -113,7 +113,7 @@ export const logic: Record<string, Guide> = {
         take: [
           { part: 'inverter', as: 'six inverters', at: { x: 18, y: 0 } },
           { part: 'c', as: 'from 1A to ground', at: { x: 6, y: 0 }, rotation: 90 },
-          { part: 'r0', as: 'from 1Y back to 1A', at: { x: 10, y: -5 }, rotation: 270 },
+          { part: 'r0', as: 'starts at 1Y', at: { x: 10, y: -5 }, rotation: 270 },
         ],
         act: '1Y also goes to the amplifier. The other five inputs belong at ground. The output is high for a little less than half of the time, and the average shows that.',
         watch: {

@@ -16,7 +16,7 @@ export const power: Record<string, Guide> = {
           right: 1,
           because: 'The valve is shut then. One diode throws half of the wave away.',
         },
-        take: [{ part: 'd', as: 'stripe toward the load', at: { x: 10, y: -6 } }],
+        take: [{ part: 'd', as: 'in line', at: { x: 10, y: -6 } }],
         act: 'The stripe is the side where current comes out.',
         watch: {
           about: 'At the load, on average',
@@ -83,7 +83,7 @@ export const power: Record<string, Guide> = {
           { part: 'd', as: 'stripe toward the load', at: { x: 10, y: -6 } },
           {
             part: 'c',
-            as: 'across the load, plus on top',
+            as: 'feeds the load in the gaps',
             at: { x: 19, y: 0 },
             rotation: 90,
           },
@@ -150,7 +150,7 @@ export const power: Record<string, Guide> = {
         why: 'The supply wanders from 10 to 14 V, and the load should not notice. The resistor in line takes the difference. At 10 V the least current arrives, and it still has to do for the load **and** the Zener.',
         take: [
           { part: 'r', as: 'in line', at: { x: 8, y: -6 } },
-          { part: 'z', as: 'across the load, stripe on top', at: { x: 15, y: 0 }, rotation: 270 },
+          { part: 'z', as: 'across the load', at: { x: 15, y: 0 }, rotation: 270 },
         ],
         act: 'The resistor goes in line.',
         watch: {

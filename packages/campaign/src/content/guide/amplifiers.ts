@@ -265,7 +265,9 @@ export const amplifiers: Record<string, Guide> = {
         id: 'gain',
         title: 'Hide a resistor from the wave',
         why: 'The gain is the collector resistor divided by **what the wave meets at the emitter**. A large capacitor across the 680 Ω lets the wave pass around it. What stays is 82 Ω, and 21 Ω inside the transistor.',
-        take: [{ part: 'bypass', as: 'across the 680 Ω', at: { x: 23, y: -2 }, rotation: 90 }],
+        take: [
+          { part: 'bypass', as: 'a way around for the wave', at: { x: 23, y: -2 }, rotation: 90 },
+        ],
         act: 'About a fifth less than you worked out arrives, because the pickup loses some of its wave in its own 600 Ω.',
         watch: {
           about: 'At the next stage, from peak to peak',

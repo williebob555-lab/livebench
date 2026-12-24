@@ -270,7 +270,7 @@ export const distortion: Record<string, Guide> = {
         id: 'coupling',
         title: 'Keep 170 V to yourself',
         why: 'The next stage must never see the voltage of the plate. A capacitor holds it back and lets the wave through. It has to **withstand** the full supply, so take one for 400 V.',
-        take: [{ part: 'out', as: 'from the plate to the next stage', at: { x: 23, y: -13 } }],
+        take: [{ part: 'out', as: 'to the next stage', at: { x: 23, y: -13 } }],
         act: 'Its other end goes to the next stage.',
         watch: {
           about: 'Steady voltage at the next stage',
@@ -376,7 +376,7 @@ export const distortion: Record<string, Guide> = {
           { part: 'u', as: 'op-amp', at: { x: 24, y: -4 } },
           {
             part: 'bias',
-            as: 'from the middle to the + input',
+            as: 'holds the + input',
             name: 'Rbias',
             at: { x: 5, y: -9 },
             rotation: 90,
